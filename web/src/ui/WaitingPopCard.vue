@@ -14,6 +14,7 @@ import Icon from './Icon.vue'
 import { t } from '../i18n'
 import { useWaitingPop } from '../composables/useWaitingPop'
 import { actionLabel } from '../utils/today'
+import { teamCardLabel } from '../utils/team'
 import { cardActionBlock } from '../utils/todayGate'
 import { useWhoami } from '../store/whoami'
 
@@ -33,8 +34,14 @@ const approveAction = pop.approveAction
 // 卡还没到（推送先到、today 的重拉在途）时先用推送里的标题顶上。
 const title = computed(() => card.value?.title || item.value?.title || '')
 const summary = computed(() => card.value?.summary ?? '')
-// 类型文案优先用服务端给的「等我」类别（与今天页 / 收件箱同一句）。
-const kindLabel = computed(() => card.value?.waiting_label || (item.value ? t(`today.kind.${item.value.kind}`) : ''))
+// 类型文案优先用服务端给的「等我」类别（与今天页 / 收件箱同一句）；团队卡按 subtype 细分一句
+// （leader 缺评估 / 转发改送 leader / 成员全部离线）。
+const kindLabel = computed(() => {
+  if (item.value?.kind === 'team') {
+    return teamCardLabel('team', card.value?.subtype) || card.value?.waiting_label || t('today.kind.team')
+  }
+  return card.value?.waiting_label || (item.value ? t(`today.kind.${item.value.kind}`) : '')
+})
 // 只读身份 / 缺权限时按钮灰显并说明原因（与今天页同一套判定）。
 const replyBlocked = computed(() => cardActionBlock(whoami.value, card.value, replyAction.value))
 const approveBlocked = computed(() => cardActionBlock(whoami.value, card.value, approveAction.value))

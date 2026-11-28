@@ -57,8 +57,8 @@ describe('Workbench ?seat= deep link', () => {
     expect(roster).toContain('highlight?: string')
     expect(roster).toMatch(/open\.value = true\n\s*void nextTick\(\(\) => scrollToSeat\(focusID\.value\)\)/)
     expect(roster).toContain("scrollIntoView?.({ block: 'nearest' })")
-    expect(roster).toContain("'seat-row--focus': focusID === seat.id")
-    // 高亮与侧栏会话的选中行同一套样式
+    // 高亮与侧栏会话的选中行同一套样式（名册行现在经过行列表，座位行是 row.seat）
+    expect(roster).toContain("'seat-row--focus': focusID === row.seat.id")
     expect(roster).toContain('.seat-row--focus .seat {')
   })
 

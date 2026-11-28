@@ -56,6 +56,8 @@ export const inbox: PageDict = {
     'inbox.kind.caller.token_expiring': '调用方 token 到期',
     'inbox.kind.server.health': 'server 自检故障',
     'inbox.kind.stage': '工作项流程',
+    // 团队卡（计划 2026-11-26 §2.6）：kind=team，subtype 细分在 today.team.*
+    'inbox.kind.team': '团队需要你',
     'inbox.kind.job.terminal': '任务结束',
     'inbox.kind.job.failed': '任务失败',
     'inbox.kind.job.child_wake_failed': '回执送不到',
@@ -124,6 +126,7 @@ export const inbox: PageDict = {
     'inbox.kind.caller.token_expiring': 'Caller token expiring',
     'inbox.kind.server.health': 'Server self-check failing',
     'inbox.kind.stage': 'Work item flow',
+    'inbox.kind.team': 'Team needs you',
     'inbox.kind.job.terminal': 'Job finished',
     'inbox.kind.job.failed': 'Job failed',
     'inbox.kind.job.child_wake_failed': 'Receipt stranded',

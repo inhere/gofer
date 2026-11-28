@@ -14,6 +14,7 @@ import { commandLine, originText } from '../../utils/approval'
 import { snoozeHints, snoozeOptions, wokeText, type SnoozeOption } from '../../utils/todaySnooze'
 import { cardActionBlock } from '../../utils/todayGate'
 import { cardKeyFromEvent } from '../../utils/todayKeys'
+import { teamCardLabel } from '../../utils/team'
 import { t } from '../../i18n'
 import { useWhoami } from '../../store/whoami'
 
@@ -63,10 +64,15 @@ function actionBlock(a: TodayAction): string {
 const advice = computed(() => adviceAction(props.card))
 const otherActions = computed(() => props.card.actions.filter((a) => a !== advice.value))
 // 类型 pill（设计稿 §7.1）：卡片种类走 i18n，业务内容（标题、摘要）不翻译。
-// 「等我」列表里的卡优先显示服务端的类别文案（等谁、要什么）
-const kindLabel = computed(() => props.card.kind === 'todo_awaiting_merge'
-  ? awaitingMergeLabel(props.card.subtype)
-  : (props.card.waiting_label || t(`today.kind.${props.card.kind}`)))
+// 「等我」列表里的卡优先显示服务端的类别文案（等谁、要什么）；团队卡按 subtype 细分一句
+// （leader 缺评估 / 转发改送 leader / 成员全部离线），点开它在 cardLink 里跳团队页。
+const kindLabel = computed(() => {
+  if (props.card.kind === 'team') {
+    return teamCardLabel(props.card.kind, props.card.subtype) || props.card.waiting_label || t('today.kind.team')
+  }
+  if (props.card.kind === 'todo_awaiting_merge') return awaitingMergeLabel(props.card.subtype)
+  return props.card.waiting_label || t(`today.kind.${props.card.kind}`)
+})
 const short = computed(() => blockShort(props.card))
 const wait = computed(() => waitText(props.card, props.nowSec))
 const expires = computed(() => expiresText(props.card, props.nowSec))

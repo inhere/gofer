@@ -5,8 +5,9 @@
 // 取数层还负责 `?seat=<id>` 的定位：名册落到手之后才能判断那一行在不在，所以判断放在这里，
 // 高亮与滚动交给 SeatRoster（它知道分组与 DOM）。
 import { ref, watch } from 'vue'
-import type { SeatView } from '../../api/types'
+import type { SeatView, TeamView } from '../../api/types'
 import { listSeats, patchSeat, seatHistory, seatOpenPlan } from '../../api/seats'
+import { listTeams, getTeam } from '../../api/teams'
 import { useLiveTopic } from '../../utils/useLiveTopic'
 import { useWaiting } from '../../composables/useWaiting'
 import { seatWaitingKey } from './seatRoster'
@@ -26,6 +27,9 @@ const emit = defineEmits<{
 }>()
 
 const seats = ref<SeatView[]>([])
+// 团队（计划 2026-11-26 §2.6）：名册里属于某团队的座位按团队分组显示。拉不到就当没有团队
+// （名册照旧按项目分组），不占侧栏的错误位。
+const teams = ref<TeamView[]>([])
 // 当前这份名册是按哪个项目筛选拉到的（null = 还没拉到）：换筛选后旧列表不能用来下结论。
 const listProject = ref<string | null>(null)
 // 这一次要定位的座位；有值时等名册落地后再判断。
@@ -49,6 +53,28 @@ async function refresh(): Promise<void> {
     // 名册是附加信息：拉不到就保留上一帧，不占侧栏的错误位
   } finally {
     tryLocate()
+  }
+  await refreshTeams()
+}
+
+// refreshTeams 拉团队列表与它们的花名册（分组需要知道哪些座位属于哪个团队）：
+// 列表接口不带花名册，所以每个团队再读一次详情；数量很少（一个项目几个团队）。
+// 团队接口只对 user 调用方开放，失败（旧 server / 权限）时清空团队分组、名册回到按项目分。
+async function refreshTeams(): Promise<void> {
+  try {
+    const rows = await listTeams({ project: props.project || undefined })
+    const details = await Promise.all(
+      rows.map((team) =>
+        getTeam(team.id).then(
+          (full) => full,
+          // 单个团队读不到（已归档 / 权限变了）就跳过，不影响其它团队的分组
+          () => null,
+        ),
+      ),
+    )
+    teams.value = details.filter((team): team is TeamView => !!team)
+  } catch {
+    teams.value = []
   }
 }
 
@@ -91,6 +117,7 @@ watch(() => props.reload, () => { void refresh() })
 <template>
   <SeatRoster
     :seats="seats"
+    :teams="teams"
     :project="project"
     :waiting-keys="waitingKeys"
     :highlight="highlightSeat"

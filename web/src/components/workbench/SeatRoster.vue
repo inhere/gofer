@@ -5,32 +5,36 @@
 // 只渲染传进来的分组（分组与排序在 seatRoster.ts 的 groupSeats 里定，顺序只由名字决定），
 // 取数在 SeatRosterPanel.vue。动作走 seatActions.ts，接口同样由父组件给。
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import type { SeatHistory, SeatPatch, SeatOpenPlan, SeatView } from '../../api/types'
+import { RouterLink, useRouter } from 'vue-router'
+import type { SeatHistory, SeatPatch, SeatOpenPlan, SeatView, TeamView } from '../../api/types'
 import { t } from '../../i18n'
 import Icon from '../../ui/Icon.vue'
-import { ChevronDown, ChevronRight, Copy, Ellipsis } from '@lucide/vue'
+import { ChevronDown, ChevronRight, Copy, Ellipsis, Users } from '@lucide/vue'
 import { formatDateTime } from '../../utils/format'
 import { copyText } from '../../utils/sessionMessaging'
 import {
   charterBySession,
   charterHistoryRows,
   detectShell,
-  groupSeats,
+  groupSeatsByTeam,
   seatCommand,
   seatDot,
   seatRefLabel,
   seatThreadID,
   type SeatDot,
   type SeatHistoryRow,
-  type SeatProjectGroup,
+  type SeatProjectTeamGroup,
   type SeatShell,
 } from './seatRoster'
 import { archiveSeat, continueInTerminal, saveSeatEdit, type ContinueResult } from './seatActions'
 import StageBadge from './StageBadge.vue'
+import { teamLink } from '../../utils/team'
 
 const props = defineProps<{
   seats: SeatView[]
+  // 团队（计划 2026-11-26 §2.6）：属于某团队的座位在项目组内再按团队分组，组标题是团队名、可点进
+  // 团队页；不属于任何团队的座位照旧直接列在项目下。不给时与以前完全一致。
+  teams?: TeamView[]
   // 项目筛选（与侧栏的 ProjectFilter 同一值；空 = 全部）
   project?: string
   // 要定位并高亮的那一行（工作台 ?seat=）：名册展开、滚到它、行上打高亮
@@ -49,8 +53,30 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const open = ref(true)
-const groups = computed<SeatProjectGroup[]>(() => groupSeats(props.seats, { project: props.project || undefined }))
-const total = computed(() => groups.value.reduce((n, g) => n + g.seats.length, 0))
+// 名册行：团队标题行与本组的座位行同一串（顺序固定：团队按名字、组内按名字）。
+type RosterRow =
+  | { kind: 'team'; teamID: string; name: string }
+  | { kind: 'seat'; seat: SeatView; inTeam: boolean }
+const groups = computed<SeatProjectTeamGroup[]>(() =>
+  groupSeatsByTeam(props.seats, props.teams ?? [], { project: props.project || undefined }),
+)
+const total = computed(() =>
+  groups.value.reduce((n, g) => n + g.seats.length + g.teams.reduce((m, team) => m + team.seats.length, 0), 0),
+)
+
+function rowsOf(group: SeatProjectTeamGroup): RosterRow[] {
+  const rows: RosterRow[] = []
+  for (const team of group.teams) {
+    rows.push({ kind: 'team', teamID: team.team_id, name: team.team_name })
+    for (const seat of team.seats) rows.push({ kind: 'seat', seat, inTeam: true })
+  }
+  for (const seat of group.seats) rows.push({ kind: 'seat', seat, inTeam: false })
+  return rows
+}
+
+function rowKey(row: RosterRow): string {
+  return row.kind === 'team' ? `team:${row.teamID}` : row.seat.id
+}
 
 // 当前打开行菜单的座位 id；空 = 菜单都关着（一次只开一个）。
 const menuSeatID = ref('')
@@ -250,64 +276,81 @@ function reasonText(reason: string): string {
     <template v-if="open">
       <div v-for="group in groups" :key="group.project_key" class="seat-group" :data-project="group.project_key">
         <p class="seat-project">{{ group.project_key }}</p>
-        <div
-          v-for="seat in group.seats"
-          :key="seat.id"
-          :ref="(el) => setRowEl(seat.id, el)"
-          class="seat-row"
-          :class="{ 'seat-row--open': menuSeatID === seat.id, 'seat-row--focus': focusID === seat.id }"
-        >
-          <button class="seat" type="button" :data-test="`seat-row-${seat.name}`" @click="openThread(seat)">
-            <span class="lead">
-              <span class="dot" :data-state="dot(seat)" :title="t(`workbench.seat.dot.${dot(seat)}`)" aria-hidden="true" />
-              <!-- 坐在里面的会话正走着的流程步；没有 stage（空位 / 没开流程）时不显示 -->
-              <StageBadge v-if="seat.stage" :thread-id="seatThreadID(seat)" :brief="seat.stage" plain />
-            </span>
-            <span class="nm" :title="seat.name">{{ seat.name }}</span>
-            <span v-if="seat.unread" class="unread" :title="t('workbench.seat.unread')" aria-hidden="true">●</span>
-            <span class="use">{{ seat.purpose || t('workbench.seat.noPurpose') }}</span>
-            <span v-if="seatRefLabel(seat)" class="ref">{{ seatRefLabel(seat) }}</span>
-          </button>
-          <button
-            class="menu-btn"
-            type="button"
-            :aria-label="t('workbench.seat.menu')"
-            :aria-expanded="menuSeatID === seat.id"
-            :data-test="`seat-menu-${seat.name}`"
-            @click.stop="toggleMenu(seat)"
+        <template v-for="row in rowsOf(group)" :key="rowKey(row)">
+          <!-- 团队标题行：组内属于同一个团队的座位排在它下面，点标题进团队页 -->
+          <RouterLink
+            v-if="row.kind === 'team'"
+            class="seat-team"
+            :to="teamLink(row.teamID)"
+            :data-team="row.teamID"
+            :data-test="`seat-team-${row.name}`"
           >
-            <Icon :icon="Ellipsis" size="sm" />
-          </button>
-          <div v-if="menuSeatID === seat.id" class="seat-menu" role="menu">
-            <button class="menu-item" type="button" role="menuitem" :disabled="busy" @click="continueHere(seat)">
-              {{ t('workbench.seat.continue') }}
+            <Icon :icon="Users" size="sm" />
+            <span class="seat-team-name">{{ row.name }}</span>
+            <Icon class="seat-team-go" :icon="ChevronRight" size="sm" />
+          </RouterLink>
+          <div
+            v-else
+            :ref="(el) => setRowEl(row.seat.id, el)"
+            class="seat-row"
+            :class="{
+              'seat-row--open': menuSeatID === row.seat.id,
+              'seat-row--focus': focusID === row.seat.id,
+              'seat-row--team': row.inTeam,
+            }"
+          >
+            <button class="seat" type="button" :data-test="`seat-row-${row.seat.name}`" @click="openThread(row.seat)">
+              <span class="lead">
+                <span class="dot" :data-state="dot(row.seat)" :title="t(`workbench.seat.dot.${dot(row.seat)}`)" aria-hidden="true" />
+                <!-- 坐在里面的会话正走着的流程步；没有 stage（空位 / 没开流程）时不显示 -->
+                <StageBadge v-if="row.seat.stage" :thread-id="seatThreadID(row.seat)" :brief="row.seat.stage" plain />
+              </span>
+              <span class="nm" :title="row.seat.name">{{ row.seat.name }}</span>
+              <span v-if="row.seat.unread" class="unread" :title="t('workbench.seat.unread')" aria-hidden="true">●</span>
+              <span class="use">{{ row.seat.purpose || t('workbench.seat.noPurpose') }}</span>
+              <span v-if="seatRefLabel(row.seat)" class="ref">{{ seatRefLabel(row.seat) }}</span>
             </button>
             <button
-              class="menu-item"
+              class="menu-btn"
               type="button"
-              role="menuitem"
-              :disabled="!seatThreadID(seat)"
-              @click="openThread(seat)"
+              :aria-label="t('workbench.seat.menu')"
+              :aria-expanded="menuSeatID === row.seat.id"
+              :data-test="`seat-menu-${row.seat.name}`"
+              @click.stop="toggleMenu(row.seat)"
             >
-              {{ t('workbench.seat.openThread') }}
+              <Icon :icon="Ellipsis" size="sm" />
             </button>
-            <button class="menu-item" type="button" role="menuitem" @click="startEdit(seat)">
-              {{ t('workbench.seat.edit') }}
-            </button>
-            <template v-if="archiving === seat.id">
-              <span class="menu-note">{{ t('workbench.seat.archiveConfirm') }}</span>
-              <button class="menu-item danger" type="button" role="menuitem" :disabled="busy" @click="confirmArchive(seat)">
-                {{ t('workbench.seat.archiveYes') }}
+            <div v-if="menuSeatID === row.seat.id" class="seat-menu" role="menu">
+              <button class="menu-item" type="button" role="menuitem" :disabled="busy" @click="continueHere(row.seat)">
+                {{ t('workbench.seat.continue') }}
               </button>
-              <button class="menu-item" type="button" role="menuitem" @click="archiving = ''">
-                {{ t('workbench.seat.cancel') }}
+              <button
+                class="menu-item"
+                type="button"
+                role="menuitem"
+                :disabled="!seatThreadID(row.seat)"
+                @click="openThread(row.seat)"
+              >
+                {{ t('workbench.seat.openThread') }}
               </button>
-            </template>
-            <button v-else class="menu-item" type="button" role="menuitem" @click="archiving = seat.id">
-              {{ t('workbench.seat.archive') }}
-            </button>
+              <button class="menu-item" type="button" role="menuitem" @click="startEdit(row.seat)">
+                {{ t('workbench.seat.edit') }}
+              </button>
+              <template v-if="archiving === row.seat.id">
+                <span class="menu-note">{{ t('workbench.seat.archiveConfirm') }}</span>
+                <button class="menu-item danger" type="button" role="menuitem" :disabled="busy" @click="confirmArchive(row.seat)">
+                  {{ t('workbench.seat.archiveYes') }}
+                </button>
+                <button class="menu-item" type="button" role="menuitem" @click="archiving = ''">
+                  {{ t('workbench.seat.cancel') }}
+                </button>
+              </template>
+              <button v-else class="menu-item" type="button" role="menuitem" @click="archiving = row.seat.id">
+                {{ t('workbench.seat.archive') }}
+              </button>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
     </template>
 
@@ -412,6 +455,41 @@ function reasonText(reason: string): string {
   margin: var(--s1) var(--s2) 0;
   color: var(--ink-3);
   font-size: var(--fs-xs);
+}
+/* 团队标题行：组内属于同一个团队的座位排在它下面，点标题进团队页（/team?id=）。 */
+.seat-team {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: 2px;
+  padding: 2px var(--s2);
+  border-radius: var(--r-ctl);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+.seat-team:hover {
+  color: var(--accent);
+  background: var(--sunken);
+}
+.seat-team:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.seat-team-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-team-go {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+/* 团队里的座位行缩进一格，读起来是团队组的一层。 */
+.seat-row--team .seat {
+  padding-left: var(--s4);
 }
 .seat-row {
   position: relative;

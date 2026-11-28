@@ -116,6 +116,8 @@ export const INBOX_KINDS: readonly string[] = [
   'server.health',
   // 流程（stage）：评审等人批准 / 门禁判不了 / 验证运行失败（动作：批准 / 退回 / 打开）
   'stage',
+  // 团队（internal/inbox/team_cards.go）：leader 缺评估 / 转发改送 leader / 成员全部离线
+  'team',
   'job.terminal',
   'job.failed',
   // 子 job 有结果但回执送不到常驻父 job（父 job 已结束 / 回执过期）
@@ -145,6 +147,8 @@ export function itemLink(item: Pick<InboxItem, 'kind' | 'deep_link' | 'refs'>): 
   if (item.kind === 'server.health') return '/settings/health'
   // 流程卡：打开那个工作项的详情（不是只回工作项列表）
   if (item.kind === 'stage' && refs.work_item_id) return `/work?id=${encodeURIComponent(refs.work_item_id)}`
+  // 团队卡：打开那个团队的时间线（与卡片的「看详情」动作同一条深链；没带 id 时进团队页自己的空状态）
+  if (item.kind === 'team') return refs.team_id ? `/team?id=${encodeURIComponent(refs.team_id)}` : '/team'
   if (refs.plan_id) return `/plans/${encodeURIComponent(refs.plan_id)}`
   if (refs.job_id) return `/jobs/${encodeURIComponent(refs.job_id)}`
   if (refs.work_item_id) return '/work'

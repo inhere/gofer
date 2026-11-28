@@ -53,6 +53,11 @@ export const today: PageDict = {
     'today.kind.seat_schedule': 'seat 定时消息待送',
     'today.kind.caller.token_expiring': '调用方 token 到期',
     'today.kind.server.health': 'server 自检故障',
+    // 团队卡（计划 2026-11-26 §2.6）：kind=team，按 subtype 分三种
+    'today.kind.team': '团队需要你',
+    'today.team.missing_eval': 'team leader 缺评估',
+    'today.team.relay_handed': '团队转发改送 leader',
+    'today.team.members_offline': '发起团队信件的成员都离线',
 
     // 队列与卡片
     'today.queue.empty': '没有等你的事 · 今天处理了 {n} 张',
@@ -274,6 +279,10 @@ export const today: PageDict = {
     'today.kind.seat_schedule': 'Seat message waiting',
     'today.kind.caller.token_expiring': 'Caller token expiring',
     'today.kind.server.health': 'Server self-check failing',
+    'today.kind.team': 'Team needs you',
+    'today.team.missing_eval': 'Team leader missed its evaluation',
+    'today.team.relay_handed': 'Team relay handed to the leader',
+    'today.team.members_offline': 'Team members offline',
 
     'today.queue.empty': 'Nothing is waiting for you · {n} handled today',
     'today.queue.emptyHint': 'Work in progress keeps running; new decisions show up here.',

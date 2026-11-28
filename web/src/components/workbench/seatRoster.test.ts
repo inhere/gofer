@@ -5,7 +5,7 @@ import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { t } from '../../i18n'
-import type { SeatOpenPlan, SeatView, WorkbenchThread } from '../../api/types'
+import type { SeatOpenPlan, SeatView, TeamView, WorkbenchThread } from '../../api/types'
 import SeatRoster from './SeatRoster.vue'
 import {
   canOpenThread,
@@ -14,6 +14,7 @@ import {
   detectShell,
   foldText,
   groupSeats,
+  groupSeatsByTeam,
   isSessionThread,
   readDismissedSeats,
   rememberDismissedSeat,
@@ -24,6 +25,7 @@ import {
   seatThreadID,
   seatWaitingKey,
   sessionIDOfThread,
+  teamOfSeat,
   SEAT_HINT_DISMISSED_KEY,
   type SeatDot,
 } from './seatRoster'
@@ -112,6 +114,92 @@ describe('seat groups', () => {
     expect(groupSeats(withArchived, { archived: true }).flatMap((g) => g.seats.map((s) => s.id))).toEqual(['z'])
     expect(groupSeats(rows, { project: 'p2' })).toHaveLength(1)
     expect(groupSeats([])).toEqual([])
+  })
+})
+
+describe('seats grouped by team', () => {
+  const rows = [
+    seat({ id: 'a', name: 'api', project_key: 'p1' }),
+    seat({ id: 'b', name: 'build', project_key: 'p1' }),
+    seat({ id: 'c', name: 'docs', project_key: 'p1' }),
+  ]
+  const view = (id: string, name: string, seatIDs: string[]): TeamView => ({
+    id,
+    project_key: 'p1',
+    name,
+    leader_seat_id: seatIDs[0],
+    relay_mode: 'leader',
+    relay_round_limit: 3,
+    relay_daily_limit: 20,
+    merge_window_sec: 120,
+    created_at: 1,
+    updated_at: 1,
+    roster: seatIDs.map((seatID) => ({ ...seat({ id: seatID }), role: 'member' as const })),
+  })
+
+  it('maps a seat to its team', () => {
+    const teams = [view('t1', 'crew', ['a', 'b'])]
+    expect(teamOfSeat(teams, 'a')?.name).toBe('crew')
+    expect(teamOfSeat(teams, 'c')).toBeUndefined()
+    // 列表接口不带花名册：团队里的座位就看不到分组，退回按项目显示
+    expect(teamOfSeat([{ ...view('t1', 'crew', ['a']), roster: undefined }], 'a')).toBeUndefined()
+  })
+
+  it('puts the seats of a team under the team, the rest directly under the project', () => {
+    const got = groupSeatsByTeam(rows, [view('t2', 'zulu', ['c']), view('t1', 'Alpha', ['a', 'b'])])
+    expect(got).toHaveLength(1)
+    expect(got[0].project_key).toBe('p1')
+    // 团队组按团队名，组内座位按名字
+    expect(got[0].teams.map((team) => [team.team_name, team.seats.map((s) => s.name)])).toEqual([
+      ['Alpha', ['api', 'build']],
+      ['zulu', ['docs']],
+    ])
+    expect(got[0].seats).toEqual([])
+  })
+
+  it('leaves the roster exactly as before when no team is known', () => {
+    expect(groupSeatsByTeam(rows, [])).toEqual([
+      { project_key: 'p1', teams: [], seats: rows },
+    ])
+    // 不属于团队的座位留在项目下，与团队组共存
+    const got = groupSeatsByTeam(rows, [view('t1', 'crew', ['a'])])
+    expect(got[0].teams.map((team) => team.seats.map((s) => s.id))).toEqual([['a']])
+    expect(got[0].seats.map((s) => s.id)).toEqual(['b', 'c'])
+  })
+
+  it('still filters by project and leaves archived seats out', () => {
+    const withArchived = [...rows, seat({ id: 'z', name: 'old', project_key: 'p1', archived_at: 9 })]
+    expect(groupSeatsByTeam(withArchived, [view('t1', 'crew', ['a'])]).flatMap((g) => g.seats.map((s) => s.id))).not.toContain('z')
+    expect(groupSeatsByTeam(rows, [], { project: 'p2' })).toEqual([])
+  })
+
+  it('renders the team title as a link into the team page', async () => {
+    const app = createSSRApp({
+      render: () =>
+        h(SeatRoster as never, {
+          fetchOpenPlan: async () => ({}),
+          patchSeat: async () => ({}),
+          fetchHistory: async () => ({}),
+          waitingKeys: [],
+          seats: rows,
+          teams: [view('t1', 'crew', ['a', 'b'])],
+        }),
+    })
+    app.use(
+      createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
+      }),
+    )
+    const html = await renderToString(app)
+    expect(html).toContain('data-test="seat-team-crew"')
+    expect(html).toContain('href="/team?id=t1"')
+    // 团队组里的座位仍按以前的结构渲染（行按钮、菜单）
+    expect(html).toContain('data-test="seat-row-api"')
+    expect(html).toContain('data-test="seat-row-docs"')
+    // 团队标题排在它下面的座位之前
+    expect(html.indexOf('seat-team-crew')).toBeLessThan(html.indexOf('seat-row-api'))
+    expect(html.indexOf('seat-row-api')).toBeLessThan(html.indexOf('seat-row-docs'))
   })
 })
 
