@@ -27,6 +27,7 @@ import {
   Server,
   Settings,
   Sun,
+  Users,
   Workflow,
   type LucideIcon,
 } from '@lucide/vue'
@@ -52,6 +53,7 @@ export type NavIcon =
   | 'plans'
   | 'jobs'
   | 'sessions'
+  | 'team'
   | 'inbox'
   | 'mail'
   | 'review'
@@ -73,6 +75,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   plans: Milestone, // 计划：里程碑
   jobs: ClipboardList, // 任务：任务清单
   sessions: MessagesSquare, // 会话：对话
+  team: Users, // 团队：leader 与成员
   inbox: Inbox, // 收件箱：要处理 / 仅知会
   mail: Mail, // 信箱
   review: ClipboardCheck, // 待验收

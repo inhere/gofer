@@ -24,6 +24,9 @@ export const routes: RouteRecordRaw[] = [
   { path: '/review', name: 'review', component: () => import('./views/ReviewQueue.vue') },
   { path: '/approvals', name: 'approvals', component: () => import('./views/Approvals.vue') },
   { path: '/sessions', name: 'sessions', component: () => import('./views/Sessions.vue') },
+  // 团队（计划 2026-11-26-team-plan.md §2.6）：成员列表 + 团队时间线（信件 / 评估 / 路由记录），
+  // 底部输入框就是 team say。深链是 /team?id=<团队 id>（「等我」团队卡与名册的团队标题都指过来）。
+  { path: '/team', name: 'team', component: () => import('./views/Team.vue') },
   // 信箱（design 2026-10-16「二、gofer 信箱」）：会话 / job / 调用方之间的信件往来。
   // 深链：/mail?state=held（待指派，Today 卡的入口）、/mail?session=<sid>（会话抽屉）。
   { path: '/mail', name: 'mail', component: () => import('./views/Mail.vue') },

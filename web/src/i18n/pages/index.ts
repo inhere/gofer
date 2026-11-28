@@ -12,6 +12,7 @@ import { schedules } from './schedules'
 import { workflows } from './workflows'
 import { work } from './work'
 import { sessions } from './sessions'
+import { team } from './team'
 import { review } from './review'
 import { mail } from './mail'
 import { memory } from './memory'
@@ -26,4 +27,4 @@ import { shared } from './shared'
 import { errors } from './errors'
 import { docReader } from './docReader'
 
-export const pages: PageDict[] = [today, inbox, jobs, plans, workbench, sessions, review, mail, work, workflows, schedules, issues, memory, stats, newjob, runners, agents, projects, settings, access, refs, shared, errors, docReader, conversation]
+export const pages: PageDict[] = [today, inbox, jobs, plans, workbench, sessions, team, review, mail, work, workflows, schedules, issues, memory, stats, newjob, runners, agents, projects, settings, access, refs, shared, errors, docReader, conversation]
