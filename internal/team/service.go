@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/seat"
@@ -34,10 +35,12 @@ type Deps struct {
 type Service struct {
 	store *jobstore.Store
 	d     Deps
+	// now is the clock of the derived facts (tests replace it).
+	now func() time.Time
 }
 
 // New builds a Service over the metadata store.
-func New(store *jobstore.Store, d Deps) *Service { return &Service{store: store, d: d} }
+func New(store *jobstore.Store, d Deps) *Service { return &Service{store: store, d: d, now: time.Now} }
 
 // CreateInput is what a new team needs. Seat references are a seat id or a seat name of the
 // caller in the project. A nil limit takes the default.
