@@ -30,6 +30,7 @@ import {
 } from '../store/inbox'
 import { fmtAgo } from '../api/time'
 import { INBOX_COLUMNS, emptyInbox, itemFamily, itemLink, kindLabelKey, seenKeys } from '../utils/inbox'
+import { teamCardLabel, teamSubtypeOfKey } from '../utils/team'
 
 const data = computed(() => inboxData.value ?? emptyInbox())
 
@@ -72,6 +73,14 @@ async function run(
 
 function businessActions(it: InboxItem): InboxItem['actions'] {
   return it.kind === 'todo_awaiting_merge' ? it.actions.filter((a) => a.id === 'todo_done' || a.id === 'todo_skip') : []
+}
+
+// kindLabel：团队卡按 subtype（三种）细分一句，否则用「等我」类别文案，再退到 kind 文案。
+function kindLabel(it: InboxItem): string {
+  if (it.kind === 'team') {
+    return teamCardLabel(it.kind, teamSubtypeOfKey(undefined, it.key)) || it.waiting_label || t('today.kind.team')
+  }
+  return it.waiting_label || t(kindLabelKey(it.kind))
 }
 
 async function runItemAction(it: InboxItem, action: InboxItem['actions'][number]): Promise<void> {
@@ -192,7 +201,7 @@ onUnmounted(() => {
                   data-test="inbox-item"
                 >
                   <div class="inb-item-top">
-                    <StatusPill :family="itemFamily(it)" :label="it.waiting_label || t(kindLabelKey(it.kind))" />
+                    <StatusPill :family="itemFamily(it)" :label="kindLabel(it)" />
                     <span v-if="it.project_key" class="inb-proj mono">{{ it.project_key }}</span>
                     <span v-if="it.activity_at" class="inb-ago">{{ fmtAgo(it.activity_at) }}</span>
                   </div>

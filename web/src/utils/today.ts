@@ -195,6 +195,9 @@ export function cardLink(card: TodayCard): string {
       // 流程「等我」卡（评审等人批准 / 门禁判不了 / 验证失败）：都指向工作项详情
       if (r.work_item_id) return `/work?id=${encodeURIComponent(r.work_item_id)}`
       break
+    case 'team':
+      // 团队「等我」卡（计划 2026-11-26 §2.6）：三种 subtype 都打开这个团队的时间线
+      return r.team_id ? `/team?id=${encodeURIComponent(r.team_id)}` : '/team'
     case 'capture':
       return CAPTURE_BOX_LINK
     case 'mail_held':

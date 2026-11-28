@@ -1,7 +1,7 @@
 // 工作台「常驻会话」名册的纯逻辑（设计稿 2026-11-18-resident-sessions §4、计划 T5）：
 // 状态点怎么从 seat 的 state +「等我」推出来、按项目分组且顺序稳定、回座位要敲哪条命令。
 // 渲染在 SeatRoster.vue，取数在 SeatRosterPanel.vue；这里只放可穷举的单测逻辑。
-import type { SeatCharterRow, SeatOpenPlan, SeatView, WorkbenchThread } from '../../api/types'
+import type { SeatCharterRow, SeatOpenPlan, SeatView, TeamView, WorkbenchThread } from '../../api/types'
 
 // SeatDot 是行上那个状态点。「等我」既可能来自 seat 自己的 waiting 字段（服务端算的），
 // 也可能来自推送的「等我」快照（useWaiting，实时的那一份）——后者更及时，两者取并集。
@@ -91,6 +91,60 @@ function compareSeatNames(a: SeatView, b: SeatView): number {
   const right = seatName(b)
   if (left === right) return 0
   return left < right ? -1 : 1
+}
+
+// 团队分组（计划 2026-11-26-team-plan.md §2.6）：一个项目组里，属于某团队的座位先按团队成组，
+// 不属于任何团队的座位照旧直接列在该项目下。组标题是团队名（可点进团队页），组内顺序仍按名字。
+export interface SeatTeamGroup {
+  team_id: string
+  team_name: string
+  seats: SeatView[]
+}
+
+export interface SeatProjectTeamGroup {
+  project_key: string
+  // teams 按团队名排序（只由名字决定，与座位顺序稳定的口径一致）
+  teams: SeatTeamGroup[]
+  // seats 是不属于任何团队的座位
+  seats: SeatView[]
+}
+
+// teamOfSeat 把座位 id 映到它所属的团队（一个座位只能在一个团队里，服务端有唯一性的约束）。
+export function teamOfSeat(teams: readonly TeamView[], seatID: string): TeamView | undefined {
+  return teams.find((team) => (team.roster ?? []).some((seat) => seat.id === seatID))
+}
+
+// groupSeatsByTeam 在 groupSeats 的项目分组之上再按团队分组：团队组在前（按团队名），
+// 不属于团队的座位在后。没有团队信息时退化回原样（一个项目组、零个团队组）。
+export function groupSeatsByTeam(
+  seats: readonly SeatView[],
+  teams: readonly TeamView[],
+  opts: { project?: string; archived?: boolean } = {},
+): SeatProjectTeamGroup[] {
+  const out: SeatProjectTeamGroup[] = []
+  for (const group of groupSeats(seats, opts)) {
+    const byTeam = new Map<string, SeatTeamGroup>()
+    const rest: SeatView[] = []
+    for (const seat of group.seats) {
+      const team = teamOfSeat(teams, seat.id)
+      if (!team) {
+        rest.push(seat)
+        continue
+      }
+      const bucket = byTeam.get(team.id)
+      if (bucket) bucket.seats.push(seat)
+      else byTeam.set(team.id, { team_id: team.id, team_name: team.name, seats: [seat] })
+    }
+    const rows = [...byTeam.values()]
+    rows.sort((a, b) => {
+      const left = a.team_name.trim().toLocaleLowerCase()
+      const right = b.team_name.trim().toLocaleLowerCase()
+      if (left === right) return 0
+      return left < right ? -1 : 1
+    })
+    out.push({ project_key: group.project_key, teams: rows, seats: rest })
+  }
+  return out
 }
 
 // 会话线程 id 的前缀（internal/workbench 的 ParseThreadID）：s: agent 会话、j: 一次性 job、

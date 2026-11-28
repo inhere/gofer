@@ -30,6 +30,7 @@ const PAGE_ROOTS: Record<string, string> = {
   './ReviewQueue.vue': 'page',
   './Approvals.vue': 'page',
   './Sessions.vue': 'page',
+  './Team.vue': 'page',
   './Mail.vue': 'page page--full',
   './Work.vue': 'page',
   './Inbox.vue': 'page',

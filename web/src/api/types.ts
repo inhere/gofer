@@ -4521,3 +4521,76 @@ export interface SeatOpenPlan {
   restarted?: boolean
   job_id?: string
 }
+
+// 团队（计划 2026-11-26-team-plan.md §2.1）：leader + 成员座位，成员之间用信件往来。
+// GET /v1/teams/{id} 带花名册（leader 在前），列表接口不带。
+export type TeamRole = 'leader' | 'member'
+
+export interface TeamRosterEntry extends SeatView {
+  role: TeamRole
+}
+
+export interface TeamView {
+  id: string
+  caller_id?: string
+  project_key: string
+  name: string
+  leader_seat_id: string
+  brief?: string
+  // relay_mode 一期只有 leader；relay_round_limit / relay_daily_limit 是回环防护的两个阈值，
+  // merge_window_sec 是 leader 收信的合并窗口。
+  relay_mode: string
+  relay_round_limit: number
+  relay_daily_limit: number
+  merge_window_sec: number
+  archived_at?: number
+  created_at: number
+  updated_at: number
+  // roster 只有单个团队的应答带（leader 在前，每个座位带它的状态）。
+  roster?: TeamRosterEntry[]
+}
+
+// 时间线的一端（信件的发件 / 收件）：kind 是 session / job / caller / gofer，ref 是会话或 job id。
+// 这一端现在坐在本团队的某个座位上时带 seat_id / seat_name / role，且 ref 是该座位当前会话时带
+// thread_id（点一条信就跳到产出它的那个工作台线程）。
+export interface TeamTimelineParty {
+  kind?: string
+  ref?: string
+  seat_id?: string
+  seat_name?: string
+  role?: string
+  thread_id?: string
+  address?: string
+}
+
+// 时间线条目：kind 是 letter（信件）/ eval（leader 评估）/ ledger（没有信件的路由记录），
+// 每条只带自己那类字段。
+export interface TeamTimelineItem {
+  kind: 'letter' | 'eval' | 'ledger'
+  key: string
+  at: number
+  id: number
+  // letter
+  mail_id?: number
+  from?: TeamTimelineParty
+  to?: TeamTimelineParty
+  system_kind?: string
+  state?: string
+  preview?: string
+  // letter 与 ledger
+  hop?: number
+  rule?: string
+  outcome?: string
+  // eval（outcome 是评估结果 dispatched / idle / failed / missing_eval）
+  reason?: string
+  leader_ref?: string
+  // ledger
+  from_ref?: string
+  to_seat_ids?: string[]
+}
+
+export interface TeamTimelineResp {
+  items: TeamTimelineItem[]
+  // 上一页的 next_before：填进下一请求的 before 翻更早的一页；空 = 到底了。
+  next_before?: string
+}

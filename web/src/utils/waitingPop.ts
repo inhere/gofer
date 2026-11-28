@@ -109,16 +109,21 @@ export function popExtra(queue: readonly string[]): number {
   return Math.max(0, queue.length - 1)
 }
 
-// popLink 是「打开」的目标：有卡就用今天页同一份跳转目标（线程 / 详情），卡还没到（重拉在途）
-// 就按主体 key 推——会话进工作台线程，job 进详情页。
+// popLink 是「打开」的目标：有卡就用今天页同一份跳转目标（线程 / 详情 / 团队页），卡还没到
+// （重拉在途）就按主体 key 推——会话进工作台线程，job 进详情页，团队进团队页。
 export function popLink(item: Pick<WaitingItem, 'key'>, card: TodayCard | null): string {
   if (card) return cardLink(card)
   const i = item.key.indexOf(':')
   const typ = i > 0 ? item.key.slice(0, i) : ''
-  const ref = i > 0 ? item.key.slice(i + 1) : ''
-  if (!ref) return ''
-  if (typ === 'session') return `/workbench?thread=${encodeURIComponent(`r:${ref}`)}`
-  if (typ === 'job') return `/jobs/${encodeURIComponent(ref)}`
+  const rest = i > 0 ? item.key.slice(i + 1) : ''
+  if (!rest) return ''
+  // 团队卡的 key 是 team:<id> 或 team:<id>:<subtype>：id 取到下一个冒号
+  if (typ === 'team') {
+    const id = rest.split(':')[0]
+    return id ? `/team?id=${encodeURIComponent(id)}` : ''
+  }
+  if (typ === 'session') return `/workbench?thread=${encodeURIComponent(`r:${rest}`)}`
+  if (typ === 'job') return `/jobs/${encodeURIComponent(rest)}`
   return ''
 }
 
