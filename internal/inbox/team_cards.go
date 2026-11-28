@@ -15,9 +15,12 @@ type TeamSource interface {
 	Attention(allow func(string) bool) ([]team.AttentionFact, error)
 }
 
-// TeamCards builds the cards of teams whose leader missed MissingEvalLimit evaluations in a row
-// (plan 2026-11-26-team-plan.md §2.4). Everything is derived from the stored evaluations on every
-// read, so a card goes away with its fact (the leader records one) and nothing is kept.
+// TeamCards builds the cards of teams that need a person (plan 2026-11-26-team-plan.md §2.4,
+// §2.6): the leader missed MissingEvalLimit evaluations in a row (missing_eval), a relay was
+// handed to the leader by the loop guard (relay_handed), or letters wait while no member seat
+// is live (members_offline). Everything is derived from stored rows on every read, so a card
+// goes away with its fact and nothing is kept. A team's facts fold into one 「等我」 entry (they
+// share the subject team:<id>), the first fact in the order of Attention wins.
 func TeamCards(src TeamSource, lang i18n.Lang, allow func(string) bool) ([]today.Card, error) {
 	facts, err := src.Attention(allow)
 	if err != nil {
@@ -25,11 +28,16 @@ func TeamCards(src TeamSource, lang i18n.Lang, allow func(string) bool) ([]today
 	}
 	cards := make([]today.Card, 0, len(facts))
 	for _, f := range facts {
+		key, n := KindTeam+":"+f.TeamID, team.MissingEvalLimit
+		if f.Kind != team.AttentionMissingEval {
+			// missing_eval keeps its original key; the other facts of the team get their own.
+			key, n = key+":"+f.Kind, f.Count
+		}
 		cards = append(cards, today.Card{
-			Key:          KindTeam + ":" + f.TeamID,
+			Key:          key,
 			Kind:         KindTeam,
 			Subtype:      f.Kind,
-			Title:        i18n.T(lang, "httpapi.inbox_team_"+f.Kind, "team", f.Name, "n", team.MissingEvalLimit),
+			Title:        i18n.T(lang, "httpapi.inbox_team_"+f.Kind, "team", f.Name, "n", n),
 			Summary:      i18n.T(lang, "httpapi.inbox_team_"+f.Kind+"_summary", "team", f.Name),
 			ProjectKey:   f.ProjectKey,
 			ActivityAt:   f.Since,

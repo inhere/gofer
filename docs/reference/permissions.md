@@ -403,6 +403,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/teams/{id}/members` | `InHandler(deny)` | `seat.manage.others` | — | `Resource(team)` | 写 |
 | `DELETE` | `/v1/teams/{id}/members/{seat}` | `InHandler(deny)` | `seat.manage.others` | — | `Resource(team)` | 写 |
 | `GET` | `/v1/teams/{id}/routes` | `InHandler(deny)` | `seat.manage.others` | — | `Resource(team)` | 读 |
+| `GET` | `/v1/teams/{id}/timeline` | `InHandler(deny)` | `seat.manage.others` | — | `Resource(team)` | 读 |
 | `GET` | `/v1/today` | `Public` | — | `job` | `Filter` | 读 |
 | `POST` | `/v1/today/actions` | `Public` | — | — | `Resource(today_card)` | 写 |
 | `POST` | `/v1/today/advice` | `Public` | — | `job` | `Resource(today_card)` | 写 |

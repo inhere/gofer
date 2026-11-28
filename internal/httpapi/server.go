@@ -1631,6 +1631,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.DELETE("/teams/{id}/members/{seat}", s.handleTeamMemberRemove)
 		r.GET("/teams/{id}/routes", s.handleTeamRoutes)
 		r.GET("/teams/{id}/evals", s.handleTeamEvals)
+		r.GET("/teams/{id}/timeline", s.handleTeamTimeline)
 		r.GET("/inbox", s.handleInbox)
 		r.GET("/inbox/rules", s.handleInboxRules)
 		r.POST("/inbox/state", s.handleInboxState)

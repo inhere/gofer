@@ -223,6 +223,7 @@ var routeDecls = map[string]routeDecl{
 	"DELETE /v1/teams/{id}/members/{seat}":             {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},
 	"GET /v1/teams/{id}/routes":                        {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},
 	"GET /v1/teams/{id}/evals":                         {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},
+	"GET /v1/teams/{id}/timeline":                      {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},
 	"GET /v1/inbox/rules":                              {user: Public(), scope: NoProject()},
 	"POST /v1/inbox/state":                             {user: Public(), scope: NoProject(), rw: ReadSafe()},
 	"GET /v1/today":                                    {user: Public(), jobCred: "GET /v1/today", scope: Filter()},

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"github.com/inhere/gofer/internal/jobstore"
 	"net/http"
 	"strings"
 	"testing"
@@ -94,7 +95,7 @@ func TestTeamListFollowsCeilingAndPermission(t *testing.T) {
 		t.Fatalf("someone else's teams listed without permission: %s", resp)
 	}
 	// another caller's team needs seat.manage.others on every route
-	for _, p := range []string{"", "/routes", "/evals"} {
+	for _, p := range []string{"", "/routes", "/evals", "/timeline"} {
 		if status, resp := seatReq(t, s, ceilTokLim, "", "GET", "/v1/teams/"+inTeam.ID+p, nil); status != http.StatusForbidden || !strings.Contains(resp, "seat.manage.others") {
 			t.Fatalf("GET team%s without the permission = %d %s", p, status, resp)
 		}
@@ -114,4 +115,69 @@ func TestTeamListFollowsCeilingAndPermission(t *testing.T) {
 	if status, _ := seatReq(t, s, ceilTokLim, "", "POST", "/v1/teams", map[string]any{"project_key": "p2", "name": "x", "leader": out.seatID}); status != http.StatusNotFound {
 		t.Fatalf("create outside the ceiling = %d, want 404", status)
 	}
+}
+
+// The timeline answers the owner with the merged list and pages by next_before; a caller outside
+// the team's scope is refused by the route (TestTeamListFollowsCeilingAndPermission).
+func TestTeamTimelineOverHTTP(t *testing.T) {
+	s := newCeilingServer(t)
+	for _, n := range []string{"lead", "a"} {
+		seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": n}, 200)
+	}
+	tm := teamJSON(t, s, ceilTokPlain, "POST", "/v1/teams", map[string]any{"project_key": "p1", "name": "core", "leader": "lead", "members": []string{"a"}}, 200)
+	st := s.jobs.Meta()
+	m, err := st.InsertMail(jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "u", ToAddress: "seat:lead", Body: "hello team", TeamID: tm.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendTeamRoute(jobstore.TeamRoute{TeamID: tm.ID, MailID: m.ID, Rule: "human_default", Outcome: jobstore.TeamOutcomeQueued, ToSeatIDs: []string{tm.LeaderSeatID}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendTeamEval(jobstore.TeamEval{TeamID: tm.ID, Outcome: jobstore.TeamEvalIdle, Reason: "ok"}); err != nil {
+		t.Fatal(err)
+	}
+	type page struct {
+		Items      []teamTimelineItem `json:"items"`
+		NextBefore string             `json:"next_before"`
+	}
+	get := func(q string, want int) page {
+		t.Helper()
+		status, resp := seatReq(t, s, ceilTokPlain, "", "GET", "/v1/teams/"+tm.ID+"/timeline"+q, nil)
+		if status != want {
+			t.Fatalf("timeline%s = %d %s", q, status, resp)
+		}
+		var p page
+		if want == 200 {
+			if err := json.Unmarshal([]byte(resp), &p); err != nil {
+				t.Fatalf("decode %s: %v", resp, err)
+			}
+		}
+		return p
+	}
+	p := get("", 200)
+	if len(p.Items) != 2 || p.NextBefore != "" {
+		t.Fatalf("page = %+v", p)
+	}
+	var letter, ev *teamTimelineItem
+	for i := range p.Items {
+		switch p.Items[i].Kind {
+		case "letter":
+			letter = &p.Items[i]
+		case "eval":
+			ev = &p.Items[i]
+		}
+	}
+	if letter == nil || ev == nil || letter.Rule != "human_default" || letter.Outcome != "queued" || letter.To.SeatName != "lead" ||
+		letter.Preview != "hello team" || ev.Outcome != "idle" {
+		t.Fatalf("items = %+v", p.Items)
+	}
+	first := get("?limit=1", 200)
+	if len(first.Items) != 1 || first.NextBefore == "" {
+		t.Fatalf("first page = %+v", first)
+	}
+	second := get("?limit=1&before="+first.NextBefore, 200)
+	if len(second.Items) != 1 || second.Items[0].Key == first.Items[0].Key || second.NextBefore != "" {
+		t.Fatalf("second page = %+v", second)
+	}
+	get("?before=junk", 400)
 }
