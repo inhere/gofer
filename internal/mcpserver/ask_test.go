@@ -46,13 +46,13 @@ func hasTool(names []string, want string) bool {
 }
 
 // A resident ACP session's gofer MCP (GOFER_ASK) exposes gofer_ask and its own outcome
-// report, nothing else.
+// report, plus the two team-scoped tools (the server refuses them outside a team).
 func TestGoferAskSurfaceIsOnlyGoferAsk(t *testing.T) {
 	t.Setenv(envGoferAsk, "1")
 	jobs, projects, agents := testCore(t)
 	got := toolNamesOf(t, connectTo(t, NewLocal(jobs, projects, agents)))
-	if strings.Join(got, ",") != "gofer_ask,gofer_submit_result" {
-		t.Fatalf("GOFER_ASK surface = %v, want exactly [gofer_ask gofer_submit_result]", got)
+	if strings.Join(got, ",") != "gofer_ask,gofer_submit_result,gofer_team_eval,gofer_team_send" {
+		t.Fatalf("GOFER_ASK surface = %v, want exactly [gofer_ask gofer_submit_result gofer_team_eval gofer_team_send]", got)
 	}
 }
 

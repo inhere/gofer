@@ -10,6 +10,7 @@ import (
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/mail"
 	"github.com/inhere/gofer/internal/team"
 )
 
@@ -135,4 +136,58 @@ func (s *Server) handleTeamEval(c *rux.Context) {
 	default:
 		c.JSON(http.StatusOK, teamEvalView{ID: e.ID, LeaderRef: e.LeaderRef, TurnRef: e.TurnRef, Outcome: e.Outcome, Reason: e.Reason, At: e.At})
 	}
+}
+
+type teamSendReq struct {
+	Recipient string `json:"recipient"`
+	Text      string `json:"text"`
+	Urgent    bool   `json:"urgent,omitempty"`
+}
+
+// POST /v1/teams/send {recipient, text}: a job in a team seat writes to its OWN team (the
+// leader, the team, or one member by seat name). The job credential is the only accepted caller,
+// and the seat table is read at the moment of the call: a job outside any team, or naming
+// somebody outside its team, is refused with 403. The letter then takes the ordinary mailbox
+// path, so team routing (relay guard, hop, source tag) decides it exactly as for `seat:<name>` /
+// `team:<name>`.
+func (s *Server) handleTeamSend(c *rux.Context) {
+	if !s.mailReady(c) {
+		return
+	}
+	var body teamSendReq
+	if err := c.BindJSON(&body); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+		return
+	}
+	jc, isJob := jobCallerFromCtx(c)
+	if !isJob {
+		writeError(c, http.StatusForbidden, "team send denied", "only a job credential may use the scoped team send; use the mailbox address instead")
+		return
+	}
+	org, ok := s.mailOrigin(c)
+	if !ok {
+		return
+	}
+	to, _, err := team.NewRouter(s.jobs.Meta()).ScopedAddress(team.Party{Kind: jobstore.MailKindJob, ID: jc.JobID, Caller: org.Caller}, body.Recipient)
+	switch {
+	case errors.Is(err, team.ErrNotInTeam), errors.Is(err, team.ErrNotTeamRecipient):
+		writeError(c, http.StatusForbidden, "team send denied", err.Error())
+		return
+	case errors.Is(err, team.ErrBadTeamRecipient):
+		writeError(c, http.StatusBadRequest, "invalid team send", err.Error())
+		return
+	case err != nil:
+		writeError(c, http.StatusInternalServerError, "team send failed", err.Error())
+		return
+	}
+	res, err := s.mail.Send(mail.SendInput{
+		To: to, Body: body.Text, Urgent: body.Urgent, Origin: org,
+		Roots: s.projectRoots, Authorize: s.mailAuthorize(c, org, false),
+	})
+	c.Set(ctxCeilingChecked, true)
+	if err != nil {
+		s.writeMailError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s.toMailSendView(s.requestLang(c), res))
 }

@@ -37,6 +37,13 @@ func TestEveryRegisteredToolDeclaresAnnotations(t *testing.T) {
 			jobs, projects, agents := testCore(t)
 			return NewLocal(jobs, projects, agents)
 		}},
+		{name: "resident-ask", env: func(t *testing.T) {
+			t.Setenv(envGoferAsk, "1")
+			t.Setenv(envJobID, "job-resident")
+		}, srv: func(t *testing.T) *mcp.Server {
+			jobs, projects, agents := testCore(t)
+			return NewLocal(jobs, projects, agents)
+		}},
 		{name: "steward", env: func(t *testing.T) {
 			t.Setenv(envSteward, "1")
 			t.Setenv(envJobID, "steward-job")

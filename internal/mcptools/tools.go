@@ -46,6 +46,12 @@ type Tool struct {
 	// still a Write — it stores a row — but it changes no state a caller has to confirm
 	// and executes nothing, so the approval gate may run it without a human.
 	Advisory bool
+	// Team marks a WRITE that is scoped by the server to the caller's own team
+	// (gofer_team_send, gofer_team_eval): the server reads the seat table at call time and
+	// refuses 403 a session outside a team, a recipient outside its team and (eval) anyone but
+	// the leader. The team's work IS these calls, so the approval gate may run them without a
+	// human under mode=ask (strict still asks). Only a non-destructive Write may carry it.
+	Team bool
 	// Steward is WHY a steward session's own job may run this write without a human
 	// (gofer-j0aq): the steward's work IS this call — noting, reminding, asking a session
 	// to report, keeping its own notes — so an `approval: ask` gate that asks for every
@@ -137,6 +143,10 @@ var registry = []Tool{
 	// gofer_ask: a session's own question to the person watching it. Asking is the whole
 	// point of the call, so the approval gate does not ask permission to ask.
 	{Name: "gofer_ask", Class: Write, Advisory: true},
+	// Team: a seated session's letter to its own team / its leader's evaluation; the server
+	// scopes both to the caller's team (see Tool.Team).
+	{Name: "gofer_team_send", Class: Write, Team: true},
+	{Name: "gofer_team_eval", Class: Write, Team: true},
 	// Advisory: a job's own report of how it ended is recorded and shown, never acted on.
 	{Name: "gofer_submit_result", Class: Write, Advisory: true},
 
@@ -228,6 +238,12 @@ func IsReadOnly(name string) bool {
 	return ok && t.Class == ReadOnly
 }
 
+// IsTeamTool reports whether name is one of gofer's team-scoped write tools (Tool.Team).
+func IsTeamTool(name string) bool {
+	t, ok := byName[name]
+	return ok && t.Team
+}
+
 // IsAdvisory reports whether name is one of gofer's advice-only write tools.
 func IsAdvisory(name string) bool {
 	t, ok := byName[name]
@@ -236,7 +252,7 @@ func IsAdvisory(name string) bool {
 
 // AutoApprovedTools returns the exact names of the tools the approval gate may run
 // without a human by DEFAULT under mode=ask (config.DefaultApprovalAutoAllowTools):
-// every read-only tool, then every advisory one, in registry order. The list is data,
+// every read-only tool, then every advisory one, then the team-scoped ones, in registry order. The list is data,
 // not a prefix rule — a tool another MCP server names the same way is never included.
 func AutoApprovedTools() []string {
 	out := make([]string, 0, len(registry))
@@ -247,6 +263,11 @@ func AutoApprovedTools() []string {
 	}
 	for _, t := range registry {
 		if t.Advisory {
+			out = append(out, t.Name)
+		}
+	}
+	for _, t := range registry {
+		if t.Team {
 			out = append(out, t.Name)
 		}
 	}

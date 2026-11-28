@@ -914,6 +914,14 @@ func (b *localBackend) SendMail([]string, string, bool) (client.MailSent, error)
 	return client.MailSent{}, errNeedsServer
 }
 
+func (b *localBackend) TeamSend(client.TeamSendRequest) (client.MailSent, error) {
+	return client.MailSent{}, errNeedsServer
+}
+
+func (b *localBackend) TeamEval(client.TeamEvalRecord) (client.TeamEval, error) {
+	return client.TeamEval{}, errNeedsServer
+}
+
 func (b *localBackend) ListMail(client.MailListOpts) ([]client.Mail, error) {
 	return nil, errNeedsServer
 }

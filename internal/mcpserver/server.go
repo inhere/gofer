@@ -81,8 +81,10 @@ func newServer(b Backend, scoped string) *mcp.Server {
 	// full surface and gains gofer_ask.
 	if mailResidentMode() {
 		registerGoferAsk(s, b)
+		registerTeamTools(s, b)
 	} else if goferAskMode() {
 		registerGoferAsk(s, b)
+		registerTeamTools(s, b)
 		registerSubmitResultTool(s, b)
 		return s
 	}

@@ -215,3 +215,19 @@ func (c *Client) RecordTeamEval(in TeamEvalRecord) (TeamEval, error) {
 	err := c.teamBody(http.MethodPost, "/v1/teams/eval", in, &out)
 	return out, err
 }
+
+// TeamSendRequest is the POST /v1/teams/send body: recipient is "leader", "team" or a member
+// seat name of the caller's own team.
+type TeamSendRequest struct {
+	Recipient string `json:"recipient"`
+	Text      string `json:"text"`
+	Urgent    bool   `json:"urgent,omitempty"`
+}
+
+// SendTeamLetter writes to the caller's own team (job credential only; 403 when the job sits in
+// no team or the recipient is outside it). The letter takes the ordinary team routing.
+func (c *Client) SendTeamLetter(in TeamSendRequest) (MailSent, error) {
+	var out MailSent
+	err := c.teamBody(http.MethodPost, "/v1/teams/send", in, &out)
+	return out, err
+}

@@ -1623,6 +1623,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.GET("/teams", s.handleTeamList)
 		r.POST("/teams", s.handleTeamCreate)
 		r.POST("/teams/eval", s.handleTeamEval)
+		r.POST("/teams/send", s.handleTeamSend)
 		r.GET("/teams/{id}", s.handleTeamGet)
 		r.PATCH("/teams/{id}", s.handleTeamPatch)
 		r.DELETE("/teams/{id}", s.handleTeamArchive)
