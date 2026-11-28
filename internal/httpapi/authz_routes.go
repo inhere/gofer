@@ -215,6 +215,7 @@ var routeDecls = map[string]routeDecl{
 	"GET /v1/teams":                                    {user: InHandler(permFilter, authz.PermSeatManageOthers), scope: Filter()},
 	"POST /v1/teams":                                   {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: BodyProject()},
 	"POST /v1/teams/eval":                              {user: Public(), jobCred: "POST /v1/teams/eval", scope: NoProject()}, // the leader's own evaluation only: the handler asks the seat table who sits in the leader seat
+	"POST /v1/teams/send":                              {user: Public(), jobCred: "POST /v1/teams/send", scope: NoProject()}, // a job writes to its OWN team only: the handler reads the seat table and refuses a non-job caller / a recipient outside the team
 	"GET /v1/teams/{id}":                               {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},
 	"PATCH /v1/teams/{id}":                             {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},
 	"DELETE /v1/teams/{id}":                            {user: InHandler(permDeny, authz.PermSeatManageOthers), scope: Resource("team")},

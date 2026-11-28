@@ -141,7 +141,7 @@ var jobRouteWords = map[string]bool{
 	"precheck": true, "events": true, "deliveries": true, "artifacts": true, "diff": true,
 	"request": true, "stream": true, "logs": true, "stdout": true, "stderr": true,
 	"workbench": true, "threads": true, "turn": true, "review": true, "seen-all": true, "layout": true,
-	"say": true, "end": true, "ws-ticket": true, "result": true, "teams": true, "eval": true,
+	"say": true, "end": true, "ws-ticket": true, "result": true, "teams": true, "eval": true, "send": true,
 	"work-items": true, "delete": true, "journal": true, "merge": true, "split": true, "report": true, "report-request": true,
 	"links": true, "capture": true, "dispatch-targets": true, "digest": true, "requests": true, "summarize": true, "suggestions": true, "summarizer": true,
 	// W2b: the steward surface, the session tail and the merge suggestions.
@@ -219,7 +219,9 @@ var jobWriteAllowlist = map[string]bool{
 	"POST /v1/jobs/*/result":       true, // the job's own outcome report; "own" is enforced in the handler
 	// The leader's per-turn evaluation: allowed only for the job sitting in a team's leader seat
 	// (the handler asks the seat table, plan 2026-11-26-team-plan.md rule 8).
-	"POST /v1/teams/eval":         true,
+	"POST /v1/teams/eval": true,
+	// Scoped team letter: only to the sender's own team (leader / team / a member); the handler checks the seat table.
+	"POST /v1/teams/send":         true,
 	"POST /v1/sessions/*/watches": true,
 	// W1: a job's agent may report its work item's progress (an append-only report line plus
 	// the descriptive fields; the status is still subject to the human-priority rule).
