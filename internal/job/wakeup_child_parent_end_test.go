@@ -125,7 +125,10 @@ func TestChildWakeParentEndTakeover(t *testing.T) {
 	auto, manual := parentEndReceipts(t, s, parent.ID, "child-end-takeover")
 	gate.Release(t)
 
-	waitForJobEvents(t, s, parent.ID, EventJobChildWakeFailed)
+	// endParentChildWakes records job.child_wake_failed for the automatic receipts BEFORE
+	// job.wakeup_failed for the parked manual one, so waiting for the first event alone
+	// leaves the manual report (and its disarm) racing a slower write. Wait for the order.
+	waitForJobEvents(t, s, parent.ID, EventJobChildWakeFailed, EventJobWakeupFailed)
 	src := waitAutoResumed(t, s, parent.ID, true)
 	assertParentEndReported(t, s, src.ID, auto, manual)
 	// The takeover is the AGENT's continuation, not a receipt-driven one: the ended parent
