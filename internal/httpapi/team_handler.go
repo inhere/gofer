@@ -393,3 +393,77 @@ func (s *Server) handleTeamEvals(c *rux.Context) {
 	}
 	c.JSON(http.StatusOK, map[string]any{"evals": out})
 }
+
+// teamPartyView is one end of a timeline letter. seat_id / seat_name / role are set when the end
+// sits in a seat of the team now; thread_id is that seat's workbench thread when ref is its
+// current session.
+type teamPartyView struct {
+	Kind     string `json:"kind,omitempty"`
+	Ref      string `json:"ref,omitempty"`
+	SeatID   string `json:"seat_id,omitempty"`
+	SeatName string `json:"seat_name,omitempty"`
+	Role     string `json:"role,omitempty"`
+	ThreadID string `json:"thread_id,omitempty"`
+	Address  string `json:"address,omitempty"`
+}
+
+// teamTimelineItem is one entry of the timeline; kind is letter / eval / ledger and only the
+// fields of that kind are set.
+type teamTimelineItem struct {
+	Kind string `json:"kind"`
+	Key  string `json:"key"`
+	At   int64  `json:"at"`
+	ID   int64  `json:"id"`
+	// letter
+	MailID     int64          `json:"mail_id,omitempty"`
+	From       *teamPartyView `json:"from,omitempty"`
+	To         *teamPartyView `json:"to,omitempty"`
+	SystemKind string         `json:"system_kind,omitempty"`
+	State      string         `json:"state,omitempty"`
+	Preview    string         `json:"preview,omitempty"`
+	// letter and ledger
+	Hop     int    `json:"hop,omitempty"`
+	Rule    string `json:"rule,omitempty"`
+	Outcome string `json:"outcome,omitempty"`
+	// eval (outcome carries the evaluation outcome)
+	Reason    string `json:"reason,omitempty"`
+	LeaderRef string `json:"leader_ref,omitempty"`
+	// ledger
+	FromRef   string   `json:"from_ref,omitempty"`
+	ToSeatIDs []string `json:"to_seat_ids,omitempty"`
+}
+
+func teamPartyOf(p team.TimelineParty) *teamPartyView {
+	return &teamPartyView{Kind: p.Kind, Ref: p.Ref, SeatID: p.SeatID, SeatName: p.SeatName, Role: p.Role, ThreadID: p.ThreadID, Address: p.Address}
+}
+
+// GET /v1/teams/{id}/timeline?limit=&before=: letters, leader evaluations and letterless
+// routing rows of the team in one list, newest first. before is the next_before of the
+// previous page.
+func (s *Server) handleTeamTimeline(c *rux.Context) {
+	svc, t, ok := s.loadTeam(c)
+	if !ok {
+		return
+	}
+	limit, _ := strconv.Atoi(strings.TrimSpace(c.Query("limit")))
+	page, err := svc.Timeline(callerFromCtx(c), t.ID, team.TimelineQuery{Limit: limit, Before: strings.TrimSpace(c.Query("before"))})
+	if err != nil {
+		writeError(c, teamStatus(err), "team timeline failed", err.Error())
+		return
+	}
+	items := make([]teamTimelineItem, 0, len(page.Items))
+	for _, it := range page.Items {
+		v := teamTimelineItem{Kind: it.Kind, Key: it.Key, At: it.At, ID: it.ID}
+		switch it.Kind {
+		case team.ItemLetter:
+			v.MailID, v.From, v.To = it.MailID, teamPartyOf(it.From), teamPartyOf(it.To)
+			v.SystemKind, v.State, v.Preview, v.Hop, v.Rule, v.Outcome = it.SystemKind, it.State, it.Preview, it.Hop, it.Rule, it.Outcome
+		case team.ItemEval:
+			v.Outcome, v.Reason, v.LeaderRef = it.EvalOutcome, it.Reason, it.LeaderRef
+		case team.ItemLedger:
+			v.MailID, v.FromRef, v.ToSeatIDs, v.Hop, v.Rule, v.Outcome = it.MailID, it.FromRef, it.ToSeatIDs, it.Hop, it.Rule, it.Outcome
+		}
+		items = append(items, v)
+	}
+	c.JSON(http.StatusOK, map[string]any{"items": items, "next_before": page.Next})
+}
