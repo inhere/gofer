@@ -125,9 +125,9 @@ func parseCursor(s string) (cursor, bool) {
 // come after the cursor when their rank is higher, or equal with a smaller id.
 func (c cursor) idBound(r int) int64 {
 	switch {
-	case c.at == 0 || r == int(c.rank):
+	case c.at == 0 || int64(r) == c.rank:
 		return c.id
-	case r > int(c.rank):
+	case int64(r) > c.rank:
 		return jobstore.MaxTimelineID
 	}
 	return 0
