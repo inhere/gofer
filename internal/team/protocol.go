@@ -408,7 +408,7 @@ func (p *Protocol) render(lang i18n.Lang, t jobstore.Team, woken []wokenLetter) 
 		b.WriteByte('\n')
 	}
 	line("head", "team", t.Name, "project", t.ProjectKey)
-	for _, k := range []string{"dispatch", "eval", "quiet", "human", "untrusted"} {
+	for _, k := range []string{"dispatch", "eval", "wait", "quiet", "human", "untrusted"} {
 		line(k)
 	}
 	line("roster")
