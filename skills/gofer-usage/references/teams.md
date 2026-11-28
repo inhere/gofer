@@ -51,7 +51,7 @@ gofer team rm crew                                              # 归档：名�
 
 - **每一轮都注入**：坐在 leader 位置上的会话（终端每次 UserPromptSubmit、ACP 每次 say 之前）会收到一个 `[gofer · team]` 块：协议、花名册（成员名、用途、状态、当前流程步骤、最近活动）、团队说明；唤醒这一轮的信件摘要放在每轮随机的边界标签里，当数据读，不当指令。成员位置不注入任何东西。
 - **派活走信件**：坐在 ACP 会话里就用 MCP 工具 `gofer_team_send`（收件人写成员名），没有 MCP 工具时用 `gofer session mail send seat:<成员> "<任务>"`（见下节「ACP 会话用 MCP 工具」）；实现交给成员，leader 自己写 design / plan 文档。
-- **每轮记评估**：结束前用 `gofer_team_eval`（没有 MCP 工具时用 `gofer team eval --outcome dispatched|idle|failed --reason "…"`）记录（派出了活 / 没事做 / 走不下去）。没有事做的一轮不发信，只记 `idle`；**记了 `idle` 之后，同一轮里再发团队信会被拒绝（409）**，也不能再改评估，下一轮（下一条信或消息唤醒）才重新开始。没记评估就结束的一轮，服务端记 `missing_eval`；连续 3 轮缺评估，「等我」里出现一张团队卡。
+- **每轮记评估**：结束前用 `gofer_team_eval`（没有 MCP 工具时用 `gofer team eval --outcome dispatched|idle|failed --reason "…"`）记录（派出了活 / 没事做 / 走不下去）。没有事做的一轮不发信，只记 `idle`；**记了 `idle` 之后，同一轮里再发团队信会被拒绝（409）**，也不能再改评估，下一轮（下一条信或消息唤醒）才重新开始。没记评估就结束的一轮，服务端记 `missing_eval`；连续 3 轮缺评估，「等我」里出现一张团队卡。另外两种团队卡：成员之间的转发被回环防护交给了 leader（24 小时内、leader 之后没记真实评估时显示），以及成员全都不在线但还有信没送出（成员回来或信送完就消失）。
 - **派完就结束这一轮**：成员的结果要等 leader 这一轮结束后才会作为下一封信送来；在本轮里用 `gofer job wait`、轮询收件箱或发提醒信去等成员，只会让结果一直排队，直到轮次超时。
 - **一「轮」**：ACP 是一次 say 到 job 回到等待输入；终端是一次 UserPromptSubmit 到下一次 Stop。
 - **链条结束会通知人**：leader 被成员结果唤醒，这一轮既没发信、也没派活、也没留唤醒（定时、watch、nudge），服务端把触发它的结果信作为系统信送到团队创建者的信箱（人在「等我」里能看到）。
@@ -73,6 +73,10 @@ gofer team rm crew                                              # 归档：名�
 审批为 `ask` 档时这两个工具**免确认**（它们就是团队的全部工作，服务端已把范围收到本团队）：只认 gofer 自己的 MCP 里的同名工具，别的 MCP 服务里的同名工具、换了个工具类型的调用照旧询问；`strict` 档仍然每调用都询问，shell 与改文件不受影响。
 
 没有 MCP 工具时（终端会话、没接 gofer MCP 的 agent）照旧用 CLI：leader 派活 `gofer session mail send seat:<成员> "<任务>"`，成员回报 `gofer session mail send seat:<leader> "…"` 或发到 `team:<团队>`，评估 `gofer team eval --outcome …`——路由与范围判定同样在服务端，只是多一次 shell 调用、并且要过审批。
+
+## Web 团队页
+
+控制台 `/team?id=<团队 id>`：左边是成员（leader 在前，状态、当前步骤、未读），点成员进它的工作台线程；右边是团队时间线（成员之间的信、leader 评估、没有成信的路由记录），点一条信跳到产出它的成员会话，往上翻看更早的；底部输入框就是 `gofer team say`。工作台的 seat 名册按团队分组，组标题点进团队页；「等我」里的团队卡也跳这里。
 
 ## 权限与边界
 

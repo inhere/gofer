@@ -13,6 +13,7 @@
 
 ### 新增
 
+- **Web 团队页与团队卡（团队三期 3b）**：控制台新增 `/team?id=`——左边成员列表（状态、当前步骤、未读，点进成员的工作台线程），右边团队时间线（信件、leader 评估、没有成信的路由记录，可往前翻），底部输入框等同 `gofer team say`；工作台 seat 名册按团队分组。新接口 `GET /v1/teams/{id}/timeline`（合并信件、评估与账本，游标分页）。「等我」团队卡新增两种：`relay_handed`（成员转发被回环防护改送 leader，24 小时内且 leader 之后没记真实评估时显示）与 `members_offline`（成员全都不在线而团队还有信没送出）；同一团队的卡折叠成一条，点开进团队页。
 - **团队 seat 上的 ACP 会话多了两个 MCP 工具**（gofer-co3s）：`gofer_team_send`（`recipient` + `text` + 可选 `urgent`）让坐在团队 seat 上的会话只写自己的团队——`recipient` 写 `leader`（成员回报或提问）、`team`（成员经团队地址，仍到 leader）或本队成员的 seat 名（leader 派活；成员点名伙伴按中继规则可能被交给 leader）；`gofer_team_eval`（`outcome` + 可选 `reason`）同 `gofer team eval`。范围由服务端在调用那一刻查 seat 表判定：调用方不在任何团队的 seat 上、收件人不在本队一律 403，`recipient` 为空、leader 写 `leader` / `team`、成员写自己 400；信件仍走普通团队路由，跳数、来源标签与中继回环保护不变。审批为 `ask` 时这两个工具免确认（只认 gofer 自己的 MCP，`strict` 仍询问，shell 与改文件不变）。新增 `POST /v1/teams/send`（只接受 job 凭据），leader 每轮注入块改为先写 MCP 工具、CLI 作为无 MCP 时的备选。
 
 ### 变更
