@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **团队 seat 上的 ACP 会话多了两个 MCP 工具**（gofer-co3s）：`gofer_team_send`（`recipient` + `text` + 可选 `urgent`）让坐在团队 seat 上的会话只写自己的团队——`recipient` 写 `leader`（成员回报或提问）、`team`（成员经团队地址，仍到 leader）或本队成员的 seat 名（leader 派活；成员点名伙伴按中继规则可能被交给 leader）；`gofer_team_eval`（`outcome` + 可选 `reason`）同 `gofer team eval`。范围由服务端在调用那一刻查 seat 表判定：调用方不在任何团队的 seat 上、收件人不在本队一律 403，`recipient` 为空、leader 写 `leader` / `team`、成员写自己 400；信件仍走普通团队路由，跳数、来源标签与中继回环保护不变。审批为 `ask` 时这两个工具免确认（只认 gofer 自己的 MCP，`strict` 仍询问，shell 与改文件不变）。新增 `POST /v1/teams/send`（只接受 job 凭据），leader 每轮注入块改为先写 MCP 工具、CLI 作为无 MCP 时的备选。
+
 ### 变更
 
 - **团队 leader 的每轮协议块多了「派完就结束这一轮」**：记完 `gofer team eval` 就结束本轮，不要在本轮里用 `gofer job wait`、轮询收件箱或发提醒信等成员——成员结果要等 leader 这一轮结束才会作为下一封信送达。小团队试跑里 leader 在派活的那一轮一直等成员，结果送不进来，最后轮次超时。
