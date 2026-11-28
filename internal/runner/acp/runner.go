@@ -1033,6 +1033,8 @@ func (h *handler) autoAllowToolReason(tc *acp.ToolCall) string {
 			return autoReasonGoferReadOnlyTool
 		case mcptools.IsAdvisory(name):
 			return autoReasonGoferAdviceTool
+		case mcptools.IsTeamTool(name):
+			return autoReasonGoferTeamTool
 		case mcptools.IsStewardTool(name):
 			// Only a steward job's policy lists these (config.DefaultStewardApproval).
 			return autoReasonGoferStewardTool
@@ -1046,6 +1048,7 @@ const (
 	autoReasonGoferReadOnlyTool = "gofer_readonly_tool"
 	autoReasonGoferAdviceTool   = "gofer_advice_tool"
 	autoReasonGoferStewardTool  = "gofer_steward_tool"
+	autoReasonGoferTeamTool     = "gofer_team_tool"
 	autoReasonAutoAllowTool     = "auto_allow_tool"
 )
 

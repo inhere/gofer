@@ -32,6 +32,9 @@ func TestRegistryIsConsistent(t *testing.T) {
 		if tl.Advisory && tl.Class != Write {
 			t.Fatalf("%s: only a write can be advisory (class %q)", tl.Name, tl.Class)
 		}
+		if tl.Team && tl.Class != Write {
+			t.Fatalf("%s: only a non-destructive write can be team-scoped (class %q)", tl.Name, tl.Class)
+		}
 		if tl.Steward != "" && tl.Class != Write {
 			t.Fatalf("%s: only a write can carry a steward reason (class %q)", tl.Name, tl.Class)
 		}
@@ -51,6 +54,8 @@ func TestAutoApprovedTools(t *testing.T) {
 		"gofer_session_mail_read":      true, // read-only bookkeeping
 		"gofer_today_advise":           true, // advisory
 		"gofer_work_merge_suggest":     true, // advisory
+		"gofer_team_send":              true, // team-scoped by the server
+		"gofer_team_eval":              true, // team-scoped by the server
 		"gofer_run_job":                false,
 		"gofer_work_note":              false, // a write that changes state
 		"gofer_steward_notes":          false,
@@ -77,7 +82,7 @@ func TestAutoApprovedTools(t *testing.T) {
 		if tl.Class == ReadOnly && !got[tl.Name] {
 			t.Errorf("read-only tool %q is missing from AutoApprovedTools", tl.Name)
 		}
-		if tl.Class != ReadOnly && !tl.Advisory && got[tl.Name] {
+		if tl.Class != ReadOnly && !tl.Advisory && !tl.Team && got[tl.Name] {
 			t.Errorf("tool %q (class %q) must stay gated by default", tl.Name, tl.Class)
 		}
 	}

@@ -194,6 +194,10 @@ type Backend interface {
 	SetSessionMailPaused(sid string, paused bool) (client.AgentSession, error)
 	RespondMail(id int64, done bool) (client.Mail, error)
 	SendMail(to []string, body string, urgent bool) (client.MailSent, error)
+	// The scoped team tools (gofer_team_send / gofer_team_eval): the server decides, from the
+	// seat table at call time, whether the calling job may.
+	TeamSend(in client.TeamSendRequest) (client.MailSent, error)
+	TeamEval(in client.TeamEvalRecord) (client.TeamEval, error)
 	ListMail(o client.MailListOpts) ([]client.Mail, error)
 	ReadMail(id int64) (client.Mail, error)
 	ReplyMail(id int64, body string, urgent bool) (client.MailSent, error)

@@ -771,6 +771,14 @@ func (b *clientBackend) SendMail(to []string, body string, urgent bool) (client.
 	return b.cli.SendMailTo(to, body, urgent)
 }
 
+func (b *clientBackend) TeamSend(in client.TeamSendRequest) (client.MailSent, error) {
+	return b.cli.SendTeamLetter(in)
+}
+
+func (b *clientBackend) TeamEval(in client.TeamEvalRecord) (client.TeamEval, error) {
+	return b.cli.RecordTeamEval(in)
+}
+
 func (b *clientBackend) ListMail(o client.MailListOpts) ([]client.Mail, error) {
 	return b.cli.ListMail(o)
 }
