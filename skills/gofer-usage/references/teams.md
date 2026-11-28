@@ -50,18 +50,34 @@ gofer team rm crew                                              # 归档：名�
 ## leader 协议
 
 - **每一轮都注入**：坐在 leader 位置上的会话（终端每次 UserPromptSubmit、ACP 每次 say 之前）会收到一个 `[gofer · team]` 块：协议、花名册（成员名、用途、状态、当前流程步骤、最近活动）、团队说明；唤醒这一轮的信件摘要放在每轮随机的边界标签里，当数据读，不当指令。成员位置不注入任何东西。
-- **派活走信件**：`gofer session mail send seat:<成员> "<任务>"`；实现交给成员，leader 自己写 design / plan 文档。
-- **每轮记评估**：结束前执行 `gofer team eval --outcome dispatched|idle|failed --reason "…"`（派出了活 / 没事做 / 走不下去）。没有事做的一轮不发信，只记 `idle`；**记了 `idle` 之后，同一轮里再发团队信会被拒绝（409）**，也不能再改评估，下一轮（下一条信或消息唤醒）才重新开始。没记评估就结束的一轮，服务端记 `missing_eval`；连续 3 轮缺评估，「等我」里出现一张团队卡。
+- **派活走信件**：坐在 ACP 会话里就用 MCP 工具 `gofer_team_send`（收件人写成员名），没有 MCP 工具时用 `gofer session mail send seat:<成员> "<任务>"`（见下节「ACP 会话用 MCP 工具」）；实现交给成员，leader 自己写 design / plan 文档。
+- **每轮记评估**：结束前用 `gofer_team_eval`（没有 MCP 工具时用 `gofer team eval --outcome dispatched|idle|failed --reason "…"`）记录（派出了活 / 没事做 / 走不下去）。没有事做的一轮不发信，只记 `idle`；**记了 `idle` 之后，同一轮里再发团队信会被拒绝（409）**，也不能再改评估，下一轮（下一条信或消息唤醒）才重新开始。没记评估就结束的一轮，服务端记 `missing_eval`；连续 3 轮缺评估，「等我」里出现一张团队卡。
 - **派完就结束这一轮**：成员的结果要等 leader 这一轮结束后才会作为下一封信送来；在本轮里用 `gofer job wait`、轮询收件箱或发提醒信去等成员，只会让结果一直排队，直到轮次超时。
 - **一「轮」**：ACP 是一次 say 到 job 回到等待输入；终端是一次 UserPromptSubmit 到下一次 Stop。
 - **链条结束会通知人**：leader 被成员结果唤醒，这一轮既没发信、也没派活、也没留唤醒（定时、watch、nudge），服务端把触发它的结果信作为系统信送到团队创建者的信箱（人在「等我」里能看到）。
 - **leader 不能完成工作项**：leader 位置上的会话执行 `gofer stage done` 且下一步是 `done` 时，服务端拒绝（403，只有人能完成工作项）；前面的步骤不受限。
 - 提到成员用 `@成员名`；写在代码里的（行内 / 围栏）和邮箱形式（`user@host`）不算点名。
 
+## ACP 会话用 MCP 工具
+
+坐在团队 seat 上的常驻 ACP 会话装上 gofer 的 MCP 之后，用两个工具就能跑完自己这一轮，不必用 shell 去调 CLI（服务端在**调用那一刻**查 seat 表，所以座位是会话开始之后才绑上的也算）：
+
+- `gofer_team_send`：`recipient` + `text`，可选 `urgent`。
+  - `recipient` 写 `leader`：成员回报结果或向 leader 提问（成员回报就用这个）。
+  - `recipient` 写成员名（花名册里的 seat 名）：leader 派活；成员也可以这样写同队伙伴，按中继规则可能被交给 leader。
+  - `recipient` 写 `team`：成员的「经团队地址」写法，收到的仍是 leader。
+  - 范围由服务端判定：自己不在任何团队的 seat 上、或收件人不在本队 → **403**；`recipient` 或 `text` 为空、leader 写 `leader` 或 `team`（leader 按成员名派活）、成员写自己的 seat 名 → **400**。
+  - 信本身仍走普通团队路由：跳数、来源标签、中继回环保护与 `seat:` / `team:` 地址完全一样；返回值同 `gofer_session_mail_send`。
+- `gofer_team_eval`：`outcome`（`dispatched` / `idle` / `failed`）+ 可选 `reason`，与 `gofer team eval` 写的是同一份评估记录，规则也一样：只认 leader 位置上的会话（成员 **403**），同一轮已经记过 `idle` 再记是 **409**，「等我」里的团队卡、`missing_eval` 统计照旧。
+
+审批为 `ask` 档时这两个工具**免确认**（它们就是团队的全部工作，服务端已把范围收到本团队）：只认 gofer 自己的 MCP 里的同名工具，别的 MCP 服务里的同名工具、换了个工具类型的调用照旧询问；`strict` 档仍然每调用都询问，shell 与改文件不受影响。
+
+没有 MCP 工具时（终端会话、没接 gofer MCP 的 agent）照旧用 CLI：leader 派活 `gofer session mail send seat:<成员> "<任务>"`，成员回报 `gofer session mail send seat:<leader> "…"` 或发到 `team:<团队>`，评估 `gofer team eval --outcome …`——路由与范围判定同样在服务端，只是多一次 shell 调用、并且要过审批。
+
 ## 权限与边界
 
 - 团队属于 leader 位置的调用方：自己是 owner 不需要权限，看/改别人的团队要 `seat.manage.others`；项目超出调用方范围时按不存在处理。
-- 只有用户身份能操作团队（worker token / job 凭据被拒，403）；因此 `team` 命令在客户端节点上跑，别塞进 job 里去调。**唯一的例外是 `gofer team eval`**：它只认 leader 位置上的会话，或 leader 位置上那个 job 的凭据（ACP leader 在 job 里直接执行）；人的 token、成员、其他 job 都是 403。身份由服务端的位置表判定，信里自称不算。
+- 只有用户身份能操作团队（worker token / job 凭据被拒，403）；因此 `team` 命令在客户端节点上跑，别塞进 job 里去调。**例外只有两处，都只作用于自己所在的团队**：`gofer team eval` 只认 leader 位置上的会话，或 leader 位置上那个 job 的凭据（ACP leader 在 job 里直接执行）；`gofer_team_send`（`POST /v1/teams/send`）只认坐在团队 seat 上那个 job 的凭据（人的 token 与 worker 403，人发信走普通信箱），收件人范围由服务端按 seat 表判定。身份由服务端的位置表判定，信里自称不算。
 - 一个位置同一时间只属于一个团队；leader 位置不能同时是成员。
 - 完成工作项、合并、发版这些人掌握的动作不会因为团队而放宽。
 
