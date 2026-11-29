@@ -471,12 +471,14 @@ function envPatchOf(rows: EnvRow[]): Record<string, string | null> | null {
       }
       continue
     }
-    if (row.value !== '') {
+    if (row.value !== '' || row.fresh) {
+      // 新增的键即使留空也算「设成空值」：操作者已经把它加进来了。
       out[key] = row.value
     }
   }
   return Object.keys(out).length > 0 ? out : null
 }
+
 const agentPolicy = computed<Record<string, FieldPolicy>>(() => config.value?.agent_policy ?? {})
 const serverPolicy = computed<Record<string, FieldPolicy>>(() => config.value?.server_policy ?? {})
 // restartOnly：server 块里"改了要重启"的字段（策略表给的答案，不是控制台自己列的）。
