@@ -185,6 +185,11 @@ In a store deployment (`config_store` marker) the entries live in the database a
 
 `gofer config show <key>`, `agent show`, `agent detect`, `agent list`, `project ls`, `project rm`, `project add`, `issue brief`, `repo prime`, `repo init`, `worker add` and the stage hint read these in store mode; a server that cannot answer is an error where the command owns the answer (an unreachable hub is reported as such) and a silent default where the read is a hint or an opening (`repo prime` / `repo init` language, the stage hint, `prime_citation`). A file WITHOUT the marker is unchanged.
 
+## Config view: store mode and entry sources (config-into-db T8)
+
+- `GET /v1/config` carries `store {mode, id?}`: `mode` is `file` (the configuration file owns every value) or `store` (the file carries the `config_store` marker and the database entries are merged over it); `id` is the id written in the marker, present only in store mode. It is the whole id — shortening it for display is the reader's business.
+- `entry_sources: {<entry path>: "file" | "db" | "shadowed"}` says where each entry's effective value came from: `file` (the file declares it, nothing stored overrides it), `db` (the database supplied it), `shadowed` (both declare it — the file value is in effect and the stored one is dormant, see `DELETE /v1/config/entries/*path`). The keys are entry paths (`agents.<key>`, `projects.<key>`, `roles.<key>`, `server.language`, …). The field is omitted in file mode, where every entry is the file's.
+
 ## Restarting the server (`/v1/server/restart`, gofer-4uk5)
 
 Restart the managed serve without downloading anything — the one-click update's handover with the running binary as the candidate.

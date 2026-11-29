@@ -1,0 +1,62 @@
+package httpapi
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/inhere/gofer/internal/agent"
+)
+
+// storeViewResp decodes the two fields GET /v1/config gained for the console's store-mode
+// column (the rest of the view is covered by the other tests).
+type storeViewResp struct {
+	Store        storeView         `json:"store"`
+	EntrySources map[string]string `json:"entry_sources"`
+}
+
+// Store mode: the view names the mode and the store, and every entry the server knows a
+// source for is reported — database, file, and the one both declare (shadowed).
+func TestConfigViewStoreSourcesInStoreMode(t *testing.T) {
+	t.Parallel()
+	s, _, _ := storeModeFixture(t, map[string]string{
+		"projects.seed": "host_path: /srv/seed\n",
+		"projects.fp":   "host_path: /srv/dormant\n",
+	})
+	resp := do(t, s, http.MethodGet, "/v1/config", adminToken, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var view storeViewResp
+	decode(t, resp, &view)
+	if view.Store.Mode != "store" || view.Store.ID == "" {
+		t.Fatalf("store=%+v, want mode store and the marker id", view.Store)
+	}
+	// agents.mytool is declared by the file, projects.fp by the file AND the database,
+	// projects.seed by the database only.
+	want := map[string]string{"agents.mytool": "file", "projects.fp": "shadowed", "projects.seed": "db"}
+	for path, source := range want {
+		if got := view.EntrySources[path]; got != source {
+			t.Fatalf("entry_sources[%q]=%q, want %q (all: %v)", path, got, source, view.EntrySources)
+		}
+	}
+}
+
+// File mode: no store id and no sources — every value comes from the file, so the
+// console has nothing extra to show.
+func TestConfigViewStoreSourcesInFileMode(t *testing.T) {
+	t.Parallel()
+	yamlText, _, _ := configWriteFixture(t)
+	s, _, _ := newConfigWriteTestServer(t, yamlText, agent.NoopDetector{})
+	resp := do(t, s, http.MethodGet, "/v1/config", adminToken, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var view storeViewResp
+	decode(t, resp, &view)
+	if view.Store.Mode != "file" || view.Store.ID != "" {
+		t.Fatalf("store=%+v, want the file mode without an id", view.Store)
+	}
+	if len(view.EntrySources) != 0 {
+		t.Fatalf("entry_sources=%v, want none in file mode", view.EntrySources)
+	}
+}
