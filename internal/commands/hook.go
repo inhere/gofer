@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -151,7 +152,7 @@ func runHook(c *gcli.Command, _ []string) error {
 		// Keyword-triggered memories (design 2026-10-09 §2.9): the server lists use
 		// the same short deadline as the session prime, so a dead hub costs ≤ 250ms.
 		lister := client.NewWithTimeout(cli.BaseURL(), cli.Token(), hookMemoryTimeout)
-		opts.PromptMemories = hookrelay.NewMemoryLoader(lister, localGlobalMemories, hookProjectFor(cfg, cfgErr))
+		opts.PromptMemories = hookrelay.NewMemoryLoader(lister, localGlobalMemories, hookProjectFor(cfg, cfgErr, lister.ListProjects))
 		opts.MemoryStateDir = filepath.Join(runDir, "prompt-memory")
 	}
 	if p.Event == "Stop" {
@@ -203,13 +204,28 @@ func printHookContext(event, ctx string) {
 
 // hookProjectFor resolves the server project of a cwd for the memory loaders:
 // the --project flag / GOFER_PROJECT, else the config's project mapping.
-func hookProjectFor(cfg *config.Config, cfgErr error) func(cwd string) string {
+//
+// config-into-db T7: a store deployment keeps its projects in the database, so the
+// mapping comes from the server (GET /v1/meta) through the hook's own short deadline.
+// A call that fails or times out keeps the no-config answer (no key): a hook scope is
+// not worth holding the agent's tool call back for.
+func hookProjectFor(cfg *config.Config, cfgErr error, projs func() ([]client.ProjectMeta, error)) func(cwd string) string {
+	var once sync.Once
+	var loaded []client.ProjectMeta
 	return func(cwd string) string {
 		if key := strings.TrimSpace(hookOpts.project); key != "" {
 			return key
 		}
 		if cfgErr != nil || cfg == nil {
 			return ""
+		}
+		if cfg.HasStoreMarker() {
+			if projs == nil {
+				return ""
+			}
+			once.Do(func() { loaded, _ = projs() })
+			key, _, _ := client.MatchProjectPath(loaded, cwd)
+			return key
 		}
 		key, _ := cfg.ProjectForPath(cwd)
 		return key
@@ -234,12 +250,16 @@ func runPreToolUseHook(p hookrelay.Payload, started time.Time) error {
 	defer closeLog()
 	cfg, _, cfgErr := config.Load(config.InputCfgFile)
 	var lister hookrelay.ScopedMemoryLister
+	// projs is the store-mode project lookup of the memory scope below (nil in file mode).
+	var projs func() ([]client.ProjectMeta, error)
 	// api carries only the urgent-mail take (hookrelay.MailAPI): no register, no
 	// heartbeat. Its own short timeout plus the hook's per-session throttle and backoff
 	// keep a slow or unreachable hub from holding the tool call back.
 	var api hookrelay.API
 	if cli, err := newClient(config.InputCfgFile, jobConnOpts.server, jobConnOpts.token); err == nil {
-		lister = client.NewWithTimeout(cli.BaseURL(), cli.Token(), hookCommandMemoryTimeout)
+		memCli := client.NewWithTimeout(cli.BaseURL(), cli.Token(), hookCommandMemoryTimeout)
+		lister = memCli
+		projs = memCli.ListProjects
 		api = preToolUseMailClient(cli.BaseURL(), cli.Token(), preToolUseMailDeadline)
 	}
 	deadline := hookrelay.DefaultCommandMemoryDeadline - time.Since(started)
@@ -248,7 +268,7 @@ func runPreToolUseHook(p hookrelay.Payload, started time.Time) error {
 	}
 	runDir := filepath.Dir(config.RuntimeFilePath("run", "hook.log"))
 	res, err := hookrelay.Run(api, p, hookrelay.Options{
-		CommandMemories:    hookrelay.NewCommandMemoryLoader(lister, localGlobalMemories, hookProjectFor(cfg, cfgErr)),
+		CommandMemories:    hookrelay.NewCommandMemoryLoader(lister, localGlobalMemories, hookProjectFor(cfg, cfgErr, projs)),
 		CommandDeadline:    deadline,
 		MemoryStateDir:     filepath.Join(runDir, "prompt-memory"),
 		MailStateDir:       filepath.Join(runDir, "mail-urgent"),

@@ -9,7 +9,6 @@ import (
 	"github.com/gookit/gcli/v3"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/template"
 )
 
@@ -180,7 +179,13 @@ func templateProject(explicit string) string {
 	if err != nil {
 		return ""
 	}
-	if key, _, found := project.ResolveByCwd(cfg, abs); found {
+	// config-into-db T7: a store deployment keeps its projects in the database, so the
+	// table comes from the server (a failed call keeps "" — the global templates only).
+	table, terr := storeProjectTable(cfg)
+	if terr != nil {
+		return ""
+	}
+	if key, _, found := table.resolve(abs); found {
 		return key
 	}
 	return ""

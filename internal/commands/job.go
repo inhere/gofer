@@ -22,7 +22,6 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/secret"
 	"github.com/inhere/gofer/internal/tracker"
 	"github.com/inhere/gofer/internal/util"
@@ -2051,8 +2050,16 @@ func autoDetectJobProject(c *gcli.Command) {
 		// The server serves a built-in `default` when none is declared; mirror it here so
 		// the fallback below agrees with what the server will accept.
 		config.InjectDefaultProject(cfg)
+		// config-into-db T7: in store mode the project table lives in the database, so read
+		// the server's (the file's own table may be empty). A reply that never came means no
+		// project can be matched — say why instead of quietly submitting to `default`.
+		table, terr := storeProjectTable(cfg)
+		if terr != nil {
+			fmt.Fprintf(jobRunStderr, "note: cannot read the projects from the server: %v\n", terr)
+			return
+		}
 		if abs, e := filepath.Abs("."); e == nil {
-			if key, rel, found := project.ResolveByCwd(cfg, abs); found {
+			if key, rel, found := table.resolve(abs); found {
 				jobRunOpts.project = key
 				if jobRunOpts.cwd == "" || jobRunOpts.cwd == "." {
 					jobRunOpts.cwd = rel
@@ -2064,10 +2071,10 @@ func autoDetectJobProject(c *gcli.Command) {
 		if jobRunOpts.role != "" || jobRunOpts.template != "" {
 			return
 		}
-		if def, ok := cfg.Projects[defaultWorkspaceProjectKey]; ok && def.HostPath != "" {
+		if def := table.hostPath(defaultWorkspaceProjectKey); def != "" {
 			jobRunOpts.project = defaultWorkspaceProjectKey
 			fmt.Fprintf(jobRunStderr, "note: current directory matches no project; using the default project %q (%s)\n",
-				defaultWorkspaceProjectKey, def.HostPath)
+				defaultWorkspaceProjectKey, def)
 		}
 	}
 }
