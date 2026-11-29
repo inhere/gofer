@@ -403,4 +403,33 @@ describe('the roster component', () => {
     expect(html).not.toContain('data-project="p1"')
     expect(await render({ seats, project: 'nope' })).not.toContain('data-test="seat-roster"')
   })
+
+  // 名册行的排版（用户 2026-11-29 反馈）：第一行 状态点 · 名字 · 未读点，下面的行从名字那一列开始。
+  // 以前 .ref 靠自动排布，有未读点时被挤到下一行第 1 列，把第 1 列撑宽、名字被挤到中间。
+  it('keeps the row grid stable when a row has both an unread dot and a job ref', async () => {
+    const rows = [
+      seat({ id: 'a', name: 'api', project_key: 'p1', unread: true, current_ref: 'sid-1', purpose: '审 PR' }),
+      // 同组里没有未读点 / 引用的行：第一列不能因为它而变宽或变窄
+      seat({ id: 'b', name: 'docs', project_key: 'p1', state: 'none' }),
+    ]
+    const html = await render({ seats: rows })
+    // 三块各在自己的格子里，都在名字那一列或其后
+    expect(html).toMatch(/<span class="lead"( data-v-\w+)?>/)
+    expect(html).toContain('<span class="nm" title="api"')
+    expect(html).toMatch(/<span class="unread" title=/)
+    // 用途与引用包在同一格里（位置不随有无未读 / 引用而变）
+    expect(html).toMatch(/<span class="meta"( data-v-\w+)?><span class="use"( data-v-\w+)?>审 PR<\/span><span class="ref"( data-v-\w+)?>sid-1<\/span><\/span>/)
+    // 每一块自己写明列位置（CSS 断言见下）
+    const css = rosterSource()
+    expect(css).toMatch(/\.lead \{[\s\S]*?grid-column: 1;/)
+    expect(css).toMatch(/\.nm \{[\s\S]*?grid-column: 2;/)
+    expect(css).toMatch(/\.unread \{[\s\S]*?grid-column: 3;/)
+    expect(css).toMatch(/\.meta \{[\s\S]*?grid-column: 2 \/ 4;/)
+  })
 })
+
+// rosterSource 读组件的源码（SSR 渲染出的 HTML 不含 scoped 样式，列位置只能从源码断言）。
+function rosterSource(): string {
+  const files = import.meta.glob('./SeatRoster.vue', { eager: true, query: '?raw', import: 'default' })
+  return Object.values(files)[0] as string
+}

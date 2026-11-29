@@ -307,8 +307,10 @@ function reasonText(reason: string): string {
               </span>
               <span class="nm" :title="row.seat.name">{{ row.seat.name }}</span>
               <span v-if="row.seat.unread" class="unread" :title="t('workbench.seat.unread')" aria-hidden="true">●</span>
-              <span class="use">{{ row.seat.purpose || t('workbench.seat.noPurpose') }}</span>
-              <span v-if="seatRefLabel(row.seat)" class="ref">{{ seatRefLabel(row.seat) }}</span>
+              <span class="meta">
+                <span class="use">{{ row.seat.purpose || t('workbench.seat.noPurpose') }}</span>
+                <span v-if="seatRefLabel(row.seat)" class="ref">{{ seatRefLabel(row.seat) }}</span>
+              </span>
             </button>
             <button
               class="menu-btn"
@@ -494,6 +496,9 @@ function reasonText(reason: string): string {
 .seat-row {
   position: relative;
 }
+/* 名册行是一张固定三列的小网格：状态点 / 名字 / 未读点。第二行起（用途与引用）
+   都从名字那一列开始。每一格都写明列位置，不靠自动排布——自动排布会跳过第一行已有的格子，
+   于是一行里同时有未读点和 job 引用时，引用被塞到下一行第 1 列，把第一列撑宽、名字被挤到中间。 */
 .seat {
   width: 100%;
   display: grid;
@@ -529,6 +534,7 @@ function reasonText(reason: string): string {
 }
 /* 状态点与流程步徽标同一格：徽标就贴在状态点旁边 */
 .lead {
+  grid-column: 1;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -559,6 +565,7 @@ function reasonText(reason: string): string {
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .nm {
+  grid-column: 2;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -567,11 +574,21 @@ function reasonText(reason: string): string {
   font-weight: 500;
 }
 .unread {
+  grid-column: 3;
   color: var(--accent);
   font-size: 8px;
 }
-.use {
+/* 用途与 job 引用同一行：同一格，所以位置不随有无未读 / 引用而变 */
+.meta {
   grid-column: 2 / 4;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+  min-width: 0;
+}
+.use {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -579,6 +596,7 @@ function reasonText(reason: string): string {
   font-size: var(--fs-xs);
 }
 .ref {
+  flex: none;
   color: var(--ink-3);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
