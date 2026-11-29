@@ -18,6 +18,7 @@
 ### 修复
 
 - **验证失败卡不再挂到别的工作项上**（gofer-6h3h）：一次失败的验证（verify 模板的 `wf run`）只给「它跑的那个提交所包含」的工作项挂 `verify_failed` 卡，与验证门禁同一口径（运行 base 是否包含该工作项 doing 完成时记录的提交）；同项目里其它停在验证步、doing 完成提交在该运行之前的流程不再同时冒出失败卡。没记录 doing 完成提交、或运行没记录 base 提交的，按门禁的口径不挂卡（由门禁自己答 `needs_human`）。
+- **job 绑进 terminal 座位时报错点明该用 acp 座位**（gofer-o37a）：`gofer seat bind` 的 `--ref` 给的是 job id（或 job 的 agent 会话 id）而座位是 terminal 时，错误除了原有的「找不到会话」还直接说明「job 是 ACP 会话，要用 `--kind acp` 的座位」。
 
 ### 变更
 
