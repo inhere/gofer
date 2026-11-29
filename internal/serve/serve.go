@@ -98,6 +98,13 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// cfg. A failure exits: a callers read that failed is never treated as "no stored
 	// callers", and a configuration carrying the P2 store marker is refused here, before a
 	// database is opened.
+	// 配置入库 P2 T2: the database lock comes before the database is opened and is held
+	// until this process exits (the deferred Release runs after the store is closed).
+	dbLock, err := acquireDBLock(cfg)
+	if err != nil {
+		return errorx.Failf(ExitErr, "%v", err)
+	}
+	defer func() { _ = dbLock.Release() }()
 	store, err := core.PrepareCallerStore(cfg, core.CallerMergeServer)
 	if err != nil {
 		return errorx.Failf(ExitErr, "%v", err)
