@@ -98,10 +98,25 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// cfg. A failure exits: a callers read that failed is never treated as "no stored
 	// callers", and a configuration carrying the P2 store marker is refused here, before a
 	// database is opened.
+	// 配置入库 P2 T2: the database lock comes before the database is opened and is held
+	// until this process exits (the deferred Release runs after the store is closed).
+	dbLock, err := acquireDBLock(cfg)
+	if err != nil {
+		return errorx.Failf(ExitErr, "%v", err)
+	}
+	defer func() { _ = dbLock.Release() }()
 	store, err := core.PrepareCallerStore(cfg, core.CallerMergeServer)
 	if err != nil {
 		return errorx.Failf(ExitErr, "%v", err)
 	}
+	// Until core.Build takes the store over, an early refusal (web dir, token) closes it
+	// here; it runs before the lock release above (G051).
+	storeOwned := true
+	defer func() {
+		if storeOwned {
+			_ = store.Close()
+		}
+	}()
 	logLoadWarnings(c, cfg)
 	logCallerCeilings(c, cfg)
 
@@ -142,9 +157,11 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	cr, err := core.Build(cfg, core.WithConfigPath(opts.CfgPath), core.WithBuiltinDefaultProject(), core.WithStore(store))
 	if err != nil {
 		// Build did not take the store over: close it here (G051).
+		storeOwned = false
 		_ = store.Close()
 		return errorx.Failf(ExitErr, "%v", err)
 	}
+	storeOwned = false
 	// Graceful shutdown: close the metadata store (WAL checkpoint) when serve
 	// returns (design §14).
 	defer func() { _ = cr.Close() }()

@@ -36,6 +36,8 @@
 | agent 第二次 `gofer_submit_result`（或 `gofer job result`）被拒（409） | 每个 job 只能自报一次；续跑 / 重试 / 续接是新 job，让它自己报。自报只记录与展示、不改变 job 状态，要改结论走验收、续跑或评论。 |
 | `gofer job result` 报 403 | 它只接受本 job 自己的凭据：人的 token 与别的 job 的凭据都不行。在 job 进程里跑（`GOFER_JOB_TOKEN` / `GOFER_JOB_ID` 在环境里），别显式传别的 job 的 id 或 `--token`。 |
 | `gofer project list` 报 `worker.yaml: no such file` | 纯客户端节点却设了 `GOFER_RUN_MODE=worker`；改为 `client`（见 [client-config.md](client-config.md)）。 |
+| `serve` 启动报 `the database … is in use` | 同一个数据库已被另一个 server 占着（或某个离线命令正持有库锁）；锁文件是 `<db_path>.lock`。先 `gofer serve stop` / 停掉那个进程再启动；启动时最多等 30 秒，受管升级的交接间隙在这段时间内自动衔接。 |
+| `serve` 启动报 `cannot take the database lock` | 库所在文件系统不支持文件锁（网络盘、部分 WSL 挂载）；gofer 不会无锁运行，把 `storage.db_path` 放到本地盘。 |
 | `run mode is client: …` | client 模式下执行了 `serve` / `worker` / `project add` 等本机命令；到 server / worker 那台机器上执行。 |
 | 送话失败 `no_runner` / `no_tmux` / `pane_busy` | 见 [sessions-relay.md](sessions-relay.md)「送话」。 |
 | agent 改出的文件混进制表符 / 空字符，Markdown 行内代码或注释被吃掉 | Windows 主机上 agent 用 PowerShell 双引号字符串写文件，反引号被当成转义符。任务书要求用 apply_patch，提交前 `git grep -nP "[\x00-\x08\x0b\x0c\x0e-\x1f]"` 自查。 |
