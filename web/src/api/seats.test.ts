@@ -9,10 +9,23 @@ vi.mock('./client', () => ({
   }),
 }))
 
-import { seatHistory } from './seats'
+import { createSeat, seatHistory } from './seats'
 
 afterEach(() => {
   calls.length = 0
+})
+
+describe('createSeat', () => {
+  it('posts the seat body to /v1/seats', async () => {
+    await createSeat({ project_key: 'gofer', name: 'reviewer', purpose: '看改动' })
+    expect(calls[0].url).toBe('/v1/seats')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+      project_key: 'gofer',
+      name: 'reviewer',
+      purpose: '看改动',
+    })
+  })
 })
 
 describe('seatHistory', () => {
