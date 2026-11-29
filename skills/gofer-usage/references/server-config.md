@@ -1032,6 +1032,15 @@ server:
   - 实时推送：不带项目的失效通知（批量变更）仍会触发客户端重拉，重拉得到的是范围内数据；一个谁都归属不到项目的 `job:<id>` 在订阅后仍会收到增量（订阅本身已经按范围把关）。
 - **回滚**：旧版本会忽略 `ceiling`，所以换回旧二进制前先撤销或轮换受限调用方的 token；job 上记上限所有者的新列被旧版本忽略，可以直接回退。
 
+## 存储模式下的命令行
+
+配置文件带 `config_store` 标记（配置入库）时，条目（项目、agent、runner、role、MCP…）只在数据库里，server 启动时合并——只读文件的命令会读到不全的表。以下命令因此改为经 server 取数，**server 没运行时明确报错**，不回落到文件：
+
+- 项目表取自 `GET /v1/meta`：`job run` / `schedule add` 的项目自动识别、`gofer project ls`、`gofer template ls|show` 的项目匹配、`repo init` / `repo prime` 的项目 key、会话 hook 的记忆范围（hook 用很短的超时，取不到就不报错、也不阻塞）。
+- `gofer project add` 经 `PUT /v1/projects/{key}` 写库，配置文件一个字节都不动；`--exchange-subdir` / `--result-subdir` 在存储模式下会被拒绝（写接口没有这两个字段），请改配置文件里的条目。
+
+没有标记的部署行为与以前完全一致（照旧读文件，不需要 server 在线）。
+
 ## 校验与生效
 
 ```bash

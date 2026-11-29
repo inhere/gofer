@@ -212,6 +212,17 @@ func localProjects() (map[string]config.ProjectConfig, string, error) {
 	if path == "" {
 		path = "config.yaml"
 	}
+	// config-into-db T7: a store deployment keeps its projects in the database, so the
+	// file's own table is incomplete (usually empty) — list the server's instead. A file
+	// WITHOUT the marker below is unchanged.
+	if cfg.HasStoreMarker() {
+		table, terr := storeProjectTable(cfg)
+		if terr != nil {
+			return nil, "the gofer server", terr
+		}
+		localInjected = table.injectedProjects()
+		return table.projectConfigs(), "the gofer server (config store)", nil
+	}
 	// The server injects a built-in `default` project when none is declared; show the
 	// same view (the markers come back through localInjected).
 	cfg, _ = agent.Resolve(cfg, agent.DefaultDetector())
@@ -502,6 +513,13 @@ func runProjectAdd(c *gcli.Command, _ []string) error {
 		AllowedAgents:  []string(projectAddOpts.allowAgents),
 		AllowedRunners: []string(projectAddOpts.allowRunners),
 		AllowExec:      projectAddOpts.allowExec,
+	}
+
+	// config-into-db T7: a store deployment keeps the registry in the database, so the
+	// project is written through the server's project API (a file write would be shadowed
+	// by the database the server serves).
+	if storeModeRegistry() {
+		return addProjectViaServer(c, key, proj, projectAddOpts.force)
 	}
 
 	reg, err := loadRegistry(config.InputCfgFile)

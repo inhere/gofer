@@ -35,7 +35,9 @@ func fetchServerProjects() ([]client.ProjectMeta, error) {
 // list by host/container path. fetch is injectable for tests.
 func bindTrackerProjectKeyWith(s *tracker.Store, root string, fetch func() ([]client.ProjectMeta, error)) []string {
 	appCfg, _, err := config.Load(config.InputCfgFile)
-	if err == nil {
+	// config-into-db T7: in store mode the file's project table is not the truth (the
+	// entries live in the database), so go straight to the server's list below.
+	if err == nil && !appCfg.HasStoreMarker() {
 		if key, _, _ := appCfg.ProjectMatchForPath(root); key != "" {
 			_ = s.SetProjectKey(key)
 			return trackerProjectKeyNotes(appCfg, root, key)

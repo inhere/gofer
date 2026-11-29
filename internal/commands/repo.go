@@ -681,6 +681,14 @@ func primeServerTarget(s *tracker.Store, configPath, root string) (addr, project
 	if addr == "" {
 		addr = envAddr
 	}
+	// config-into-db T7: in store mode the cwd → project mapping lives in the database.
+	// Prime is best effort and bounded, so the lookup reuses the prime deadline and a
+	// failure leaves the key empty (the section is then simply not rendered).
+	if projectKey == "" && cfg.HasStoreMarker() && addr != "" {
+		if projs, perr := client.NewWithTimeout(addr, os.Getenv("GOFER_SERVER_TOKEN"), primeClientTimeout).ListProjects(); perr == nil {
+			projectKey, _, _ = client.MatchProjectPath(projs, root)
+		}
+	}
 	return addr, projectKey, nil
 }
 
