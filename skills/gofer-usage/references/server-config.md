@@ -1,7 +1,7 @@
 # config.yaml（server）配置参考
 
 > 配主机 server：project 目录映射、准入白名单、runner 名册、worker 绑定、agent 定义。全部 `<占位符>`，按实际替换。
-> 脚手架：`gofer init server`（`-g` 写全局 `~/.config/gofer/config.yaml`）。校验：`gofer config validate server`。改完用 `gofer serve reload -c <config>`（或 Unix SIGHUP、web 设置页「重新读取文件」）生效。 生成的配置不含示例项目（示例写在 `projects:` 下的注释里；内置 `default` 项目由 server 运行时注入），接着 `gofer project add` 即可。`gofer init server` 同时建好并绑定数据库，细节见本文「init server 与离线修复」。
+> 脚手架：`gofer init server`（`-g` 写全局 `~/.config/gofer/config.yaml`）。校验：`gofer config validate server`。改完用 `gofer serve reload -c <config>`（或 Unix SIGHUP、web 设置页「重新读取文件」）生效。 生成的配置不含示例项目（示例写在 `projects:` 下的注释里；内置 `default` 项目由 server 运行时注入），接着 `gofer project add` 即可。`gofer init server` 同时建好并绑定数据库，细节见本文「配置存储模式」。
 
 
 ## job 预览
@@ -40,6 +40,7 @@ CLI：`gofer job preview open <job-id> --port <port> [--ttl 30m]` 创建并只�
 - [检查更新](#检查更新)
 - [worker 自助注册（worker_enrollment）](#worker-自助注册worker_enrollment)
 - [memory.synthesis（可选每日记忆综合）](#memorysynthesis可选每日记忆综合)
+- [配置存储模式（条目入库）](#配置存储模式条目入库)
 - [校验与生效](#校验与生效)
 
 ## memory.synthesis（可选每日记忆综合）
@@ -889,7 +890,7 @@ gofer auth caller audit --limit 20                                            # 
 - 之后删掉文件条目，旧 token **不会复活**：要先把这行轮换（旧 token 早已作废），再启用；孤儿授权用已有的 activate 恢复。
 - 接管期间，这个 id 名下的 schedule 按**文件用户**的上限运行（根管理员亲手声明的身份）。
 
-### 离线修复
+### 离线修复（坏的用户行）
 
 server 因为某一行入库用户起不来时（手改库导致的坏上限、坏配额、坏名字、坏哈希），先停 server，再：
 
@@ -897,70 +898,7 @@ server 因为某一行入库用户起不来时（手改库导致的坏上限、�
 gofer auth caller repair ci --offline
 ```
 
-它只把这一行改得**更严**：坏上限换成最严的上限（什么都不匹配、只读），坏配额清空，坏名字清空，行转停用；不删行、不动 token 哈希，也不建库（路径写错就报错并打印实际库路径）。修完再起 server，然后轮换 + 启用这一行。
-
-### init server 与离线修复
-
-`gofer init server` 全程持数据库锁（`<db_path>.lock`，server 运行时持有它），按下面的顺序做：
-
-1. 按将写出的文件内容、用当前环境（`GOFER_CONFIG_DIR`、HOME）解析出库路径；目标文件已存在时，它解析出的库路径必须与此相同，否则拒绝并打印两边路径。
-2. 检查现有文件及全部 include：任一处读不了、解析失败或出现 `config_store` 键，一律拒绝（`--force` 也不行），改用 `config store rebuild --offline`；现有文件有自己的 `storage` 节时 `--force` 也拒绝。
-3. 探测库：不存在或空库 → 建库并绑定新 id；有 id 无数据 → 复用 id（init 中途崩溃后重跑即此情形）；无 id 有数据 → 不动库，写不带标记的文件模式配置并提示 `config migrate`；有 id 有数据 → 拒绝，不写文件。
-4. 写文件走同目录临时文件加 rename；目标是符号链接时写到链接目标。
-
-写出的配置带 `config_store: {id: <uuid>}` 标记，不含 `default` 项目。server 正在使用库时 init 报「server 正在使用这个库」并退出非零。
-
-配置文件丢了、库还在：
-
-```bash
-gofer config store show --offline --db <库文件>        # 打印 id、条目数、用户数、has_data
-gofer init server --adopt-store <id> --db <库文件>     # 要求库里有数据且 id 一致；写出最小配置，新的根管理员 token 只显示一次
-```
-
-离线命令都要先停 server（取不到库锁就拒绝），写操作记 config audit，actor 为 `offline:<OS 用户名>`：
-
-```bash
-gofer config store rebuild --offline          # 库换新 id、只改文件里的标记；文件无标记或库里已有数据就拒绝
-gofer config doctor --offline                 # 逐条严格解码并做合并校验，列出坏条目路径（只读）
-gofer config entry rm <path> --offline [--yes] # 先打印旧值（密钥打码），确认后删除
-gofer auth caller repair <id> --offline       # 见上
-```
-
-`gofer agent rule …` / `gofer agent skill …` 只经 server 执行（没有 `--local`）；server 没在运行时直接报错，不会自己打开数据库。
-
-### 迁移已有部署到数据库（config migrate）
-
-已有的文件模式部署不会自动迁移；想用库里的配置与用户时执行 `gofer config migrate`（server 必须在运行，迁移由它执行，只有根管理员可以；先 `--dry-run`）：
-
-```bash
-gofer config migrate --dry-run          # 列出每个条目与用户的去向、会丢的注释、重复 / 弱 token、高危项、阻塞项；什么都不改
-gofer config migrate                    # 真正迁移
-gofer config migrate --root-admin ops   # 还没有任何 caller 带 can_admin 时，指定谁成为根管理员（留在文件里）
-```
-
-步骤与规则：
-
-1. **前置检查**（不满足就拒绝，dry-run 把它们列在「blockers」）：部署还不是存储模式；有根管理员（没有就必须 `--root-admin`）；会移入用户表、又靠 `can_answer` / `can_attach` / `can_tunnel`（对应 `require_*_capability` 打开）拿到权限的用户，这些权限已经授给 `caller:<id>`（入库用户没有能力位）；移走的用户不能与别的身份共用 token（移走会改变请求匹配到谁）。
-2. **条目**：改了立即生效的条目移入数据库；重启才生效的条目、会执行命令的条目（hooks、triggers、MCP servers、项目的 `verify` 等高危字段）这一阶段仍留在文件，dry-run 里单独标出。根管理员、`server.token`、`storage` / `server.addr` 等启动前要读的项一直在文件。
-3. **用户**：文件里不是根管理员的 `server.callers` 移入用户表，token 在 server 进程里算哈希；`token_env` 在 server 进程的环境里取值，取不到就留在文件并列出。迁移后改环境变量不再能轮换这些用户的 token，改用 `gofer auth caller rotate`。
-4. **备份**：每个被替换的文件先复制成同目录的 `<文件名>.pre-migrate-<时间>.bak`（权限 0600，**含明文 token**）：确认迁移无误后保管或销毁。
-5. **核对**：从新文件和数据库读回的配置必须与迁移前一致（排除 token；身份集合、能力位、上限单独核对），不一致就整体不改并报告差异。
-6. **落盘顺序**：数据库事务（条目、用户、库 id、审计）先提交，再用临时文件加 rename 替换文件并写入 `config_store` 标记，最后发布新配置。两步之间崩溃时文件还没有标记，部署仍是文件模式，重跑迁移会覆盖这批条目并补完。
-7. 被移入数据库的条目上的注释不会保留（被改写的块在文件里重新生成）；dry-run 的 `comment lost` 逐行列出。
-
-导出当前合并后的配置（文件 + 库 + 用户，不含 token 哈希）：
-
-```bash
-gofer config export                             # 打码：按字段表 secret 列显示 ***
-gofer config export --include-secrets -o b.yaml # 显示原值，只有根管理员；-o 写文件权限 0600
-gofer config export --offline -c <config.yaml>  # server 已停时直接读库（取库锁，server 在跑就拒绝）；离线可直接 --include-secrets
-```
-
-回退到迁移前的版本：**先用迁移前的备份文件恢复配置文件**（旧版本不严格解码，读到迁移后的文件会静默只带核心项启动），再启动旧版本；迁移后新建的库用户只有哈希，回退后要重新发 token。
-
-### 备份与回退
-
-配置与用户都在数据库里时，**备份数据库就是备份配置**：用 SQLite 的一致性备份（`.backup` / `VACUUM INTO`），不要直接拷文件（有 WAL）。回退到不认识入库用户的旧版本前：先取消这些用户名下的 schedule、计划与排队 job——旧版本查不到这些用户，上限就不再生效，这些自动化会无上限地跑。回退后这些用户的 token 一律 401、它们的授权被标孤儿；重新升级回来后在 web「设置 → 权限」里逐条重新启用，或对每条调 `POST /v1/auth/grants/{id}/activate`（CLI 没有 `auth grant activate`，`auth grant` 只有 `renew`）。没用用户入库的部署不受影响。
+它只把这一行改得**更严**：坏上限换成最严的上限（什么都不匹配、只读），坏配额清空，坏名字清空，行转停用；不删行、不动 token 哈希，也不建库（路径写错就报错并打印实际库路径）。修完再起 server，然后轮换 + 启用这一行。配置条目的离线修复命令见下文「配置存储模式」的「离线修复」。
 
 ## 管理操作审计
 
@@ -1062,20 +1000,113 @@ server:
   - 实时推送：不带项目的失效通知（批量变更）仍会触发客户端重拉，重拉得到的是范围内数据；一个谁都归属不到项目的 `job:<id>` 在订阅后仍会收到增量（订阅本身已经按范围把关）。
 - **回滚**：旧版本会忽略 `ceiling`，所以换回旧二进制前先撤销或轮换受限调用方的 token；job 上记上限所有者的新列被旧版本忽略，可以直接回退。
 
-## 存储模式下的命令行
+## 配置存储模式（条目入库）
 
-配置文件带 `config_store` 标记（配置入库）时，条目（项目、agent、runner、role、MCP…）只在数据库里，server 启动时合并——只读文件的命令会读到不全的表。以下命令因此改为经 server 取数，**server 没运行时明确报错**，不回落到文件：
+配置有两种放法，只看配置文件里有没有标记：
+
+| 模式 | 怎么认 | 条目（项目、agent、runner、role、MCP…）在哪 |
+|---|---|---|
+| 文件模式 | 没有 `config_store` | 全在配置文件；与以前完全一样，命令不需要 server 在线 |
+| 存储模式 | 有 `config_store: {id: <store-id>}` | 在 server 的数据库里，server 启动 / reload 时把它们叠到文件上 |
+
+标记里只写一个库 id，由 `gofer init server`（新装）或 `gofer config migrate`（已有部署迁移）写入，**不要手改**：库里的 id 与标记不一致、库文件不存在、或某个入库条目非法时 server 拒绝启动并说明原因（非法条目会点出路径）。没有标记的部署不读条目表，行为与以前完全一致。
+
+### 文件优先与遮蔽
+
+- **文件优先**：一个条目文件和库里都声明时，生效值是文件里的；库里那份存着但不生效，标「被文件遮蔽」。每个条目三态：`file`（文件声明）、`db`（库里来的）、`shadowed`（被文件遮蔽）。
+- **清理遮蔽**：被遮蔽的条目可以在 web 配置页一键「清理库里的值」，或 `DELETE /v1/config/entries/<条目路径>`（没被遮蔽的条目返回 409）。只删库里那份不生效的副本，行为不变。
+- **写入按条目分流**：文件里声明（或被文件遮蔽）的条目写回文件；库里的条目与新建的条目写进数据库，并在同一事务记一条打码审计（谁、入口路径、改前改后值，秘密字段显示为 `***`）。只改库条目时配置文件一个字节都不动；文件写入走临时文件加 rename，符号链接的配置文件写到链接目标。
+- **一直在文件里的项**：启动前就要读的值（`server.addr`、token、`storage`、`log`、`include`）、这台机器的 `tools`、根管理员身份，以及只从文件读的字段（`server.metrics.token`、`server.runner_probe.interval_seconds`、`server.worker_enrollment.trusted_proxies`、项目的 `secrets`）——后四个即使条目在库里也取文件值。
+
+### 存储模式下哪些字段只能改文件
+
+写进数据库的条目（库里的与新建的）不能经普通配置写入改动这些会执行命令（或决定怎么执行）的字段——请求返回 400 并指出字段与原因，请直接改配置文件：
+
+- `session.inject_commands`、`server.session_messaging.messenger_command`；
+- 项目的 `verify` / `delivery` / `allow_exec` / `job_env_allow`；
+- agent 的 `detect` / `allow_raw_cmd` / `no_raw_cmd`。
+
+上面那几个只从文件读的字段在库条目上同样被拒。文件里声明的条目照旧可写，这些字段也一样。会执行命令的条目（事件钩子、决策 hook、触发器、MCP 注册表、`http_proxy`、`server.update`）与只在重启时生效的条目，迁移时留在文件里、`--dry-run` 逐条标出。
+
+### 存储模式下的命令行
+
+条目只在库里，只读文件的命令会读到不全的表，所以以下命令改为经 server 取数，**server 没运行时明确报错**，不回落到文件：
 
 - 项目表取自 `GET /v1/meta`：`job run` / `schedule add` 的项目自动识别、`gofer project ls`、`gofer template ls|show` 的项目匹配、`repo init` / `repo prime` 的项目 key、会话 hook 的记忆范围（hook 用很短的超时，取不到就不报错、也不阻塞）。
-- `gofer project add` 经 `PUT /v1/projects/{key}` 写库，配置文件一个字节都不动；`--exchange-subdir` / `--result-subdir` 在存储模式下会被拒绝（写接口没有这两个字段），请改配置文件里的条目。
-- `gofer config show <项目>`、`agent list|show|detect`、`agent mcp list|show`、`project rm`、`worker add` 的更新源经 `GET /v1/config` / `GET /v1/mcp-servers` 等读取；`agent show` 只显示 env 的键名。语言、stage 提示这类提示性读取取不到时用默认值，不报错。
+- `gofer project add` 经 `PUT /v1/projects/{key}` 写库，配置文件一个字节都不动；`--exchange-subdir` / `--result-subdir` 在存储模式下被拒绝（写接口没有这两个字段），请改配置文件里的条目。
+- `gofer config show <项目>`、`agent list|show|detect`、`agent mcp list|show`、`project rm`、`worker add` 的更新源经 `GET /v1/config` / `GET /v1/mcp-servers` 等读取；`agent show` 只显示 env 的键名。
+- `gofer agent rule …` / `agent skill …` 只经 server 执行（没有 `--local`）：server 没在运行时直接报错，不会自己打开数据库。
 
-没有标记的部署行为与以前完全一致（照旧读文件，不需要 server 在线）。
+语言、stage 提示这类提示性读取取不到时用默认值，不报错。
+
+### init server
+
+`gofer init server` 新装即进存储模式，全程持数据库锁（`<db_path>.lock`，server 运行时持有它），按下面的顺序做：
+
+1. 按将写出的文件内容、用当前环境（`GOFER_CONFIG_DIR`、HOME）解析出库路径；目标文件已存在时，它解析出的库路径必须与此相同，否则拒绝并打印两边路径。
+2. 检查现有文件及全部 include：任一处读不了、解析失败或已带 `config_store` 标记，一律拒绝（`--force` 也不行），改用 `config store rebuild --offline`；现有文件有自己的 `storage` 节时 `--force` 也拒绝。
+3. 探测库：不存在或空库 → 建库并绑定新 id；有 id 无数据 → 复用 id（init 中途崩溃后重跑即此情形）；无 id 有数据 → 不动库，写出不带标记的文件模式配置并提示 `config migrate`；有 id 有数据 → 拒绝，不写文件。
+4. 写文件走同目录临时文件加 rename；目标是符号链接时写到链接目标。
+
+写出的配置带 `config_store: {id: <store-id>}` 标记，不含 `default` 项目（内置项目由 server 运行时注入）。server 正在使用这个库时 init 报「server 正在使用这个库」并非零退出。
+
+配置文件丢了、库还在：
+
+```bash
+gofer config store show --offline --db <库文件>        # 打印 id、条目数、用户数、has_data
+gofer init server --adopt-store <id> --db <库文件>     # 要求库里有数据且 id 一致；写出最小配置，新的根管理员 token 只显示一次
+```
+
+### 离线修复
+
+配置坏了、server 起不来时先停 server，再用下面的命令直接读写库。它们都先取库锁，**server 在跑就拒绝**，写操作记审计（操作人 `offline:<OS 用户名>`）：
+
+```bash
+gofer config store show --offline             # 打印库 id、条目数、用户数、has_data（--db 指定库文件）
+gofer config store rebuild --offline          # 库换新 id、只改文件里的标记；文件无标记或库里已有数据就拒绝
+gofer config doctor --offline                 # 逐条严格解码并做合并校验，列出坏条目路径（只读）
+gofer config entry rm <path> --offline [--yes] # 先打印旧值（密钥打码），确认后删除
+gofer auth caller repair <id> --offline       # 坏的用户行，见上文「用户入库」
+```
+
+### 迁移已有部署到数据库（config migrate）
+
+已有的文件模式部署**不会自动迁移**，升级后行为不变；想改用户库里的配置与用户时执行 `gofer config migrate`（server 必须在运行，迁移由它执行，只有根管理员可以；先 `--dry-run`）：
+
+```bash
+gofer config migrate --dry-run          # 列出每个条目与用户的去向、会丢的注释、重复 / 弱 token、高危项、阻塞项；什么都不改
+gofer config migrate                    # 真正迁移
+gofer config migrate --root-admin ops   # 还没有任何 caller 带 can_admin 时，指定谁成为根管理员（留在文件里）
+```
+
+步骤与规则：
+
+1. **前置检查**（不满足就拒绝，dry-run 把它们列在「blockers」）：部署还不是存储模式；有根管理员（没有就必须 `--root-admin`）；会移入用户表、又靠 `can_answer` / `can_attach` / `can_tunnel`（对应 `require_*_capability` 打开）拿到权限的用户，这些权限已经授给 `caller:<id>`（入库用户没有能力位）；移走的用户不能与别的身份共用 token（移走会改变请求匹配到谁）。
+2. **条目**：改了立即生效的条目移入数据库；重启才生效的条目、会执行命令的条目（hooks、triggers、MCP servers、项目的 `verify` 等高危字段）这一阶段仍留在文件，dry-run 里单独标出。根管理员、`server.token`、`storage` / `server.addr` 等启动前要读的项一直在文件。
+3. **用户**：文件里不是根管理员的 `server.callers` 移入用户表，token 在 server 进程里算哈希；`token_env` 在 server 进程的环境里取值，取不到就留在文件并列出。迁移后改环境变量不再能轮换这些用户的 token，改用 `gofer auth caller rotate`。
+4. **备份**：每个被替换的文件先复制成同目录的 `<文件名>.pre-migrate-<时间>.bak`（权限 0600，**含明文 token**）：确认迁移无误后保管或销毁。
+5. **核对**：从新文件和数据库读回的配置必须与迁移前一致（排除 token；身份集合、能力位、上限单独核对），不一致就整体不改并报告差异。
+6. **落盘顺序**：数据库事务（条目、用户、库 id、审计）先提交，再用临时文件加 rename 替换文件并写入 `config_store` 标记，最后发布新配置。两步之间崩溃时文件还没有标记，部署仍是文件模式，重跑迁移会覆盖这批条目并补完。
+7. 被移入数据库的条目上的注释不会保留（被改写的块在文件里重新生成）；dry-run 的 `comment lost` 逐行列出。
+
+导出当前合并后的配置（文件 + 库 + 用户，不含 token 哈希）：
+
+```bash
+gofer config export                             # 打码：按字段表 secret 列显示 ***
+gofer config export --include-secrets -o b.yaml # 显示原值，只有根管理员；-o 写文件权限 0600
+gofer config export --offline -c <config.yaml>  # server 已停时直接读库（取库锁，server 在跑就拒绝）；离线可直接 --include-secrets
+```
+
+### 备份与回退
+
+- **备份**：配置与用户都在数据库里时，**备份数据库就是备份配置**：用 SQLite 的一致性备份（`.backup` / `VACUUM INTO`），不要直接拷库文件（有 WAL）。`gofer config export` 是读出来存档 / 比对的手段，不替代一致性备份。
+- **回退到迁移前的版本**：**先用迁移前的备份文件恢复配置文件**（旧版本不严格解码，读到迁移后的文件会静默只带核心项启动），再启动旧版本；迁移后新建的库用户只存哈希，回退后要重新发 token。
+- **回退到不认识入库用户的版本**：先取消这些用户名下的 schedule、计划与排队 job——旧版本查不到这些用户，上限就不再生效，这些自动化会无上限地跑。回退后这些用户的 token 一律 401、它们的授权被标孤儿；重新升级回来后在 web「设置 → 权限」里逐条重新启用，或对每条调 `POST /v1/auth/grants/{id}/activate`（CLI 没有 `auth grant activate`，`auth grant` 只有 `renew`）。没用用户入库的部署不受影响。
 
 ### 控制台看到什么
 
 - web 配置页顶部显示当前模式：「文件模式」，或「存储模式 · 库 <id 前 8 位>」。文件模式下多一行说明：可用 `gofer config migrate --dry-run` 预览迁移（迁移只在 CLI 里执行）。
-- 存储模式下每个条目带来源徽标：「文件」「数据库」「被文件遮蔽」。被遮蔽 = 文件和库都声明了这条，生效值是文件里的；这种条目旁有「清理库里的值」，删掉库里那份不生效的副本（不改变任何行为）。
+- 存储模式下每个条目带来源徽标：「文件」「数据库」「被文件遮蔽」。被遮蔽的条目旁有「清理库里的值」，删掉库里那份不生效的副本（不改变任何行为）。
 - 同一页可新建 / 修改 / 删除 role（agent、system_prompt、project、tags、can_submit、submit_agents、env），agent 表单可改 `can_submit` / `submit_agents` / `env`。
 - `env` 只显示键名（值永不返回）：表单里已配置的键显示为「已设置（不显示）」，留空 = 不改，填值 = 覆盖，勾「删除」= 保存时删掉该键。写接口的规矩一样：请求体里没出现的键保留原值，值为 `null` 删键，字符串设新值。
 
