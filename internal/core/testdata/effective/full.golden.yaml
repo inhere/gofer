@@ -1,0 +1,99 @@
+config:
+  agents:
+    claude:
+      args:
+      - -p
+      - "{{prompt}}"
+      can_submit: true
+      command: claude
+      type: cli-agent
+    codex: <injected template>
+  log:
+    max_age_days: 14
+    max_backups: 10
+    max_size_mb: 50
+  projects:
+    alpha:
+      allowed_agents:
+      - claude
+      - exec
+      allowed_runners:
+      - local
+      - peer-one
+      host_path: <TMP>/ws/alpha
+      secrets:
+      - deploy-key
+      verify:
+      - make
+      - check
+    default:
+      allowed_agents:
+      - claude
+      - codex
+      allowed_runners:
+      - local
+      host_path: <TMP>/default-ws
+  roles:
+    reviewer:
+      agent: claude
+      env:
+        ROLE_MODE: "***"
+      system_prompt: review carefully
+      tags:
+      - review
+  runners:
+    local:
+      type: local
+    peer-one:
+      base_url: http://127.0.0.1:8766
+      token_env: GOFER_TEST_PEER_TOKEN
+      type: peer-http
+  secrets:
+    deploy-key:
+      description: placeholder
+      env: PLACEHOLDER_DEPLOY_VALUE
+  server:
+    addr: 127.0.0.1:8765
+    callers:
+    - can_admin: true
+      id: ops
+      name: Ops
+      token: "***"
+    - ceiling:
+        agents:
+        - exec
+        projects:
+        - alpha
+        runners:
+        - local
+      id: ci
+      token_env: GOFER_TEST_CI_TOKEN
+    event_hooks:
+    - command:
+      - echo
+      - hello
+      env:
+        HOOK_TOKEN: "***"
+      events:
+      - job.terminal
+      name: audit-log
+    max_job_timeout_sec: 3600
+    preview:
+      default_ttl_sec: 1800
+      idle_timeout_sec: 900
+      max_connections: 16
+      max_ttl_sec: 28800
+      port_range: 18100-18199
+    token_env: GOFER_TEST_TOKEN
+    web_enabled: true
+    workers:
+      w-one:
+        token_env: GOFER_TEST_WORKER_TOKEN
+injected_agents:
+- codex
+injected_projects:
+- default
+overlay_warnings: []
+caller_warnings: []
+source_files:
+- <TMP>/config.yaml

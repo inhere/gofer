@@ -1,0 +1,7 @@
+agents:
+  worker-cli:
+    type: cli-agent
+    command: worker-cli
+    args: [run, "{{prompt}}"]
+    env:
+      API_KEY: placeholder-secret-value

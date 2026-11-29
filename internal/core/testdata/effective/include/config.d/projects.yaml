@@ -1,0 +1,8 @@
+projects:
+  alpha:
+    host_path: "{{TMP}}/ws/alpha"
+    allowed_agents: [worker-cli]
+    allowed_runners: [local]
+    allow_exec: true
+    verify: [make, check]
+    verify_timeout_sec: 120

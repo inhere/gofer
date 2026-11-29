@@ -1,0 +1,55 @@
+server:
+  addr: 127.0.0.1:8765
+  token_env: GOFER_TEST_TOKEN
+  max_job_timeout_sec: 3600
+  callers:
+    - id: ops
+      name: Ops
+      token: caller-token-value
+      can_admin: true
+    - id: ci
+      token_env: GOFER_TEST_CI_TOKEN
+      ceiling:
+        projects: [alpha]
+        runners: [local]
+        agents: [exec]
+  workers:
+    w-one:
+      token_env: GOFER_TEST_WORKER_TOKEN
+  event_hooks:
+    - name: audit-log
+      command: [echo, hello]
+      events: [job.terminal]
+      env:
+        HOOK_TOKEN: placeholder-hook-secret
+runners:
+  local:
+    type: local
+  peer-one:
+    type: peer-http
+    base_url: http://127.0.0.1:8766
+    token_env: GOFER_TEST_PEER_TOKEN
+secrets:
+  deploy-key:
+    env: PLACEHOLDER_DEPLOY_VALUE
+    description: placeholder
+roles:
+  reviewer:
+    agent: claude
+    system_prompt: review carefully
+    tags: [review]
+    env:
+      ROLE_MODE: review
+agents:
+  claude:
+    type: cli-agent
+    command: claude
+    args: [-p, "{{prompt}}"]
+    can_submit: true
+projects:
+  alpha:
+    host_path: "{{TMP}}/ws/alpha"
+    allowed_agents: [claude, exec]
+    allowed_runners: [local, peer-one]
+    secrets: [deploy-key]
+    verify: [make, check]
