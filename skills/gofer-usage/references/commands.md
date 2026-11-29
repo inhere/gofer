@@ -244,7 +244,7 @@ gofer agent list                        # client 模式默认列 server 的 agen
 gofer agent show <key> | detect         # 看定义 / 跑 detect 报告可用性
 gofer agent status [key]                # 可用性 + 健康度（healthy / degraded / unknown）+ 近 1h job 与供应商错误 + 24h 用量
 gofer agent probe <key> [-p <project>] [--timeout 120]   # 提交一个只回复 OK 的探针 job，退出码 0/1
-gofer agent rule …  /  gofer agent skill …              # server 侧强制规则库 / skill 库
+gofer agent rule …  /  gofer agent skill …              # server 侧强制规则库 / skill 库（只经 server，server 没运行时报错）
 gofer agent mcp ls | show <name> [--here]               # MCP 注册表：绑定位置、secret 变量名是否已设置（--here 按当前机器）
 gofer agent mcp test <name>                             # 在当前机器启动 / 连接该 MCP server 并列出工具
 ```
@@ -269,6 +269,7 @@ gofer config show <project>             # 某 project 合并后的有效配置
 gofer config validate server|worker     # 校验；worker 按模式给判据 + 校验 roots
 gofer config edit [--key agents]        # $VISUAL / $EDITOR 打开；--key 打开该段所在的文件（配置拆分后）
 gofer config split [--keys agents,projects] [--dir config.d] [--dry-run]   # 把大段搬到单独文件并 include
+gofer config store show|rebuild --offline  /  config doctor --offline  /  config entry rm <path> --offline [--yes]   # 离线修复（先停 server，见 server-config.md）
 gofer config lint [server|worker] [--fix]  # 找出删掉也不影响生效配置的键（--fix 删除）与可改写成 extends: builtin 的 agent；worker 查 worker.yaml
 ```
 
@@ -294,6 +295,7 @@ gofer settings import <file|-> [--yes]            # 默认预览：逐键 新增
 
 ```bash
 gofer init [server|worker|client]       # 从内置模板生成配置（默认 server）；client 只生成 <config-dir>/.env
+gofer init server --adopt-store <id> --db <库文件>   # 配置文件丢了、库还在：接回并重新生成根管理员 token
 gofer init -g worker                    # 写到用户全局 config 目录
 gofer init [-g] skill [-o <dir>] [--force]   # 装本 skill：默认写 ./.claude/skills 与 ./.agents/skills；-g 写 ~/.claude 与 ~/.agents
 gofer init hooks …                      # 见 session
@@ -346,7 +348,7 @@ gofer auth caller disable <id> | enable <id>                # 停用 / 启用
 gofer auth caller set-ceiling <id> (--ceiling-* … | --no-ceiling)
 gofer auth caller set-limits <id> [--max-concurrent-jobs N] [--rate-limit N] [--rate-burst N]
 gofer auth caller audit [--limit 20]                        # 谁改了什么（打码后的前后值）
-gofer auth caller repair <id> --offline [--force]           # server 起不来时修坏行（先停 server）
+gofer auth caller repair <id> --offline [--force]           # server 起不来时修坏行（先停 server；持数据库锁）
 ```
 
 - `whoami` 报的是**服务端**的判定结果：每项权限的来源是 `root`（根管理员）/ `config`（由配置推出，只读）/ `db`（数据库授权，并给出是哪条授权给的）；`--json` 给脚本用。权限不够时的 403 正文让人跑的就是它。它还会打印这个请求附带的**会话 id 与来源环境变量**（`GOFER_SESSION_ID` 或唯一那个 agent 会话变量；多个不一致就不带），靠会话授权拿到的权限就在同一份列表里（见 [sessions-relay.md](sessions-relay.md)「会话授权」）。

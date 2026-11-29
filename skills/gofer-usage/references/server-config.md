@@ -1,7 +1,7 @@
 # config.yaml（server）配置参考
 
 > 配主机 server：project 目录映射、准入白名单、runner 名册、worker 绑定、agent 定义。全部 `<占位符>`，按实际替换。
-> 脚手架：`gofer init server`（`-g` 写全局 `~/.config/gofer/config.yaml`）。校验：`gofer config validate server`。改完用 `gofer serve reload -c <config>`（或 Unix SIGHUP、web 设置页「重新读取文件」）生效。 生成的配置不含示例项目（只有指向默认工作空间的 `default`；示例写在 `projects:` 下的注释里），接着 `gofer project add` 即可。
+> 脚手架：`gofer init server`（`-g` 写全局 `~/.config/gofer/config.yaml`）。校验：`gofer config validate server`。改完用 `gofer serve reload -c <config>`（或 Unix SIGHUP、web 设置页「重新读取文件」）生效。 生成的配置不含示例项目（示例写在 `projects:` 下的注释里；内置 `default` 项目由 server 运行时注入），接着 `gofer project add` 即可。`gofer init server` 同时建好并绑定数据库，细节见本文「init server 与离线修复」。
 
 
 ## job 预览
@@ -898,6 +898,35 @@ gofer auth caller repair ci --offline
 ```
 
 它只把这一行改得**更严**：坏上限换成最严的上限（什么都不匹配、只读），坏配额清空，坏名字清空，行转停用；不删行、不动 token 哈希，也不建库（路径写错就报错并打印实际库路径）。修完再起 server，然后轮换 + 启用这一行。
+
+### init server 与离线修复
+
+`gofer init server` 全程持数据库锁（`<db_path>.lock`，server 运行时持有它），按下面的顺序做：
+
+1. 按将写出的文件内容、用当前环境（`GOFER_CONFIG_DIR`、HOME）解析出库路径；目标文件已存在时，它解析出的库路径必须与此相同，否则拒绝并打印两边路径。
+2. 检查现有文件及全部 include：任一处读不了、解析失败或出现 `config_store` 键，一律拒绝（`--force` 也不行），改用 `config store rebuild --offline`；现有文件有自己的 `storage` 节时 `--force` 也拒绝。
+3. 探测库：不存在或空库 → 建库并绑定新 id；有 id 无数据 → 复用 id（init 中途崩溃后重跑即此情形）；无 id 有数据 → 不动库，写不带标记的文件模式配置并提示 `config migrate`；有 id 有数据 → 拒绝，不写文件。
+4. 写文件走同目录临时文件加 rename；目标是符号链接时写到链接目标。
+
+写出的配置带 `config_store: {id: <uuid>}` 标记，不含 `default` 项目。server 正在使用库时 init 报「server 正在使用这个库」并退出非零。
+
+配置文件丢了、库还在：
+
+```bash
+gofer config store show --offline --db <库文件>        # 打印 id、条目数、用户数、has_data
+gofer init server --adopt-store <id> --db <库文件>     # 要求库里有数据且 id 一致；写出最小配置，新的根管理员 token 只显示一次
+```
+
+离线命令都要先停 server（取不到库锁就拒绝），写操作记 config audit，actor 为 `offline:<OS 用户名>`：
+
+```bash
+gofer config store rebuild --offline          # 库换新 id、只改文件里的标记；文件无标记或库里已有数据就拒绝
+gofer config doctor --offline                 # 逐条严格解码并做合并校验，列出坏条目路径（只读）
+gofer config entry rm <path> --offline [--yes] # 先打印旧值（密钥打码），确认后删除
+gofer auth caller repair <id> --offline       # 见上
+```
+
+`gofer agent rule …` / `gofer agent skill …` 只经 server 执行（没有 `--local`）；server 没在运行时直接报错，不会自己打开数据库。
 
 ### 备份与回退
 
