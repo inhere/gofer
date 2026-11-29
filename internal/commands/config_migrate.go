@@ -11,6 +11,7 @@ import (
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
+	"github.com/inhere/gofer/internal/privfile"
 )
 
 // `gofer config migrate` and `gofer config export` (配置入库 P2 T6). Both are thin clients: the
@@ -197,6 +198,10 @@ func writePrivateFile(path string, data []byte) error {
 		return err
 	}
 	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := privfile.Secure(path, privfile.Full); err != nil {
 		_ = f.Close()
 		return err
 	}

@@ -15,14 +15,11 @@ import (
 	"math/big"
 	"net"
 	"os"
-	"os/exec"
-	"os/user"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/inhere/gofer/internal/privfile"
 )
 
 type Result struct {
@@ -188,38 +185,9 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 }
 
 func securePrivateFile(path string) error {
-	if runtime.GOOS != "windows" {
-		return nil
-	}
-	current, err := user.Current()
-	if err != nil || strings.TrimSpace(current.Username) == "" {
-		return fmt.Errorf("resolve current Windows user for private key ACL: %w", err)
-	}
-	icacls := exec.Command("icacls", path, "/inheritance:r", "/grant:r", current.Username+":R")
-	procattr.Background(icacls)
-	if output, err := icacls.CombinedOutput(); err != nil {
-		return fmt.Errorf("tighten private key ACL: %w (%s)", err, strings.TrimSpace(string(output)))
-	}
-	return nil
+	return privfile.Secure(path, privfile.Read)
 }
 
 func preparePrivateFile(path string) error {
-	if runtime.GOOS != "windows" {
-		return nil
-	}
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return fmt.Errorf("inspect existing private key ACL: %w", err)
-	}
-	current, err := user.Current()
-	if err != nil || strings.TrimSpace(current.Username) == "" {
-		return fmt.Errorf("resolve current Windows user for private key rewrite: %w", err)
-	}
-	icacls := exec.Command("icacls", path, "/grant:r", current.Username+":F")
-	procattr.Background(icacls)
-	if output, err := icacls.CombinedOutput(); err != nil {
-		return fmt.Errorf("prepare private key rewrite: %w (%s)", err, strings.TrimSpace(string(output)))
-	}
-	return nil
+	return privfile.Prepare(path)
 }
