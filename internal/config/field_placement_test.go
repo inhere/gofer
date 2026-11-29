@@ -126,7 +126,7 @@ func TestFieldMetaForKnownRows(t *testing.T) {
 		{"server.max_job_timeout_sec", FieldMeta{Path: "server.max_job_timeout_sec", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionNone}, Writable: true}},
 		{"server.metrics.token", FieldMeta{Path: "server.metrics.token", FieldPlacement: FieldPlacement{OwnerFileSecret, TimingRestart, true, ExceptionFileOnly}, Writable: false}},
 		{"agents.claude.command", FieldMeta{Path: "agents.*.command", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionNone}, Writable: true}},
-		{"agents.claude.env", FieldMeta{Path: "agents.*.env", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, true, ExceptionNone}, Writable: false}},
+		{"agents.claude.env", FieldMeta{Path: "agents.*.env", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, true, ExceptionNone}, Writable: true}},
 		{"agents.claude.acp.modes", FieldMeta{Path: "agents.*.acp", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionNone}, Writable: true}},
 		{"projects.p.verify", FieldMeta{Path: "projects.*.verify", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionEntryExec}, Writable: false}},
 		{"projects.p.secrets", FieldMeta{Path: "projects.*.secrets", FieldPlacement: FieldPlacement{OwnerFileSecret, TimingHot, false, ExceptionFileOnly}, Writable: false}},

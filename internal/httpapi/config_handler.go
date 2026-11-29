@@ -17,6 +17,13 @@ type configView struct {
 	Agents   []configAgentView  `json:"agents"`
 	Runners  []configRunnerView `json:"runners"`
 	Roles    []configRoleView   `json:"roles"`
+	// Store is the configuration source of this server (config-into-db T8): "file" or
+	// "store" plus the store id in store mode. See config_store_view.go.
+	Store storeView `json:"store"`
+	// EntrySources maps an entry path to where its effective value came from
+	// ("file" / "db" / "shadowed"). Omitted in file mode, where the file owns
+	// everything.
+	EntrySources map[string]string `json:"entry_sources,omitempty"`
 	// Leader is the top-level leader-round block, absent when the config has none.
 	Leader   *leaderView        `json:"leader,omitempty"`
 	Schedule scheduleConfigView `json:"schedule"`
@@ -479,6 +486,10 @@ type configRoleView struct {
 	Project      string   `json:"project,omitempty"`
 	Tags         []string `json:"tags"`
 	EnvKeys      []string `json:"env_keys"`
+	// CanSubmit / SubmitAgents are the role-level half of the SEC-01 submit gate
+	// (config-into-db T8: the console edits a role, so it needs the values it writes back).
+	CanSubmit    bool     `json:"can_submit"`
+	SubmitAgents []string `json:"submit_agents"`
 }
 
 // leaderView is the top-level `leader` block (LEAD-02: so an operator can tell from
@@ -536,6 +547,8 @@ func buildConfigView(cfg *config.Config) configView {
 		Agents:       buildAgentViews(cfg.Agents, cfg.InjectedAgents()),
 		Runners:      buildRunnerViews(cfg.Runners),
 		Roles:        buildRoleViews(cfg.Roles),
+		Store:        buildStoreView(cfg),
+		EntrySources: buildEntrySources(cfg),
 		Leader:       buildLeaderView(cfg.Leader),
 		Warnings:     cfg.LoadWarnings(),
 		ServerPolicy: sp,
@@ -887,6 +900,8 @@ func buildRoleViews(roles map[string]config.RoleConfig) []configRoleView {
 			Project:      rc.Project,
 			Tags:         nonNil(rc.Tags),
 			EnvKeys:      sortedMapKeys(rc.Env),
+			CanSubmit:    rc.CanSubmit,
+			SubmitAgents: nonNil(rc.SubmitAgents),
 		})
 	}
 	return out

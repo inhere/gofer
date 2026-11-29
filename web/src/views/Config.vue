@@ -9,6 +9,7 @@ import { refreshWhoami, useWhoami } from '../store/whoami'
 import { extendsBase, extendsLabel } from '../utils/agentExtends'
 import { leaderRows, warningsSuffix } from '../utils/configLeader'
 import { sourceText } from '../utils/callers'
+import { entrySourceOf, shortStoreID, type EntrySource } from '../utils/configSource'
 import { PAGE } from '../utils/uiText'
 import { ChevronRight, Power, RefreshCw } from '@lucide/vue'
 import Icon from '../ui/Icon.vue'
@@ -17,9 +18,12 @@ import {
   ApiError,
   cancelServerRestart,
   deleteConfigAgent,
+  deleteConfigEntry,
+  deleteConfigRole,
   getConfig,
   getServerRestart,
   putConfigAgent,
+  putConfigRole,
   putConfigServer,
   reloadConfig,
   restartServer,
@@ -35,6 +39,7 @@ import {
 } from './configRows'
 import type {
   ConfigAgentView,
+  ConfigRoleView,
   ConfigView,
   ConfigValidateResult,
   FieldPolicy,
@@ -70,6 +75,51 @@ const sourceGroups = computed(() => {
 const workers = computed(() => config.value?.server.workers ?? [])
 const eventHooks = computed(() => config.value?.server.event_hooks ?? [])
 const decisionHooks = computed(() => config.value?.server.decision_hooks ?? [])
+
+// ------------------------------------------------------- 配置来源（配置入库 P2 T8）
+//
+// 存储模式（配置文件带 config_store 标记）下，一个条目的生效值可能来自文件、数据库，或两边
+// 都有、以文件为准（被遮蔽）。文件模式下不显示任何来源徽标：那里全部值都是文件的。
+const storeMode = computed(() => config.value?.store?.mode === 'store')
+const storeShortID = computed(() => shortStoreID(config.value?.store?.id))
+const entrySources = computed<Record<string, string>>(() => config.value?.entry_sources ?? {})
+// sourceRows 把条目来源表按路径排序展示（服务端已按存储模式的条目给齐）。
+const sourceRows = computed(() =>
+  Object.entries(entrySources.value)
+    .map(([path, source]) => ({ path, source: source as EntrySource }))
+    .sort((a, b) => a.path.localeCompare(b.path)),
+)
+
+function sourceLabel(source: EntrySource | ''): string {
+  if (source === 'file') return t('settings.config.src.file')
+  if (source === 'db') return t('settings.config.src.db')
+  if (source === 'shadowed') return t('settings.config.src.shadowed')
+  return ''
+}
+
+// rowSource 是某一个条目路径的来源（文件模式下恒为空 = 不渲染徽标）。
+function rowSource(path: string): EntrySource | '' {
+  if (!storeMode.value) {
+    return ''
+  }
+  return entrySourceOf(entrySources.value, path)
+}
+
+// cleanShadowed 只删「被文件遮蔽」的库里副本：生效值仍是文件里的那份，所以不会改变任何行为。
+async function cleanShadowed(path: string): Promise<void> {
+  if (!window.confirm(t('settings.config.src.cleanupConfirm', { path }))) {
+    return
+  }
+  writeError.value = ''
+  notice.value = ''
+  try {
+    await deleteConfigEntry(path)
+    notice.value = t('settings.config.src.cleaned', { path })
+    await loadConfig(true)
+  } catch (e) {
+    writeError.value = classifyWriteError(e)
+  }
+}
 
 // ------------------------------------------------------- 完整配置（只读分组）
 //
@@ -218,7 +268,11 @@ function joinOrDash(items?: string[]): string {
 
 // ---------------------------------------------------------------- 编辑弹窗
 
-type EditorKind = 'agent-create' | 'agent-edit' | 'server'
+type EditorKind = 'agent-create' | 'agent-edit' | 'server' | 'role-create' | 'role-edit'
+
+// EnvRow 是 env 编辑的一行（配置入库 P2 T8）：读视图只给键名，所以已配置的键初始值是空的
+// （= 不改），新值填了才覆盖；delete 标记的键保存时发 null。
+type EnvRow = { key: string; value: string; delete: boolean; fresh: boolean }
 
 interface AgentForm {
   key: string
@@ -256,6 +310,9 @@ interface AgentForm {
   deliverCommandText: string
   deliverStdin: boolean
   deliverOfflineMatch: string
+  // SEC-01 的提交闸门：开关 + 可提交的 agent 白名单（空 = 服务端默认 [exec]）。
+  canSubmit: boolean
+  submitAgents: string[]
 }
 
 interface ServerForm {
@@ -314,6 +371,8 @@ const agentForm = reactive<AgentForm>({
   deliverCommandText: '',
   deliverStdin: false,
   deliverOfflineMatch: '',
+  canSubmit: false,
+  submitAgents: [],
 })
 
 const serverForm = reactive<ServerForm>({
@@ -329,6 +388,97 @@ const serverForm = reactive<ServerForm>({
   rulesText: '',
 })
 
+// ---------------------------------------------------------------- role 编辑（配置入库 P2 T8）
+//
+// role 的写接口（PUT /v1/config/roles/{key}）是整体替换，但 env 是按键 patch：读视图只给
+// env_keys，控制台不回送值，只发「改了 / 新增 / 删掉」的键。
+interface RoleForm {
+  key: string
+  agent: string
+  systemPrompt: string
+  project: string
+  tagsText: string
+  canSubmit: boolean
+  submitAgents: string[]
+}
+
+const editingRole = ref<ConfigRoleView | null>(null)
+const agentEnv = ref<EnvRow[]>([])
+const roleEnv = ref<EnvRow[]>([])
+const roleForm = reactive<RoleForm>({
+  key: '',
+  agent: '',
+  systemPrompt: '',
+  project: '',
+  tagsText: '',
+  canSubmit: false,
+  submitAgents: [],
+})
+// agentKeys 是 submit_agents / role.agent 的候选（已配置的 agent）。
+const agentKeys = computed(() => agents.value.map((a) => a.key))
+
+// envRowsFrom 把读视图里的键名变成初始编辑行：值恒为空（= 不改）。
+function envRowsFrom(keys?: string[]): EnvRow[] {
+  return (keys ?? []).map((key) => ({ key, value: '', delete: false, fresh: false }))
+}
+
+function addEnvRow(rows: typeof agentEnv): void {
+  rows.value = [...rows.value, { key: '', value: '', delete: false, fresh: true }]
+}
+
+// toggleEnvRow：新的空行直接移除，已配置的键只切换「保存时删掉」（不立刻丢，可反悔）。
+function toggleEnvRow(rows: typeof agentEnv, idx: number): void {
+  const row = rows.value[idx]
+  if (!row) {
+    return
+  }
+  if (row.fresh) {
+    rows.value = rows.value.filter((_, i) => i !== idx)
+    return
+  }
+  row.delete = !row.delete
+}
+
+// 四个模板入口：模板里的 ref 会被自动解包成数组，所以按 ref 名给一层薄包装。
+function addAgentEnvRow(): void {
+  addEnvRow(agentEnv)
+}
+
+function toggleAgentEnvRow(idx: number): void {
+  toggleEnvRow(agentEnv, idx)
+}
+
+function addRoleEnvRow(): void {
+  addEnvRow(roleEnv)
+}
+
+function toggleRoleEnvRow(idx: number): void {
+  toggleEnvRow(roleEnv, idx)
+}
+
+// envPatchOf 把编辑行折成一个 patch 对象：只发改了的/新增的键（字符串）与标记删除的键（null）。
+// 一个键都没动时返回 null，调用方就不发 env（服务端：缺省 = 不改）。
+function envPatchOf(rows: EnvRow[]): Record<string, string | null> | null {
+  const out: Record<string, string | null> = {}
+  for (const row of rows) {
+    const key = row.key.trim()
+    if (key === '') {
+      continue
+    }
+    if (row.delete) {
+      if (!row.fresh) {
+        out[key] = null
+      }
+      continue
+    }
+    if (row.value !== '' || row.fresh) {
+      // 新增的键即使留空也算「设成空值」：操作者已经把它加进来了。
+      out[key] = row.value
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null
+}
+
 const agentPolicy = computed<Record<string, FieldPolicy>>(() => config.value?.agent_policy ?? {})
 const serverPolicy = computed<Record<string, FieldPolicy>>(() => config.value?.server_policy ?? {})
 // restartOnly：server 块里"改了要重启"的字段（策略表给的答案，不是控制台自己列的）。
@@ -339,9 +489,13 @@ const restartOnly = computed(() =>
 )
 const isEdit = computed(() => editor.value !== null)
 const isServer = computed(() => editor.value === 'server')
+const isRole = computed(() => editor.value === 'role-create' || editor.value === 'role-edit')
 const agentTitle = computed(() => (editor.value === 'agent-create'
   ? t('settings.config.agentCreateTitle')
   : t('settings.config.agentEditTitle', { key: agentForm.key })))
+const roleTitle = computed(() => (editor.value === 'role-create'
+  ? t('settings.config.roleCreateTitle')
+  : t('settings.config.roleEditTitle', { key: roleForm.key })))
 
 // lines 把多行文本折成 argv/列表；空文本 = 空列表（不是 null）。
 function lines(text: string): string[] {
@@ -423,8 +577,32 @@ function openAgentEditor(a: ConfigAgentView | null): void {
     deliverCommandText: linesText(a?.deliver_command),
     deliverStdin: a?.deliver_stdin ?? false,
     deliverOfflineMatch: a?.deliver_offline_match ?? '',
+    canSubmit: a?.can_submit ?? false,
+    submitAgents: a?.submit_agents ?? [],
   })
+  // env：只给键名，值永不返回（初始值空 = 不改）。
+  agentEnv.value = envRowsFrom(a?.env_keys)
   void refreshPreview()
+}
+
+// openRoleEditor 开 role 的编辑弹窗（新建 = key 可填，编辑 = key 锁定）。
+function openRoleEditor(r: ConfigRoleView | null): void {
+  writeError.value = ''
+  formError.value = ''
+  notice.value = ''
+  badFields.value = new Set()
+  editingRole.value = r
+  editor.value = r === null ? 'role-create' : 'role-edit'
+  Object.assign(roleForm, {
+    key: r?.key ?? '',
+    agent: r?.agent ?? '',
+    systemPrompt: r?.system_prompt ?? '',
+    project: r?.project ?? '',
+    tagsText: linesText(r?.tags),
+    canSubmit: r?.can_submit ?? false,
+    submitAgents: r?.submit_agents ?? [],
+  })
+  roleEnv.value = envRowsFrom(r?.env_keys)
 }
 
 function openServerEditor(): void {
@@ -456,6 +634,7 @@ function openServerEditor(): void {
 function closeEditor(): void {
   editor.value = null
   editing.value = null
+  editingRole.value = null
   preview.value = ''
   previewRestart.value = []
   formError.value = ''
@@ -470,6 +649,10 @@ function editableAgentBody(base: Partial<ConfigAgentView>): Record<string, unkno
   const src = base as unknown as Record<string, unknown>
   for (const [name, fp] of Object.entries(agentPolicy.value)) {
     if (!fp.editable) {
+      continue
+    }
+    // env 是按键 patch 字段（服务端：缺省 = 不改），整个回发会把读不到的值抹掉。
+    if (name === 'env') {
       continue
     }
     body[name] = src[name] ?? null
@@ -550,7 +733,91 @@ function buildAgentWrite(): Record<string, unknown> {
     // （load_session / mcp_servers）由服务端保留，不会被清掉。
     body.acp = { permission_policy: agentForm.acpPermissionPolicy, modes: base?.acp?.modes ?? null }
   }
+  // SEC-01：提交闸门与白名单（策略表里没有 = 旧 server，整条不发）。
+  if (agentPolicy.value['can_submit']?.editable) {
+    body.can_submit = agentForm.canSubmit
+  }
+  if (agentPolicy.value['submit_agents']?.editable) {
+    body.submit_agents = agentForm.submitAgents
+  }
+  // env 是按键 patch（配置入库 P2 T8）：只发改了 / 新增 / 删掉的键；一个都没动就不发，
+  // 服务端会保留原值（永远不回送读不到的值）。
+  const envPatch = envPatchOf(agentEnv.value)
+  if (envPatch && agentPolicy.value['env']?.editable) {
+    body.env = envPatch
+  }
   return body
+}
+
+// buildRoleWrite 把 role 表单折成写请求体：整体替换，但 env 只发变动过的键。
+function buildRoleWrite(): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    agent: roleForm.agent.trim(),
+    system_prompt: roleForm.systemPrompt,
+    project: roleForm.project.trim(),
+    tags: lines(roleForm.tagsText),
+    can_submit: roleForm.canSubmit,
+    submit_agents: roleForm.submitAgents,
+  }
+  const envPatch = envPatchOf(roleEnv.value)
+  if (envPatch) {
+    body.env = envPatch
+  }
+  return body
+}
+
+// saveRole 提交 role 的写（新建与编辑同一个接口）；成功后关弹窗并重读配置。
+async function saveRole(): Promise<void> {
+  formError.value = ''
+  writeError.value = ''
+  const key = roleForm.key.trim()
+  if (key === '') {
+    formError.value = t('settings.config.needRoleKey')
+    return
+  }
+  if (roleForm.agent.trim() === '') {
+    formError.value = t('settings.config.f.roleAgent')
+    badFields.value = new Set(['agent'])
+    return
+  }
+  saving.value = true
+  try {
+    const resp = await putConfigRole(key, buildRoleWrite())
+    notice.value = t('settings.config.agentSaved', {
+      key,
+      action: resp.created ? t('settings.config.created') : t('settings.config.updated'),
+      suffix: warningsSuffix(resp.warnings),
+    })
+    closeEditor()
+    await loadConfig(true)
+  } catch (e) {
+    if (e instanceof ApiError) {
+      markBadFields(e.fields)
+      formError.value = classifyWriteError(e)
+    } else {
+      formError.value = errorMessage(e)
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeRole(r: ConfigRoleView): Promise<void> {
+  if (!window.confirm(t('settings.config.removeRole', { key: r.key }))) {
+    return
+  }
+  writeError.value = ''
+  notice.value = ''
+  try {
+    await deleteConfigRole(r.key)
+    notice.value = t('settings.config.roleRemoved', { key: r.key })
+    if (editingRole.value?.key === r.key) {
+      closeEditor()
+    }
+    await loadConfig(true)
+  } catch (e) {
+    writeError.value = classifyWriteError(e)
+  }
 }
 
 function buildServerWrite(): Record<string, unknown> {
@@ -952,6 +1219,14 @@ onUnmounted(() => {
     <p v-if="writeError" class="error mono">{{ writeError }}</p>
 
     <template v-if="config">
+      <!-- 配置来源（配置入库 P2 T8）：文件模式下只有一行说明，存储模式显示库 id 的前 8 位。
+           迁移不在 web 上执行，只指路 `gofer config migrate --dry-run`。 -->
+      <div class="store-bar mono" data-test="cfg-store-mode">
+        <span class="tag" :class="storeMode ? 'tag--store' : 'tag--builtin'">
+          {{ storeMode ? t('settings.config.store.modeStore', { id: storeShortID }) : t('settings.config.store.modeFile') }}
+        </span>
+        <span v-if="!storeMode" class="hint">{{ t('settings.config.store.fileHint') }}</span>
+      </div>
       <section class="section" :aria-label="t('settings.config.overviewTitle')">
         <div class="section-head">
           <h2 class="section-title mono">{{ t('settings.config.overviewTitle') }}</h2>
@@ -1065,6 +1340,46 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <div class="block" v-if="storeMode" data-test="cfg-entry-sources">
+          <h3 class="block-title mono">{{ t('settings.config.src.title') }}</h3>
+          <div class="table-wrap">
+            <table class="table mono">
+              <thead>
+                <tr>
+                  <th>{{ t('settings.config.src.path') }}</th>
+                  <th>{{ t('settings.config.src.source') }}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in sourceRows" :key="row.path">
+                  <td>{{ row.path }}</td>
+                  <td>
+                    <span
+                      class="tag"
+                      :class="row.source === 'db' ? 'tag--store' : row.source === 'shadowed' ? 'tag--warn' : 'tag--builtin'"
+                      :title="row.source === 'shadowed' ? t('settings.config.src.shadowedTitle') : sourceLabel(row.source)"
+                      >{{ sourceLabel(row.source) }}</span
+                    >
+                  </td>
+                  <td>
+                    <!-- 只有被遮蔽的条目能这样清：库里那份不生效，删掉不影响任何行为。 -->
+                    <button
+                      v-if="row.source === 'shadowed' && can('config.write')"
+                      class="mini-btn mono"
+                      type="button"
+                      @click="cleanShadowed(row.path)"
+                    >
+                      {{ t('settings.config.src.cleanup') }}
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="sourceRows.length === 0"><td colspan="3">{{ t('settings.config.src.empty') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="cards-3">
           <article class="panel">
             <h3 class="panel-title mono">
@@ -1075,8 +1390,7 @@ onUnmounted(() => {
               <li v-for="a in agents" :key="a.key" class="mini-row mono">
                 <span class="item-main">{{ a.key }} · {{ a.type }}</span>
                 <span v-if="a.command" class="muted">{{ a.command }}</span>
-                <span v-if="a.injected" class="tag tag--builtin">{{ t('settings.config.builtin') }}</span>
-                <span
+                <span v-if="a.injected" class="tag tag--builtin">{{ t('settings.config.builtin') }}</span>                <span
                   v-else-if="a.extends"
                   class="tag tag--builtin"
                   :title="t('settings.config.extendsTitle', { base: extendsBase(a.extends), list: (a.overrides ?? []).join(', ') || t('settings.config.none') })"
@@ -1085,6 +1399,13 @@ onUnmounted(() => {
                 <span v-for="k in a.env_keys" :key="`${a.key}:${k}`" class="tag">{{ k }}</span>
                 <span v-for="s in a.skills" :key="`${a.key}:skill:${s}`" class="tag tag--skill" :title="t('settings.config.skillTagTitle')">{{ s }}</span>
                 <span v-for="m in a.mcp ?? []" :key="`${a.key}:mcp:${m}`" class="tag tag--skill" :title="t('settings.config.mcpTagTitle')">mcp:{{ m }}</span>
+                <!-- 存储模式下这一条的条目来源（agents.<key>）；文件模式不渲染。 -->
+                <span
+                  v-if="rowSource('agents.' + a.key)"
+                  class="tag tag--source"
+                  :class="rowSource('agents.' + a.key) === 'db' ? 'tag--store' : rowSource('agents.' + a.key) === 'shadowed' ? 'tag--warn' : 'tag--builtin'"
+                  >{{ sourceLabel(rowSource('agents.' + a.key)) }}</span
+                >
                 <span class="row-actions">
                   <button v-if="can('config.write')" class="mini-btn mono" type="button" @click="openAgentEditor(a)">{{ t('settings.config.edit') }}</button>
                   <button v-if="can('config.write')" class="mini-btn mono" type="button" @click="removeAgent(a)">{{ t('settings.config.delete') }}</button>
@@ -1107,11 +1428,25 @@ onUnmounted(() => {
           </article>
 
           <article class="panel">
-            <h3 class="panel-title mono">{{ t('settings.config.rolesWorkers') }}</h3>
+            <h3 class="panel-title mono">
+              {{ t('settings.config.rolesWorkers') }}
+              <button v-if="can('config.write')" class="mini-btn mono inline-btn" type="button" @click="openRoleEditor(null)">{{ t('settings.config.addRole') }}</button>
+            </h3>
             <ul class="mini-list">
               <li v-for="r in roles" :key="r.key" class="mini-row mono">
                 <span class="item-main">{{ r.key }} · {{ r.agent }}</span>
                 <span v-for="k in r.env_keys" :key="`${r.key}:${k}`" class="tag">{{ k }}</span>
+                <!-- 存储模式下这一条的条目来源（roles.<key>）；文件模式不渲染。 -->
+                <span
+                  v-if="rowSource('roles.' + r.key)"
+                  class="tag tag--source"
+                  :class="rowSource('roles.' + r.key) === 'db' ? 'tag--store' : rowSource('roles.' + r.key) === 'shadowed' ? 'tag--warn' : 'tag--builtin'"
+                  >{{ sourceLabel(rowSource('roles.' + r.key)) }}</span
+                >
+                <span class="row-actions">
+                  <button v-if="can('config.write')" class="mini-btn mono" type="button" @click="openRoleEditor(r)">{{ t('settings.config.edit') }}</button>
+                  <button v-if="can('config.write')" class="mini-btn mono" type="button" @click="removeRole(r)">{{ t('settings.config.delete') }}</button>
+                </span>
               </li>
               <li v-for="w in workers" :key="`worker:${w.id}`" class="mini-row mono">
                 <span class="item-main">worker {{ w.id }}</span>
@@ -1189,7 +1524,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-if="isEdit" class="scrim" @click.self="closeEditor()">
+    <div v-if="isEdit && !isRole" class="scrim" @click.self="closeEditor()">
       <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-head">
           <h2 class="modal-title mono">{{ isServer ? t('settings.config.serverEditorTitle') : agentTitle }}</h2>
@@ -1337,6 +1672,49 @@ onUnmounted(() => {
                 <input v-model="agentForm.deliverStdin" type="checkbox" @change="refreshPreview()" />
                 <span class="field-name">{{ t('settings.config.f.deliverStdin') }}</span>
               </label>
+              <!-- SEC-01：提交闸门与可提交的 agent 白名单（候选 = 已配置的 agent）。 -->
+              <label v-if="agentPolicy['can_submit']?.editable" class="field field--check">
+                <input v-model="agentForm.canSubmit" type="checkbox" :class="{ 'input--bad': fieldBad('can_submit') }" @change="refreshPreview()" />
+                <span class="field-name">{{ t('settings.config.f.canSubmit') }}</span>
+              </label>
+              <p v-if="fieldBad('can_submit')" class="field-err mono">{{ formError }}</p>
+              <div v-if="agentPolicy['submit_agents']?.editable" class="field">
+                <span class="field-name">{{ t('settings.config.f.submitAgents') }}</span>
+                <div class="checks">
+                  <label v-for="k in agentKeys" :key="`submit:${k}`" class="check">
+                    <input v-model="agentForm.submitAgents" type="checkbox" :value="k" @change="refreshPreview()" />
+                    <span>{{ k }}</span>
+                  </label>
+                  <span v-if="agentKeys.length === 0" class="hint mono">{{ t('settings.config.none') }}</span>
+                </div>
+                <span class="hint mono">{{ t('settings.config.hintSubmitAgents') }}</span>
+              </div>
+              <p v-if="fieldBad('submit_agents')" class="field-err mono">{{ formError }}</p>
+              <!-- env：只列键名（值永不返回），留空 = 不改，勾删除 = 保存时删掉该键。 -->
+              <div class="field">
+                <span class="field-name">{{ t('settings.config.f.env') }}</span>
+                <div class="env-rows">
+                  <div v-for="(row, i) in agentEnv" :key="`env:${i}`" class="env-row">
+                    <input v-if="row.fresh" v-model="row.key" class="input env-key" :class="{ 'input--bad': fieldBad('env') }" :placeholder="t('settings.config.envKey')" />
+                    <code v-else class="env-key">{{ row.key }}</code>
+                    <input
+                      v-model="row.value"
+                      class="input env-value"
+                      :disabled="row.delete"
+                      :placeholder="row.fresh ? t('settings.config.envNewValue') : t('settings.config.envSet')"
+                      @change="refreshPreview()"
+                    />
+                    <label class="check">
+                      <input :checked="row.delete" type="checkbox" @change="toggleAgentEnvRow(i)" />
+                      <span>{{ t('settings.config.envDelete') }}</span>
+                    </label>
+                  </div>
+                  <span v-if="agentEnv.length === 0" class="hint mono">{{ t('settings.config.envNone') }}</span>
+                </div>
+                <button class="mini-btn mono" type="button" @click="addAgentEnvRow()">{{ t('settings.config.envAdd') }}</button>
+                <span class="hint mono">{{ t('settings.config.hintEnv') }}</span>
+              </div>
+              <p v-if="fieldBad('env')" class="field-err mono">{{ formError }}</p>
               <label class="field">
                 <span class="field-name">{{ t('settings.config.f.deliverOfflineMatch') }}</span>
                 <input v-model="agentForm.deliverOfflineMatch" class="input" :class="{ 'input--bad': fieldBad('deliver_offline_match') }" @change="refreshPreview()" />
@@ -1571,12 +1949,153 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 配置入库 P2 T8：role 的新建 / 编辑。写接口是整体替换，但 env 只发变动过的键。 -->
+    <div v-if="isRole" class="scrim" data-test="cfg-role-editor" @click.self="closeEditor()">
+      <div class="modal modal--narrow" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <h2 class="modal-title mono">{{ roleTitle }}</h2>
+          <button class="mini-btn mono" type="button" @click="closeEditor()">{{ t('settings.config.close') }}</button>
+        </div>
+        <div class="modal-body">
+          <form class="edit-form mono" @submit.prevent="saveRole()">
+            <label class="field">
+              <span class="field-name">key <span class="req">*</span></span>
+              <input v-model="roleForm.key" class="input" :disabled="editor === 'role-edit'" placeholder="reviewer" />
+            </label>
+            <label class="field">
+              <span class="field-name">{{ t('settings.config.f.roleAgent') }}</span>
+              <select v-model="roleForm.agent" class="input" :class="{ 'input--bad': fieldBad('agent') }">
+                <option v-for="k in agentKeys" :key="`role-agent:${k}`" :value="k">{{ k }}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-name">{{ t('settings.config.f.roleSystemPrompt') }}</span>
+              <textarea v-model="roleForm.systemPrompt" class="input textarea" rows="3"></textarea>
+            </label>
+            <label class="field">
+              <span class="field-name">{{ t('settings.config.f.roleProject') }}</span>
+              <input v-model="roleForm.project" class="input" />
+            </label>
+            <label class="field">
+              <span class="field-name">{{ t('settings.config.f.roleTags') }}</span>
+              <textarea v-model="roleForm.tagsText" class="input textarea" rows="2"></textarea>
+            </label>
+            <label class="field field--check">
+              <input v-model="roleForm.canSubmit" type="checkbox" />
+              <span class="field-name">{{ t('settings.config.f.canSubmit') }}</span>
+            </label>
+            <div class="field">
+              <span class="field-name">{{ t('settings.config.f.submitAgents') }}</span>
+              <div class="checks">
+                <label v-for="k in agentKeys" :key="`role-submit:${k}`" class="check">
+                  <input v-model="roleForm.submitAgents" type="checkbox" :value="k" />
+                  <span>{{ k }}</span>
+                </label>
+                <span v-if="agentKeys.length === 0" class="hint mono">{{ t('settings.config.none') }}</span>
+              </div>
+              <span class="hint mono">{{ t('settings.config.hintSubmitAgents') }}</span>
+            </div>
+            <div class="field">
+              <span class="field-name">{{ t('settings.config.f.env') }}</span>
+              <div class="env-rows">
+                <div v-for="(row, i) in roleEnv" :key="`role-env:${i}`" class="env-row">
+                  <input v-if="row.fresh" v-model="row.key" class="input env-key" :class="{ 'input--bad': fieldBad('env') }" :placeholder="t('settings.config.envKey')" />
+                  <code v-else class="env-key">{{ row.key }}</code>
+                  <input
+                    v-model="row.value"
+                    class="input env-value"
+                    :disabled="row.delete"
+                    :placeholder="row.fresh ? t('settings.config.envNewValue') : t('settings.config.envSet')"
+                  />
+                  <label class="check">
+                    <input :checked="row.delete" type="checkbox" @change="toggleRoleEnvRow(i)" />
+                    <span>{{ t('settings.config.envDelete') }}</span>
+                  </label>
+                </div>
+                <span v-if="roleEnv.length === 0" class="hint mono">{{ t('settings.config.envNone') }}</span>
+              </div>
+              <button class="mini-btn mono" type="button" @click="addRoleEnvRow()">{{ t('settings.config.envAdd') }}</button>
+              <span class="hint mono">{{ t('settings.config.hintEnv') }}</span>
+            </div>
+            <p v-if="fieldBad('env')" class="field-err mono">{{ formError }}</p>
+            <p class="hint mono">{{ t('settings.config.hintRoleFields') }}</p>
+            <div class="form-actions">
+              <button class="mini-btn mono" type="submit" :disabled="saving">
+                {{ saving ? t('settings.config.saving') : t('settings.config.save') }}
+              </button>
+              <button class="mini-btn mono" type="button" :disabled="saving" @click="closeEditor()">{{ t('act.cancel') }}</button>
+            </div>
+            <p v-if="formError" class="error mono">{{ formError }}</p>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .config-page {
   min-width: 0;
+}
+/* 配置来源（配置入库 P2 T8）：模式行与来源徽标。 */
+.store-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.store-bar .hint {
+  color: var(--ink-3);
+}
+.tag--store {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.tag--warn {
+  color: var(--time);
+  border-color: var(--time);
+}
+.tag--source {
+  font-size: 11px;
+}
+.field-err {
+  color: var(--fail);
+  font-size: 12px;
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.env-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0;
+}
+.env-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.env-key {
+  flex: 0 0 150px;
+  color: var(--ink);
+}
+.env-value {
+  flex: 1 1 auto;
 }
 .toolbar {
   display: flex;

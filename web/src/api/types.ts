@@ -868,6 +868,10 @@ export interface ConfigView {
   agents: ConfigAgentView[]
   runners: ConfigRunnerView[]
   roles: ConfigRoleView[]
+  // 配置来源（配置入库 P2 T8）：文件模式 = {mode:'file'}；存储模式带库 id。
+  store?: ConfigStoreView
+  // 条目路径 → 来源（file / db / shadowed）。存储模式才有；文件模式下省略。
+  entry_sources?: Record<string, string>
   // 顶层 leader 段（plan leader 回合）；配置里没有时不返回。
   leader?: LeaderView
   schedule: ConfigScheduleView
@@ -1355,6 +1359,16 @@ export interface ConfigAgentView {
   mcp?: string[]
   mcp_format?: string
   mcp_args?: string[]
+  // SEC-01：提交闸门（可编辑）与可提交的 agent 白名单（空 = 默认 [exec]）。
+  can_submit: boolean
+  submit_agents: string[]
+}
+
+// 配置来源块（GET /v1/config 的 store）：mode = file（文件拥有全部值）/ store（库里的
+// 条目叠在文件上）；id 是 config_store 标记里的库 id，只在存储模式出现。
+export interface ConfigStoreView {
+  mode: 'file' | 'store'
+  id?: string
 }
 
 export interface AcpConfigView {
@@ -1455,6 +1469,9 @@ export interface ConfigRoleView {
   project?: string
   tags: string[]
   env_keys: string[]
+  // SEC-01 的 role 侧：该 role 的 job 是否可再提交 job、可提交哪些 agent。
+  can_submit: boolean
+  submit_agents: string[]
 }
 
 // 顶层 leader 段的生效视图：数值是已套用默认值的有效值，agent / scopes 为配置原值。

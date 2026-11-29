@@ -311,6 +311,25 @@ export function deleteConfigAgent(key: string): Promise<ConfigAgentDeleteResp> {
   })
 }
 
+// 配置入库 P2 T8：roles 的写（整体替换 + env 按键 patch）与「清掉被文件遮蔽的库里副本」。
+// 契约见 docs/reference/http-api.md：env 省略 = 不改、null = 删键、字符串 = 新值。
+export function putConfigRole(key: string, body: Record<string, unknown>): Promise<ConfigWriteResp> {
+  return request<ConfigWriteResp>(`/v1/config/roles/${encodeURIComponent(key)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function deleteConfigRole(key: string): Promise<ConfigWriteResp> {
+  return request<ConfigWriteResp>(`/v1/config/roles/${encodeURIComponent(key)}`, { method: 'DELETE' })
+}
+
+// deleteConfigEntry 删掉文件遮蔽的那份库里副本（条目路径是通配段，含 / 的路径原样发）。
+export function deleteConfigEntry(path: string): Promise<{ status: string; path: string }> {
+  return request<{ status: string; path: string }>(`/v1/config/entries/${path}`, { method: 'DELETE' })
+}
+
 export function putConfigServer(body: Record<string, unknown>): Promise<ConfigWriteResp> {
   return request<ConfigWriteResp>('/v1/config/server', {
     method: 'PUT',
