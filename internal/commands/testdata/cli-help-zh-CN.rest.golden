@@ -55,14 +55,12 @@ agent rule list	desc	List rules with their size, sha256 prefix and description
 agent rule list	help	
 agent rule list	examples	
 agent rule list	flag config	path to the gofer config file
-agent rule list	flag local	operate on the LOCAL rule library even in client mode
 agent rule list	flag server	server address (overrides config server.addr)
 agent rule list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent rule rm	desc	Delete a rule from the library
 agent rule rm	help	
 agent rule rm	examples	
 agent rule rm	flag config	path to the gofer config file
-agent rule rm	flag local	operate on the LOCAL rule library even in client mode
 agent rule rm	flag server	server address (overrides config server.addr)
 agent rule rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent rule set	desc	Create or replace a rule from a markdown file
@@ -70,14 +68,12 @@ agent rule set	help
 agent rule set	examples	
 agent rule set	flag config	path to the gofer config file
 agent rule set	flag file	read the rule text from this file ('-' = stdin)
-agent rule set	flag local	operate on the LOCAL rule library even in client mode
 agent rule set	flag server	server address (overrides config server.addr)
 agent rule set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent rule show	desc	Show one rule: metadata and its text
 agent rule show	help	
 agent rule show	examples	
 agent rule show	flag config	path to the gofer config file
-agent rule show	flag local	operate on the LOCAL rule library even in client mode
 agent rule show	flag server	server address (overrides config server.addr)
 agent rule show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent show	desc	Show an agent's configuration
@@ -91,7 +87,6 @@ agent skill export	desc	Write a skill out as a .zip
 agent skill export	help	
 agent skill export	examples	
 agent skill export	flag config	path to the gofer config file
-agent skill export	flag local	operate on the LOCAL skill library even in client mode
 agent skill export	flag out	output path (default: <name>.zip in the cwd)
 agent skill export	flag server	server address (overrides config server.addr)
 agent skill export	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
@@ -99,35 +94,30 @@ agent skill import	desc	Import a skill from a directory, .zip, http(s) .zip URL 
 agent skill import	help	
 agent skill import	examples	
 agent skill import	flag config	path to the gofer config file
-agent skill import	flag local	operate on the LOCAL skill library even in client mode
 agent skill import	flag server	server address (overrides config server.addr)
 agent skill import	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent skill list	desc	List skills with their version, size and description
 agent skill list	help	
 agent skill list	examples	
 agent skill list	flag config	path to the gofer config file
-agent skill list	flag local	operate on the LOCAL skill library even in client mode
 agent skill list	flag server	server address (overrides config server.addr)
 agent skill list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent skill rm	desc	Delete a skill from the library
 agent skill rm	help	
 agent skill rm	examples	
 agent skill rm	flag config	path to the gofer config file
-agent skill rm	flag local	operate on the LOCAL skill library even in client mode
 agent skill rm	flag server	server address (overrides config server.addr)
 agent skill rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent skill show	desc	Show a skill: metadata, file list and the SKILL.md body
 agent skill show	help	
 agent skill show	examples	
 agent skill show	flag config	path to the gofer config file
-agent skill show	flag local	operate on the LOCAL skill library even in client mode
 agent skill show	flag server	server address (overrides config server.addr)
 agent skill show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent skill update	desc	Re-fetch a skill from its recorded source and report the file-level diff
 agent skill update	help	
 agent skill update	examples	
 agent skill update	flag config	path to the gofer config file
-agent skill update	flag local	operate on the LOCAL skill library even in client mode
 agent skill update	flag server	server address (overrides config server.addr)
 agent skill update	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 agent status	desc	Show agents with availability and recent-job health (provider failures)

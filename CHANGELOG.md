@@ -18,6 +18,7 @@
 - **新增 `DELETE /v1/config/entries/*path`**：清理被配置文件遮蔽的库条目（权限 `config.write`）；条目没有被遮蔽时返回 `409`。
 - **控制台能建团队、管成员、建座位**：`/team` 列表顶部可新建团队（项目、团队名、说明、leader 与成员座位，高级项可改 relay 模式与三个阈值，也可以就地新建座位），团队页可加 / 移成员、换 leader、改说明、归档团队；工作台「常驻会话」名册标题旁可直接新建座位。
 - **新增窄权限 `mail.send.others`（gofer-ci2n）**：只允许给他人的某个明确 `session:<id>` 发一封普通（非加急）信，不含读 / 确认 / 取消 / 改投他人的信，也不含加急、多收件人与其他地址类型；独立调用方不必再被授予范围过宽的 `session.reply.others`。
+- **离线修复命令**：`gofer config store show --offline [--db <库>]`、`config store rebuild --offline`（库换新 id、只改文件标记）、`config doctor --offline`（列出坏条目路径）、`config entry rm <path> --offline [--yes]`（先打印打码的旧值）；`gofer init server --adopt-store <id> --db <库>` 在配置文件丢失后接回库并重新生成根管理员 token（只显示一次）。都先取数据库锁，server 运行时拒绝；写操作记审计，操作人为 `offline:<OS 用户名>`。`auth caller repair --offline` 也改为持数据库锁。
 
 ### 修复
 
@@ -32,6 +33,8 @@
 - **serve 启动先取数据库锁**：`gofer serve` 在打开数据库之前对 `<db_path>.lock` 取独占锁并持有到退出（`-d` 后台模式由后台进程自己取），同一个库不会被两个 server 同时打开。库被占用时每秒重试、最多等 30 秒（覆盖受管升级里旧进程退出到新进程启动的间隙），超时以非零退出码报「库被占用」；取锁本身出错（如网络盘、部分 WSL 挂载上文件锁不可用）直接拒绝启动，提示把库放到本地盘，不会退化成无锁运行。
 - **remind 的「继续」那一轮只带一行流程提醒**（gofer-o37a）：以前这一轮既有每回合的流程行、又有「继续下一步」行，两句几乎重复；现在只有继续行。
 - **终端座位补发失败不再每 30 秒重试并刷 WARN**（gofer-o37a）：同一座位因同一原因（如 `no_tmux`）发不出去时，重试间隔从 30 秒起逐次翻倍、最长 10 分钟；同一原因只在第一次失败与恢复时打 WARN，其间降为 DEBUG。原因变了、或会话重新上线 / 重新绑定时重新开始。
+- **`gofer init server` 绑定数据库并原子写文件**：全程持数据库锁，先核对目标库与现有文件（含 include）、再探测库，新装时建库并写入 `config_store` 标记，临时文件加 rename 落盘（符号链接写到链接目标）；生成的配置不再包含 `default` 项目（server 运行时注入）。现有文件读不了、有标记或有自己的 `storage` 节时拒绝，`--force` 也一样；库里有 id 和数据时拒绝并提示接回方式。
+- **`agent rule` / `agent skill` 只经 server**：不再直接打开数据库，去掉 `--local`；server 没运行时报明确错误。
 
 ## [0.221.2] - 2026-11-29
 

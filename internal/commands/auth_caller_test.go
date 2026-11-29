@@ -18,7 +18,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/inhere/gofer/internal/dblock"
 	"github.com/inhere/gofer/internal/i18n"
+	"github.com/inhere/gofer/internal/jobstore"
 )
 
 // callerStubServer serves the caller routes: it records every request and answers a fixed
@@ -310,6 +312,36 @@ func TestAuthCallerRepairDoesNotCreateADatabase(t *testing.T) {
 	}
 	if _, err := os.Stat(dbPath); err == nil {
 		t.Fatal("repair must not create the database")
+	}
+}
+
+// TestAuthCallerRepairTakesTheDatabaseLock: a held database lock (a running server) stops the
+// repair, --force included.
+func TestAuthCallerRepairTakesTheDatabaseLock(t *testing.T) {
+	isolateCallerFlags(t)
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	dbPath := filepath.Join(dir, "held.db")
+	text := "storage:\n  db_path: '" + dbPath + "'\n"
+	if err := os.WriteFile(cfgPath, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := jobstore.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
+	lock, err := dblock.TryAcquire(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release()
+	var code int
+	out := captureOutput(t, func() {
+		code = NewApp("test").Run([]string{"auth", "caller", "repair", "ci", "--offline", "--force", "-c", cfgPath})
+	})
+	if code == 0 || !strings.Contains(out, "using this database") {
+		t.Fatalf("code=%d out=%s", code, out)
 	}
 }
 

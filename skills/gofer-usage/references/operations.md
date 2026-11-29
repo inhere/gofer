@@ -156,4 +156,4 @@ gofer 起的 job / 子进程默认剔除：`GOFER_TOKEN` / `GOFER_SERVER_TOKEN` 
 
 ## 默认工作空间
 
-每台机器有一个默认工作空间：`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`（`gofer init server` / `init worker` 会创建，serve 与 worker 启动时不存在也会自动创建）。server 配置没声明 `default` 项目时会自动注入一个指向它的内置 `default` 项目（列表标「内置」，不能删；在 web 里编辑保存后成为声明项目；显式声明 `default` 则整条覆盖）。`job run` 不带 `-p` 且 cwd 匹配不到项目时回落到它。web Runners 卡片的「工作目录」区显示它。
+每台机器有一个默认工作空间：`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`（`gofer init worker` 会创建，serve 与 worker 启动时不存在也会自动创建）。server 配置没声明 `default` 项目时会自动注入一个指向它的内置 `default` 项目（列表标「内置」，不能删；在 web 里编辑保存后成为声明项目；显式声明 `default` 则整条覆盖）。`job run` 不带 `-p` 且 cwd 匹配不到项目时回落到它。web Runners 卡片的「工作目录」区显示它。

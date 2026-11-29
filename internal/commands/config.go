@@ -42,6 +42,10 @@ var initOpts = struct {
 	remove    bool
 	primeOnly bool
 	workspace string
+	// adoptStore / db re-attach a database whose configuration file was lost
+	// (`init server --adopt-store <id> --db <path>`).
+	adoptStore string
+	db         string
 	// Flags accepted only to provide a migration error for the removed alias. They are
 	// hidden from `gofer init --help`; the onboarding wizard is `gofer worker init`.
 	server     string
@@ -129,7 +133,9 @@ func NewInitCmd(info buildinfo.Info) *gcli.Command {
 			c.StrOpt(&initOpts.agent, "agent", "a", "claude", "hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, needs --global or -o <JCODE_HOME dir>)")
 			c.BoolOpt(&initOpts.remove, "remove", "", false, "hooks: remove gofer's hook entries instead of installing them")
 			c.BoolOpt(&initOpts.primeOnly, "prime-only", "", false, "hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)")
-			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: directory to register as the `default` project (default: $GOFER_WORKSPACE, else ~/.gofer/workspace)")
+			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime")
+			c.StrOpt(&initOpts.adoptStore, "adopt-store", "", "", "server: re-attach the database with this config store id after the configuration file was lost (needs --db)")
+			c.StrOpt(&initOpts.db, "db", "", "", "server: with --adopt-store, the database file to re-attach")
 			// Keep these hidden long enough to turn old invocations into an actionable
 			// migration error; the wizard itself lives under `gofer worker init`.
 			c.StrOpt(&initOpts.server, "server", "s", "", "worker: use `gofer worker init` for onboarding")
@@ -221,22 +227,15 @@ func runInit(c *gcli.Command, info buildinfo.Info) error {
 		}
 	}
 
-	// F-g: a generated SERVER config carries the default workspace (created here) as
-	// the `default` project, so a fresh install can run a job with no project setup.
-	// The worker template stays verbatim.
+	// A SERVER config goes through the database-aware init (init_server.go): it binds the
+	// database and writes the file atomically under the database lock. The worker template
+	// stays verbatim.
 	if target != "worker" {
-		extended, werr := applyDefaultWorkspace(path, tmpl, initOpts.workspace)
-		if werr != nil {
-			return errorx.Failf(configExitErr, "%v", werr)
-		}
-		tmpl = initConfigLanguage(extended)
+		return runInitServer(c, path, initConfigLanguage(tmpl), usedGlobal)
 	}
 
 	if err := os.WriteFile(path, []byte(tmpl), 0o644); err != nil {
 		return errorx.Failf(configExitErr, "write %s: %v", path, err)
-	}
-	if target != "worker" {
-		printBuiltinAgentInstallWarnings(c, initAgentDetector)
 	}
 	if target == "worker" {
 		if usedGlobal {
@@ -678,6 +677,9 @@ func NewConfigCmd() *gcli.Command {
 				},
 				Func: runConfigInfo,
 			},
+			newConfigStoreCmd(),
+			newConfigEntryCmd(),
+			newConfigDoctorCmd(),
 		},
 	}
 }
@@ -689,6 +691,10 @@ var configOpts struct {
 	splitDir  string
 	dryRun    bool
 	fix       bool
+	// offline / db / yes belong to the offline repair commands (config_offline.go).
+	offline bool
+	db      string
+	yes     bool
 }
 
 // runConfigLint prints configlint's report, or applies its removals with --fix.

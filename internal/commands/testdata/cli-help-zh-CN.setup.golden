@@ -1,21 +1,37 @@
 init	desc	Scaffold a starter config, skill or agent hooks from the embedded templates (target: server | worker | client | skill | hooks)
 init	help	
 init	examples	
+init	flag adopt-store	server: re-attach the database with this config store id after the configuration file was lost (needs --db)
 init	flag agent	hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, needs --global or -o <JCODE_HOME dir>)
+init	flag db	server: with --adopt-store, the database file to re-attach
 init	flag force	overwrite an existing config file or skill (hooks: replace an unparsable hook config)
 init	flag global	write to the user-global dir (<config-dir>/config.yaml|worker.yaml|.env for server/worker/client; skill installs to ~/.claude/skills and ~/.agents/skills; hooks to ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)
 init	flag output	output path (config file for server/worker; .env for client; single skills parent dir for skill; project dir for hooks — overrides the default)
 init	flag prime-only	hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)
 init	flag remove	hooks: remove gofer's hook entries instead of installing them
-init	flag workspace	server: directory to register as the `default` project (default: $GOFER_WORKSPACE, else ~/.gofer/workspace)
+init	flag workspace	server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime
 config	desc	Inspect and validate the gofer configuration
 config	help	
 config	examples	
+config doctor	desc	Check every stored configuration entry and list the broken ones (--offline)
+config doctor	help	
+config doctor	examples	
+config doctor	flag config	path to the gofer config file
+config doctor	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
 config edit	desc	Open the resolved config file in $VISUAL/$EDITOR (or code/vim/nano)
 config edit	help	
 config edit	examples	
 config edit	flag config	path to the gofer config file
 config edit	flag key	open the file holding this top-level section (e.g. agents) when the config is split with include
+config entry	desc	Repair stored configuration entries (offline, server stopped)
+config entry	help	
+config entry	examples	
+config entry rm	desc	Delete one stored entry after printing its old value (--offline)
+config entry rm	help	
+config entry rm	examples	
+config entry rm	flag config	path to the gofer config file
+config entry rm	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
+config entry rm	flag yes	delete without asking
 config info	desc	Show the resolved config path, key ENV and key settings
 config info	help	
 config info	examples	
@@ -36,6 +52,20 @@ config split	flag config	path to the gofer config file
 config split	flag dir	directory for the section files, relative to the main config file
 config split	flag dry-run	print what would change without writing
 config split	flag keys	comma-separated top-level sections to move
+config store	desc	Inspect and repair the database configuration store (offline, server stopped)
+config store	help	
+config store	examples	
+config store rebuild	desc	Give an empty database a new store id and renew the marker in the configuration file (--offline)
+config store rebuild	help	
+config store rebuild	examples	
+config store rebuild	flag config	path to the gofer config file
+config store rebuild	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
+config store show	desc	Print the store id, entry and user counts and has_data of a database (--offline)
+config store show	help	
+config store show	examples	
+config store show	flag config	path to the gofer config file
+config store show	flag db	database file to read (default: the one the configuration resolves to)
+config store show	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
 config validate	desc	Validate a config (target: server | worker): load + per-project paths/agents/runners
 config validate	help	
 config validate	examples	

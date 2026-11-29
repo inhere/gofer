@@ -52,21 +52,20 @@ func zipEntryText(t *testing.T, archive, name string) string {
 	return ""
 }
 
-// TestAgentSkillCommands drives the whole `agent skill` surface in LOCAL mode — no
-// server, no HTTP — over a temp config dir: import a directory skill, list it, show
+// TestAgentSkillCommands drives the whole `agent skill` surface over HTTP against a real
+// server (the commands never open the database themselves): import a directory skill, list it, show
 // its SKILL.md body, export it as a zip, then remove it and watch it disappear. It
 // also pins the failing exit of a read of an unknown skill.
 func TestAgentSkillCommands(t *testing.T) {
 	isolateConfigEnv(t)
-	// The local path is what this test covers; a client-mode env in the shell must
-	// not silently route it to a server.
 	t.Setenv(config.EnvRunMode, "server")
 
 	cfgPath := writeRawConfig(t, "# gofer skill CLI test\n")
 	config.InputCfgFile = cfgPath
 	t.Cleanup(func() { config.InputCfgFile = "" })
-	agentSkillOpts.local, agentSkillOpts.out = false, ""
-	t.Cleanup(func() { agentSkillOpts.local, agentSkillOpts.out = false, "" })
+	agentSkillOpts.out = ""
+	t.Cleanup(func() { agentSkillOpts.out = "" })
+	serverURL := libraryTestServer(t)
 
 	body := "Use apply_patch, never PowerShell here-strings.\n"
 	src := filepath.Join(t.TempDir(), "src")
@@ -79,7 +78,7 @@ func TestAgentSkillCommands(t *testing.T) {
 	// after the command name.
 	run := func(args ...string) (string, int) {
 		t.Helper()
-		args = append(args, "-c", cfgPath)
+		args = append(args, "-c", cfgPath, "--server", serverURL)
 		var code int
 		out := captureOutput(t, func() { code = NewApp("test").Run(args) })
 		return out, code
