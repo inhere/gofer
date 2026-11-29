@@ -9,7 +9,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { SeatHistory, SeatPatch, SeatOpenPlan, SeatView, TeamView } from '../../api/types'
 import { t } from '../../i18n'
 import Icon from '../../ui/Icon.vue'
-import { ChevronDown, ChevronRight, Copy, Ellipsis, Users } from '@lucide/vue'
+import { ChevronDown, ChevronRight, Copy, Ellipsis, Plus, Users } from '@lucide/vue'
 import { formatDateTime } from '../../utils/format'
 import { copyText } from '../../utils/sessionMessaging'
 import {
@@ -46,6 +46,8 @@ const props = defineProps<{
   patchSeat: (seatID: string, patch: SeatPatch) => Promise<SeatView>
   // 编辑弹窗里的章程历史（GET /v1/seats/{id}/history）
   fetchHistory: (seatID: string) => Promise<SeatHistory>
+  // 标题旁的「新建座位」（父组件弹座位表单）：建好的座位重新拉名册就出现。
+  canCreate?: boolean
   // 坐在里面的会话的主题（会话 id → 主题一句话；GET /v1/seats 不带它，由取数层另拉）。
   // 缺省 / 查不到就不显示主题那一行，名册行回到两行。
   topics?: Record<string, string>
@@ -53,6 +55,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'refresh'): void
+  // 点「新建座位」：表单在父组件里（与团队对话框共用同一个）
+  (e: 'create'): void
 }>()
 
 const router = useRouter()
@@ -277,12 +281,25 @@ function topicOf(seat: SeatView): string {
 </script>
 
 <template>
-  <section v-if="total > 0" class="seat-roster" data-test="seat-roster">
-    <button class="group-head seat-head" type="button" :aria-expanded="open" @click="open = !open">
-      <Icon class="caret" :icon="open ? ChevronDown : ChevronRight" size="sm" />
-      <span class="group-name">{{ t('workbench.seat.title') }}</span>
-      <span class="group-count">{{ total }}</span>
-    </button>
+  <section v-if="total > 0 || canCreate" class="seat-roster" data-test="seat-roster">
+    <div class="seat-head-row">
+      <button class="group-head seat-head" type="button" :aria-expanded="open" @click="open = !open">
+        <Icon class="caret" :icon="open ? ChevronDown : ChevronRight" size="sm" />
+        <span class="group-name">{{ t('workbench.seat.title') }}</span>
+        <span class="group-count">{{ total }}</span>
+      </button>
+      <button
+        v-if="canCreate"
+        class="seat-create"
+        type="button"
+        :title="t('seat.form.new')"
+        :aria-label="t('seat.form.new')"
+        data-test="seat-create"
+        @click="emit('create')"
+      >
+        <Icon :icon="Plus" size="sm" />
+      </button>
+    </div>
     <template v-if="open">
       <div v-for="group in groups" :key="group.project_key" class="seat-group" :data-project="group.project_key">
         <p class="seat-project">{{ group.project_key }}</p>
@@ -458,6 +475,32 @@ function topicOf(seat: SeatView): string {
 <style scoped>
 .seat-roster {
   margin-top: var(--s2);
+}
+.seat-head-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.seat-head-row .seat-head {
+  flex: 1;
+  min-width: 0;
+}
+.seat-create {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.seat-create:hover {
+  color: var(--ink);
+  border-color: var(--accent);
 }
 .seat-head {
   cursor: pointer;
