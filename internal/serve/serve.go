@@ -109,6 +109,14 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	if err != nil {
 		return errorx.Failf(ExitErr, "%v", err)
 	}
+	// Until core.Build takes the store over, an early refusal (web dir, token) closes it
+	// here; it runs before the lock release above (G051).
+	storeOwned := true
+	defer func() {
+		if storeOwned {
+			_ = store.Close()
+		}
+	}()
 	logLoadWarnings(c, cfg)
 	logCallerCeilings(c, cfg)
 
@@ -149,9 +157,11 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	cr, err := core.Build(cfg, core.WithConfigPath(opts.CfgPath), core.WithBuiltinDefaultProject(), core.WithStore(store))
 	if err != nil {
 		// Build did not take the store over: close it here (G051).
+		storeOwned = false
 		_ = store.Close()
 		return errorx.Failf(ExitErr, "%v", err)
 	}
+	storeOwned = false
 	// Graceful shutdown: close the metadata store (WAL checkpoint) when serve
 	// returns (design §14).
 	defer func() { _ = cr.Close() }()
