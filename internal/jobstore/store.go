@@ -2823,5 +2823,10 @@ func (s *Store) migrateMail() error {
 	if _, e := s.db.Exec("CREATE INDEX IF NOT EXISTS idx_mail_route_key ON mail(route_key) WHERE route_key <> ''"); e != nil {
 		return fmt.Errorf("jobstore: migrate mail route_key index: %w", e)
 	}
+	// The team timeline pages a team's letters newest first (team_timeline.go). Not a partial
+	// index: SQLite cannot prove a bound `team_id = ?` implies team_id <> '', so it would skip it.
+	if _, e := s.db.Exec("CREATE INDEX IF NOT EXISTS idx_mail_team ON mail(team_id, created_at, id)"); e != nil {
+		return fmt.Errorf("jobstore: migrate mail team index: %w", e)
+	}
 	return nil
 }
