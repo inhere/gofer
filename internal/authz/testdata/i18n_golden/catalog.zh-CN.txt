@@ -12,6 +12,7 @@ job.wake.others	唤醒他人 job
 interaction.answer	回答 job 的工具审批与提问、punt、非中继类决策、推送通知按钮
 session.read.others	他人会话的列表 / 详情 / 消息 / tail / turn / nudge / 收件箱（过滤型；outbox 不在此列）
 session.reply.others	向他人**终端会话**说话或读其待发内容：say / messages / ack / deliver / relay / outbox / 中继类决策回答 / workbench 终端会话线程 / 目标为终端会话的 session-ask 与 report-request
+mail.send.others	向他人的某个明确 `session:<id>` 发一封普通（非加急）信；读 / 确认 / 取消 / 改投他人的信、加急信与其他类型的地址仍需 `session.reply.others` / `job.manage.others`
 session.manage.others	删除他人会话、开 / 释放 turn、release-takeover
 session.permission.answer	回答**他人**终端的工具权限提示（会话 owner 自己不需要）
 session.transfer	转移会话归属

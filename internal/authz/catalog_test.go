@@ -82,6 +82,8 @@ var addedRows = []struct {
 	{PermMcpTest, designRow{PermTriggerRead, RiskMedium, false, ScopeNo, SourceRoot, NotSeeded}},
 	// audit.read (design 2026-11-14 §1): the admin audit trail; root-only until granted, never a session's.
 	{PermMcpTest, designRow{PermAuditRead, RiskMedium, false, ScopeNo, SourceRoot, NotSeeded}},
+	// mail.send.others (gofer-ci2n): one plain letter to one explicit session; root-only until granted.
+	{PermSessionReplyOthers, designRow{PermMailSendOthers, RiskMedium, false, ScopeNo, SourceRoot, NotSeeded}},
 	// schedule.precheck (design 2026-11-12 §2): high risk, root-only until granted, never a session's.
 	{PermScheduleManageOthers, designRow{PermSchedulePrecheck, RiskHigh, false, ScopeNo, SourceRoot, NotSeeded}},
 }
@@ -153,7 +155,7 @@ func TestPermissionConstantsMatchCatalog(t *testing.T) {
 		PermJobDeleteOthers, PermJobAttach, PermJobAttachOthers, PermJobReview,
 		PermRepoPush,
 		PermJobReviewOthers, PermJobWakeOthers, PermInteractionAnswer,
-		PermSessionReadOthers, PermSessionReplyOthers, PermSessionManageOthers,
+		PermSessionReadOthers, PermSessionReplyOthers, PermMailSendOthers, PermSessionManageOthers,
 		PermSessionPermissionAnswer, PermSessionTransfer,
 		PermPlanManageOthers, PermPlanSuperviseOthers, PermSeatManageOthers, PermScheduleManageOthers, PermSchedulePrecheck,
 		PermStewardManage, PermMemoryWrite, PermMemorySynthesisRun, PermTrackerSync, PermTrackerDelete,

@@ -186,6 +186,56 @@ func TestMailSendPermissionCells(t *testing.T) {
 	}
 }
 
+// TestMailSendOthersIsNarrow (gofer-ci2n): a caller holding ONLY mail.send.others may send one
+// plain letter to one explicit session of another caller, and nothing else of their mail.
+func TestMailSendOthersIsNarrow(t *testing.T) {
+	e := newMailEnv(t)
+	// session.read.others only lets the topic: lookup see bob's session; it grants no sending.
+	e.grant(authz.PermMailSendOthers, authz.PermSessionReadOthers)
+	send := func(body map[string]any) (int, string) {
+		body["body"] = "hello"
+		return e.req(t, mailTokAlice, "", "POST", "/v1/mail", body)
+	}
+	status, body := send(map[string]any{"to": "session:" + e.sB})
+	if status != http.StatusOK || decodeSent(t, body).Mail.State != jobstore.MailPending {
+		t.Fatalf("mail.send.others -> explicit session:<id> = %d (%s), want a pending letter", status, body)
+	}
+	// What the narrow permission does not cover: urgent, a fan-out, every other kind of address.
+	for name, req := range map[string]map[string]any{
+		"urgent":       {"to": "session:" + e.sB, "urgent": true},
+		"two sessions": {"to": []string{"session:" + e.sB, "session:" + e.sP2}},
+		"topic:":       {"to": "topic:billing refactor"},
+		"job:":         {"to": "job:" + e.jB},
+	} {
+		status, body := send(req)
+		if status != http.StatusForbidden || !strings.Contains(body, "mail.send.others") && !strings.Contains(body, authz.PermJobManageOthers) {
+			t.Errorf("mail.send.others, %s = %d (%s), want 403 explaining the narrow scope", name, status, body)
+		}
+	}
+	// An each: selector never delivers for this caller (no recipient it may reach).
+	if status, body := send(map[string]any{"to": "each:topic:billing refactor"}); status == http.StatusOK {
+		t.Errorf("mail.send.others each: = %d (%s), want a refusal", status, body)
+	}
+	// Nothing else of another caller's mail: read / ack / cancel stay on session.reply.others.
+	id := e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "bob",
+		ToAddress: "session:" + e.sB, ToKind: jobstore.MailKindSession, ToID: e.sB})
+	path := "/v1/mail/" + fmt.Sprint(id)
+	status, body = e.req(t, mailTokAlice, "", "GET", path, nil)
+	wantPermission(t, "mail.send.others GET of another's letter", status, body, authz.PermSessionReplyOthers)
+	for _, route := range []string{"ack", "cancel"} {
+		status, body = e.req(t, mailTokAlice, "", "POST", path+"/"+route, map[string]any{})
+		wantPermission(t, "mail.send.others "+route, status, body, authz.PermSessionReplyOthers)
+	}
+	// session.reply.others keeps its whole behaviour, urgent and fan-out included.
+	e.grant(authz.PermSessionReplyOthers)
+	if status, body := send(map[string]any{"to": "session:" + e.sB, "urgent": true}); status != http.StatusOK {
+		t.Errorf("session.reply.others urgent = %d (%s), want 200", status, body)
+	}
+	if status, body := send(map[string]any{"to": []string{"session:" + e.sB, "session:" + e.sP2}}); status != http.StatusOK {
+		t.Errorf("session.reply.others fan-out = %d (%s), want 200", status, body)
+	}
+}
+
 // TestMailSendToOneOffOrEndedJobIsRefused (gofer-0n6r): a job: address names a job that can never
 // take a letter — a one-off run, or an ended job — and the send is refused with what to do
 // instead, instead of a letter that waits for a delivery nobody will make.

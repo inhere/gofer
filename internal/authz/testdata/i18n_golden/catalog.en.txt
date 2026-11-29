@@ -12,6 +12,7 @@ job.wake.others	Wake other callers' jobs
 interaction.answer	Answer a job's tool approvals and questions, punt, non-relay decisions, push-notification buttons
 session.read.others	Other callers' session list / detail / messages / tail / turn / nudge / inbox (filtered; the outbox is not included)
 session.reply.others	Talk to or read the pending output of someone else's **terminal session**: say / messages / ack / deliver / relay / outbox / relay-type decision answers / workbench terminal-session threads / session-ask and report-request that target a terminal session
+mail.send.others	Send one plain (non-urgent) letter to one explicit `session:<id>` of another caller; reading, acknowledging, cancelling or readdressing their letters, urgent letters and any other kind of address still need `session.reply.others` / `job.manage.others`
 session.manage.others	Delete other callers' sessions, open / release a turn, release-takeover
 session.permission.answer	Answer the tool permission prompts of **someone else's** terminal (the session owner does not need it)
 session.transfer	Transfer session ownership

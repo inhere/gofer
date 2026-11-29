@@ -247,8 +247,11 @@ const (
 	PermRepoPush = "repo.push"
 
 	// terminal sessions.
-	PermSessionReadOthers       = "session.read.others"
-	PermSessionReplyOthers      = "session.reply.others"
+	PermSessionReadOthers  = "session.read.others"
+	PermSessionReplyOthers = "session.reply.others"
+	// PermMailSendOthers: a plain new letter to one explicit session of another caller, without
+	// the whole of session.reply.others (read, write, ack, cancel, readdress, pause of their letters).
+	PermMailSendOthers          = "mail.send.others"
 	PermSessionManageOthers     = "session.manage.others"
 	PermSessionPermissionAnswer = "session.permission.answer"
 	PermSessionTransfer         = "session.transfer"
@@ -361,6 +364,16 @@ var catalog = []Permission{
 	{
 		Name: PermSessionReplyOthers, Risk: RiskHigh, SessionGrantable: true,
 		Scope: ScopeNo, Source: SourceConfig,
+	},
+	{
+		// Narrower than session.reply.others: POST /v1/mail may send ONE non-urgent letter to
+		// ONE explicit session:<id> of another caller, nothing else of their mail. Medium risk
+		// (it can only add a letter, not read or change one). Like trigger.read / audit.read it
+		// is root-only until granted (added in 0.222.0): not seeded, in no gate group, so only
+		// the root administrator and an explicit `auth grant` hold it; the catalog invariant
+		// keeps a root-source permission out of session grants.
+		Name: PermMailSendOthers, Risk: RiskMedium, SessionGrantable: false,
+		Scope: ScopeNo, Source: SourceRoot,
 	},
 	{
 		Name: PermSessionManageOthers, Risk: RiskMedium, SessionGrantable: false,

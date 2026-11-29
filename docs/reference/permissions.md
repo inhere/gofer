@@ -36,6 +36,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `interaction.answer` | 回答 job 的工具审批与提问、punt、非中继类决策、推送通知按钮 | 中 | 是 | 是 | 配置 |
 | `session.read.others` | 他人会话的列表 / 详情 / 消息 / tail / turn / nudge / 收件箱（过滤型；outbox 不在此列） | 中 | 是 | 否 | 种入 |
 | `session.reply.others` | 向他人**终端会话**说话或读其待发内容：say / messages / ack / deliver / relay / outbox / 中继类决策回答 / workbench 终端会话线程 / 目标为终端会话的 session-ask 与 report-request | 高 | 是 | 否 | 配置 |
+| `mail.send.others` | 向他人的某个明确 `session:<id>` 发一封普通（非加急）信；读 / 确认 / 取消 / 改投他人的信、加急信与其他类型的地址仍需 `session.reply.others` / `job.manage.others` | 中 | 否 | 否 | 仅根 |
 | `session.manage.others` | 删除他人会话、开 / 释放 turn、release-takeover | 中 | 否 | 否 | 种入 |
 | `session.permission.answer` | 回答**他人**终端的工具权限提示（会话 owner 自己不需要） | 高 | 否 | 否 | 仅根 |
 | `session.transfer` | 转移会话归属 | 高 | 否 | 否 | 仅根 |
@@ -217,7 +218,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `GET` | `/v1/jobs/{id}/worktree` | `InHandler(deny)` | `job.read.others` | — | `Resource(job)` | 读 |
 | `POST` | `/v1/jobs/{id}/worktree/merge` | `InHandler(deny)` | `job.manage.others` | — | `Resource(job)` | 写 |
 | `GET` | `/v1/mail` | `InHandler(filter)` | `session.reply.others`、`job.read.others` | `job` | `Filter` | 读 |
-| `POST` | `/v1/mail` | `InHandler(deny)` | `session.reply.others`、`job.manage.others` | `job` | `BodyProject` | 写 |
+| `POST` | `/v1/mail` | `InHandler(deny)` | `session.reply.others`、`job.manage.others`、`mail.send.others` | `job` | `BodyProject` | 写 |
 | `GET` | `/v1/mail/agents` | `InHandler(filter)` | `session.reply.others`、`job.read.others` | — | `Filter` | 读 |
 | `POST` | `/v1/mail/agents/{name}/end` | `InHandler(deny)` | `session.reply.others`、`job.manage.others` | — | `Resource(mail)` | 写 |
 | `GET` | `/v1/mail/conversations` | `InHandler(filter)` | `session.reply.others`、`job.read.others` | `job` | `Filter` | 读 |
