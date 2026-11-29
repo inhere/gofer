@@ -147,7 +147,10 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `GET` | `/v1/config` | `Require` | `config.read` | — | `NoProject` | 读 |
 | `DELETE` | `/v1/config/agents/{key}` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `PUT` | `/v1/config/agents/{key}` | `Require` | `config.write` | — | `NoProject` | 写 |
+| `DELETE` | `/v1/config/entries/{path}` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `POST` | `/v1/config/reload` | `Require` | `config.write` | — | `NoProject` | 写 |
+| `DELETE` | `/v1/config/roles/{key}` | `Require` | `config.write` | — | `NoProject` | 写 |
+| `PUT` | `/v1/config/roles/{key}` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `PUT` | `/v1/config/server` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `PUT` | `/v1/config/steward` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `POST` | `/v1/config/validate` | `Require` | `config.write` | — | `NoProject` | 写 |

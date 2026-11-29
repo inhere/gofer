@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -425,7 +426,6 @@ func maskAll(v any) any {
 	}
 }
 
-
 // CheckEntryText verifies that text can be stored as the entry at path: a later load decodes
 // it with the very decode the file goes through, so a value that fails here would stop the
 // server from starting.
@@ -457,3 +457,7 @@ func (c *Config) NoteShadowRemoved(path string) {
 	}
 	c.loadWarnings = kept
 }
+
+// ErrEntryNotShadowed is the answer to a cleanup request for an entry the file does not
+// shadow (see core.Core.DeleteShadowedEntry).
+var ErrEntryNotShadowed = errors.New("the entry is not shadowed by the configuration file")

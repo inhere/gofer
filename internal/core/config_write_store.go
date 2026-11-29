@@ -35,7 +35,7 @@ const auditActorSystem = "system"
 
 // ErrEntryNotShadowed is the answer to a cleanup request for an entry the file does not
 // shadow: only a dormant stored entry may be removed that way.
-var ErrEntryNotShadowed = errors.New("the entry is not shadowed by the configuration file")
+var ErrEntryNotShadowed = config.ErrEntryNotShadowed
 
 // configWriteHooks are test seams that make a step of the store-mode write fail; nil in
 // production.

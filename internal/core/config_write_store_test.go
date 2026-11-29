@@ -359,11 +359,13 @@ func TestStoreUpdateRenameFailsHalfWay(t *testing.T) {
 	assertNoTempFiles(t, filepath.Dir(frag))
 
 	// And without the fault the same write lands in both files and the database.
-	withHooks(t, func() { configWriteHooks = struct {
-		afterStage   func() error
-		beforeRename func(i int, target string) error
-		beforeCommit func() error
-	}{} })
+	withHooks(t, func() {
+		configWriteHooks = struct {
+			afterStage   func() error
+			beforeRename func(i int, target string) error
+			beforeCommit func() error
+		}{}
+	})
 	assert.NoErr(t, cr.Update(mut))
 	assert.Contains(t, readBytes(t, d.cfgPath), "max_concurrent_jobs: 3")
 	assert.Contains(t, readBytes(t, frag), "max_concurrent: 2")

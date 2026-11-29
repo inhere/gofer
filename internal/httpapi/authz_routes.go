@@ -835,10 +835,15 @@ var routeDecls = map[string]routeDecl{
 	"PUT /v1/config/server":          {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"PUT /v1/config/work":            {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"PUT /v1/config/steward":         {user: Require(authz.PermConfigWrite), scope: NoProject()},
+	"PUT /v1/config/roles/{key}":     {user: Require(authz.PermConfigWrite), scope: NoProject()},
+	"DELETE /v1/config/roles/{key}":  {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"POST /v1/config/validate":       {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"POST /v1/config/reload":         {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"GET /v1/mcp-servers":            {user: Require(authz.PermConfigRead), scope: NoProject()},
 	"GET /v1/mcp-servers/{name}":     {user: Require(authz.PermConfigRead), scope: NoProject()},
+	// A stored entry the configuration file shadows (both declare it) is dormant; removing it is
+	// a config write. A live entry answers 409: it is changed through the ordinary routes.
+	"DELETE /v1/config/entries/{path}": {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	// Inbound triggers (design 2026-10-28-trigger-design.md 3.3): the redacted views are a
 	// trigger.read of their own (medium risk, never granted to a session). A job credential
 	// is refused in the handler (jobcredential reads pass the whole GET surface).

@@ -300,6 +300,11 @@ func (s *Server) writeConfigError(c *rux.Context, err error) {
 		c.JSON(status, configWriteErrorBody{Error: we.msg, Detail: we.detail, ErrorFields: we.fields})
 		return
 	}
+	var refusal *config.WriteRefusal
+	if errors.As(err, &refusal) {
+		c.JSON(http.StatusBadRequest, configWriteErrorBody{Error: "field not writable here", Detail: refusal.Error(), ErrorFields: []string{refusal.Path}})
+		return
+	}
 	c.JSON(http.StatusInternalServerError, configWriteErrorBody{Error: "config write failed", Detail: err.Error()})
 }
 
@@ -426,7 +431,7 @@ func (s *Server) handlePutConfigAgent(c *rux.Context) {
 
 	var applied, warnings []string
 	created := false
-	err = cw.Update(func(next *config.Config) error {
+	err = s.updateConfig(cw, caller, func(next *config.Config) error {
 		warnings = next.LoadWarnings()
 		if _, exists := next.Agents[key]; !exists || next.IsInjectedAgent(key) {
 			created = true // nothing of the operator's was there before
@@ -921,7 +926,7 @@ func (s *Server) handleDeleteConfigAgent(c *rux.Context) {
 		return
 	}
 	var warnings []string
-	err := cw.Update(func(next *config.Config) error {
+	err := s.updateConfig(cw, caller, func(next *config.Config) error {
 		warnings = next.LoadWarnings()
 		if _, exists := next.Agents[key]; !exists {
 			return &configWriteError{
@@ -981,7 +986,7 @@ func (s *Server) handlePutConfigServer(c *rux.Context) {
 	}
 
 	var applied, warnings []string
-	err = cw.Update(func(next *config.Config) error {
+	err = s.updateConfig(cw, caller, func(next *config.Config) error {
 		warnings = next.LoadWarnings()
 		for _, f := range fields {
 			if aerr := applyServerField(&next.Server, f); aerr != nil {

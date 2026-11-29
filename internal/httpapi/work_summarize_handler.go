@@ -238,7 +238,7 @@ func (s *Server) handlePutConfigWork(c *rux.Context) {
 		return
 	}
 	var applied []string
-	err := cw.Update(func(next *config.Config) error {
+	err := s.updateConfig(cw, caller, func(next *config.Config) error {
 		applied = body.apply(&next.Work)
 		if len(applied) == 0 {
 			return &configWriteError{status: http.StatusBadRequest, msg: "empty request body", detail: "name at least one work setting"}
