@@ -9,7 +9,7 @@ init	flag global	write to the user-global dir (<config-dir>/config.yaml|worker.y
 init	flag output	output path (config file for server/worker; .env for client; single skills parent dir for skill; project dir for hooks — overrides the default)
 init	flag prime-only	hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)
 init	flag remove	hooks: remove gofer's hook entries instead of installing them
-init	flag workspace	server: directory to register as the `default` project (default: $GOFER_WORKSPACE, else ~/.gofer/workspace)
+init	flag workspace	server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime
 config	desc	Inspect and validate the gofer configuration
 config	help	
 config	examples	

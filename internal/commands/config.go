@@ -133,7 +133,7 @@ func NewInitCmd(info buildinfo.Info) *gcli.Command {
 			c.StrOpt(&initOpts.agent, "agent", "a", "claude", "hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, needs --global or -o <JCODE_HOME dir>)")
 			c.BoolOpt(&initOpts.remove, "remove", "", false, "hooks: remove gofer's hook entries instead of installing them")
 			c.BoolOpt(&initOpts.primeOnly, "prime-only", "", false, "hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)")
-			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: directory to register as the `default` project (default: $GOFER_WORKSPACE, else ~/.gofer/workspace)")
+			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime")
 			c.StrOpt(&initOpts.adoptStore, "adopt-store", "", "", "server: re-attach the database with this config store id after the configuration file was lost (needs --db)")
 			c.StrOpt(&initOpts.db, "db", "", "", "server: with --adopt-store, the database file to re-attach")
 			// Keep these hidden long enough to turn old invocations into an actionable

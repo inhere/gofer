@@ -13,6 +13,16 @@ import (
 // runInitServer is the entry of `gofer init server`: it binds the flags and forwards to
 // core.InitServer (database lock, probe, atomic write), then reports.
 func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
+	// An explicit --workspace declares that directory as the `default` project; without it
+	// no default project is written (the runtime injects the built-in one).
+	workspaceDir := ""
+	if ws := strings.TrimSpace(initOpts.workspace); ws != "" && strings.TrimSpace(initOpts.adoptStore) == "" {
+		extended, dir, err := withDeclaredWorkspace(tmpl, ws)
+		if err != nil {
+			return errorx.Failf(configExitErr, "%v", err)
+		}
+		tmpl, workspaceDir = extended, dir
+	}
 	res, err := core.InitServer(core.InitServerOptions{
 		Path:     path,
 		Template: tmpl,
@@ -25,6 +35,11 @@ func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
 			return errorx.Failf(configExitErr, "%v", err)
 		}
 		return errorx.Failf(configExitErr, "init server: %v", err)
+	}
+	if workspaceDir != "" {
+		if err := createWorkspaceDir(workspaceDir); err != nil {
+			return errorx.Failf(configExitErr, "%v", err)
+		}
 	}
 	printBuiltinAgentInstallWarnings(c, initAgentDetector)
 	c.Printf("%s\n", cliText("cli.setup.init.server", "path", res.Path))
