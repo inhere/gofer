@@ -680,6 +680,8 @@ func NewConfigCmd() *gcli.Command {
 			newConfigStoreCmd(),
 			newConfigEntryCmd(),
 			newConfigDoctorCmd(),
+			newConfigMigrateCmd(),
+			newConfigExportCmd(),
 		},
 	}
 }
@@ -695,6 +697,11 @@ var configOpts struct {
 	offline bool
 	db      string
 	yes     bool
+	// rootAdmin / includeSecrets / output belong to `config migrate` and `config export`
+	// (config_migrate.go).
+	rootAdmin      string
+	includeSecrets bool
+	output         string
 }
 
 // runConfigLint prints configlint's report, or applies its removals with --fix.
