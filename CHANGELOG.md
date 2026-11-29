@@ -13,9 +13,9 @@
 
 ### 新增
 
-- **配置入库：存储模式下的配置写入**：配置文件带 `config_store` 标记时，控制台与 API 的配置写入按条目分流——文件里声明（或被文件遮蔽）的条目仍写回文件，库里的条目和新建的条目写进数据库，并在同一事务写一条打码的审计行（操作人、条目路径、改前改后值，秘密字段显示为 `***`）；只改库条目时配置文件一个字节都不动。写入顺序是先把要改的文件全部写成临时文件、再逐个替换、最后提交事务，任一步失败都会恢复文件旧内容并回滚，运行中的配置不变；符号链接的配置文件写到链接目标，权限位保持不变。普通写入改动「只从文件读」的字段（`server.metrics.token`、`server.runner_probe.interval_seconds`、`server.worker_enrollment.trusted_proxies`、项目 `secrets`）或高危字段（项目 `verify` / `delivery` / `allow_exec` / `job_env_allow`、agent 的 `detect` / `allow_raw_cmd` / `no_raw_cmd`、`session.inject_commands`、`server.session_messaging.messenger_command`）会被拒绝（`400`，指出字段与原因，请改配置文件）。文件模式的行为不变。
+- **配置入库：存储模式下的配置写入**：配置文件带 `config_store` 标记时，控制台与 API 的配置写入按条目分流——文件里声明（或被文件遮蔽）的条目仍写回文件，库里的条目和新建的条目写进数据库，并在同一事务写一条打码的审计行（操作人、条目路径、改前改后值，秘密字段显示为 `***`）；只改库条目时配置文件一个字节都不动。写入顺序是先把要改的文件全部写成临时文件、再逐个替换、最后提交事务，任一步失败都会恢复文件旧内容并回滚，运行中的配置不变；符号链接的配置文件写到链接目标，权限位保持不变。普通写入改动「只从文件读」的字段（`server.metrics.token`、`server.runner_probe.interval_seconds`、`server.worker_enrollment.trusted_proxies`、项目 `secrets`）或高危字段（项目 `verify` / `delivery` / `allow_exec` / `job_env_allow`、agent 的 `detect` / `allow_raw_cmd` / `no_raw_cmd`、`session.inject_commands`、`server.session_messaging.messenger_command`）会被拒绝（`400`，指出字段与原因，请改配置文件）——只针对这次会写进数据库的条目（库里的和新建的）；配置文件里声明的条目照旧可写。删除一个文件和库里都有的（被遮蔽的）条目时，文件里的和库里的一起删（库里的删除写审计），重载后不会再冒出来。文件模式的行为不变。
 - **新增 `PUT / DELETE /v1/config/roles/{key}`**：控制台可以创建、整体替换、删除角色预设（权限 `config.write`）。
-- **新增 `DELETE /v1/config/entries/{path}`**：清理被配置文件遮蔽的库条目（权限 `config.write`）；条目没有被遮蔽时返回 `409`。
+- **新增 `DELETE /v1/config/entries/*path`**：清理被配置文件遮蔽的库条目（权限 `config.write`）；条目没有被遮蔽时返回 `409`。
 - **控制台能建团队、管成员、建座位**：`/team` 列表顶部可新建团队（项目、团队名、说明、leader 与成员座位，高级项可改 relay 模式与三个阈值，也可以就地新建座位），团队页可加 / 移成员、换 leader、改说明、归档团队；工作台「常驻会话」名册标题旁可直接新建座位。
 - **新增窄权限 `mail.send.others`（gofer-ci2n）**：只允许给他人的某个明确 `session:<id>` 发一封普通（非加急）信，不含读 / 确认 / 取消 / 改投他人的信，也不含加急、多收件人与其他地址类型；独立调用方不必再被授予范围过宽的 `session.reply.others`。
 

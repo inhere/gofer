@@ -64,6 +64,10 @@ agents:
     type: cli-agent
     command: mytool
     args: ["{{prompt}}"]
+pricing:
+  "vendor/model":
+    input: 1
+    output: 2
 `, id, root, root, adminToken, opToken, root)
 	cfgPath := filepath.Join(dir, "config.yaml")
 	if err := os.WriteFile(cfgPath, []byte(text), 0o600); err != nil {
@@ -222,5 +226,23 @@ func TestWriteRefusalAnswers400WithTheField(t *testing.T) {
 	}
 	if resp := do(t, s, http.MethodDelete, "/v1/config/entries/projects.x", adminToken, nil); resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("a writer without the cleaner status=%d, want 503", resp.StatusCode)
+	}
+}
+
+// An entry path with a slash (a pricing model name) is sent as it is.
+func TestDeleteConfigEntryPathWithSlash(t *testing.T) {
+	t.Parallel()
+	s, st, _ := storeModeFixture(t, map[string]string{"pricing.vendor/model": "input: 3\noutput: 4\n"})
+	resp := do(t, s, http.MethodDelete, "/v1/config/entries/pricing.vendor/model", adminToken, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var body configEntryDeleteResp
+	decode(t, resp, &body)
+	if body.Path != "pricing.vendor/model" {
+		t.Fatalf("path=%q", body.Path)
+	}
+	if rows, err := st.ListConfigEntries(); err != nil || len(rows) != 0 {
+		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
 }

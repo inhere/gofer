@@ -40,6 +40,12 @@ func (ch EntryChange) ToDB() bool {
 	return ch.Source != EntrySourceFile && ch.Source != EntrySourceShadowed
 }
 
+// DropsShadowed reports whether the change removes an entry the file shadows: the file entry
+// goes, and so must the dormant stored one, or it would come back on the next reload.
+func (ch EntryChange) DropsShadowed() bool {
+	return ch.Source == EntrySourceShadowed && ch.After == ""
+}
+
 // effectiveEntryTexts renders every database-owned entry of cfg as it is NOW (defaults and
 // project overlays included; the runtime-injected agents / projects are not entries). It is
 // the common ground of the two sides of a diff: both are rendered the same way, so an
@@ -149,7 +155,9 @@ const (
 
 // CheckStoreWrite refuses a store-mode write that changes a file-only field (the file is
 // the only source of the value) or an entry-exec field (reserved for the exec write path,
-// config.exec.write). It compares the configuration before and after the mutation and
+// config.exec.write) of an entry the write would store in the database (source db, or a
+// new entry). An entry of the file (or one the file shadows) is written to the file as
+// ever: its fields keep today's writability. It compares the configuration before and after the mutation and
 // reports the first changed field by path order.
 func CheckStoreWrite(before, after *Config) error {
 	if before == nil || after == nil {
@@ -182,11 +190,17 @@ func CheckStoreWrite(before, after *Config) error {
 			} else if a.IsZero() {
 				continue
 			}
+			if writesToFile(before, r.path, p) {
+				continue
+			}
 			refused = append(refused, p)
 			reasons[p] = r.reason
 		}
 		for p, b := range bs {
 			if _, ok := as[p]; !ok && !b.IsZero() {
+				if writesToFile(before, r.path, p) {
+					continue
+				}
 				refused = append(refused, p)
 				reasons[p] = r.reason
 			}
@@ -461,3 +475,29 @@ func (c *Config) NoteShadowRemoved(path string) {
 // ErrEntryNotShadowed is the answer to a cleanup request for an entry the file does not
 // shadow (see core.Core.DeleteShadowedEntry).
 var ErrEntryNotShadowed = errors.New("the entry is not shadowed by the configuration file")
+
+// writesToFile reports whether a change of the field at path (an instance of the placement
+// row) is written to the configuration file: the entry holding it is declared by the file or
+// shadowed by it (see EntryChange.ToDB). before is the configuration ahead of the write.
+func writesToFile(before *Config, row, path string) bool {
+	segs := strings.Split(row, ".")
+	var entry string
+	if i := slices.Index(segs, "*"); i >= 0 {
+		// `<map>.*.<field…>`: the entry is the map key; strip the field segments from the end
+		// (a map key may itself contain dots).
+		tail := len(segs) - i - 1
+		parts := strings.Split(path, ".")
+		if len(parts) <= tail {
+			return false
+		}
+		entry = strings.Join(parts[:len(parts)-tail], ".")
+	} else {
+		for _, p := range entryWholePaths {
+			if (row == p || strings.HasPrefix(row, p+".")) && len(p) > len(entry) {
+				entry = p
+			}
+		}
+	}
+	src := before.EntrySource(entry)
+	return src == EntrySourceFile || src == EntrySourceShadowed
+}

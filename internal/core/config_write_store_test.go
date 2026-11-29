@@ -208,11 +208,6 @@ func TestStoreUpdateRefusesFileOnlyFields(t *testing.T) {
 			p.Secrets = []string{"S"}
 			next.Projects["sp"] = p
 		},
-		"projects.fp.secrets": func(next *config.Config) {
-			p := next.Projects["fp"]
-			p.Secrets = []string{"S"}
-			next.Projects["fp"] = p
-		},
 	}
 	for path, mut := range cases {
 		err := cr.Update(func(next *config.Config) error { mut(next); return nil })
@@ -256,7 +251,7 @@ func TestFileModeStillWritesFileOnlyAndExecFields(t *testing.T) {
 func TestStoreUpdateRefusesEntryExecFields(t *testing.T) {
 	d := newMarkedDeployment(t, map[string]string{"projects.sp": "host_path: /srv/sp\n"}, fileProject)
 	cr, st := buildStoreMode(t, d)
-	for _, key := range []string{"sp", "fp"} {
+	for _, key := range []string{"sp"} {
 		err := cr.Update(func(next *config.Config) error {
 			p := next.Projects[key]
 			p.AllowExec = true
@@ -490,4 +485,84 @@ func TestFileModeUpdateBytesMatchSave(t *testing.T) {
 		return strings.ReplaceAll(readBytes(t, path), filepath.ToSlash(dir), "DIR")
 	}
 	assert.Eq(t, run(false), run(true))
+}
+
+// The refusal is about entries the write would store in the database. An entry of the file
+// keeps today's writability: its exec and file-only fields are written to the file.
+func TestStoreUpdateFileEntryKeepsExecAndFileOnlyWritable(t *testing.T) {
+	d := newMarkedDeployment(t, map[string]string{"projects.sp": "host_path: /srv/sp\n"}, fileProject)
+	cr, st := buildStoreMode(t, d)
+	assert.NoErr(t, cr.Update(func(next *config.Config) error {
+		p := next.Projects["fp"]
+		p.Verify = []string{"make", "test"}
+		p.AllowExec = true
+		p.Secrets = []string{"S"}
+		next.Projects["fp"] = p
+		return nil
+	}))
+	text := readBytes(t, d.cfgPath)
+	assert.Contains(t, text, "verify:")
+	assert.Contains(t, text, "allow_exec: true")
+	assert.NotContains(t, storedEntries(t, st)["projects.sp"], "verify")
+	assert.Eq(t, []string{"make", "test"}, cr.Config().Projects["fp"].Verify)
+	assert.Len(t, storedEntries(t, st), 1)
+
+	// the same field on a database entry is refused
+	err := cr.Update(func(next *config.Config) error {
+		p := next.Projects["sp"]
+		p.Verify = []string{"make", "test"}
+		next.Projects["sp"] = p
+		return nil
+	})
+	var refusal *config.WriteRefusal
+	assert.True(t, errors.As(err, &refusal))
+	assert.Eq(t, "projects.sp.verify", refusal.Path)
+}
+
+// A shadowed entry removed through an ordinary write goes from the file AND the database in
+// that one write, so a reload does not bring the stored value back.
+func TestStoreUpdateRemovingShadowedEntryDropsStoredRow(t *testing.T) {
+	d := newMarkedDeployment(t, map[string]string{
+		"projects.fp": "host_path: /srv/dormant\n",
+		"projects.sp": "host_path: /srv/sp\n",
+	}, fileProject)
+	cr, st := buildStoreMode(t, d)
+	assert.Eq(t, config.EntrySourceShadowed, cr.Config().EntrySource("projects.fp"))
+	assert.NoErr(t, cr.UpdateBy("dave", func(next *config.Config) error {
+		delete(next.Projects, "fp")
+		return nil
+	}))
+	_, inMemory := cr.Config().Projects["fp"]
+	assert.False(t, inMemory)
+	assert.NotContains(t, readBytes(t, d.cfgPath), "fp:")
+	rows := storedEntries(t, st)
+	_, stored := rows["projects.fp"]
+	assert.False(t, stored)
+	assert.Contains(t, rows["projects.sp"], "/srv/sp")
+	audit, err := st.ListConfigAudit("projects.fp", 10)
+	assert.NoErr(t, err)
+	assert.Len(t, audit, 1)
+	assert.Eq(t, "dave", audit[0].Actor)
+	assert.Contains(t, audit[0].BeforeMasked, "/srv/dormant")
+	assert.Eq(t, "", audit[0].AfterMasked)
+
+	_, err = cr.ReloadConfigReport()
+	assert.NoErr(t, err)
+	_, back := cr.Config().Projects["fp"]
+	assert.False(t, back, "the stored value came back on reload")
+	assert.Eq(t, "/srv/sp", cr.Config().Projects["sp"].HostPath)
+}
+
+// Removing a file-only entry leaves the database alone.
+func TestStoreUpdateRemovingFileEntryLeavesDatabase(t *testing.T) {
+	d := newMarkedDeployment(t, map[string]string{"projects.sp": "host_path: /srv/sp\n"}, fileProject)
+	cr, st := buildStoreMode(t, d)
+	assert.NoErr(t, cr.Update(func(next *config.Config) error {
+		delete(next.Projects, "fp")
+		return nil
+	}))
+	assert.Len(t, storedEntries(t, st), 1)
+	audit, err := st.ListConfigAudit("", 10)
+	assert.NoErr(t, err)
+	assert.Len(t, audit, 0)
 }

@@ -1429,7 +1429,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.PUT("/config/steward", s.handlePutConfigSteward)
 		r.PUT("/config/roles/{key}", s.handlePutConfigRole)
 		r.DELETE("/config/roles/{key}", s.handleDeleteConfigRole)
-		r.DELETE("/config/entries/{path}", s.handleDeleteConfigEntry)
+		r.DELETE("/config/entries/*path", s.handleDeleteConfigEntry)
 		r.GET("/steward", s.handleStewardStatus)
 		r.POST("/steward/start", s.handleStewardStart)
 		r.POST("/steward/stop", s.handleStewardStop)

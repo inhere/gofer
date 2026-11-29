@@ -76,7 +76,7 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 	changes := config.DiffEntries(cur, next)
 	var stored []config.EntryChange
 	for _, ch := range changes {
-		if !ch.ToDB() {
+		if !ch.ToDB() && !ch.DropsShadowed() {
 			continue
 		}
 		if ch.After != "" {
