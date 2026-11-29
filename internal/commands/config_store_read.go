@@ -1,8 +1,11 @@
 package commands
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
+
+	"github.com/gookit/gcli/v3"
 
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
@@ -172,4 +175,57 @@ func relCwdFor(root, cwd string) string {
 		return cwd
 	}
 	return strings.TrimSpace(rel)
+}
+
+// storeModeRegistry reports whether this node's config file marks a store deployment,
+// i.e. whether the registry (and the rest of the entries) lives in the database. An
+// unreadable or missing file is file mode: the command then keeps the pre-store path,
+// which reports the load error itself.
+func storeModeRegistry() bool {
+	cfg, _, err := config.Load(config.InputCfgFile)
+	return err == nil && cfg != nil && cfg.HasStoreMarker()
+}
+
+// addProjectViaServer registers one project in a store deployment through the
+// server's project API (PUT /v1/projects/{key}) — writing the config file there would
+// be shadowed by the database, the silent split T7 removes.
+//
+// The API body carries the fields projectWriteReq declares; exchange_subdir /
+// result_subdir are not among them, so a caller that asked for one is refused instead
+// of being told a value was stored that the server never saw.
+func addProjectViaServer(c *gcli.Command, key string, proj config.ProjectConfig, force bool) error {
+	if proj.ExchangeSubdir != "" || proj.ResultSubdir != "" {
+		return fmt.Errorf("a store deployment keeps projects in the database, whose write API has no exchange_subdir/result_subdir: set them on the project entry in the config file instead")
+	}
+	ch := serverOnlyChoice()
+	cli, err := ch.client()
+	if err != nil {
+		return err
+	}
+	if !force {
+		if projs, lerr := cli.ListProjects(); lerr == nil {
+			for _, p := range projs {
+				if p.Key == key {
+					return fmt.Errorf("project %q already exists on the server (use --force to overwrite)", key)
+				}
+			}
+		}
+	}
+	hostPath, containerPath := proj.HostPath, proj.ContainerPath
+	defaultAgent := proj.DefaultAgent
+	allowedAgents, allowedRunners := proj.AllowedAgents, proj.AllowedRunners
+	allowExec := proj.AllowExec
+	res, err := cli.SaveProject(key, client.ProjectWrite{
+		HostPath:       &hostPath,
+		ContainerPath:  &containerPath,
+		DefaultAgent:   &defaultAgent,
+		AllowedAgents:  &allowedAgents,
+		AllowedRunners: &allowedRunners,
+		AllowExec:      &allowExec,
+	})
+	if err != nil {
+		return ch.wrap(err)
+	}
+	c.Printf("project %q saved to the server (%s)\n", res.Key, res.HostPath)
+	return nil
 }

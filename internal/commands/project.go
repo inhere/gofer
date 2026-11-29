@@ -515,6 +515,13 @@ func runProjectAdd(c *gcli.Command, _ []string) error {
 		AllowExec:      projectAddOpts.allowExec,
 	}
 
+	// config-into-db T7: a store deployment keeps the registry in the database, so the
+	// project is written through the server's project API (a file write would be shadowed
+	// by the database the server serves).
+	if storeModeRegistry() {
+		return addProjectViaServer(c, key, proj, projectAddOpts.force)
+	}
+
 	reg, err := loadRegistry(config.InputCfgFile)
 	if err != nil {
 		return err
