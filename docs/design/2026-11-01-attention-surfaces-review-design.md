@@ -125,6 +125,7 @@ dsh-superagent 的核心原则正好对着这个问题：
   - 工作台：在监督 → `working` + `supervising`；无标记 → `idle`；web 显示「监督中」并到点重拉。摘要「等我」改名「工作项·需要我」。
   - 真实验证：Claude Code 2.1.319 的 Stop 输入保留末行标记，两回合 `needs_reply` 为 true / false（记录在工作区 `tmp/rv1-fix/real-env.md`）。
   - RV2 时间点：包含本修正的版本上线后满 7 天。
+- **Y7（gofer-y7jv）监督的 job 腿按会话判**：F1 里「调用方活跃 job」的口径作废。`sessionrelay.Supervision.Jobs` 只数**本会话派出**且未结束的 job：`jobstore.CountActiveJobsBySourceSession` 的谓词为 `source_session_id = sid OR tags_json LIKE '%"submitted_by_session:<sid>"%'`（`job run` 不带 `--source-session-id` 时只有服务端盖的标签，没有 source_session_id）。LIKE 带引号避免 `g1` 命中 `g10`，只在 `started_at` 窗口（`idx_jobs_started`）与四个在途状态筛过的行上运行，成本随在途 job 数而非总行数。`notify_session` 只是通知地址、不算派出，未纳入。relay 的占位回合（`recordInject` / `recordCommand` / `recordTakeover` 写的审计行）插入后立即作答，既不是 open 也不带 `needs_reply`，早已进不了「等我」与待回复统计，本次无需新标记。
 
 ## 8. 记忆整理（2026-11-01 已定）
 
