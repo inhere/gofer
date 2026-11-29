@@ -242,11 +242,12 @@ func TestEveryEditableAgentFieldIsWritable(t *testing.T) {
 		}
 	}
 	// And the other direction: a field the table does NOT call editable must be
-	// refused rather than silently written by a forgotten case.
+	// refused rather than silently written by a forgotten case. `env` is editable, so it
+	// is not the witness any more — `detect` (file-only plumbing) is.
 	if err := applyAgentField(&config.AgentConfig{}, configBodyField{
-		name: "env", path: "agents.x.env", raw: json.RawMessage(`{"A":"b"}`),
+		name: "detect", path: "agents.x.detect", raw: json.RawMessage(`{"command":"probe"}`),
 	}); err == nil {
-		t.Error("applyAgentField wrote `env`, which the policy table keeps read-only")
+		t.Error("applyAgentField wrote `detect`, which the policy table keeps read-only")
 	}
 }
 

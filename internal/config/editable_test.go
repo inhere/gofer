@@ -116,7 +116,7 @@ func TestFieldPolicyLookupByPath(t *testing.T) {
 // builds its form from this list and the write endpoint refuses anything outside it,
 // so a field that silently disappeared from the list would make an existing agent
 // definition uneditable from the web — while `env` (which can hold plaintext
-// secrets) must never be in it.
+// secrets) is editable only as a PATCH, never as a field a body can replace.
 func TestEditableAgentFieldsWhitelist(t *testing.T) {
 	fields := EditableAgentFields()
 	if len(fields) == 0 {
@@ -135,9 +135,22 @@ func TestEditableAgentFieldsWhitelist(t *testing.T) {
 			t.Errorf("EditableAgentFields() is missing %q", want)
 		}
 	}
-	for _, never := range []string{"env", "detect", "mcp_server_name"} {
+	for _, never := range []string{"detect", "mcp_server_name"} {
 		if has(never) {
 			t.Errorf("EditableAgentFields() must not carry %q", never)
+		}
+	}
+	// `env` can hold a plaintext secret: PUT accepts it, but only through the per-key
+	// patch rule (absent = keep / null = delete / string = set), never as a replace.
+	if !has("env") {
+		t.Error("EditableAgentFields() is missing \"env\" (it is editable as a patch)")
+	}
+	if !IsAgentPatchField("env") {
+		t.Error("IsAgentPatchField(\"env\") is false — a body omitting env would clear it")
+	}
+	for _, name := range AgentPatchFields() {
+		if !has(name) {
+			t.Errorf("AgentPatchFields() names %q, which is not editable", name)
 		}
 	}
 	if len(SecretFields()) == 0 {

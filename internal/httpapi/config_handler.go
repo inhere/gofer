@@ -486,6 +486,10 @@ type configRoleView struct {
 	Project      string   `json:"project,omitempty"`
 	Tags         []string `json:"tags"`
 	EnvKeys      []string `json:"env_keys"`
+	// CanSubmit / SubmitAgents are the role-level half of the SEC-01 submit gate
+	// (config-into-db T8: the console edits a role, so it needs the values it writes back).
+	CanSubmit    bool     `json:"can_submit"`
+	SubmitAgents []string `json:"submit_agents"`
 }
 
 // leaderView is the top-level `leader` block (LEAD-02: so an operator can tell from
@@ -896,6 +900,8 @@ func buildRoleViews(roles map[string]config.RoleConfig) []configRoleView {
 			Project:      rc.Project,
 			Tags:         nonNil(rc.Tags),
 			EnvKeys:      sortedMapKeys(rc.Env),
+			CanSubmit:    rc.CanSubmit,
+			SubmitAgents: nonNil(rc.SubmitAgents),
 		})
 	}
 	return out

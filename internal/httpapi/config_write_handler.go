@@ -477,10 +477,11 @@ func (s *Server) handlePutConfigAgent(c *rux.Context) {
 // set, which is exactly what GET /v1/config's view + the policy table let it do.
 //
 // Fields OUTSIDE the editable set are carried over verbatim: the API cannot express
-// them, so a write must not destroy them. `env` may hold a plaintext secret, `detect`
-// is the template's probe argv, `mcp_server_name`/`allow_raw_cmd` are operator
-// plumbing — clearing them would be the very "the form wiped what it never knew
-// about" bug, and nothing in the console could put them back.
+// them, so a write must not destroy them. `detect` is the template's probe argv,
+// `mcp_server_name`/`allow_raw_cmd` are operator plumbing — clearing them would be the
+// very "the form wiped what it never knew about" bug, and nothing in the console could
+// put them back. `env` is editable but PATCHED (see patchAgentEnv): it is skipped by the
+// clearing loop below for the same reason — its values cannot be read back.
 //
 // An agent that is currently a runtime-injected TEMPLATE starts from that template's
 // definition (so overriding `claude-acp` keeps its npx detect block), and the
@@ -497,6 +498,11 @@ func applyAgentWrite(next *config.Config, key string, fields []configBodyField) 
 	}
 	for _, name := range config.EditableAgentFields() {
 		if carried[name] {
+			continue
+		}
+		// A PATCH field is never cleared by omission: its values cannot be read back, so
+		// "the body did not carry it" has to mean "leave it alone" (config.AgentPatchFields).
+		if config.IsAgentPatchField(name) {
 			continue
 		}
 		if err := applyAgentField(&cand, clearedAgentField(key, name)); err != nil {
@@ -769,6 +775,9 @@ func applyAgentField(ac *config.AgentConfig, f configBodyField) error {
 			return err
 		}
 		ac.SubmitAgents = v
+	case "env":
+		// config-into-db T8: per-key PATCH (absent = keep, null = delete, string = set).
+		return patchAgentEnv(ac, f)
 	case "acp":
 		return patchAgentACP(ac, f)
 	default:
@@ -777,10 +786,66 @@ func applyAgentField(ac *config.AgentConfig, f configBodyField) error {
 	return nil
 }
 
+// patchAgentEnv applies an agent body's `env` member as a per-key PATCH (config-into-db
+// T8). GET /v1/config publishes `env_keys` and never a value, so a console cannot echo
+// what it was not given:
+//
+//	absent / null      → unchanged (drop a key by naming it with a null value)
+//	{"KEY": "value"}   → set KEY
+//	{"KEY": null}      → delete KEY
+//
+// Every other key of the existing map keeps its value, so saving one variable cannot
+// wipe the rest — the failure a wholesale replace would cause with secrets the form can
+// only show as "set".
+func patchAgentEnv(ac *config.AgentConfig, f configBodyField) error {
+	if len(f.raw) == 0 || string(f.raw) == "null" {
+		return nil
+	}
+	members := map[string]json.RawMessage{}
+	if err := json.Unmarshal(f.raw, &members); err != nil {
+		return &configWriteError{
+			status: http.StatusBadRequest,
+			msg:    "invalid field value",
+			detail: fmt.Sprintf("invalid value for %s: %v", f.path, err),
+			fields: []string{f.path},
+		}
+	}
+	for _, name := range sortedJSONKeys(members) {
+		if name == "" {
+			return &configWriteError{
+				status: http.StatusBadRequest,
+				msg:    "invalid field value",
+				detail: fmt.Sprintf("invalid value for %s: an environment variable name is required", f.path),
+				fields: []string{f.path},
+			}
+		}
+		raw := members[name]
+		if string(raw) == "null" {
+			delete(ac.Env, name)
+			continue
+		}
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return &configWriteError{
+				status: http.StatusBadRequest,
+				msg:    "invalid field value",
+				detail: fmt.Sprintf("invalid value for %s.%s: a string or null is required", f.path, name),
+				fields: []string{f.path},
+			}
+		}
+		if ac.Env == nil {
+			ac.Env = make(map[string]string, len(members))
+		}
+		ac.Env[name] = value
+	}
+	return nil
+}
+
 // patchAgentACP applies an agent body's `acp` sub-block.
 //
-// `acp` is the ONE compound editable field that PATCHES rather than replaces, and the
-// reason is concrete: the view cannot echo `acp.mcp_servers[].env` (an env map may
+// `acp` is the compound editable field that PATCHES rather than replaces (besides
+// `env`, see patchAgentEnv), and the reason is concrete: the view cannot echo
+// `acp.mcp_servers[].env` (an env map may
 // hold secrets, and no read path in this API exposes env VALUES), so a wholesale
 // replace would silently destroy an acp-agent's MCP child environment the first time
 // the console saved an unrelated field. Every other compound block (`retry`,

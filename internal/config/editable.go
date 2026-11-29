@@ -281,11 +281,16 @@ var fieldPolicies = map[string]FieldPolicy{
 	"agents.*.can_submit":    {Editable: true},
 	"agents.*.submit_agents": {Editable: true},
 
-	// Read-only by decision (design §一.2), NOT by omission: `env` may carry a
-	// plaintext secret and lands in request_json, `detect` probes the host, and
+	// Read-only by decision (design §一.2), NOT by omission: `detect` probes the host, and
 	// `mcp_server_name`/`allow_raw_cmd`/`no_raw_cmd` are operator plumbing that a web
 	// form has no business flipping. A PUT preserves them (see the endpoint).
-	"agents.*.env":             {},
+	//
+	// `env` IS editable (config-into-db T8) but as a PATCH, never a replace: the read view
+	// returns `env_keys` and no value, so a form cannot echo what it cannot read, and a
+	// body that replaced the map would wipe every secret of the agent. The write keeps the
+	// keys the body does not name, deletes the ones sent as null and sets the strings; see
+	// AgentPatchFields and docs/reference/http-api.md 「agent env」.
+	"agents.*.env":             {Editable: true},
 	"agents.*.detect":          {},
 	"agents.*.allow_raw_cmd":   {},
 	"agents.*.no_raw_cmd":      {},
@@ -369,6 +374,16 @@ func EditableAgentFields() []string {
 	slices.Sort(out)
 	return out
 }
+
+// AgentPatchFields returns the editable agent fields whose write is a PATCH rather than
+// a replace: the fields a read view cannot echo, so "the body did not name it" must mean
+// "keep it" instead of "clear it". It is `env` alone (its values never leave the server;
+// see the field table). applyAgentWrite skips these when it clears the editable fields a
+// body omits, and the endpoint applies each one through its own patch rule.
+func AgentPatchFields() []string { return []string{"env"} }
+
+// IsAgentPatchField reports whether name is one of AgentPatchFields.
+func IsAgentPatchField(name string) bool { return slices.Contains(AgentPatchFields(), name) }
 
 // secretFieldMarkers are the name fragments that mark a request field as a secret
 // LITERAL. They are matched case-insensitively against the field NAME — a body key,

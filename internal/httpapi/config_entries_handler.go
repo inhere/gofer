@@ -79,21 +79,25 @@ func (s *Server) handleDeleteConfigEntry(c *rux.Context) {
 
 // configRoleBody is the body of PUT /v1/config/roles/{key}: the whole role (replace, not
 // merge — the same rule as the agent PUT). `env` may carry a secret and is masked in every
-// view; it is written, never echoed.
+// view; it is written, never echoed, so it follows the agent `env` rule (config-into-db
+// T8) instead of the wholesale replace: a null value deletes the key, a string sets it, a
+// key the body does not name keeps its value, and an absent map leaves the preset's env
+// alone — the read view publishes `env_keys` only, so a console cannot send back a value
+// it never received.
 type configRoleBody struct {
-	Agent        string            `json:"agent"`
-	SystemPrompt string            `json:"system_prompt"`
-	Project      string            `json:"project"`
-	Tags         []string          `json:"tags"`
-	Env          map[string]string `json:"env"`
-	CanSubmit    bool              `json:"can_submit"`
-	SubmitAgents []string          `json:"submit_agents"`
+	Agent        string             `json:"agent"`
+	SystemPrompt string             `json:"system_prompt"`
+	Project      string             `json:"project"`
+	Tags         []string           `json:"tags"`
+	Env          map[string]*string `json:"env"`
+	CanSubmit    bool               `json:"can_submit"`
+	SubmitAgents []string           `json:"submit_agents"`
 }
 
-func (b configRoleBody) role() config.RoleConfig {
+func (b configRoleBody) role(env map[string]string) config.RoleConfig {
 	return config.RoleConfig{
 		Agent: b.Agent, SystemPrompt: b.SystemPrompt, Project: b.Project, Tags: b.Tags,
-		Env: b.Env, CanSubmit: b.CanSubmit, SubmitAgents: b.SubmitAgents,
+		Env: env, CanSubmit: b.CanSubmit, SubmitAgents: b.SubmitAgents,
 	}
 }
 
@@ -140,7 +144,11 @@ func (s *Server) handlePutConfigRole(c *rux.Context) {
 		if next.Roles == nil {
 			next.Roles = map[string]config.RoleConfig{}
 		}
-		next.Roles[key] = body.role()
+		env, err := patchRoleEnv(next.Roles[key].Env, body.Env)
+		if err != nil {
+			return err
+		}
+		next.Roles[key] = body.role(env)
 		if verr := validateCandidate(next); verr != nil {
 			return &configWriteError{status: http.StatusBadRequest, msg: "invalid config", detail: verr.Error(), fields: []string{"roles." + key}}
 		}
@@ -193,6 +201,37 @@ func (s *Server) handleDeleteConfigRole(c *rux.Context) {
 		Status: "ok", Section: "roles", Key: key, Reloaded: true,
 		Fields: []string{"*"}, RestartRequired: []string{}, Warnings: warnings,
 	})
+}
+
+// patchRoleEnv applies a role body's `env` map onto the role's current one (config-into-db
+// T8): an absent map (nil) keeps every key, a null value deletes its key, a string sets
+// it. It is the agent `env` rule (see patchAgentEnv) because the read view publishes
+// `env_keys` only — a console that sent the map back verbatim would erase the values it
+// was never shown.
+func patchRoleEnv(current map[string]string, body map[string]*string) (map[string]string, error) {
+	if body == nil {
+		return current, nil
+	}
+	out := current
+	if out == nil {
+		out = make(map[string]string, len(body))
+	}
+	for name, value := range body {
+		if name == "" {
+			return nil, &configWriteError{
+				status: http.StatusBadRequest,
+				msg:    "invalid field value",
+				detail: "invalid value for roles.env: an environment variable name is required",
+				fields: []string{"roles.env"},
+			}
+		}
+		if value == nil {
+			delete(out, name)
+			continue
+		}
+		out[name] = *value
+	}
+	return out, nil
 }
 
 // validateRoleKey rejects a key that cannot be a role key (the same character rules as an
