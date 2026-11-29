@@ -181,7 +181,7 @@ In a store deployment the CLI may not answer the following from its own config f
 
 ## Config view: the whole configuration (gofer-4uk5)
 
-`GET /v1/config` publishes every top-level section so a console can show what is actually in effect. Everything below is **read-only** over the API (the write surface stays `PUT /v1/config/server`, `/v1/config/work`, `/v1/config/steward` and the agent endpoints):
+`GET /v1/config` publishes every top-level section so a console can show what is actually in effect. Everything below is **read-only** over the API (the write surface is `PUT /v1/config/server`, `/v1/config/work`, `/v1/config/steward`, the agent and role endpoints, and `DELETE /v1/config/entries/*path`):
 
 - `include` (the `include:` list itself; `sources` maps each section to its file).
 - `log {file, dir, max_size_mb, max_age_days, max_backups}`, `wakeup {ttl_sec}` (resolved), `pty {transcript_max_bytes}`.
