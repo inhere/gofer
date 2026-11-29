@@ -38,6 +38,8 @@
 | `gofer project list` 报 `worker.yaml: no such file` | 纯客户端节点却设了 `GOFER_RUN_MODE=worker`；改为 `client`（见 [client-config.md](client-config.md)）。 |
 | `serve` 启动报 `the database … is in use` | 同一个数据库已被另一个 server 占着（或某个离线命令正持有库锁）；锁文件是 `<db_path>.lock`。先 `gofer serve stop` / 停掉那个进程再启动；启动时最多等 30 秒，受管升级的交接间隙在这段时间内自动衔接。 |
 | `serve` 启动报 `cannot take the database lock` | 库所在文件系统不支持文件锁（网络盘、部分 WSL 挂载）；gofer 不会无锁运行，把 `storage.db_path` 放到本地盘。 |
+| 存储模式下某条命令报「server 不可达 / 拿不到配置」 | 配置文件带 `config_store` 标记时，条目在库里、只有 server 能合并；命令不回落到文件。先把 server 起起来；起不来就按 [server-config.md](server-config.md)「配置存储模式」里的离线修复排查。 |
+| `serve` 起不来，报某个入库条目不合法 / 库 id 与标记不一致 | 先停 server，运行 `gofer config doctor --offline` 列出坏条目路径，坏条目用 `config entry rm <path> --offline` 删掉；库与标记对不上时先 `config store show --offline` 看库里 id，再按情况用 `config store rebuild --offline`（空库换新 id）或 `init server --adopt-store` 接回。 |
 | `run mode is client: …` | client 模式下执行了 `serve` / `worker` / `project add` 等本机命令；到 server / worker 那台机器上执行。 |
 | 送话失败 `no_runner` / `no_tmux` / `pane_busy` | 见 [sessions-relay.md](sessions-relay.md)「送话」。 |
 | agent 改出的文件混进制表符 / 空字符，Markdown 行内代码或注释被吃掉 | Windows 主机上 agent 用 PowerShell 双引号字符串写文件，反引号被当成转义符。任务书要求用 apply_patch，提交前 `git grep -nP "[\x00-\x08\x0b\x0c\x0e-\x1f]"` 自查。 |
