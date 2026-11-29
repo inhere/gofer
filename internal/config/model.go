@@ -144,6 +144,11 @@ type Config struct {
 	// the file callers keep theirs in loadWarnings, and LoadWarnings concatenates the two so
 	// every reader sees one list. Recomputed on each merge.
 	storedCallerWarnings []string
+	// entrySources records, per configuration entry path, where the effective value came
+	// from (file / db / shadowed; see entries.go). Runtime-only; Clone copies the map.
+	entrySources map[string]EntrySource
+	// storeMarkerID is the id written in the `config_store` marker ("" when absent).
+	storeMarkerID string
 }
 
 type serveRuntimeOverride struct {
@@ -344,6 +349,13 @@ func (c *Config) Clone() *Config {
 		clone.callerBlockedOwners = m
 	}
 	clone.storedCallerWarnings = slices.Clone(c.storedCallerWarnings)
+	if c.entrySources != nil {
+		m := make(map[string]EntrySource, len(c.entrySources))
+		for k, v := range c.entrySources {
+			m[k] = v
+		}
+		clone.entrySources = m
+	}
 	if c.projectOverlays != nil {
 		m := make(map[string]projectOverlayRuntime, len(c.projectOverlays))
 		for key, value := range c.projectOverlays {

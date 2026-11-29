@@ -108,23 +108,7 @@ var CurrentDirConfigNames = []string{".gofer.local.yaml", ".gofer.yaml"}
 // normal state there, not an error. The EXPLICIT tier stays untouched: --config
 // and the GOFER_CONFIG env pointer still name a file the operator asked for.
 func Load(explicitPath string) (*Config, string, error) {
-	if IsClientRunMode() && explicitPath == "" && os.Getenv(EnvConfigPath) == "" {
-		cfg := &Config{}
-		ApplyDefaults(cfg)
-		return cfg, "", nil
-	}
-	path, err := Resolve(explicitPath)
-	if err != nil {
-		return nil, "", err
-	}
-
-	cfg := &Config{}
-	if path == "" {
-		ApplyDefaults(cfg)
-		return cfg, "", nil
-	}
-
-	return loadFile(path, os.ReadFile)
+	return LoadMerged(explicitPath, nil)
 }
 
 // LoadWithOverrides loads the config at path like Load, but reads the files named in
@@ -141,41 +125,8 @@ func LoadWithOverrides(path string, overrides map[string][]byte) (*Config, error
 		}
 		return os.ReadFile(p)
 	}
-	cfg, _, err := loadFile(abs, read)
+	cfg, _, err := loadFile(abs, read, nil)
 	return cfg, err
-}
-
-// loadFile is Load's body for a resolved path, reading files through read.
-func loadFile(path string, read func(string) ([]byte, error)) (*Config, string, error) {
-	cfg := &Config{}
-	data, err := read(path)
-	if err != nil {
-		// An explicit --config that does not exist yet is treated as a fresh
-		// config to be created (e.g. by `project add`): return a defaulted empty
-		// Config but keep the path so callers write back to it.
-		if os.IsNotExist(err) {
-			ApplyDefaults(cfg)
-			return cfg, path, nil
-		}
-		return nil, path, fmt.Errorf("read config %s: %w", path, err)
-	}
-	// gofer-arsj: the main file may `include` fragment files, each holding whole
-	// top-level sections; decodeConfig merges them and records where each lives.
-	cfg, err = decodeConfig(path, data, read)
-	if err != nil {
-		return nil, path, err
-	}
-	// gofer-arsj: `extends: builtin` agents start from the built-in template; which
-	// keys they wrote is read from the file holding the agents section.
-	if err := applyConfigExtends(cfg, path, data, read); err != nil {
-		return nil, path, fmt.Errorf("invalid config %s: %w", cfg.SectionFile("agents"), err)
-	}
-
-	ApplyDefaults(cfg)
-	if err := validate(cfg); err != nil {
-		return nil, path, fmt.Errorf("invalid config %s: %w", path, err)
-	}
-	return cfg, path, nil
 }
 
 // Resolve returns the absolute path of the config file to use, or "" when none
@@ -530,7 +481,11 @@ func Validate(cfg *Config) error { return validate(cfg) }
 
 // validate runs lightweight structural checks that do not touch the filesystem;
 // path/agent existence checks live in internal/project Registry.Validate.
-func validate(cfg *Config) error {
+func validate(cfg *Config) error { return validateWith(cfg, true) }
+
+// validateWith is validate with the refs switch (see validate_refs.go): refs=false skips
+// the checks that look at OTHER entries, for a file read without its stored entries.
+func validateWith(cfg *Config, refs bool) error {
 	if err := ValidateInbox(cfg.Server.Inbox); err != nil {
 		return err
 	}
@@ -546,7 +501,7 @@ func validate(cfg *Config) error {
 	if err := cfg.Steward.validate(); err != nil {
 		return err
 	}
-	if err := cfg.Memory.validate(cfg); err != nil {
+	if err := cfg.Memory.validate(cfgIfRefs(cfg, refs)); err != nil {
 		return err
 	}
 	if err := cfg.Server.DeliveryCheck.validate(); err != nil {
@@ -564,7 +519,7 @@ func validate(cfg *Config) error {
 	if err := cfg.Server.Preview.Validate(); err != nil {
 		return err
 	}
-	if err := cfg.ValidateMCPServers(); err != nil {
+	if err := cfg.validateMCPServersWith(refs); err != nil {
 		return err
 	}
 	if err := cfg.ValidateDelivery(); err != nil {
@@ -603,7 +558,7 @@ func validate(cfg *Config) error {
 	if err := validateCallerCeilings(cfg); err != nil {
 		return err
 	}
-	if err := validateTriggers(cfg); err != nil {
+	if err := validateTriggersWith(cfg, refs); err != nil {
 		return err
 	}
 	// Authentication picks the first matching caller. Shared worker credentials
@@ -784,7 +739,7 @@ func validate(cfg *Config) error {
 		// work — reject an undeclared/exec/interactive-only one HERE, at load, rather
 		// than discovering it on the failure path, where the job it was meant to rescue
 		// is exactly the one that cannot afford a surprise.
-		for i, cand := range ac.FallbackAgents {
+		for i, cand := range refsOnly(refs, ac.FallbackAgents) {
 			if err := checkFallbackCandidate(cfg, fmt.Sprintf("agent %q fallback_agents[%d]", key, i), cand); err != nil {
 				return err
 			}
@@ -856,8 +811,8 @@ func validate(cfg *Config) error {
 		}
 		// SUP-01 P3: a project may override an agent's candidate list; its entries are
 		// held to the same bar as the agent-level ones.
-		for _, agentKey := range slices.Sorted(maps.Keys(p.AgentFallbacks)) {
-			for i, cand := range p.AgentFallbacks[agentKey] {
+		for _, agentKey := range slices.Sorted(maps.Keys(refsOnlyMap(refs, p.AgentFallbacks))) {
+			for i, cand := range refsOnly(refs, p.AgentFallbacks[agentKey]) {
 				owner := fmt.Sprintf("project %q agent_fallbacks[%q][%d]", key, agentKey, i)
 				if err := checkFallbackCandidate(cfg, owner, cand); err != nil {
 					return err
@@ -1008,7 +963,7 @@ func validate(cfg *Config) error {
 	// existing deployment keeps loading unchanged). Deciding this by hand here — not by
 	// calling authz, which imports this package — is the only way the loader can hold
 	// the rule; authz.Derive derives the same root set for the entry layer.
-	if g.RequireAnswerCapability {
+	if g.RequireAnswerCapability && refs {
 		var hasAnswerCaller bool
 		for _, cc := range cfg.Server.Callers {
 			if cc.CanAnswer {
@@ -1020,7 +975,7 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("server.governance.require_answer_capability is on but no caller has can_answer: true and the deployment has no root administrator (would lock out all answers)")
 		}
 	}
-	if g.RequireAdminCapability {
+	if g.RequireAdminCapability && refs {
 		var hasAdminCaller bool
 		for _, cc := range cfg.Server.Callers {
 			if cc.CanAdmin {
@@ -1032,7 +987,7 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("server.governance.require_admin_capability is on but no caller has can_admin: true and the deployment has no root administrator (would lock out all config edits)")
 		}
 	}
-	if g.RequireAttachCapability {
+	if g.RequireAttachCapability && refs {
 		var hasAttachCaller bool
 		for _, cc := range cfg.Server.Callers {
 			if cc.CanAttach {
@@ -1044,7 +999,7 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("server.governance.require_attach_capability is on but no caller has can_attach: true and the deployment has no root administrator (would lock out all attach)")
 		}
 	}
-	if g.RequireTunnelCapability {
+	if g.RequireTunnelCapability && refs {
 		has := false
 		for _, cc := range cfg.Server.Callers {
 			if cc.CanTunnel {
@@ -1136,7 +1091,7 @@ func validate(cfg *Config) error {
 			if name == "" {
 				return fmt.Errorf("leader.enabled requires leader.agent")
 			}
-			if _, ok := cfg.Agents[name]; !ok {
+			if _, ok := cfg.Agents[name]; !ok && refs {
 				if r, ok := cfg.Roles[name]; !ok || r.Agent == "" {
 					return fmt.Errorf("leader.agent %q is neither a configured agent nor a role", name)
 				}
@@ -1160,7 +1115,7 @@ func validate(cfg *Config) error {
 	if err := cfg.Mail.validate(); err != nil {
 		return err
 	}
-	if err := cfg.Mail.validateAgentTypes(cfg.Agents); err != nil {
+	if err := cfg.Mail.validateAgentTypes(agentsIfRefs(cfg, refs)); err != nil {
 		return err
 	}
 	if err := cfg.Server.Attachments.validate(); err != nil {
