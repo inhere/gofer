@@ -217,6 +217,67 @@ func TestChainEndNegatives(t *testing.T) {
 	}
 }
 
+func TestChainEndWaitsForOutstandingDispatch(t *testing.T) {
+	x := newProtoFx(t)
+	// the leader dispatches to two members
+	x.p.BeginTurn(i18n.EN, "sess-lead", true)
+	x.send(t, sess("sess-lead"), "seat:alpha", "task 1")
+	x.send(t, sess("sess-lead"), "seat:beta", "task 2")
+	x.p.EndTurn("sess-lead")
+	// beta answers first; the leader evaluates idle: alpha is still working, so no chain end
+	x.send(t, sess("sess-b"), "team:core", "beta done")
+	x.p.BeginTurn(i18n.EN, "sess-lead", false)
+	if _, err := x.p.RecordEval(leaderParty(), jobstore.TeamEvalIdle, "alpha still working"); err != nil {
+		t.Fatal(err)
+	}
+	x.p.EndTurn("sess-lead")
+	if len(x.ends) != 0 {
+		t.Fatalf("chain end while alpha is outstanding: %+v", x.ends)
+	}
+	// alpha answers: now the chain is over, exactly once
+	x.send(t, sess("sess-a"), "team:core", "alpha done")
+	x.p.BeginTurn(i18n.EN, "sess-lead", false)
+	if _, err := x.p.RecordEval(leaderParty(), jobstore.TeamEvalIdle, "all done"); err != nil {
+		t.Fatal(err)
+	}
+	x.p.EndTurn("sess-lead")
+	if len(x.ends) != 1 || x.ends[0].Member != "alpha" {
+		t.Fatalf("chain ends = %+v, want exactly one (alpha)", x.ends)
+	}
+}
+
+func TestChainEndMemberFailedCountsAsAnswered(t *testing.T) {
+	x := newProtoFx(t)
+	x.addJob(t, "job-m", "running")
+	acp := x.seat(t, "proj", "acpm", "acp", "job-m")
+	if err := x.store.AddTeamMember(x.tm.ID, acp.ID); err != nil {
+		t.Fatal(err)
+	}
+	x.p.BeginTurn(i18n.EN, "sess-lead", true)
+	x.send(t, sess("sess-lead"), "seat:alpha", "task 1")
+	x.send(t, sess("sess-lead"), "seat:acpm", "task 2")
+	x.p.EndTurn("sess-lead")
+	x.send(t, sess("sess-a"), "team:core", "alpha done")
+	// while the acp member's job runs it is outstanding: the leader's idle turn is not the end
+	x.p.BeginTurn(i18n.EN, "sess-lead", false)
+	_, _ = x.p.RecordEval(leaderParty(), jobstore.TeamEvalIdle, "acpm still running")
+	x.p.EndTurn("sess-lead")
+	if len(x.ends) != 0 {
+		t.Fatalf("chain end while acpm is outstanding: %+v", x.ends)
+	}
+	// its job fails: that is its answer, so the next idle turn ends the chain
+	x.addJob(t, "job-m", "failed")
+	if err := x.svc.NoteJobEnded("job-m", "failed"); err != nil {
+		t.Fatal(err)
+	}
+	x.p.BeginTurn(i18n.EN, "sess-lead", false)
+	_, _ = x.p.RecordEval(leaderParty(), jobstore.TeamEvalIdle, "nothing more")
+	x.p.EndTurn("sess-lead")
+	if len(x.ends) != 1 {
+		t.Fatalf("chain ends = %+v, want 1 (member_failed answers the dispatch)", x.ends)
+	}
+}
+
 func TestInjectionBlockAndBoundary(t *testing.T) {
 	x := newProtoFx(t)
 	if _, err := x.store.UpdateTeam(x.tm.ID, jobstore.TeamPatch{Brief: strPtr("Ship the release notes")}); err != nil {

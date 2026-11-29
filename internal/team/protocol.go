@@ -53,6 +53,14 @@ const MissingEvalLimit = 3
 // tracked turn (later turns read from the start of the previous one).
 const chainWindow = 10 * time.Minute
 
+// outstandingWindow and outstandingRows bound the ledger read that finds dispatched work no member
+// has answered yet: a dispatch older than the window is given up on (the member is long gone),
+// and the newest rows are enough to see the last dispatch and answer of every seat.
+const (
+	outstandingWindow = 12 * time.Hour
+	outstandingRows   = 500
+)
+
 const (
 	wokenLetters = 3
 	wokenRunes   = 300
@@ -241,6 +249,9 @@ func (p *Protocol) finish(turn *leaderTurn) {
 	if !turn.woken || turn.human || sent > 0 || eval == jobstore.TeamEvalDispatched || p.wakeupLeft(turn.ref) {
 		return
 	}
+	if p.dispatchOutstanding(turn.team) {
+		return // another member still owes its answer: the chain is not over
+	}
 	if p.onChainEnd == nil {
 		return
 	}
@@ -251,6 +262,57 @@ func (p *Protocol) finish(turn *leaderTurn) {
 	if err := p.onChainEnd(ChainEnd{Team: turn.team, Leader: lead, Member: turn.member, Trigger: turn.trigger, TurnRef: turn.turnRef}); err != nil {
 		slog.Warn("team: chain end notice failed", "team", turn.team.ID, "err", err)
 	}
+}
+
+// dispatchOutstanding reports whether any member seat of the team was handed work (a
+// leader_dispatch row, or a relay from another member) that is newer than everything it has
+// answered since: its own member_result, a relay it forwarded, or a member_failed notice of its
+// job. The route ledger is the source, so the answer survives a restart. A leader turn that
+// woke on one member's result and found nothing to send is not the chain's end while another
+// member is still working.
+func (p *Protocol) dispatchOutstanding(t jobstore.Team) bool {
+	since := p.nowFn().Add(-outstandingWindow).Unix()
+	rows, err := p.store.ListTeamRoutesSince(t.ID, since, outstandingRows)
+	if err != nil {
+		return false
+	}
+	dispatched, answered := map[string]int64{}, map[string]int64{} // seat id -> newest row id
+	note := func(m map[string]int64, seat string, id int64) {
+		if seat != "" && seat != t.LeaderSeatID && m[seat] < id {
+			m[seat] = id
+		}
+	}
+	for _, r := range rows {
+		switch r.Rule {
+		case RuleLeaderDispatch, RuleRelay:
+			if r.Rule == RuleRelay {
+				note(answered, strings.TrimPrefix(r.FromRef, "seat:"), r.ID)
+			}
+			if !reachedMailbox(r.Outcome) || r.Outcome == jobstore.TeamOutcomeHandedToLeader {
+				continue
+			}
+			for _, id := range r.ToSeatIDs {
+				note(dispatched, id, r.ID)
+			}
+		case RuleMemberResult:
+			note(answered, strings.TrimPrefix(r.FromRef, "seat:"), r.ID)
+		case RuleMemberFailed:
+			// the row names gofer as sender; the letter carries the job of the failed member
+			m, ok, err := p.store.GetMail(r.MailID)
+			if err != nil || !ok || m.JobID == "" {
+				continue
+			}
+			if f, ok, err := p.router.MemberFailure(m.JobID); err == nil && ok {
+				note(answered, f.Member.ID, r.ID)
+			}
+		}
+	}
+	for seat, id := range dispatched {
+		if id > answered[seat] {
+			return true
+		}
+	}
+	return false
 }
 
 // wakeupLeft reports whether the leader still has something that will wake it: an enabled wakeup
