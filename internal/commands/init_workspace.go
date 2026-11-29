@@ -4,13 +4,9 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strings"
-
-	yaml "github.com/goccy/go-yaml"
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/util"
 )
 
 // initAgentDetector is the detect pass the init commands use to decide which agent
@@ -22,23 +18,6 @@ var initAgentDetector agent.Detector = agent.DefaultDetector()
 // defaultWorkspaceProjectKey is the project key `gofer init` registers for the
 // default workspace (F-g).
 const defaultWorkspaceProjectKey = config.DefaultProjectKey
-
-// detectedAgentKeys probes the host through det and returns the agent keys that are
-// actually installed, sorted. Only TEMPLATE-INJECTED keys count, so an operator's
-// escape-hatch declarations (none exist at init time — the config is empty) can never
-// leak in; `exec` is excluded because it is built in and needs no declaration.
-func detectedAgentKeys(det agent.Detector) []string {
-	resolved, _ := agent.Resolve(&config.Config{}, det)
-	keys := make([]string, 0, len(resolved.InjectedAgents()))
-	for key := range resolved.InjectedAgents() {
-		if key == agent.ExecAgentKey {
-			continue
-		}
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
 
 // sortedDetectKeys returns the probed agent keys in a stable order, so the wizard's
 // report does not shuffle between runs (Go map iteration is random). `exec` is left
@@ -84,96 +63,6 @@ func agentConfigsFor(det agent.Detector, keys []string) map[string]config.AgentC
 		}
 	}
 	return out
-}
-
-// defaultWorkspaceProject is the project config `gofer init server` registers for the
-// default workspace. The definition is shared with the server's built-in `default`
-// project (config.DefaultWorkspaceProject), so the two cannot drift.
-func defaultWorkspaceProject(hostPath string, agents []string) config.ProjectConfig {
-	return config.DefaultWorkspaceProject(hostPath, agents)
-}
-
-// insertDefaultProjectEntry inserts a `default:` entry as the FIRST child of the
-// template's top-level `projects:` mapping. A textual insert (not a yaml round trip)
-// is deliberate: the shipped template's value is its comments, which re-marshalling
-// would throw away.
-func insertDefaultProjectEntry(tmpl string, proj config.ProjectConfig) (string, error) {
-	raw, err := yaml.Marshal(map[string]config.ProjectConfig{defaultWorkspaceProjectKey: proj})
-	if err != nil {
-		return "", err
-	}
-	block := indentBlock(strings.TrimRight(string(raw), "\n"), "  ")
-
-	lines := strings.Split(tmpl, "\n")
-	for i, ln := range lines {
-		if strings.TrimRight(ln, " \t\r") != "projects:" {
-			continue
-		}
-		out := make([]string, 0, util.CapSum(len(lines), len(strings.Split(block, "\n")), 4))
-		out = append(out, lines[:i+1]...)
-		out = append(out,
-			"  # "+cliText("cli.setup.init.workspace_comment_1"),
-			"  # "+cliText("cli.setup.init.workspace_comment_2"),
-		)
-		out = append(out, strings.Split(block, "\n")...)
-		out = append(out, lines[i+1:]...)
-		return strings.Join(out, "\n"), nil
-	}
-	return "", fmt.Errorf("embedded template has no top-level `projects:` key to extend")
-}
-
-// indentBlock prefixes every line of s with prefix (an empty line stays empty).
-func indentBlock(s, prefix string) string {
-	lines := strings.Split(s, "\n")
-	for i, ln := range lines {
-		if ln == "" {
-			continue
-		}
-		lines[i] = prefix + ln
-	}
-	return strings.Join(lines, "\n")
-}
-
-// existingDefaultHostPath returns the host_path of the `default` project already
-// declared in the config at path, or "" when the file is absent/unreadable/without
-// one. It is how `gofer init --force` keeps an operator's own default project instead
-// of replacing it with the computed workspace (F-g: 已有的 default 不覆盖).
-func existingDefaultHostPath(path string) string {
-	if path == "" {
-		return ""
-	}
-	if _, err := os.Stat(path); err != nil {
-		return ""
-	}
-	cfg, _, err := config.Load(path)
-	if err != nil || cfg == nil {
-		return ""
-	}
-	p, ok := cfg.Projects[defaultWorkspaceProjectKey]
-	if !ok {
-		return ""
-	}
-	return p.HostPath
-}
-
-// applyDefaultWorkspace rewrites a fresh server config so it carries the default
-// workspace project (F-g): it creates the workspace directory (unless an existing
-// `default` project already points somewhere — that path is kept as-is) and inserts
-// the project into the template's `projects:` mapping.
-func applyDefaultWorkspace(path, tmpl, explicitWorkspace string) (string, error) {
-	wsDir, err := config.WorkspaceDir(explicitWorkspace)
-	if err != nil {
-		return "", fmt.Errorf("resolve default workspace: %w", err)
-	}
-	if keep := existingDefaultHostPath(path); keep != "" {
-		// The config already has a default project: keep ITS directory (do not create
-		// or move anything) and just carry the entry forward.
-		return insertDefaultProjectEntry(tmpl, defaultWorkspaceProject(keep, detectedAgentKeys(initAgentDetector)))
-	}
-	if err := os.MkdirAll(wsDir, 0o755); err != nil {
-		return "", fmt.Errorf("create default workspace %s: %w", wsDir, err)
-	}
-	return insertDefaultProjectEntry(tmpl, defaultWorkspaceProject(wsDir, detectedAgentKeys(initAgentDetector)))
 }
 
 // inlineWorkspaceHint is the one-liner the worker wizard prints about the default

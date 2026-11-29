@@ -89,7 +89,7 @@ func TestInitWritesEmbeddedTemplate(t *testing.T) {
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 
 	// First write: file does not exist → succeeds with the embedded template PLUS the
-	// F-g default-workspace project (assertServerConfigFromTemplate).
+	// store marker (assertServerConfigFromTemplate).
 	initOpts.config = path
 	initOpts.force = false
 	if err := runInit(c, buildinfo.Info{}); err != nil {
@@ -108,8 +108,9 @@ func TestInitWritesEmbeddedTemplate(t *testing.T) {
 		assertCodedExit(t, err)
 	}
 
-	// With --force → overwrite succeeds (sentinel proves it was rewritten).
-	if err := os.WriteFile(path, []byte("stale"), 0o644); err != nil {
+	// With --force → overwrite succeeds (sentinel proves it was rewritten). The stale
+	// file must be readable YAML without a marker: anything else is refused.
+	if err := os.WriteFile(path, []byte("stale: true\n"), 0o644); err != nil {
 		t.Fatalf("seed stale: %v", err)
 	}
 	initOpts.force = true
@@ -421,22 +422,18 @@ func TestInitSkillRefusesExistingAndForce(t *testing.T) {
 }
 
 // assertServerConfigFromTemplate asserts a generated server config is the embedded
-// starter template PLUS the F-g default-workspace entry inserted into its `projects:`
-// mapping — the two are one file now, so "== template" is no longer the contract.
+// starter template plus the store marker, and carries no `default` project (the runtime
+// injects it).
 func assertServerConfigFromTemplate(t *testing.T, got string) {
 	t.Helper()
-	if !strings.Contains(got, "projects:\n  # 默认工作空间") {
-		t.Fatalf("generated server config does not carry the default-workspace entry:\n%s", got)
+	if strings.Contains(got, "\n  default:\n") {
+		t.Fatalf("generated server config must not declare a `default` project:\n%s", got)
 	}
-	if !strings.Contains(got, "  default:\n") {
-		t.Fatalf("generated server config has no `default` project:\n%s", got)
+	if !strings.Contains(got, "\nconfig_store:\n  id: ") {
+		t.Fatalf("generated server config has no store marker:\n%s", got)
 	}
-	// The template itself is preserved around the insertion (first and last lines).
-	first, _, _ := strings.Cut(configtmpl.ExampleYAML, "\n")
-	last := strings.TrimRight(configtmpl.ExampleYAML, "\n")
-	last = last[strings.LastIndex(last, "\n")+1:]
-	if !strings.HasPrefix(got, first+"\n") || !strings.Contains(got, last) {
-		t.Fatalf("the embedded template was not preserved around the insertion")
+	if !strings.HasPrefix(got, strings.TrimRight(configtmpl.ExampleYAML[:strings.Index(configtmpl.ExampleYAML, "\n")], "\n")) {
+		t.Fatalf("the embedded template was not preserved")
 	}
 }
 
