@@ -6,7 +6,7 @@
 // 团队页只是一个视图，状态放模块级 ref，页面与单测读同一份（与 store/inbox.ts 同法）。
 import { ref } from 'vue'
 import { ApiError, sendMail } from '../api/client'
-import { getTeam, getTeamTimeline } from '../api/teams'
+import { getTeam, getTeamTimeline, listTeams } from '../api/teams'
 import type { TeamTimelineItem, TeamView } from '../api/types'
 import { teamAddress } from '../utils/team'
 
@@ -122,4 +122,58 @@ export async function sayToTeam(team: Pick<TeamView, 'id' | 'name' | 'project_ke
   } finally {
     teamSending.value = false
   }
+}
+
+// ---- 团队列表（/team 不带 id） ----
+//
+// GET /v1/teams 只给团队行，不带花名册（见 internal/httpapi/team_handler.go 的 teamViewOf），
+// 所以拿到列表后逐个补一次单团队详情，只为把 leader 座位名与成员数填上；某一行读不到就留着
+// 回落显示（座位 id 短写 / 成员数未知），不影响整张列表。不新增接口。
+export const teamList = ref<TeamView[]>([])
+export const teamListLoading = ref(false)
+export const teamListError = ref('')
+
+// teamListSeq 是列表请求的序号：换了项目或离开页面后，旧请求的回包一律丢掉。
+let teamListSeq = 0
+
+// resetTeamList: 离开页面时清空，下次进来重新读（与 resetTeam 同法）。
+export function resetTeamList(): void {
+  teamListSeq++
+  teamList.value = []
+  teamListError.value = ''
+  teamListLoading.value = false
+}
+
+// loadTeamList 读团队列表；project 为空 = 所有项目（服务端按项目上限过滤）。
+export async function loadTeamList(project = ''): Promise<void> {
+  const seq = ++teamListSeq
+  teamListLoading.value = true
+  teamListError.value = ''
+  try {
+    const rows = await listTeams({ project: (project ?? '').trim() })
+    if (seq !== teamListSeq) return
+    teamList.value = rows
+    void fillTeamRosters(seq, rows)
+  } catch (e) {
+    if (seq !== teamListSeq) return
+    teamList.value = []
+    teamListError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    if (seq === teamListSeq) teamListLoading.value = false
+  }
+}
+
+// fillTeamRosters 把每行的花名册补上（并行，失败的行保留列表接口给的那份）。
+async function fillTeamRosters(seq: number, rows: readonly TeamView[]): Promise<void> {
+  if (rows.length === 0) return
+  const details = await Promise.all(rows.map((row) => getTeam(row.id).catch(() => null)))
+  if (seq !== teamListSeq) return
+  const byID = new Map<string, TeamView>()
+  for (const detail of details) {
+    if (detail?.id) byID.set(detail.id, detail)
+  }
+  teamList.value = rows.map((row) => {
+    const detail = byID.get(row.id)
+    return detail?.roster ? { ...row, roster: detail.roster } : row
+  })
 }
