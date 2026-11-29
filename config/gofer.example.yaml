@@ -10,6 +10,16 @@
 #   2. 环境变量 GOFER_CONFIG
 #   3. ./.gofer[.local].yaml
 #   4. ~/.config/gofer/config.yaml
+#
+# 两种放法：
+#   - 文件模式（没有 config_store）：下面每一节都写在文件里，与以前一样。
+#   - 存储模式（文件带 config_store: {id: ...}）：项目、agent、runner、role、MCP 注册表这些
+#     条目存在 server 的数据库里，server 启动时叠到文件上；启动前就要读的项（server.addr、
+#     token、storage、log、include）仍在文件里。文件里声明了的条目以文件为准。
+#   config_store 标记由 `gofer init server`（新装）或 `gofer config migrate`（已有部署迁移）
+#   写入，不要手改；库 id 与标记不一致时 server 拒绝启动。
+#   存储模式下改配置用 web 配置页或 CLI 即可（如 `gofer project add` 写库，不动文件）；在文件里
+#   写一个条目同样生效（文件优先），库里那份会变成不生效的「遮蔽」副本。
 
 server:
   # gofer 生成的文本语言：auto、en 或 zh-CN（也认 zh / zh_CN.UTF-8 / english 这类别名，

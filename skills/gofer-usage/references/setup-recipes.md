@@ -19,6 +19,8 @@ app-new:
 
 `gofer config validate server` → `gofer serve reload -c <config>` → `gofer project list --remote` 确认。也可以用 `gofer project add` 或 web Projects 页。
 
+> 配置在数据库里（配置文件带 `config_store` 标记）时不需要改文件：`gofer project add` 经 server 写库，改完立即生效。两种模式的区别见 [server-config.md](server-config.md)「配置存储模式」。
+
 **要派给某台 worker `builder-1`**：
 
 - ① 上面 `allowed_runners` 加该 worker 的 runner 名：`allowed_runners: [local, builder]`。

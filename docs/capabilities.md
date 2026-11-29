@@ -12,7 +12,7 @@
 - 命令的完整 flag 以 `gofer <cmd> -h` 为准；本文只列入口名称与文档去向。
 - 文中路径均相对本文件所在的 `docs/` 目录，或以 `skills/`、`internal/` 开头的仓库根相对路径。
 
-稳定程度含义：**稳定** = README 稳定性速览列为可依赖；**变化中** = 速览列为仍在快速变化或 stability.md 标为实验性 / 默认关闭；**实验** = 明确标注实验。速览未覆盖的子项标「未标注」。
+稳定程度含义：**稳定** = README 稳定性速览列为可依赖；**变化中** = 速览列为仍在快速变化或 stability.md 标为实验性 / 默认关闭；**实验** = 明确标注实验；**新** = 已合入、本文发版后新增（发版时按上面「维护说明」改回正常档位，并更新文首适用版本）。速览未覆盖的子项标「未标注」。
 
 ## 整体
 
@@ -39,7 +39,7 @@
 |---|---|---|
 | job / plan / 会话 / 信件 / 工作项 / 设置 / 授权 | server 的数据库（jobstore） | 由 server 管理；`gofer settings`、`gofer auth` 等经 HTTP 读写 |
 | issue / memory | 仓库内 `.gofer/tracker/*.jsonl`（tracker） | 随代码提交；用 `gofer repo status --changed` 看变化，不要直接 diff jsonl |
-| 配置 | `<config-dir>/config.yaml`（server）、`worker.yaml`（worker）、`.env`（client） | 默认目录 `~/.config/gofer` |
+| 配置 | `<config-dir>/config.yaml`（server）、`worker.yaml`（worker）、`.env`（client） | 默认目录 `~/.config/gofer`；server 配置条目可以存数据库，见「配置存储模式」 |
 
 ## 任务执行（job）
 
@@ -208,6 +208,9 @@
 | doctor | `worker doctor` 自检；`doctor --bundle` 导出脱敏诊断包（版本、运行模式、脱敏配置、日志尾部、worker / agent 状态） | CLI `doctor --bundle [-o] [--lines]` / `doctor --print`；`worker doctor` | 稳定 | [../skills/gofer-usage/references/troubleshooting.md](../skills/gofer-usage/references/troubleshooting.md) |
 | config | 查看、校验、编辑、拆分、lint 配置；运行时扩展设置存数据库 | CLI `config info\|show\|validate\|edit\|split\|lint`、`settings ls\|get\|set\|reset\|export\|import`；Web 配置管理页 | 稳定 | [runbook/config-split-and-lint.md](runbook/config-split-and-lint.md)、[runbook/2026-07-03-web-config-edit-runbook.md](runbook/2026-07-03-web-config-edit-runbook.md) |
 | 配置热重载 | 见「执行机与网络」配置重载；server 也可 `SIGHUP` | CLI `serve reload`、`worker reload` | 稳定 | operations.md |
+| 配置存储模式 | 配置文件带 `config_store: {id}` 标记时，条目（项目、agent、runner、role、MCP 注册表）存在 server 数据库里、启动时叠到文件上；文件优先，被文件遮蔽的库副本可清理；会执行命令的字段（hooks、triggers、`verify` 等）只能改文件；没有标记的部署与以前完全一样 | 标记由 `init server` / `config migrate` 写入；HTTP `GET /v1/config` 的 `store` / `entry_sources`、`DELETE /v1/config/entries/{path}`；Web 配置页的模式、来源徽标与「清理库里的值」 | 新 | [../skills/gofer-usage/references/server-config.md](../skills/gofer-usage/references/server-config.md)、[reference/http-api.md](reference/http-api.md) |
+| 配置迁移与导出 | `config migrate` 把文件模式部署迁入数据库（条目改立即生效的入库、重启级与高危项留文件、非根管理员迁入用户表、先备份、读回核对不一致就整体回滚）；`config export` 导出合并后的配置 YAML（默认按字段表打码） | CLI `config migrate [--dry-run] [--root-admin <id>]`、`config export [--include-secrets] [-o <file>] [--offline]`；HTTP `POST /v1/config/migrate`、`GET /v1/config/export` | 新 | [../skills/gofer-usage/references/server-config.md](../skills/gofer-usage/references/server-config.md)、[reference/http-api.md](reference/http-api.md) |
+| 配置存储的离线修复 | server 起不来时先停 server、直接读写库：看库摘要（id / 条目数 / 用户数）、给空库换新 id 并改文件标记、逐条严格校验并列出坏条目、删单条坏条目、配置文件丢了时用 `--adopt-store` 接回库并重发根管理员 token | CLI `config store show\|rebuild --offline`、`config doctor --offline`、`config entry rm <path> --offline`、`init server --adopt-store <id> --db <库>`；`auth caller repair --offline` | 新 | [../skills/gofer-usage/references/server-config.md](../skills/gofer-usage/references/server-config.md) |
 | 受管 server 服务 | Windows 登录任务 / Linux systemd 注册、启停、状态、日志、升级二进制；`serve status` 按真实状态返回退出码（0 正常、1 检查本身出错、3 未运行、4 部件故障、5 待配置），`--json` 带 `state` 与 `exit_code`，文本输出末行 `state=…`（v0.214.0） | CLI `serve register\|start\|stop\|restart\|status\|logs\|uninstall\|upgrade`；Web 设置「重启 server」 | 稳定 | [runbook/2026-10-08-serve-management-runbook.md](runbook/2026-10-08-serve-management-runbook.md) |
 | 一键更新 | 检查并应用更新，等待空闲后升级 | CLI `serve upgrade`、`worker upgrade`（更新检查与应用的具体命令以设计稿为准） | 未标注 | [design/2026-10-13-update-apply-design.md](design/2026-10-13-update-apply-design.md)、[design/2026-10-14-update-wait-idle-design.md](design/2026-10-14-update-wait-idle-design.md) |
 | 日志 | server 日志 `<config-dir>/run/serve.log`（可按 job / 信件 / 会话 id 查经过）；CLI 请求失败日志 `run/client.log`；hook 日志 `run/hook.log`；job 的 stdout / stderr 分流 | CLI `serve logs`、`job logs` | 稳定 | troubleshooting.md；job-advanced.md「日志」 |

@@ -134,6 +134,7 @@ server 自己每 60 秒检几项关键部件，**连续失败达到阈值**才�
 - 优雅停机时 server 先停止接新 job、取消本机执行的 job 并杀掉其进程树，再关库。
 - server 启动时对 `<db_path>.lock` 取独占锁、持有到退出；旧进程还没退出时新进程最多等 30 秒。同一个库起第二个 server 会因「库被占用」失败，不要靠删 `.lock` 文件绕过（锁在进程退出时由系统释放，文件本身留着无妨）。
 - CLI、server、web 要升级到同一版本（CLI 比 server 旧会缺命令 / 字段）。
+- 配置在数据库里（配置文件带 `config_store` 标记）时，升级前先做一份 SQLite 一致性备份（`.backup` / `VACUUM INTO`），不要直接拷库文件；回退到旧版本前先恢复迁移前的 `.bak` 配置文件（见 [server-config.md](server-config.md)「配置存储模式」）。
 - 用 `serve upgrade`（受管）或 `worker upgrade`（远程 worker），比手工换二进制安全。
 
 ## HTTPS 入口（手机 PWA）

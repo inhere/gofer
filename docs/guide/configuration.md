@@ -53,6 +53,27 @@ projects:
 
 其余常用段（都可有可无，文件里都有注释）：`server.tls`（HTTPS）、`server.metrics`、`server.callers`（多调用方与上限）、`server.workers`、`server.notification`（webhook / 钉钉 / 飞书）、`server.event_hooks` / `server.decision_hooks`、`session`（会话中继的判据与等待上限）、`work` / `steward`（工作项与管家）、`storage`（结果目录、保留期）、`log`。
 
+## 存储模式下的最小 server 配置
+
+新装时 `gofer init server` 写出的是完整模板加 `config_store` 标记：文件里仍然可以有条目（文件优先，库里那份标为被遮蔽），但用 web 配置页或 CLI 新建的条目只进数据库。配置文件丢了、只有库还在时，`gofer init server --adopt-store <id> --db <库文件>` 写出的是最小的一份——只含启动必需项与标记：
+
+```yaml
+server:
+  token: <根管理员 token>
+
+# 库不在默认位置（<config-dir>/gofer.db）时才写
+storage:
+  db_path: <库文件>
+
+# 由 init / config migrate 写入，不要手改；值必须与库里的 store id 一致
+config_store:
+  id: <store-id>
+```
+
+- 条目（`projects:`、`agents:`、`runners:`、`roles:`、`mcp_servers:` 等）主要在库里，server 启动时叠到文件上；web 配置页或 CLI（`gofer project add` 等）的改动写进库，文件不动。
+- 启动前就要读的值仍在文件：`server.addr` / token、`storage`、`log`、`include`、`tools`。
+- 文件里没有标记就是普通文件模式，与以前完全一样；已有部署不会自动迁移，要迁就用 `gofer config migrate`（先 `--dry-run`）。字段与命令的完整说明见 [server-config.md](../../skills/gofer-usage/references/server-config.md)「配置存储模式」。
+
 完整示例见 [`config/gofer.example.yaml`](../../config/gofer.example.yaml) 与 [`config/worker.example.yaml`](../../config/worker.example.yaml)；字段级参考在 skill 里：[server](../../skills/gofer-usage/references/server-config.md) · [worker](../../skills/gofer-usage/references/worker-config.md) · [client](../../skills/gofer-usage/references/client-config.md) · [分步配方](../../skills/gofer-usage/references/setup-recipes.md)。
 
 ## 热重载 vs 重启
