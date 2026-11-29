@@ -132,6 +132,7 @@ server 自己每 60 秒检几项关键部件，**连续失败达到阈值**才�
 
 - **server 本机 runner 上有 job 在跑时不要直接重启**：本机 job 是 server 的子进程，重启后它们被判 `failed: orphaned: serve restarted…`（只有 worker 上的 job 能经 `recovering` 等新 server 接管）。先 `gofer job list --status running` 确认。
 - 优雅停机时 server 先停止接新 job、取消本机执行的 job 并杀掉其进程树，再关库。
+- server 启动时对 `<db_path>.lock` 取独占锁、持有到退出；旧进程还没退出时新进程最多等 30 秒。同一个库起第二个 server 会因「库被占用」失败，不要靠删 `.lock` 文件绕过（锁在进程退出时由系统释放，文件本身留着无妨）。
 - CLI、server、web 要升级到同一版本（CLI 比 server 旧会缺命令 / 字段）。
 - 用 `serve upgrade`（受管）或 `worker upgrade`（远程 worker），比手工换二进制安全。
 
