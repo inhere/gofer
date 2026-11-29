@@ -169,10 +169,10 @@ func runConfigDoctor(c *gcli.Command, _ []string) error {
 	c.Printf("database:    %s\n", rep.DBPath)
 	c.Printf("entries:     %d\n", rep.Entries)
 	for _, p := range rep.Bad {
-		c.Printf("BAD  %s: %v\n", p.Path, p.Err)
+		c.Printf("BAD  %s: %s\n", p.Path, firstLine(p.Err))
 	}
 	if rep.MergeErr != nil && len(rep.Bad) == 0 {
-		c.Printf("merged configuration is invalid: %v\n", rep.MergeErr)
+		c.Printf("merged configuration is invalid: %s\n", firstLine(rep.MergeErr))
 	}
 	if rep.OK() {
 		c.Println("all stored entries are valid")
@@ -180,6 +180,13 @@ func runConfigDoctor(c *gcli.Command, _ []string) error {
 	}
 	c.Println("repair: `gofer config entry rm <path> --offline` removes a broken entry; `gofer auth caller repair <id> --offline` repairs a user row")
 	return errorx.Failf(configExitErr, "%d broken entries", len(rep.Bad))
+}
+
+// firstLine keeps a decode error to its first line: the rest quotes the offending source
+// lines, which may hold a secret.
+func firstLine(err error) string {
+	line, _, _ := strings.Cut(err.Error(), "\n")
+	return line
 }
 
 func runConfigEntryRm(c *gcli.Command, args []string) error {
