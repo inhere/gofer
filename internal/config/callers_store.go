@@ -439,6 +439,11 @@ func (c *Config) ClearStoredCallers() {
 // collapses to nil when every caller came from the database, so the renderer leaves the
 // key out exactly like a config that never had one.
 func fileProjection(cfg *Config) *Config {
+	return withoutStoredEntries(callersProjection(cfg))
+}
+
+// callersProjection is the caller half of fileProjection (the entries are left as they are).
+func callersProjection(cfg *Config) *Config {
 	if cfg == nil {
 		return nil
 	}

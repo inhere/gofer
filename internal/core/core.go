@@ -593,7 +593,14 @@ func workerBindings(cfg *config.Config) map[string]string {
 // broadcast happens. The policy broadcast is done by flushPush AFTER updateMu is
 // released (never a network write under the lock, D-HIGH-5).
 func (c *Core) Update(mut func(*config.Config) error) error {
-	err := c.updateLocked(mut)
+	return c.UpdateBy("", mut)
+}
+
+// UpdateBy is Update for a caller that is known: actor (the audited caller id) is written
+// on the audit lines of the entries the write stores in the database. A deployment in file
+// mode has no use for it and behaves exactly as Update.
+func (c *Core) UpdateBy(actor string, mut func(*config.Config) error) error {
+	err := c.updateLockedBy(actor, mut)
 	c.flushPush() // no-op unless updateLocked published a new generation
 	return err
 }
@@ -605,12 +612,16 @@ func (c *Core) Update(mut func(*config.Config) error) error {
 // lock (G-H2). Here the unlock is this function's defer; flushPush is the
 // caller's next statement.
 func (c *Core) updateLocked(mut func(*config.Config) error) error {
+	return c.updateLockedBy("", mut)
+}
+
+func (c *Core) updateLockedBy(actor string, mut func(*config.Config) error) error {
 	c.updateMu.Lock()
 	defer c.updateMu.Unlock()
-	next := c.snap.Load().Cfg.Clone()
-	// TODO(config-into-db T4): route the write to the database / the file by entry source.
+	cur := c.snap.Load().Cfg
+	next := cur.Clone()
 	if next.HasStoreMarker() {
-		return ErrStoreWritesDisabled
+		return c.updateStoreLocked(actor, cur, next, mut)
 	}
 	if err := mut(next); err != nil {
 		return err // old generation untouched: no save, no publish

@@ -255,18 +255,6 @@ func TestReloadRejectsInvalidStoredEntryAndKeepsSnapshot(t *testing.T) {
 
 // Store-mode configuration writes are refused until the write split exists (T4); the file
 // mode keeps writing (covered by the existing Update tests).
-func TestUpdateRefusedInStoreMode(t *testing.T) {
-	d := newMarkedDeployment(t, map[string]string{"projects.p1": "host_path: /srv/p1\n"}, "")
-	cr, _ := buildStoreMode(t, d)
-	before := cr.Snapshot()
-	err := cr.Update(func(next *config.Config) error {
-		next.Server.Language = "en"
-		return nil
-	})
-	assert.ErrIs(t, err, ErrStoreWritesDisabled)
-	assert.Eq(t, before.Rev, cr.Snapshot().Rev)
-}
-
 func TestPrepareStandaloneStoreIsReadOnly(t *testing.T) {
 	d := newMarkedDeployment(t, map[string]string{"projects.p1": "host_path: /srv/p1\n"}, "")
 	before := schemaDump(t, d.dbPath)

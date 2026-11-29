@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -149,6 +150,10 @@ type Config struct {
 	entrySources map[string]EntrySource
 	// storeMarkerID is the id written in the `config_store` marker ("" when absent).
 	storeMarkerID string
+	// storeMerged marks a configuration loaded with the database entries merged over a
+	// marked file (LoadMerged): saving it then writes only the entries the FILE owns
+	// (fileProjection). Runtime-only; Clone copies it with the struct.
+	storeMerged bool
 }
 
 type serveRuntimeOverride struct {
@@ -363,6 +368,11 @@ func (c *Config) Clone() *Config {
 		}
 		clone.projectOverlays = m
 	}
+	// Every exported section is independent of the source (the hand-written copies above
+	// stay: they keep their documented shape, this pass makes the remaining sharing — the
+	// runners, roles, leader and schedule blocks and the slices / maps / pointers nested in
+	// the agent, project and server entries — private too).
+	deepCopyExported(reflect.ValueOf(&clone).Elem(), reflect.ValueOf(c).Elem())
 	return &clone
 }
 

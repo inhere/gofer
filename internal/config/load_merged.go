@@ -69,6 +69,7 @@ func loadFile(path string, read func(string) ([]byte, error), entries []Entry) (
 		return nil, path, err
 	}
 	refs := entries != nil || !cfg.HasStoreMarker()
+	cfg.storeMerged = entries != nil && cfg.HasStoreMarker()
 	if len(entries) == 0 {
 		// gofer-arsj: `extends: builtin` agents start from the built-in template; which
 		// keys they wrote is read from the file holding the agents section.
