@@ -2,11 +2,16 @@
 // 团队页左栏：成员列表（计划 2026-11-26-team-plan.md §2.6）。leader 在前，每行状态点、当前步骤、
 // 未读标记；点一行跳到它坐着的会话在工作台的线程（seatThreadID，与工作台名册同一口径）。
 //
+// 管理（manage）：行尾两个小按钮——把这一行设为 leader（emit makeLeader）、把它移出团队
+// （emit remove，座位本身保留）。确认与调接口在页面里（views/Team.vue），这里只管发意图。
+//
 // 状态点与工作台名册共用 utils 里的 seatDot（「等我」优先于 state），当前步骤用 StageBadge
 // （名册行本身是链接，徽标走 plain 渲染成 span）。
 import { computed } from 'vue'
+import { Star, X } from '@lucide/vue'
 import type { TeamRosterEntry } from '../../api/types'
 import { t } from '../../i18n'
+import Icon from '../../ui/Icon.vue'
 import StageBadge from '../workbench/StageBadge.vue'
 import { seatDot, seatThreadID } from '../workbench/seatRoster'
 import { sortRoster } from '../../utils/team'
@@ -16,11 +21,17 @@ const props = defineProps<{
   leaderSeatId?: string
   // 当前选中的成员（点开的那一行高亮；空 = 没选）
   activeSeat?: string
+  // 显示行尾的管理按钮（加 / 移成员、换 leader 在同一个页面里做）
+  manage?: boolean
 }>()
 
 const emit = defineEmits<{
   // 点了某个成员：threadID 可能要页面去补（acp 座位用 open-plan）
   (e: 'pick', seat: TeamRosterEntry): void
+  // 把这一行换成 leader
+  (e: 'makeLeader', seat: TeamRosterEntry): void
+  // 把这一行移出团队
+  (e: 'remove', seat: TeamRosterEntry): void
 }>()
 
 const rows = computed(() => sortRoster(props.roster))
@@ -47,7 +58,7 @@ function threadOf(seat: TeamRosterEntry): string {
     </h2>
     <p v-if="rows.length === 0" class="roster-empty">{{ t('team.roster.vacant') }}</p>
     <ul v-else class="roster-list">
-      <li v-for="seat in rows" :key="seat.id">
+      <li v-for="seat in rows" :key="seat.id" class="roster-row">
         <button
           class="member"
           :class="{ 'member--active': activeSeat === seat.id }"
@@ -71,6 +82,30 @@ function threadOf(seat: TeamRosterEntry): string {
           </span>
           <span v-else-if="!seat.current_ref" class="member-idle">{{ t('team.roster.notLive') }}</span>
         </button>
+        <div v-if="manage" class="member-acts">
+          <button
+            class="member-act"
+            type="button"
+            :disabled="isLeader(seat)"
+            :title="t('team.manage.makeLeaderTitle', { name: seat.name })"
+            :aria-label="t('team.manage.makeLeaderTitle', { name: seat.name })"
+            :data-test="`team-member-leader-${seat.name}`"
+            @click="emit('makeLeader', seat)"
+          >
+            <Icon :icon="Star" size="sm" />
+          </button>
+          <button
+            v-if="!isLeader(seat)"
+            class="member-act member-act--danger"
+            type="button"
+            :title="t('team.manage.removeTitle', { name: seat.name })"
+            :aria-label="t('team.manage.removeTitle', { name: seat.name })"
+            :data-test="`team-member-remove-${seat.name}`"
+            @click="emit('remove', seat)"
+          >
+            <Icon :icon="X" size="sm" />
+          </button>
+        </div>
       </li>
     </ul>
   </section>
@@ -107,11 +142,49 @@ function threadOf(seat: TeamRosterEntry): string {
   flex-direction: column;
   gap: 2px;
 }
+.roster-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.member-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--s2);
+}
+.member-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.member-act:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.member-act:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.member-act--danger:hover:not(:disabled) {
+  color: var(--fail);
+  border-color: var(--fail);
+}
 .member {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: var(--s2);
   background: none;
   border: 1px solid transparent;
