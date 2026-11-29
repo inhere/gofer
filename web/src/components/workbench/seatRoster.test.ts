@@ -22,7 +22,10 @@ import {
   seatDot,
   seatHintOf,
   seatRefLabel,
+  seatSessionIDs,
   seatThreadID,
+  seatTopicOf,
+  seatTopics,
   seatWaitingKey,
   sessionIDOfThread,
   teamOfSeat,
@@ -403,4 +406,82 @@ describe('the roster component', () => {
     expect(html).not.toContain('data-project="p1"')
     expect(await render({ seats, project: 'nope' })).not.toContain('data-test="seat-roster"')
   })
+
+  // 名册行的排版（用户 2026-11-29 反馈）：第一行 状态点 · 名字 · 未读点，下面的行从名字那一列开始。
+  // 以前 .ref 靠自动排布，有未读点时被挤到下一行第 1 列，把第 1 列撑宽、名字被挤到中间。
+  it('keeps the row grid stable when a row has both an unread dot and a job ref', async () => {
+    const rows = [
+      seat({ id: 'a', name: 'api', project_key: 'p1', unread: true, current_ref: 'sid-1', purpose: '审 PR' }),
+      // 同组里没有未读点 / 引用的行：第一列不能因为它而变宽或变窄
+      seat({ id: 'b', name: 'docs', project_key: 'p1', state: 'none' }),
+    ]
+    const html = await render({ seats: rows })
+    // 三块各在自己的格子里，都在名字那一列或其后
+    expect(html).toMatch(/<span class="lead"( data-v-\w+)?>/)
+    expect(html).toContain('<span class="nm" title="api"')
+    expect(html).toMatch(/<span class="unread" title=/)
+    // 用途与引用包在同一格里（位置不随有无未读 / 引用而变）
+    expect(html).toMatch(/<span class="meta"( data-v-\w+)?><span class="use"( data-v-\w+)?>审 PR<\/span><span class="ref"( data-v-\w+)?>sid-1<\/span><\/span>/)
+    // 每一块自己写明列位置（CSS 断言见下）
+    const css = rosterSource()
+    expect(css).toMatch(/\.lead \{[\s\S]*?grid-column: 1;/)
+    expect(css).toMatch(/\.nm \{[\s\S]*?grid-column: 2;/)
+    expect(css).toMatch(/\.unread \{[\s\S]*?grid-column: 3;/)
+    expect(css).toMatch(/\.meta \{[\s\S]*?grid-column: 2 \/ 4;/)
+    expect(css).toMatch(/\.topic \{[\s\S]*?grid-column: 2 \/ 4;/)
+  })
+
+  // 主题（用户 2026-11-29 反馈）：坐着的会话有主题时多一行，没有就是两行。
+  it('shows the sitting session topic as a third line only when there is one', async () => {
+    const rows = [
+      seat({ id: 'a', name: 'api', project_key: 'p1', current_ref: 'sid-1' }),
+      seat({ id: 'b', name: 'docs', project_key: 'p1', current_ref: 'sid-2' }),
+    ]
+    const withTopic = await render({ seats: rows, topics: { 'sid-1': '审 PR 队列' } })
+    expect(withTopic).toMatch(/<span class="topic" title="审 PR 队列"( data-v-\w+)?>审 PR 队列<\/span>/)
+    // 只有有主题的那一行多一行：整页一个 .topic
+    expect(withTopic.split('class="topic"').length - 1).toBe(1)
+    // 名字 / 主题 / 用途与引用 的顺序
+    expect(withTopic.indexOf('class="nm"')).toBeLessThan(withTopic.indexOf('class="topic"'))
+    expect(withTopic.indexOf('class="topic"')).toBeLessThan(withTopic.indexOf('class="meta"'))
+    // 没有主题（或根本没给这张表）时保持两行，没有 .topic
+    expect(await render({ seats: rows })).not.toContain('class="topic"')
+    expect(await render({ seats: rows, topics: {} })).not.toContain('class="topic"')
+  })
 })
+
+describe('the topic of a seated session', () => {
+  const rows = [
+    seat({ id: 'a', name: 'api', current_ref: 'sid-1' }),
+    seat({ id: 'b', name: 'docs', current_ref: 'sid-2', thread_id: 's:sid-2' }),
+    seat({ id: 'c', name: 'vacant', current_ref: '', state: 'none' }),
+    seat({ id: 'd', name: 'acp', kind: 'acp', current_ref: 'job-1' }),
+  ]
+
+  it('reads the topic by the session the seat is sitting in', () => {
+    expect(seatTopicOf(rows[0], { 'sid-1': '审 PR 队列' })).toBe('审 PR 队列')
+    // seat 自己给的线程（s:）也取会话 id
+    expect(seatTopicOf(rows[1], { 'sid-2': '写文档' })).toBe('写文档')
+    // 空位、acp 座位（引用是 job）没有会话主题
+    expect(seatTopicOf(rows[2], { 'sid-2': '写文档' })).toBe('')
+    expect(seatTopicOf(rows[3], { 'job-1': 'x' })).toBe('')
+    expect(seatTopicOf(rows[0], undefined)).toBe('')
+  })
+
+  it('collects the session ids of the roster and maps the topics it found', () => {
+    expect(seatSessionIDs(rows)).toEqual(['sid-1', 'sid-2'])
+    expect(seatSessionIDs([])).toEqual([])
+    const got = seatTopics(rows, [
+      { session_id: 'sid-1', topic: ' 审 PR 队列 ' },
+      { session_id: 'sid-2', topic: '' },
+      { session_id: 'other', topic: '不在这张名册上' },
+    ])
+    expect(got).toEqual({ 'sid-1': '审 PR 队列' })
+  })
+})
+
+// rosterSource 读组件的源码（SSR 渲染出的 HTML 不含 scoped 样式，列位置只能从源码断言）。
+function rosterSource(): string {
+  const files = import.meta.glob('./SeatRoster.vue', { eager: true, query: '?raw', import: 'default' })
+  return Object.values(files)[0] as string
+}

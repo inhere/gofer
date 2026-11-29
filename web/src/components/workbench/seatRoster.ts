@@ -1,7 +1,7 @@
 // 工作台「常驻会话」名册的纯逻辑（设计稿 2026-11-18-resident-sessions §4、计划 T5）：
 // 状态点怎么从 seat 的 state +「等我」推出来、按项目分组且顺序稳定、回座位要敲哪条命令。
 // 渲染在 SeatRoster.vue，取数在 SeatRosterPanel.vue；这里只放可穷举的单测逻辑。
-import type { SeatCharterRow, SeatOpenPlan, SeatView, TeamView, WorkbenchThread } from '../../api/types'
+import type { AgentSession, SeatCharterRow, SeatOpenPlan, SeatView, TeamView, WorkbenchThread } from '../../api/types'
 
 // SeatDot 是行上那个状态点。「等我」既可能来自 seat 自己的 waiting 字段（服务端算的），
 // 也可能来自推送的「等我」快照（useWaiting，实时的那一份）——后者更及时，两者取并集。
@@ -193,6 +193,39 @@ export function seatThreadID(seat: Pick<SeatView, 'kind' | 'current_ref' | 'thre
   if (seat.thread_id) return seat.thread_id
   if (seat.kind === 'terminal' && seat.current_ref) return `r:${seat.current_ref}`
   return ''
+}
+
+// seatTopicOf 是名册行上显示的主题：按坐在里面的会话查（GET /v1/seats 的视图不带主题，
+// 取数层从会话列表里按会话 id 补）。空位 / 查不到 / 没有主题都返回空串，那一行不渲染。
+export function seatTopicOf(seat: SeatView, topics: Readonly<Record<string, string>> | undefined): string {
+  const sid = sessionIDOfThread(seatThreadID(seat))
+  return sid ? (topics?.[sid] ?? '') : ''
+}
+
+// seatSessionIDs 是名册里可能显示主题的那些会话 id（去重）：取数层据此判断要不要去拉会话列表。
+export function seatSessionIDs(seats: readonly SeatView[]): string[] {
+  const out = new Set<string>()
+  for (const seat of seats) {
+    const sid = sessionIDOfThread(seatThreadID(seat))
+    if (sid) out.add(sid)
+  }
+  return [...out]
+}
+
+// seatTopics 把会话列表（GET /v1/sessions）的主题整理成名册行要的 会话 id → 主题；
+// 只留名册真正坐着的会话，没有主题的不进表。
+export function seatTopics(
+  seats: readonly SeatView[],
+  sessions: readonly Pick<AgentSession, 'session_id' | 'topic'>[],
+): Record<string, string> {
+  const wanted = new Set(seatSessionIDs(seats))
+  const out: Record<string, string> = {}
+  for (const s of sessions) {
+    if (!wanted.has(s.session_id)) continue
+    const topic = (s.topic ?? '').trim()
+    if (topic) out[s.session_id] = topic
+  }
+  return out
 }
 
 // seatHints 是行菜单里那几项的可用性：空位没有可打开的线程，也没有「在终端继续」之外的写操作；

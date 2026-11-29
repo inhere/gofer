@@ -8,9 +8,10 @@ import { ref, watch } from 'vue'
 import type { SeatView, TeamView } from '../../api/types'
 import { listSeats, patchSeat, seatHistory, seatOpenPlan } from '../../api/seats'
 import { listTeams, getTeam } from '../../api/teams'
+import { listAgentSessions } from '../../api/client'
 import { useLiveTopic } from '../../utils/useLiveTopic'
 import { useWaiting } from '../../composables/useWaiting'
-import { seatWaitingKey } from './seatRoster'
+import { seatSessionIDs, seatTopics, seatWaitingKey } from './seatRoster'
 import SeatRoster from './SeatRoster.vue'
 
 const props = defineProps<{
@@ -38,6 +39,32 @@ const pendingFocus = ref('')
 const highlightSeat = ref('')
 const waiting = useWaiting()
 const waitingKeys = ref<string[]>([])
+// 坐在里面的会话的主题（会话 id → 一句话）：GET /v1/seats 的视图不带它，也不能按会话逐个拉，
+// 所以拉到名册后向会话列表要一次（限量）；拉不到就不显示主题那一行。
+const topics = ref<Record<string, string>>({})
+// 同一份名册只需要问一次：坐着的会话集合不变时不重拉；sessions 推送（主题可能改了）时强制再问一次。
+let topicsKey = ''
+let topicsStale = false
+
+async function refreshTopics(force = false): Promise<void> {
+  const ids = seatSessionIDs(seats.value)
+  if (!ids.length) {
+    topicsKey = ''
+    topics.value = {}
+    return
+  }
+  const key = ids.join(',')
+  if (!force && key === topicsKey) return
+  try {
+    const resp = await listAgentSessions({ all: true, limit: 300 })
+    // 等回来的期间名册可能已经换了（换项目筛选 / 重拉）：旧结论不要
+    if (key !== seatSessionIDs(seats.value).join(',')) return
+    topicsKey = key
+    topics.value = seatTopics(seats.value, resp.sessions ?? [])
+  } catch {
+    // 主题是附加信息：拉不到就回到两行名册，不影响名册本身
+  }
+}
 
 function syncWaitingKeys(): void {
   const keys = new Set(waiting.items.value.map((item) => item.key))
@@ -55,6 +82,8 @@ async function refresh(): Promise<void> {
     tryLocate()
   }
   await refreshTeams()
+  await refreshTopics(topicsStale)
+  topicsStale = false
 }
 
 // refreshTeams 拉团队列表与它们的花名册（分组需要知道哪些座位属于哪个团队）：
@@ -107,7 +136,14 @@ watch(
 
 // 快照型主题（waiting）由 useWaiting 订阅；这里只跟着它换 key 集合。
 useLiveTopic('waiting', { initial: false, fetch: syncWaitingKeys, onSnap: syncWaitingKeys })
-useLiveTopic('sessions', { fetch: refresh, initial: true })
+useLiveTopic('sessions', {
+  initial: true,
+  // 主题只在会话这一侧变：sessions 推送时把主题一并重问（jobs 推送只重拉名册）
+  fetch: () => {
+    topicsStale = true
+    return refresh()
+  },
+})
 useLiveTopic('jobs', { fetch: refresh, initial: false })
 
 watch(() => props.project, () => { void refresh() })
@@ -120,6 +156,7 @@ watch(() => props.reload, () => { void refresh() })
     :teams="teams"
     :project="project"
     :waiting-keys="waitingKeys"
+    :topics="topics"
     :highlight="highlightSeat"
     :fetch-open-plan="seatOpenPlan"
     :patch-seat="patchSeat"

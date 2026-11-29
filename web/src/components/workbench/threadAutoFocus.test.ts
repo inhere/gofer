@@ -30,6 +30,8 @@ class FakeWorkbench {
   asyncRoute = false
   routeCleared = false
   notices: string[] = []
+  // Workbench.layoutNotice：屏上那一条。notice 换成它，clearNotice 收掉。
+  shown = ''
   threads = new Map<string, WorkbenchThread>()
   autoFocus: ThreadAutoFocus
 
@@ -45,7 +47,11 @@ class FakeWorkbench {
       focusedThreadID: () => this.focused,
       selectThread: (t) => this.select(t),
       setSelectedID: (id) => { this.selected = id },
-      notice: (message) => { this.notices.push(message) },
+      notice: (message) => {
+        this.notices.push(message)
+        this.shown = message
+      },
+      clearNotice: () => { this.shown = '' },
     })
   }
 
@@ -187,14 +193,30 @@ describe('workbench thread auto-focus (gofer-2seo)', () => {
     const waiting = new FakeWorkbench([b], 'r:a')
     waiting.mount('r:b')
     expect(waiting.notices).toContain('通知指向的会话尚未出现，正在等待刷新')
+    expect(waiting.shown).toBe('通知指向的会话尚未出现，正在等待刷新')
     waiting.refresh([thread('r:a'), b])
     expect(waiting.focused).toBe('r:a')
+    // 等到了：等待提示不再留着（后台刷新不宣布「已定位」，就是安静地把它收掉）
+    expect(waiting.shown).toBe('')
 
     const moved = new FakeWorkbench([b, thread('s:c')], 'r:a')
     moved.mount('r:b')
     moved.pick('s:c')
     moved.refresh([thread('r:a'), b, thread('s:c')])
     expect(moved.focused).toBe('s:c')
+    // 用户自己切走了：等待提示也不再挂着
+    expect(moved.shown).toBe('')
+  })
+
+  it('drops the waiting notice when it lands on the session already in focus', () => {
+    const b = thread('r:b')
+    const wb = new FakeWorkbench([b], 'r:a')
+    wb.mount('r:b')
+    expect(wb.shown).toBe('通知指向的会话尚未出现，正在等待刷新')
+    // 会话出现在已经被它聚焦的窗格里：没有可宣布的变化，但等待提示要收掉
+    wb.refresh([thread('r:a'), b])
+    expect(wb.focused).toBe('r:a')
+    expect(wb.shown).toBe('')
   })
 
   it('a session launched from the composer is focused once it appears, unless the user picked another', () => {

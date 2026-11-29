@@ -46,6 +46,7 @@ import {
   type TreeMutation,
 } from '../components/workbench/layoutTree'
 import { createLiveTopic } from '../utils/useLiveTopic'
+import { createDismissableNotice } from '../utils/autoDismiss'
 import { createThreadAutoFocus } from '../components/workbench/threadAutoFocus'
 import { listRunners } from '../api/client'
 import { createPoller } from '../utils/poller'
@@ -188,7 +189,7 @@ function setShowExec(value: boolean): void {
 }
 const loading = ref(false)
 const error = ref('')
-const layoutNotice = ref('')
+const layoutNotice = createDismissableNotice()
 const sidebar = ref<InstanceType<typeof WorkbenchSidebar> | null>(null)
 const composer = ref<InstanceType<typeof WorkbenchComposer> | null>(null)
 const workbenchRoot = ref<HTMLElement | null>(null)
@@ -437,7 +438,7 @@ async function adoptServerLayout(message: string): Promise<void> {
   layoutGeneration++
   savedLayoutGeneration = layoutGeneration
   syncSelectedFromLayout()
-  layoutNotice.value = message
+  layoutNotice.show(message)
 }
 
 async function flushLayoutSave(): Promise<void> {
@@ -469,7 +470,7 @@ async function flushLayoutSave(): Promise<void> {
 
 function applyDocument(result: DocumentMutation): void {
   if (result.reason) {
-    layoutNotice.value = result.reason === 'tab_limit' ? t('workbench.notice.tabLimit') : t('workbench.notice.rejected')
+    layoutNotice.show(result.reason === 'tab_limit' ? t('workbench.notice.tabLimit') : t('workbench.notice.rejected'))
     return
   }
   if (result.document === layoutDocument.value) return
@@ -490,7 +491,7 @@ function layoutRejectMessage(reason: string): string {
 
 function applyTreeMutation(result: TreeMutation): void {
   if (result.reason) {
-    layoutNotice.value = layoutRejectMessage(result.reason)
+    layoutNotice.show(layoutRejectMessage(result.reason))
     return
   }
   if (maximizedPath.value && !nodeAt(result.root, maximizedPath.value)) maximizedPath.value = ''
@@ -529,7 +530,7 @@ function toggleMaximize(): void {
 function dropThread(path: string, threadID: string, edge: 'center' | 'left' | 'right' | 'top' | 'bottom'): void {
   const thread = threadsByID.value.get(threadID)
   if (!thread) {
-    layoutNotice.value = t('workbench.notice.dropMissing')
+    layoutNotice.show(t('workbench.notice.dropMissing'))
     return
   }
   if (edge === 'center') {
@@ -589,7 +590,8 @@ const autoFocus = createThreadAutoFocus({
   focusedThreadID,
   selectThread,
   setSelectedID: (id) => { selectedID.value = id },
-  notice: (message) => { layoutNotice.value = message },
+  notice: (message) => { layoutNotice.show(message) },
+  clearNotice: () => { layoutNotice.clear() },
 })
 
 // `?job=<id>`：Sessions 页新建的 ACP 会话还没拿到 session_id 时带过来的 job；
@@ -629,7 +631,7 @@ function consumeRequestedSeat(): void {
 function onSeatLocated(result: { seatID: string; ok: boolean }): void {
   if (result.seatID !== seatTarget.value) return
   seatTarget.value = ''
-  if (!result.ok) layoutNotice.value = t('workbench.notice.seatMissing')
+  if (!result.ok) layoutNotice.show(t('workbench.notice.seatMissing'))
 }
 
 function submitted(jobID: string): void {
@@ -745,7 +747,7 @@ function handlePrefixKey(event: KeyboardEvent): void {
   else if (key.toLowerCase() === 'n') cycleTab(1)
   else if (key.toLowerCase() === 'p') cycleTab(-1)
   else if (/^[1-8]$/.test(key)) jumpTab(Number(key) - 1)
-  else if (key !== 'Escape') layoutNotice.value = t('workbench.notice.unknownKey', { key })
+  else if (key !== 'Escape') layoutNotice.show(t('workbench.notice.unknownKey', { key }))
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -903,6 +905,7 @@ onMounted(async () => {
 onUnmounted(() => {
   poller.stop()
   fleetPoller.stop()
+  layoutNotice.dispose()
   if (layoutSaveTimer != null) window.clearTimeout(layoutSaveTimer)
   if (fullRefetchTimer != null) window.clearTimeout(fullRefetchTimer)
   clearPrefix()
@@ -920,9 +923,9 @@ onUnmounted(() => {
     <WorkbenchComposer ref="composer" :session-open="mobilePane === 'main'" @submitted="submitted" />
     <NewSessionSheet v-model="newSessionOpen" type="acp" :project="projectFilter" @created="onSessionCreated" />
     <p v-if="error" class="page-error mono">{{ error }}</p>
-    <p v-if="layoutNotice" class="layout-notice mono">
-      {{ layoutNotice }}
-      <button type="button" :aria-label="t('workbench.error.dismiss')" @click="layoutNotice = ''"><Icon :icon="X" size="sm" /></button>
+    <p v-if="layoutNotice.text.value" class="layout-notice mono">
+      {{ layoutNotice.text.value }}
+      <button type="button" :aria-label="t('workbench.error.dismiss')" @click="layoutNotice.clear()"><Icon :icon="X" size="sm" /></button>
     </p>
     <div
       v-if="showFleet"
