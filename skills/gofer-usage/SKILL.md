@@ -191,6 +191,6 @@ gofer session say <id> "<回复>"      # CLI 代答；"/off" = 关中继并放�
 | [troubleshooting.md](references/troubleshooting.md) | gofer 报错、job 卡住、project 不在 worker、找日志 |
 | [operations.md](references/operations.md) | 管理 worker（登记 / 重载 / 升级）、受管 server 服务、HTTPS、job 环境清洗 |
 | [client-config.md](references/client-config.md) | 配置纯客户端节点（容器里最常见） |
-| [server-config.md](references/server-config.md) | 写 server 的 `config.yaml`：projects / runners / agents / 常用项 |
+| [server-config.md](references/server-config.md) | 写 server 的 `config.yaml`：projects / runners / agents / 常用项；配置存储模式（条目入库、迁移、离线修复） |
 | [worker-config.md](references/worker-config.md) | 写 `worker.yaml`：LEGACY vs POLICY、roots、容器 worker |
 | [setup-recipes.md](references/setup-recipes.md) | 加 project、接 worker、迁 POLICY、加 agent 的分步配方 |
