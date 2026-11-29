@@ -18,7 +18,7 @@
 | 0.8 | 2026-11-03 | Claude（gofer 监督会话） | 按确认轮修订（1 阻塞、2 纠正）：`init server` 以目标库为准判断，不靠 pid 文件；例外范围限定为用户和配置的写入；停用拒绝不进重试 |
 | 0.9 | 2026-11-03 | Claude（gofer 监督会话） | 按确认轮修订（1 阻塞）：`init server` 遇到已绑定且有数据的库时拒绝，不写文件 |
 | 0.10 | 2026-11-03 | Claude（gofer 监督会话） | 未复核修订，关闭第 8 轮阻塞项：现有文件带标记时 `init` 一律拒绝；目标库按现有文件解析；探测失败拒绝且不写文件；空库无 id 按库不存在处理 |
-| 0.11 | 2026-11-29 | Claude（gofer 监督会话） | 按第 9 轮（0.10 复核 + 对照 11-29 代码，2 阻塞、12 重要）修订：`init` 的目标库按将写出的文件解析并与现有文件比对，标记检测含 include 且读不了即拒绝；`config_store_id` 存单行表，「有数据」按表清单判定；只读探测函数；库锁替代 pid 文件判断 server 是否运行；丢文件的接回路径；init 原子写；高危字段按字段逐项归类并补漏；条目内字段级例外写成规则；补 `server.health`、`server.audit_retention_days`，`tools` 留文件；注入的 `default` 项目与加载顺序；事实与表结构按 P1 后的代码刷新；状态收口 |
+| 0.11 | 2026-11-29 | Claude（gofer 监督会话） | 含第 10 轮小复核修正（加载顺序按现有代码重写并拆出 `ApplyDefaults`/`validate`、字段例外分两类与合并语义、守护测试改表驱动、库锁与受管升级 / Probe / daemon 的关系、符号链接与 adopt-store 细节）。按第 9 轮（0.10 复核 + 对照 11-29 代码，2 阻塞、12 重要）修订：`init` 的目标库按将写出的文件解析并与现有文件比对，标记检测含 include 且读不了即拒绝；`config_store_id` 存单行表，「有数据」按表清单判定；只读探测函数；库锁替代 pid 文件判断 server 是否运行；丢文件的接回路径；init 原子写；高危字段按字段逐项归类并补漏；条目内字段级例外写成规则；补 `server.health`、`server.audit_retention_days`，`tools` 留文件；注入的 `default` 项目与加载顺序；事实与表结构按 P1 后的代码刷新；状态收口 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -111,9 +111,12 @@
 | 进 DB：高危，专用权限 `config.exec.write` | `server.event_hooks`、`server.decision_hooks`、`server.triggers`、`server.update`、`mcp_servers`、`http_proxy`、`server.worker_enrollment.trusted_proxies`、`server.session_messaging.messenger_command`（在 server 上起进程）、`session.inject_commands`、`projects.*.verify` 及其他会在 server / worker 上执行命令的 project 字段（计划 T1 按字段列全）、`runners` 的 `peer-http` 条目（带 URL 与 token） |
 | 进 DB：改了要重启 | `schedule`、`pty`、`runners`（`peer-http`）、`server.session_messaging`、`governance`、`metrics`、`web_base_url`、`job_recover_window_sec`、`policy_repush`、`agent_fallback`、`push`、`xfer`、`preview`、`delivery_check`、`background_agents`、`worker_queue_max_wait_sec`、`server.health`。入库不要求热载：启动时读 DB，界面标“需重启”。`session_messaging.messenger_command` 虽在本节，权限按高危 |
 
-判断依据：DB 打开前要用的不能进；坏了要靠它恢复的不进；其余都进。**归类按字段逐项判，不按整节**：一节里只要有会在 server / worker 上执行命令、授予能力或带凭据的字段，该字段单独归高危（或留文件）。守护测试两条：反射遍历 `Config`、`ServerConfig` 及各节结构的 yaml 键，每个键都必须在归属表里出现；键名匹配 `command|exec|secret|token|url|hook` 的字段必须显式归类为高危或留文件，否则测试失败。
+判断依据：DB 打开前要用的不能进；坏了要靠它恢复的不进；其余都进。**归类按字段逐项判，不按整节**：一节里只要有会在 server / worker 上执行命令、授予能力或带凭据的字段，该字段单独归高危（或留文件）。守护测试两条：反射遍历 `Config`、`ServerConfig` 及各节结构的 yaml 键，每个键都必须在归属表里出现；键名匹配 `command|exec|secret|token|url|hook|env|verify` 的字段必须在一张显式评估表里有一行（高危 / 留文件 / 「普通，已评估」三选一并写一句理由，例如 `agents.*.command` 为「普通，已评估：现在就能经 API 写，进 DB 不扩大暴露面」），没有就失败。分类由表驱动，正则只用来逼出评估。
 
-**条目内的字段级例外**（0.10 的「整条目归属」与表里三处拆分矛盾，0.11 定为规则）：条目仍按整条归属，只有表里点名的字段例外——`server.metrics.token`、`runner_probe.interval_seconds`、`server.worker_enrollment.trusted_proxies`、`projects.*.secrets`。例外字段的值只从文件（或高危条目）读；DB 里的普通条目值带这些字段时写入被拒、合并时忽略并告警。例外清单在字段策略表里是一列，与守护测试共用。`agents.*.command` 这类已经能经 API 写，进 DB 不扩大暴露面；原本只写文件的项按高危处理，因为入库后普通 `config.write` 不该能碰。
+**条目内的字段级例外**（0.10 的「整条目归属」与表里几处拆分矛盾，0.11 定为规则）：条目仍按整条归属，字段策略表新增「字段例外」一列，取值两类：
+  - **只从文件读**：`server.metrics.token`、`runner_probe.interval_seconds`、`server.worker_enrollment.trusted_proxies`、`projects.*.secrets`。条目在 DB 时，`ApplyEntries` 先取 DB 值，再用文件里同名条目的这些字段覆盖（文件里没有该条目就为空）；`SplitForStore` 回写 DB 时剔除这些字段；普通写入带它们时拒绝。
+  - **条目内高危**：`session.inject_commands`、`server.session_messaging.messenger_command`、`projects.*.verify` 及计划 T1 列出的其他执行类 project 字段。值随条目存 DB，但只有 `/v1/config/exec/*`（`config.exec.write`）能改；普通 `config.write` 的写入里这些字段与现值不同则整次拒绝，读视图照常显示（secret 类打码）。
+  - 守护测试：两类共用这一列。`agents.*.command` 这类已经能经 API 写，进 DB 不扩大暴露面；原本只写文件的项按高危处理，因为入库后普通 `config.write` 不该能碰。
 
 hooks 和 triggers 原定只写文件，用户决定入库，理由是：有权限的人改文件也一样能配，走 API 还多一条审计记录。
 
@@ -140,9 +143,15 @@ hooks 和 triggers 原定只写文件，用户决定入库，理由是：有权�
 - `internal/jobstore`：P2 新增 `config_entries(path PK, value_yaml, generation, updated_by, updated_at)` 与单行表 `config_store_meta(id TEXT NOT NULL, created_at)`（`config_store_id` 只存这里，一库至多一行，写入用 `INSERT … WHERE NOT EXISTS`）；`auth_callers`、`config_audit` 是 P1 已有的表，按现有列使用（不再按 0.10 的列清单）。增量加表（G057），发版后补 `schema-v*.sql`。
 - **「库里有数据」的判据**：`jobstore` 维护一份表分类清单——用户数据表（jobs、auth_callers、auth_grants、config_entries、schedules、plans、work_items、mail、sessions、issues 等）与簿记表（迁移版本、`config_store_meta`、建库时写入的种子行所在表）。有任一用户数据表非空即「有数据」。守护测试：`sqlite_master` 里每张表都必须在两类之一，新增表不归类就失败。
 - **只读探测** `jobstore.Probe(path)`：`mode=ro` 打开、不跑迁移；缺表按「无 id、无数据」处理（升级前的旧库没有 P1 的表）；返回 `{exists, store_id, has_data}`。WAL 模式下只读打开也可能生成 `-shm`，这个副作用接受。P1 的 `OpenExistingForRepair` 是读写打开且缺 `auth_callers` 即报错，不能用来探测。
-- **库锁**：server 启动时对 `<db_path>.lock` 取独占锁（Unix `flock`，Windows `LockFileEx`），持有到退出；锁在开库与合并之前取。`init server`、所有 `--offline` 命令在整个探测→建库→写文件期间也取这把锁，取不到即报「server 正在使用这个库」并退出。这替代 0.10 里靠 pid 文件判断 server 是否运行（pid 路径跟 `-c`，库路径不跟），也消除了 init 探测后、建库前 server 启动的竞态。
+- **库锁**：server 启动时对 `<db_path>.lock` 取独占锁（Unix `flock`，Windows `LockFileEx`），持有到退出；锁在开库与合并之前取，daemon 模式在被 re-exec 的子进程里取。`init server`、所有 `--offline` 命令在整个探测→建库→写文件期间也取这把锁，取不到即报「server 正在使用这个库」并退出。这替代 0.10 里靠 pid 文件判断 server 是否运行（pid 路径跟 `-c`，库路径不跟），也消除了 init 探测后、建库前 server 启动的竞态。
+  - **不取锁的**：`jobstore.Probe`、受管升级预检、`config validate` 的只读合并校验。它们只读、不迁移，与运行中的 server 并存。
+  - **受管升级**：旧进程退出与新进程启动之间有窗口，serve 取锁带有界重试（30 秒）；超时报「库被占用」并按现有回滚路径处理（视为可恢复，不覆盖旧二进制）。
+  - **文件系统**：取锁本身出错（网络盘、部分 WSL 挂载上 flock 不可用）时拒绝启动，提示把库放到本地盘，不静默降级为无锁。
+  - **现有直接开库的 CLI**：`agent skill`、`agent rule` 等命令今天直接 `jobstore.Open`（读写 + 迁移），server 运行时也能执行。计划 T1 逐个定：改走 server API，或改只读。
 - 值存 YAML 文本，走现有解码、严格校验和已移除键检查。`encoding/json` 会改键名、丢 `ArgList` 的 `[]` 语义和 `extends` 差异。
-- `internal/config`：`validate` 加 `refs` 开关，只跳过跨条目引用类检查（fallback、leader、memory、mcp、triggers、能力位），CLI 路径关闭，合并后打开；`extends` 引用缺失推迟到合并后判断；能调 `agent.ValidateConfig` 的完整校验放编排层。`config validate` 优先调 server，server 不在时只读开库合并校验。加载顺序固定为：`loadFile` → `ApplyStoredCallers` → `ApplyEntries` → `InjectDefaultProject` → `ApplyProjectOverlays` → `ApplyDefaults`（`ApplyEntries` 必须在注入与默认值之前，否则会污染 `authored`；计划 T1 先用测试钉住现有顺序再插入）。存储模式下被注入的 `default` 项目一经编辑即成为 DB 条目，不写回文件；文件模式下照旧写文件。来源标记用未导出字段加访问器（与 `injectedAgents` 同款），条目来源 map 放 `Config` 并在 `Clone` 复制。新增 `ApplyEntries`（叠加，记录来源）和 `SplitForStore`（走 `authored` 投影，默认值、overlay、未编辑的注入项不入库）。字段策略表拆成三列：「归属」（文件 / DB / DB 高危）、「是否可写」、「生效时机」（即时 / 重启后），外加 secret 标记与字段级例外标记；现在的 `RestartRequired`（意思是不可写）按新列逐项改写，覆盖全部顶层节，用反射测试守护。`Clone` 先对所有入库字段做深拷贝，加 race 测试。config 不依赖 jobstore（G021–G024）。
+- `internal/config`：`validate` 加 `refs` 开关，只跳过跨条目引用类检查（fallback、leader、memory、mcp、triggers、能力位），CLI 路径关闭，合并后打开；`extends` 引用缺失推迟到合并后判断；能调 `agent.ValidateConfig` 的完整校验放编排层。`config validate` 优先调 server，server 不在时只读开库合并校验。加载顺序（第 9 轮复核纠正 0.11 初稿）：
+  - 现状：`config.Load` 内部 `decodeConfig` → `applyConfigExtends` → `ApplyDefaults`（首次调用时把 `authored` 取成快照，之后不再刷新）→ `validate`；之后 `ApplyProjectOverlays`（启动在 `serve.go`、reload 在 `core.go`，两处）→ `ApplyStoredCallers` → `agent.Resolve` → `InjectDefaultProject`（必须在 `Resolve` 之后，`allowed_agents` 跟着检测到的 agent）。
+  - 目标：`decodeConfig` → `applyConfigExtends` → **`ApplyEntries`** → `ApplyDefaults`（取 `authored`）→ 跨条目 `validate`（`refs` 打开）→ `ApplyProjectOverlays` → `ApplyStoredCallers` → `agent.Resolve` → `InjectDefaultProject`。即把 `ApplyDefaults` 与 `validate` 从 `loadFile` 拆出，由一个新的 `config.LoadMerged(path, entries)` 串起来；纯文件模式与 CLI 走同一函数、`entries` 为空。DB 条目因此进 `authored`（它们是作者写的），默认值、overlay、注入项仍不进。启动与 reload 两条路径同步改为调用它。计划 T1 先用测试钉住现有顺序与 `authored` 内容，再改。存储模式下被注入的 `default` 项目一经编辑即成为 DB 条目，不写回文件；文件模式下照旧写文件。来源标记用未导出字段加访问器（与 `injectedAgents` 同款），条目来源 map 放 `Config` 并在 `Clone` 复制。新增 `ApplyEntries`（叠加，记录来源）和 `SplitForStore`（走 `authored` 投影，默认值、overlay、未编辑的注入项不入库）。字段策略表拆成三列：「归属」（文件 / DB / DB 高危）、「是否可写」、「生效时机」（即时 / 重启后），外加 secret 标记与字段级例外标记；现在的 `RestartRequired`（意思是不可写）按新列逐项改写，覆盖全部顶层节，用反射测试守护。`Clone` 先对所有入库字段做深拷贝，加 race 测试。config 不依赖 jobstore（G021–G024）。
 - `internal/serve`、`internal/core`：`serve.Start` 开头先开库、合并，再 `core.WithStore` 注入；叠加是显式选项，worker 不启用，standalone mcp 走合并。`saveConfig` 只写本次 diff 出的条目，并按来源分流：开 DB 事务写入和审计，文件先写齐所有临时文件（复制原权限，符号链接写到其目标），保留旧字节，全部 rename 后才提交事务；任一步失败，已 rename 的用旧字节恢复，事务回滚。include 拆分时 `saveSplit` 同样整批处理。进程在 rename 和提交之间崩溃的窗口不覆盖：新文件和旧 DB 各自合法时不会被发现，也没有审计行。这个窗口接受，不加写入意图记录。`reloadFromPathLocked` 也走同样的合并。写文件用新的 `fileProjection()`（按来源过滤），`CanonicalConfig` 保留全部；有 DB 用户时 Save 不改变文件字节。`server.callers` 改标热载。
 - 需重启的字段：不走 `Core.Update`（它存和发布的是同一个对象，保留旧值会让下一次写入改回去）。新增 `StagePending`：持 `updateMu` 只写 DB、不发布；reload 合并时这批路径用进程启动时的值；界面对比 DB 值和启动值，显示“重启后生效”。来源是文件的继续拒绝 web 写入。`server.governance` 现在实际写入即生效，归入这一类后要一并修正。
 - `internal/httpapi`：
@@ -155,7 +164,7 @@ hooks 和 triggers 原定只写文件，用户决定入库，理由是：有权�
   1. **先定目标库**：把「将要写出的文件内容」用 init 进程当前的环境（`GOFER_CONFIG_DIR`、HOME、`-c`）走与 serve 相同的 `ResolveDBPathChecked` 解析出库路径 B。目标文件已存在时，再按现有文件（含 include）解析出库路径 A；A ≠ B 时拒绝，提示两边的路径。现有文件写了自定义 `storage` 节时 `--force` 拒绝（模板会丢掉它），提示手改或先 export。
   2. **标记检测**：解析现有文件及其全部 include 片段；任一处读不了、权限不足、YAML 解析失败，或任一处出现 `config_store` 键（含空值），一律拒绝，`--force` 也一样，指向 `config store rebuild --offline`。只 `os.Stat` 不算检测。
   3. **探测目标库 B**（`jobstore.Probe`）：探测失败（损坏、不可读）拒绝且不写文件。不存在，或存在但无 id 且无数据 → 建库、写 id；有 id 且无数据 → 复用该 id；无 id 但有数据（旧库）→ 不碰库，只写不带标记的文件模式配置并提示可用 `config migrate`；有 id 且有数据 → 拒绝且不写文件（`--force` 也一样），提示若是配置文件丢了用接回路径（见启动一节）。
-  4. **写文件**：先写同目录临时文件（权限 0600，或沿用原文件权限），fsync 后 rename。崩溃在「建库后、rename 前」：文件不变，库里有 id 无数据，重跑 init 复用该 id；崩溃在 rename 之后：文件完整。现在的 `os.WriteFile` 直接覆盖，计划里改掉。
+  4. **写文件**：先写同目录临时文件（权限 0600，或沿用原文件权限），fsync 后 rename；目标是符号链接时写到链接目标所在目录并 rename 到目标，不替换链接本身。无 `--force` 而目标文件已存在时沿用现状（拒绝并提示 `--force`）。崩溃在「建库后、rename 前」：文件不变，库里有 id 无数据，重跑 init 复用该 id；崩溃在 rename 之后：文件完整。现在的 `os.WriteFile` 直接覆盖，计划里改掉。
   5. 最小 init 不再往文件写 `default` 项目：运行时已由 `InjectDefaultProject` 注入，文件里只留核心项。
 另一个是离线修复：`config doctor --offline`、`config entry rm <path> --offline`（先打印旧值）、`auth caller repair <id> --offline`（用户行字段损坏时：停用该用户，坏的 `ceiling_yaml` 改成最严上限（空列表表示不限，不能用零值：`projects`、`runners`、`workers`、`agents` 都放一个保留的不匹配 glob，`read_only: true`，`allow_exec`、`global_memory` 为 false），坏的 `limits_json` 清空，不删行）、`config store rebuild --offline`、`config store show --offline`、`config export --offline`，用库锁确认 server 未运行，写 `config_audit`，actor 记 `offline:<用户>`。
 - 非 serve 的 `config.Load` 调用：必须叠加的（serve 启动、`core`、standalone mcp、`servicemgr` 受管升级预检）走合并；会静默答错的（job / hook / repo / project / agent 类命令等）改为经 server 读，读不到就明确报错。`gofer project add` 改走 API。计划 T1 用 grep 列全（约 48 处）并逐项定去向，这是工作量最大的部分。
@@ -199,10 +208,10 @@ flowchart LR
 
 启动：
 - 有标记时，开库之前先 stat 库文件（`Open` 会静默建空库）；开库后比对 `config_store_id`。库丢失或路径写错都拒绝启动，不以空配置运行。挂载空数据卷也算库丢失，确认是新卷时用 `gofer config store rebuild --offline`：按现有文件算出库路径，建库换新 id，只改标记，其余字节不动；文件无标记或库里已有数据就拒绝。不能用 `init --force`，它用模板覆盖整个文件，`storage`、`tls`、根管理员都会丢。
-- **配置文件丢了、库还在**（0.10 没有出路：init 见有 id 有数据拒绝，rebuild 要求文件带标记）：`gofer config store show --offline --db <path>` 打印库的 id 与摘要；`gofer init server --adopt-store <id> --db <path>` 在核对库里的 id 与参数一致后写出带该标记的最小配置（仍走 init 的第 1、4 步），根管理员 token 重新生成并只显示一次。
+- **配置文件丢了、库还在**（0.10 没有出路：init 见有 id 有数据拒绝，rebuild 要求文件带标记）：`gofer config store show --offline --db <path>` 打印库的 id 与摘要；`gofer init server --adopt-store <id> --db <path>` 持库锁、要求库里 `has_data` 为真且 id 与参数一致，然后写出带该标记的最小配置（仍走 init 的第 1、4 步；`--db` 与第 1 步按默认环境解析出的库路径不同时，文件里写入 `storage.db_path`），根管理员 token 重新生成并只显示一次。能执行它的人本来就能读写配置目录和库文件，不扩大权限。
 - 开库失败：进程退出（现状）。
 - DB 条目非法（写入时已校验，通常来自版本变化或手动改库）：退出非零，打印坏条目路径，用 `config doctor --offline`、`config entry rm --offline`、`auth caller repair --offline` 修复。不做在线安全模式，也不跳过坏条目：跳过 `governance`、`job_env_denylist`、`decision_hooks` 等于放开限制。worker 断线会一直重连，所以 server 短暂起不来不影响 worker。
-- 受管升级：候选二进制先做一次合并校验，在旧 server 还活着时拦下坏配置。现有 `Open` 必跑迁移，这时跑会改线上库，所以新增只读开库（不迁移）。预检用 `jobstore.Probe` 同款的只读打开；查询只用 `config_entries(path, value_yaml)`、`config_store_meta(id)` 和 `auth_callers` 在 P1 首版就有的列（以 `schema-v*.sql` 里首个含该表的版本为准），后续版本加列不影响；现在的 `servicemgr` 预检只做文件加载、不合并入库用户，P2 一并改；缺表时无标记按空集，有标记报错。配置路径由 `spec.ConfigFile`、`spec.ConfigDir` 算出。
+- 受管升级：旧 server 还活着时，用当前运行的升级助手（不是候选二进制）先做一次只读合并校验，拦下坏配置；要校验候选二进制特有的新字段，需要真的执行候选二进制做 `config validate --offline`，计划里定是否做。现有 `Open` 必跑迁移，这时跑会改线上库，所以新增只读开库（不迁移）。预检用 `jobstore.Probe` 同款的只读打开；查询只用 `config_entries(path, value_yaml)`、`config_store_meta(id)` 和 `auth_callers` 在 P1 首版就有的列（以 `schema-v*.sql` 里首个含该表的版本为准），后续版本加列不影响；现在的 `servicemgr` 预检只做文件加载、不合并入库用户，P2 一并改；缺表时无标记按空集，有标记报错。配置路径由 `spec.ConfigFile`、`spec.ConfigDir` 算出。
 
 ## 安全、数据、运维与回滚
 
@@ -238,10 +247,10 @@ flowchart LR
 1. `config_store_id` 存单行表 `config_store_meta`；「有数据」按表分类清单判定，守护测试保证新表必须归类。
 2. 用库锁（server 持有到退出）判断 server 是否在运行，`init` 与离线命令共用；不再用 pid 文件。
 3. 高危字段按字段逐项归类，新增 `messenger_command`、`session.inject_commands`、`projects.*.verify` 类执行字段、`peer-http` runner；`projects.*.secrets` 留文件。
-4. 条目内字段级例外只限表中点名的四个字段。
+4. 条目内字段例外分两类：「只从文件读」四个字段；「条目内高危」执行类字段只能经 `config.exec.write` 改。
 5. `tools` 留文件（描述本机）。
 6. 最小 init 不写 `default` 项目，靠运行时注入。
-7. `refs` 开关的范围：只在不合并 DB 的路径（CLI 离线校验、P1 遗留的 trigger owner 检查）跳过跨条目引用检查；合并后的校验一律打开。P2 起 trigger owner 可以是入库用户。`config validate` 在 server 不在线时用只读探测合并校验，库锁被占（server 在线却连不上）时报错而不是只校验文件。
+7. `refs` 开关的范围：只在不合并 DB 的路径（CLI 离线校验、P1 遗留的 trigger owner 检查）跳过跨条目引用检查；合并后的校验一律打开。P2 起 trigger owner 可以是入库用户。`config validate` 优先走 server API；server 连不上时用只读探测合并校验（不取库锁），不会只校验文件。
 
 已确认（2026-11-03）：高危权限范围、新增用户必须明确上限、DB 有非法条目时拒绝启动。
 
