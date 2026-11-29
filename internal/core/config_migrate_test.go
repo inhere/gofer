@@ -69,6 +69,7 @@ func newFileDeployment(t *testing.T, body func(db string) string) fileDeployment
 	t.Helper()
 	dir := t.TempDir()
 	d := fileDeployment{dir: dir, cfgPath: filepath.Join(dir, "config.yaml"), dbPath: filepath.Join(dir, "gofer.db")}
+	assertNoOpenHandles(t, d.dbPath)
 	assert.NoErr(t, os.WriteFile(d.cfgPath, []byte(body(d.dbPath)), 0o600))
 	return d
 }
@@ -84,6 +85,25 @@ func (d fileDeployment) build(t *testing.T) (*Core, *jobstore.Store) {
 	assert.NoErr(t, err)
 	t.Cleanup(func() { _ = cr.Close() })
 	return cr, st
+}
+
+// assertNoOpenHandles fails the test when this process still holds the database file open
+// after every cleanup ran (registered first, so it runs last). Windows cannot delete an open
+// file, Linux can, so without this a leaked connection only shows up on the Windows host.
+func assertNoOpenHandles(t *testing.T, dbPath string) {
+	t.Helper()
+	t.Cleanup(func() {
+		fds, err := os.ReadDir("/proc/self/fd")
+		if err != nil {
+			return // no /proc: the Windows run covers it
+		}
+		for _, fd := range fds {
+			target, err := os.Readlink(filepath.Join("/proc/self/fd", fd.Name()))
+			if err == nil && strings.HasPrefix(target, dbPath) {
+				t.Errorf("the database file is still open after the test: %s", target)
+			}
+		}
+	})
 }
 
 // dbState is what a migration may change in the database.
@@ -389,7 +409,7 @@ func TestMigrateMovesEntriesAndUsers(t *testing.T) {
 	assert.NoErr(t, err)
 	merged, st2, err := PrepareServerStore(fileCfg, d.cfgPath)
 	assert.NoErr(t, err)
-	_ = st2
+	t.Cleanup(func() { _ = st2.Close() })
 	assertSameEffective(t, before, merged)
 }
 
@@ -439,6 +459,7 @@ func TestMigrateKeepsEffectiveConfigGolden(t *testing.T) {
 				return filepath.Join(tmp, "config.yaml")
 			}
 			cfgPath := setup()
+			assertNoOpenHandles(t, filepath.Join(filepath.Dir(cfgPath), "cfg-dir", config.DBFileName))
 			d := fileDeployment{dir: filepath.Dir(cfgPath), cfgPath: cfgPath}
 			cr0, _ := d.build(t)
 			want := cr0.Config()
