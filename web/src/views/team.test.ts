@@ -286,10 +286,10 @@ describe('the team page', () => {
     expect(html).toContain(t('team.empty.timeline'))
   })
 
-  it('has its own empty states for a missing id, a missing team and a forbidden one', async () => {
-    expect(await renderPage('/team')).toContain('data-test="team-empty-noid"')
-    expect(await renderPage('/team')).toContain(t('team.empty.noId'))
-    // 三个状态各由 store 的一个标记驱动，页面只选显示哪一句
+  it('has its own empty states for a missing team and a forbidden one', async () => {
+    // 不带 ?id= 时是团队列表（见 teamList.test.ts），没指定团队不再是空状态
+    expect(await renderPage('/team')).toContain('data-test="team-list-empty"')
+    // 两个状态各由 store 的一个标记驱动，页面只选显示哪一句
     expect(teamSrc).toContain('data-test="team-forbidden"')
     expect(teamSrc).toContain('data-test="team-missing"')
     expect(teamSrc).toContain('t(\'team.forbidden\')')
@@ -369,9 +369,9 @@ describe('routing and navigation', () => {
   })
 
   it('renders without touching the network on the server', async () => {
-    // 没有 id 时只显示空状态（请求只在 onMounted 里发，SSR 不跑）
+    // 没有 id 时是团队列表；请求只在 onMounted 里发，SSR 不跑（列表此时还没有团队）
     const html = await renderPage('/team')
-    expect(html).toContain('data-test="team-empty-noid"')
+    expect(html).toContain('data-test="team-list-empty"')
     expect(html).not.toContain('data-test="team-body"')
   })
 })

@@ -128,6 +128,65 @@ export function sortRoster(
   return rows
 }
 
+// ---- 团队列表（/team 不带 id） ----
+
+// TeamCardLike 是「等我」卡片的最小形状：今天页的 TodayCard 与收件箱的 InboxItem 都是这两列。
+export interface TeamCardLike {
+  kind?: string
+  refs?: { team_id?: string } | null
+}
+
+// teamWaitingIDs 从一份「等我」卡片里挑出 kind=team 的团队 id：列表行据此标「有卡等你」。
+// 数据还没加载（今天 / 收件箱都可能是空）时传空数组即可——拿不到就不标，不另外请求。
+export function teamWaitingIDs(cards: readonly TeamCardLike[] | null | undefined): Set<string> {
+  const out = new Set<string>()
+  for (const card of cards ?? []) {
+    if ((card?.kind ?? '') !== 'team') continue
+    const id = (card.refs?.team_id ?? '').trim()
+    if (id) out.add(id)
+  }
+  return out
+}
+
+// TeamListRow 是团队列表的一行：列表接口不带花名册，所以 leader 名与成员数来自补读的单团队详情；
+// 读不到时 leader 回落成座位 id 的短写、members 为 null（界面说「未知」，不编一个 0）。
+export interface TeamListRow {
+  id: string
+  name: string
+  project: string
+  leader: string
+  members: number | null
+  // waiting = 「等我」里还挂着这个团队的一张卡
+  waiting: boolean
+}
+
+// teamLeaderSeat：花名册里的 leader（先按 role，再退到团队行上的 leader_seat_id）。
+export function teamLeaderSeat(team: Pick<TeamView, 'roster' | 'leader_seat_id'>): TeamRosterEntry | undefined {
+  const roster = team.roster ?? []
+  return roster.find((seat) => seat.role === 'leader') ?? roster.find((seat) => seat.id === team.leader_seat_id)
+}
+
+export function teamListRow(team: TeamView, waiting: ReadonlySet<string> = new Set()): TeamListRow {
+  const id = (team.id ?? '').trim()
+  const leader = teamLeaderSeat(team)
+  return {
+    id,
+    name: (team.name ?? '').trim(),
+    project: (team.project_key ?? '').trim(),
+    leader: (leader?.name ?? '').trim() || shortRef(team.leader_seat_id),
+    // 成员数按花名册人数算（leader + 成员），与团队页副标题同一个口径
+    members: team.roster ? team.roster.length : null,
+    waiting: waiting.has(id),
+  }
+}
+
+export function teamListRows(
+  teams: readonly TeamView[] | null | undefined,
+  waiting: ReadonlySet<string> = new Set(),
+): TeamListRow[] {
+  return (teams ?? []).map((team) => teamListRow(team, waiting))
+}
+
 // ledgerSeats 把账本记录里的座位 id 换成座位名（这个团队的座位上才有名字；不在团队里的给短 id）。
 export function ledgerSeats(seatIDs: readonly string[] | undefined, roster: readonly TeamRosterEntry[]): string[] {
   const byID = new Map(roster.map((seat) => [seat.id, seat.name]))

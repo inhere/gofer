@@ -7,14 +7,16 @@
 //  - 时间线（components/ConversationTimeline.vue）：信件走气泡、评估与路由记录走 TeamEvent
 //    （#custom），点一封信跳产出它的成员线程；「更早」用 next_before 翻页。
 //  - 底部输入框往 `team:<名字>@<项目>` 发一封普通信件（与 team say 同一条路径），发完重拉。
-//  - 没有 ?id= / 团队不存在 / 403（别人的团队）各有自己的空状态。
+//  - 团队不存在 / 403（别人的团队）各有自己的空状态。
+//  - 不带 ?id= 时就是团队列表（components/team/TeamList.vue）：一行一个团队，点进去就是上面的详情。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { seatOpenPlan } from '../api/seats'
 import type { TeamRosterEntry } from '../api/types'
 import { fmtDateTime } from '../api/time'
 import { t } from '../i18n'
 import ConversationTimeline from '../components/ConversationTimeline.vue'
+import TeamList from '../components/team/TeamList.vue'
 import TeamRoster from '../components/team/TeamRoster.vue'
 import TeamEvent from '../components/team/TeamEvent.vue'
 import Icon from '../ui/Icon.vue'
@@ -22,11 +24,16 @@ import { ChevronRight, Send } from '@lucide/vue'
 import {
   loadMoreTimeline,
   loadTeam,
+  loadTeamList,
   resetTeam,
+  resetTeamList,
   sayToTeam,
   teamError,
   teamForbidden,
   teamItems,
+  teamList,
+  teamListError,
+  teamListLoading,
   teamLoading,
   teamMissing,
   teamMoreLoading,
@@ -34,7 +41,17 @@ import {
   teamSending,
   teamView,
 } from '../store/team'
-import { itemOfKey, letterThread, outcomeLabel, ruleLabel, timelineEntries } from '../utils/team'
+import { inboxData } from '../store/inbox'
+import { visibleCards } from '../store/today'
+import {
+  itemOfKey,
+  letterThread,
+  outcomeLabel,
+  ruleLabel,
+  teamListRows,
+  teamWaitingIDs,
+  timelineEntries,
+} from '../utils/team'
 import { pageWriteBlock } from '../utils/pageGate'
 import { useWhoami } from '../store/whoami'
 
@@ -49,6 +66,24 @@ const teamID = computed(() => {
   const value = Array.isArray(raw) ? raw[0] : raw
   return (value ?? '').trim()
 })
+
+// 列表可带 ?project= 过滤（与其它列表页的 URL 口径一致）；空 = 所有项目。
+const projectFilter = computed(() => {
+  const raw = route.query.project
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return (value ?? '').trim()
+})
+
+// waitingIDs 是「等我」里还挂着团队卡的团队 id：今天页的待办卡与收件箱条目同形（kind=team +
+// refs.team_id）。两份数据没加载时就是空集——拿不到就不标，不另外请求。
+const waitingIDs = computed(() => {
+  const inbox = [...(inboxData.value?.columns.action ?? []), ...(inboxData.value?.columns.fyi ?? [])]
+    .filter((item) => item.state !== 'cleared')
+  return new Set([...teamWaitingIDs(visibleCards.value), ...teamWaitingIDs(inbox)])
+})
+
+// 列表页的行：名字 / 项目 / leader 座位名 / 成员数 / 有卡等你。
+const listRows = computed(() => teamListRows(teamList.value, waitingIDs.value))
 
 const draft = ref('')
 const activeSeat = ref('')
@@ -145,9 +180,15 @@ watch(teamID, (id) => {
   else resetTeam()
 })
 
+// 列表页面（没有 ?id=）：进页面或换了 ?project= 就重读团队列表。
+watch([teamID, projectFilter], ([id, project]) => {
+  if (!id) void loadTeamList(project)
+})
+
 // 首次进入才请求（不在 setup 里发：SSR 与首帧都不该因为路由参数就去碰网络）。
 onMounted(() => {
   if (teamID.value) void loadTeam(teamID.value)
+  else void loadTeamList(projectFilter.value)
 })
 
 // 离开页面时清掉这一份，免得下次进来先闪一下上一个团队。
@@ -155,7 +196,11 @@ onUnmounted(() => {
   observer?.disconnect()
   observer = null
   resetTeam()
+  resetTeamList()
 })
+
+// 标题：详情页是团队名，列表页是「团队」。
+const pageTitle = computed(() => (teamID.value ? (teamView.value?.name ?? '').trim() : '') || t('team.title'))
 
 // 三种空状态各由 store 的一个标记驱动（403 / 404 / 其它错误），页面只决定显示哪一句。
 const forbidden = computed(() => teamForbidden.value)
@@ -164,26 +209,48 @@ const missing = computed(() => teamMissing.value)
 
 <template>
   <div class="page team" data-test="team-page">
+    <RouterLink v-if="teamID" class="team-back mono" to="/team" data-test="team-back">
+      <span class="team-back-arrow" aria-hidden="true">←</span>
+      <span>{{ t('team.act.backToList') }}</span>
+    </RouterLink>
+
     <header class="team-head">
       <div class="team-title-block">
-        <h1 class="team-name" data-test="team-name">{{ teamView?.name || t('team.title') }}</h1>
-        <p v-if="teamView" class="team-sub mono" data-test="team-sub">
+        <h1 class="team-name" data-test="team-name">{{ pageTitle }}</h1>
+        <p v-if="teamID && teamView" class="team-sub mono" data-test="team-sub">
           {{ t('team.subtitle', { n: teamView.roster?.length ?? 0, project: teamView.project_key }) }}
         </p>
+        <p v-else-if="!teamID && listRows.length > 0" class="team-sub mono" data-test="team-list-count">
+          {{ t('team.list.count', { n: listRows.length }) }}
+        </p>
       </div>
-      <button class="team-btn mono" type="button" :disabled="!teamID || teamLoading" @click="loadTeam(teamID)">
+      <button v-if="teamID" class="team-btn mono" type="button" :disabled="teamLoading" @click="loadTeam(teamID)">
         {{ teamLoading ? t('team.loading') : t('team.act.refresh') }}
+      </button>
+      <button
+        v-else
+        class="team-btn mono"
+        type="button"
+        data-test="team-list-reload"
+        :disabled="teamListLoading"
+        @click="loadTeamList(projectFilter)"
+      >
+        {{ teamListLoading ? t('team.loading') : t('team.list.reload') }}
       </button>
     </header>
 
-    <p v-if="!teamID" class="team-empty" data-test="team-empty-noid">{{ t('team.empty.noId') }}</p>
-    <p v-else-if="forbidden" class="team-note" data-test="team-forbidden">{{ t('team.forbidden') }}</p>
-    <p v-else-if="missing" class="team-note" data-test="team-missing">{{ t('team.empty.missing') }}</p>
-    <p v-else-if="teamError" class="team-note team-note--fail" data-test="team-error">
-      {{ t('team.error', { msg: teamError }) }}
-    </p>
+    <!-- 不带 ?id=：团队列表（一行一个团队，点一行就是这个团队自己的页面） -->
+    <TeamList v-if="!teamID" :rows="listRows" :loading="teamListLoading" :error="teamListError" />
 
-    <div v-if="teamView" class="team-body" data-test="team-body">
+    <template v-else>
+      <p v-if="forbidden" class="team-note" data-test="team-forbidden">{{ t('team.forbidden') }}</p>
+      <p v-else-if="missing" class="team-note" data-test="team-missing">{{ t('team.empty.missing') }}</p>
+      <p v-else-if="teamError" class="team-note team-note--fail" data-test="team-error">
+        {{ t('team.error', { msg: teamError }) }}
+      </p>
+    </template>
+
+    <div v-if="teamID && teamView" class="team-body" data-test="team-body">
       <aside class="team-side">
         <p v-if="teamView.brief" class="team-brief" data-test="team-brief">
           <span class="brief-label mono">{{ t('team.brief') }}</span>
@@ -250,7 +317,7 @@ const missing = computed(() => teamMissing.value)
       </section>
     </div>
 
-    <footer v-if="teamView" class="team-say" data-test="team-say">
+    <footer v-if="teamID && teamView" class="team-say" data-test="team-say">
       <label class="say-label mono" for="team-say-input">{{ t('team.say.label') }}</label>
       <div class="say-row">
         <textarea
@@ -285,6 +352,23 @@ const missing = computed(() => teamMissing.value)
 <style scoped>
 .team {
   min-width: 0;
+}
+.team-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-bottom: var(--s2);
+  padding: 0 var(--s1);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+.team-back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.team-back-arrow {
+  color: var(--ink-3);
 }
 .team-head {
   display: flex;
