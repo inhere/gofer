@@ -132,7 +132,18 @@ func runMcp(_ *gcli.Command, _ []string) error {
 
 	// D2/standalone (現状路径，operator 时行为不变): load config + build Core + serve
 	// the in-process localBackend.
-	cfg, _, err := config.Load(config.InputCfgFile)
+	cfg, cfgPath, err := config.Load(config.InputCfgFile)
+	if err != nil {
+		return errorx.Failf(mcpExitErr, "%v", err)
+	}
+	// P1: the stored callers come from the metadata store, so open it and merge them into cfg
+	// before core.Build assembles anything from it. This path is READ-ONLY: a stored caller a
+	// file entry supersedes is only hidden here (the CLI does not write the database); the
+	// next server start does the takeover.
+	// Store mode (config_store marker, config-into-db T3): the stored entries and callers are
+	// merged through a read-only database connection BEFORE anything reads cfg; a missing
+	// database or a store id that differs from the marker is refused.
+	cfg, store, err := core.PrepareStandaloneStore(cfg, cfgPath)
 	if err != nil {
 		return errorx.Failf(mcpExitErr, "%v", err)
 	}
@@ -144,21 +155,21 @@ func runMcp(_ *gcli.Command, _ []string) error {
 	// Resolve scope before Core so a bad --project auto fails fast (no wasted build).
 	scoped, err := resolveScopedProject(mcpOpts.project, cfg, cwd)
 	if err != nil {
+		if store != nil {
+			_ = store.Close()
+		}
 		return errorx.Failf(mcpExitErr, "%v", err)
 	}
-	// P1: the stored callers come from the metadata store, so open it and merge them into cfg
-	// before core.Build assembles anything from it. This path is READ-ONLY: a stored caller a
-	// file entry supersedes is only hidden here (the CLI does not write the database); the
-	// next server start does the takeover. A configuration carrying the P2 store marker is
-	// refused before the database is opened.
-	store, err := core.PrepareCallerStore(cfg, core.CallerMergeReadOnly)
-	if err != nil {
-		return errorx.Failf(mcpExitErr, "%v", err)
+	buildOpts := []core.BuildOption{core.WithBuiltinDefaultProject()}
+	if store != nil {
+		buildOpts = append(buildOpts, core.WithStore(store))
 	}
-	cr, err := core.Build(cfg, core.WithBuiltinDefaultProject(), core.WithStore(store))
+	cr, err := core.Build(cfg, buildOpts...)
 	if err != nil {
 		// Build did not take the store over: close it here (G051).
-		_ = store.Close()
+		if store != nil {
+			_ = store.Close()
+		}
 		return errorx.Failf(mcpExitErr, "%v", err)
 	}
 	// Graceful shutdown: close the metadata store (WAL checkpoint) when the MCP

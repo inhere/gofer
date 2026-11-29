@@ -22,7 +22,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -51,42 +50,6 @@ const (
 // fileTakeoverActor is the audit actor of a takeover: no human did it, the configuration
 // file did.
 const fileTakeoverActor = "system:file-takeover"
-
-// ErrStoreMarker is the refusal a configuration file carrying the P2 store marker gets
-// from this version (D11). P1 cannot read a configuration whose entries live in the
-// database, and continuing would silently run on whatever is left in the file.
-var ErrStoreMarker = errors.New("this configuration has been migrated into the database; " +
-	"this version cannot read it: restore the backup taken before the migration, or upgrade gofer")
-
-// PrepareCallerStore is the startup seam: refuse a marked configuration BEFORE opening the
-// database (opening one would create an empty database beside the operator's real one and
-// a future version would migrate it), open the metadata store, merge the stored callers
-// and hand the store to Build (core.WithStore).
-//
-// An error means the process must not start: a failed read of auth_callers is never read as
-// "this deployment has no stored callers" (that would silently drop every stored identity
-// and, on the next write, orphan nothing while the callers' tokens keep failing).
-func PrepareCallerStore(cfg *config.Config, mode CallerMergeMode) (*jobstore.Store, error) {
-	if cfg == nil {
-		return nil, fmt.Errorf("callers: nil config")
-	}
-	if cfg.HasStoreMarker() {
-		return nil, ErrStoreMarker
-	}
-	dbPath, err := cfg.ResolveDBPathChecked()
-	if err != nil {
-		return nil, err
-	}
-	store, err := jobstore.Open(dbPath)
-	if err != nil {
-		return nil, fmt.Errorf("open metadata store: %w", err)
-	}
-	if err := MergeStoredCallers(cfg, store, mode); err != nil {
-		_ = store.Close()
-		return nil, err
-	}
-	return store, nil
-}
 
 // MergeStoredCallers appends the stored callers to cfg, validates the result and (on the
 // server path) takes over the rows a file entry supersedes. It mutates cfg: callers of a

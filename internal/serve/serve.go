@@ -83,16 +83,6 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		c.Printf("gofer: config: %s\n", opts.CfgPath)
 	}
 	slog.Info("server.config_loaded", "event", "server.config_loaded", "component", "server", "path", opts.CfgPath)
-	// Which language gofer writes the text it generates in (prompt sections, agent
-	// guidance, delivery descriptions). An unset server.language reads as auto (the
-	// system language, else en); say so once at startup, with the language picked
-	// (design 2026-10-27-i18n-design.md §3).
-	if cfg.LanguageUnset() {
-		slog.Warn("server.language_not_set", "event", "server.language_not_set", "component", "server",
-			"language", string(cfg.Language()), "source", cfg.LanguageSource(), "note", i18n.LanguageDefaultNote)
-	} else {
-		slog.Info("server.language", "event", "server.language", "component", "server", "language", string(cfg.Language()), "source", cfg.LanguageSource())
-	}
 	// P1: open the metadata store and merge the callers stored in it BEFORE the warnings are
 	// printed (a stored caller can produce one) and before core.Build assembles anything from
 	// cfg. A failure exits: a callers read that failed is never treated as "no stored
@@ -105,7 +95,10 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		return errorx.Failf(ExitErr, "%v", err)
 	}
 	defer func() { _ = dbLock.Release() }()
-	store, err := core.PrepareCallerStore(cfg, core.CallerMergeServer)
+	// 配置入库 P2 T3: in store mode (the file carries the config_store marker) this also
+	// reads the stored entries and returns the MERGED configuration to run with; a missing
+	// database, a store id that differs from the marker or an invalid entry stops the start.
+	cfg, store, err := core.PrepareServerStore(cfg, opts.CfgPath)
 	if err != nil {
 		return errorx.Failf(ExitErr, "%v", err)
 	}
@@ -117,6 +110,16 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 			_ = store.Close()
 		}
 	}()
+	// Which language gofer writes the text it generates in (prompt sections, agent
+	// guidance, delivery descriptions). An unset server.language reads as auto (the
+	// system language, else en); say so once at startup, with the language picked
+	// (design 2026-10-27-i18n-design.md §3).
+	if cfg.LanguageUnset() {
+		slog.Warn("server.language_not_set", "event", "server.language_not_set", "component", "server",
+			"language", string(cfg.Language()), "source", cfg.LanguageSource(), "note", i18n.LanguageDefaultNote)
+	} else {
+		slog.Info("server.language", "event", "server.language", "component", "server", "language", string(cfg.Language()), "source", cfg.LanguageSource())
+	}
 	logLoadWarnings(c, cfg)
 	logCallerCeilings(c, cfg)
 

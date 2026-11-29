@@ -1,7 +1,6 @@
 package core
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -13,16 +12,6 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
-// reloadMarkerConfig writes the store marker into an existing config file without touching
-// the rest of its bytes (a marker has no Config field, so it cannot be produced by Save).
-func reloadMarkerConfig(t *testing.T, path string) {
-	t.Helper()
-	orig, err := os.ReadFile(path)
-	assert.NoErr(t, err)
-	marked := "config_store:\n  id: 42\n" + string(orig)
-	assert.NoErr(t, os.WriteFile(path, []byte(marked), 0o600))
-}
-
 // buildWithCallerStore is the serve-shaped Core of these tests: the store is passed in
 // (core.WithStore), so the reload path merges the stored callers.
 func buildWithCallerStore(t *testing.T, cfg *config.Config, path string, st *jobstore.Store) *Core {
@@ -31,26 +20,6 @@ func buildWithCallerStore(t *testing.T, cfg *config.Config, path string, st *job
 	assert.NoErr(t, err)
 	t.Cleanup(func() { _ = cr.Close() })
 	return cr
-}
-
-// TestReloadRefusesStoreMarkerAndKeepsSnapshot (D11): a reload of a file carrying the P2
-// store marker fails with ErrStoreMarker and the live generation is untouched — the process
-// keeps running on the configuration it validated at startup.
-func TestReloadRefusesStoreMarkerAndKeepsSnapshot(t *testing.T) {
-	cfg, path := loadedCallerConfig(t)
-	st, _ := openCallerStore(t)
-	cr := buildWithCallerStore(t, cfg, path, st)
-
-	before := cr.Snapshot()
-	reloadMarkerConfig(t, path)
-
-	result, err := cr.ReloadDetailed(path)
-	assert.ErrIs(t, err, ErrStoreMarker)
-	assert.Contains(t, result.Error, "migrated into the database")
-
-	after := cr.Snapshot()
-	assert.Eq(t, before.Rev, after.Rev, "a refused reload must not publish a generation")
-	assert.True(t, before.Cfg == after.Cfg, "a refused reload must keep the same config object")
 }
 
 // TestReloadFailsWhenStoredCallersCannotBeRead: a callers read that failed is fatal for the

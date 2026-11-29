@@ -253,13 +253,13 @@ func TestHasStoreMarker(t *testing.T) {
 	assert.False(t, cfg.HasStoreMarker())
 
 	marked := filepath.Join(dir, "marked.yaml")
-	assert.NoErr(t, os.WriteFile(marked, []byte("config_store:\n  id: 1234\nserver:\n  addr: 127.0.0.1:2\n"), 0o600))
+	assert.NoErr(t, os.WriteFile(marked, []byte("config_store:\n  id: 4f0a1f4e-1b73-4c3e-8b8e-2f6f4f5d9a10\nserver:\n  addr: 127.0.0.1:2\n"), 0o600))
 	cfg, _, err = Load(marked)
 	assert.NoErr(t, err)
 	assert.True(t, cfg.HasStoreMarker())
 
 	frag := filepath.Join(dir, "store.yaml")
-	assert.NoErr(t, os.WriteFile(frag, []byte("config_store:\n  id: 9999\n"), 0o600))
+	assert.NoErr(t, os.WriteFile(frag, []byte("config_store:\n  id: 4f0a1f4e-1b73-4c3e-8b8e-2f6f4f5d9a10\n"), 0o600))
 	split := filepath.Join(dir, "split.yaml")
 	assert.NoErr(t, os.WriteFile(split, []byte("include: [store.yaml]\nserver:\n  addr: 127.0.0.1:3\n"), 0o600))
 	cfg, _, err = Load(split)
