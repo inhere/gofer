@@ -6,9 +6,11 @@ import (
 	"os/exec"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
@@ -83,6 +85,33 @@ func (in evalInput) hasStep(name string) bool {
 		}
 	}
 	return false
+}
+
+// evalInputOf reads what a gate of ws looks at: the item's links, the project's verify
+// templates and the project's execution root.
+func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (evalInput, error) {
+	links, err := s.store.ListWorkLinksRole(ws.WorkItemID, "")
+	if err != nil {
+		return evalInput{}, err
+	}
+	in := evalInput{ws: ws, item: item, links: links, verifyTemplates: slices.Clone(config.DefaultStageVerifyTemplates), repo: s.repoOf(item)}
+	if c := s.config(); c != nil {
+		in.verifyTemplates = c.StageVerifyTemplatesFor(item.ProjectKey)
+	}
+	return in, nil
+}
+
+// repoOf is the execution root of the item's project; "" when the project is unknown here.
+func (s *Service) repoOf(item jobstore.WorkItem) string {
+	c := s.config()
+	if c == nil || item.ProjectKey == "" {
+		return ""
+	}
+	p, ok := c.Projects[item.ProjectKey]
+	if !ok {
+		return ""
+	}
+	return c.ExecPath(p)
 }
 
 // evaluate runs the gate of the flow's current step.
@@ -375,22 +404,7 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 				continue
 			}
 			after++
-			jobs, err := s.store.ListWorkflowJobs(w.ID)
-			if err != nil {
-				return g.human("cannot read the jobs of workflow run " + w.ID + ": " + err.Error()).finish()
-			}
-			base := ""
-			for _, j := range jobs {
-				if j.BaseSHA != "" {
-					base = j.BaseSHA
-					break
-				}
-			}
-			if !shaRe.MatchString(base) {
-				undecided++
-				continue
-			}
-			contains, err := s.isAncestor(in, in.ws.DoingDoneSHA, base)
+			contains, err := s.runContains(in, w.ID, in.ws.DoingDoneSHA)
 			if err != nil {
 				undecided++
 				continue
@@ -410,6 +424,28 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 		g = g.fail(fmt.Sprintf("no finished run of workflow template(s) [%s] started after doing finished: run one on the commit that contains %s (gofer wf run --template <name>)", want, short))
 	}
 	return g.finish()
+}
+
+// runContains reports whether the workflow run runID started on a commit that contains sha:
+// the verify gate's "this run verifies that flow" criterion, and the one the 「等我」 verify
+// card uses too. An error means the run cannot be matched here (no recorded base commit, git
+// cannot compare it), which the gate counts as undecided.
+func (s *Service) runContains(in evalInput, runID, sha string) (bool, error) {
+	jobs, err := s.store.ListWorkflowJobs(runID)
+	if err != nil {
+		return false, fmt.Errorf("cannot read the jobs of workflow run %s: %w", runID, err)
+	}
+	base := ""
+	for _, j := range jobs {
+		if j.BaseSHA != "" {
+			base = j.BaseSHA
+			break
+		}
+	}
+	if !shaRe.MatchString(base) {
+		return false, fmt.Errorf("workflow run %s recorded no base commit", runID)
+	}
+	return s.isAncestor(in, sha, base)
 }
 
 // isAncestor runs `git merge-base --is-ancestor <anc> <desc>`: true when desc is anc or a

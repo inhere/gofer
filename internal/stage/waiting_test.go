@@ -102,15 +102,59 @@ func TestWaitingVerifyFailedRun(t *testing.T) {
 		t.Fatalf("a failed run from before doing finished: %v", got)
 	}
 	w.tick()
-	w.run("wf-failed", "verify", jobstore.WorkflowFailed, w.c1)
+	// The flow went back and did more: doing finished again on c2, so a run on c1 is no longer
+	// the one that verifies it.
+	w.run("wf-failed", "verify", jobstore.WorkflowFailed, w.c2)
 	facts, err := w.svc.Waiting(nil)
 	if err != nil || len(facts) != 1 || facts[0].Kind != WaitVerifyFailed || len(facts[0].Missing) != 1 {
 		t.Fatalf("after a failed run: %+v %v", facts, err)
 	}
 	// A newer passing run clears it (the newest run is what counts).
 	w.tick()
-	w.run("wf-ok", "verify", jobstore.WorkflowDone, w.c1)
+	w.run("wf-ok", "verify", jobstore.WorkflowDone, w.c2)
 	if got := waitingKinds(t, w.fix, nil); len(got) != 0 {
 		t.Fatalf("after a passing run: %v", got)
+	}
+}
+
+// TestWaitingVerifyFailedRunOnlyCardsTheFlowItRanOn: a verify run belongs to the flows whose
+// doing commit its base contains (the verify gate's criterion). Of two flows standing on
+// verify, the one that finished doing on a side branch the run never covered must not get the
+// card (gofer-6h3h).
+func TestWaitingVerifyFailedRunOnlyCardsTheFlowItRanOn(t *testing.T) {
+	w := newVerifyWorld(t)
+	// A second flow of the same project, doing finished on a side branch off c1: main's c2 does
+	// not contain that commit, so the run below is not that flow's run.
+	w.git("checkout", "-q", "-b", "side", w.c1)
+	w.tick()
+	side := w.fix.commit("a.txt", "side\n")
+	v, err := w.svc.Start(StartInput{Issue: "gofer-2", Template: TemplateSmall, ProjectKey: "p", Title: "other", By: "human:a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := v.WorkItemID
+	w.tick()
+	if _, err := w.svc.Done(other, "human:a"); err != nil { // doing -> verify, records HEAD = side
+		t.Fatal(err)
+	}
+	w.git("checkout", "-q", "main")
+	ws, _, err := w.store.GetWorkStage(other)
+	if err != nil || ws.StepName() != StepVerify || ws.DoingDoneSHA != side {
+		t.Fatalf("setup: %s %q want %q (err %v)", ws.StepName(), ws.DoingDoneSHA, side, err)
+	}
+	w.tick()
+	w.run("wf-failed", "verify", jobstore.WorkflowFailed, w.c2)
+	facts, err := w.svc.Waiting(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cards []string
+	for _, f := range facts {
+		if f.Kind == WaitVerifyFailed {
+			cards = append(cards, f.WorkItemID)
+		}
+	}
+	if len(cards) != 1 || cards[0] != w.id {
+		t.Fatalf("verify_failed cards = %v, want only %s (facts %+v)", cards, w.id, facts)
 	}
 }

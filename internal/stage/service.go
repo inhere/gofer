@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -139,16 +138,9 @@ func (s *Service) load(id string) (jobstore.WorkStage, jobstore.WorkItem, error)
 
 // evalFor evaluates the current step's gate of ws.
 func (s *Service) evalFor(ws jobstore.WorkStage, item jobstore.WorkItem) (Gate, error) {
-	links, err := s.store.ListWorkLinksRole(ws.WorkItemID, "")
+	in, err := s.evalInputOf(ws, item)
 	if err != nil {
 		return Gate{}, err
-	}
-	in := evalInput{ws: ws, item: item, links: links, verifyTemplates: slices.Clone(config.DefaultStageVerifyTemplates)}
-	if c := s.config(); c != nil {
-		in.verifyTemplates = c.StageVerifyTemplatesFor(item.ProjectKey)
-		if p, ok := c.Projects[item.ProjectKey]; ok && item.ProjectKey != "" {
-			in.repo = c.ExecPath(p)
-		}
 	}
 	g := s.evaluate(in)
 	// A person's approval also waives a gate that cannot be judged here.
