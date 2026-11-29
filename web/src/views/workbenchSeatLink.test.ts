@@ -50,7 +50,8 @@ describe('Workbench ?seat= deep link', () => {
 
   it('says so once when the seat is gone, instead of failing silently', () => {
     expect(workbench).toContain("t('workbench.notice.seatMissing')")
-    expect(workbench).toMatch(/function onSeatLocated\(result: \{ seatID: string; ok: boolean \}\): void \{[\s\S]*?if \(!result\.ok\) layoutNotice\.value/)
+    // 一次性提示：走会自动消失的 layoutNotice.show，不直接写 ref
+    expect(workbench).toMatch(/function onSeatLocated\(result: \{ seatID: string; ok: boolean \}\): void \{[\s\S]*?if \(!result\.ok\) layoutNotice\.show\(/)
   })
 
   it('expands the roster, scrolls to the row and highlights it', () => {

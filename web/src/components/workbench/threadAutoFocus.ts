@@ -21,6 +21,8 @@ export interface ThreadAutoFocusHost {
   selectThread(thread: WorkbenchThread): void
   setSelectedID(id: string): void
   notice(message: string): void
+  // clearNotice 收掉当前那条提示：「正在等待会话出现」在等到（或意图作废）之后不该留着。
+  clearNotice(): void
 }
 
 export interface ThreadAutoFocus {
@@ -45,6 +47,14 @@ export function createThreadAutoFocus(host: ThreadAutoFocusHost): ThreadAutoFocu
   let pendingRequest: Intent | null = null
   // 已定位过的深链接；地址清理是异步的，期间的刷新不能再定位一次。
   let consumedRequest = ''
+  // 屏上那条「正在等待会话出现」是不是我们发的：等到 / 意图作废时只收自己发的那条。
+  let announcedWaiting = false
+
+  function clearWaitingNotice(): void {
+    if (!announcedWaiting) return
+    announcedWaiting = false
+    host.clearNotice()
+  }
 
   function userMoved(intent: Intent): boolean {
     return host.focusedThreadID() !== intent.base
@@ -70,12 +80,14 @@ export function createThreadAutoFocus(host: ThreadAutoFocusHost): ThreadAutoFocu
     if (!id) {
       pendingRequest = null
       consumedRequest = ''
+      clearWaitingNotice()
       return false
     }
     if (!announce) {
       if (id === consumedRequest) return false
       if (pendingRequest && (pendingRequest.target !== id || userMoved(pendingRequest))) {
         consumeRequest(id)
+        clearWaitingNotice()
         return false
       }
     }
@@ -83,6 +95,7 @@ export function createThreadAutoFocus(host: ThreadAutoFocusHost): ThreadAutoFocu
     if (!thread) {
       if (announce) {
         pendingRequest = { target: id, base: host.focusedThreadID() }
+        announcedWaiting = true
         host.notice(t('workbench.focus.waiting'))
       }
       return false
@@ -90,6 +103,8 @@ export function createThreadAutoFocus(host: ThreadAutoFocusHost): ThreadAutoFocu
     const changed = host.focusedThreadID() !== id
     host.selectThread(thread)
     consumeRequest(id)
+    // 等到了：「正在等待」换成「已定位」，或者干脆收掉（本就已经在那个会话上）。
+    clearWaitingNotice()
     if (announce && changed) host.notice(t('workbench.focus.found'))
     return true
   }
