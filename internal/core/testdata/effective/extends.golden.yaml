@@ -1,0 +1,61 @@
+config:
+  agents:
+    base-cli:
+      args:
+      - run
+      - "{{prompt}}"
+      command: base-cli
+      detect:
+        args:
+        - --version
+        command: base-cli
+      type: cli-agent
+    claude:
+      extends: builtin
+      max_concurrent: 3
+    codex: <injected template>
+    derived-cli:
+      command: derived-cli
+      extends: base-cli
+      max_concurrent: 2
+  log:
+    max_age_days: 14
+    max_backups: 10
+    max_size_mb: 50
+  projects:
+    alpha:
+      allowed_agents:
+      - base-cli
+      - derived-cli
+      - claude
+      allowed_runners:
+      - local
+      default_agent: derived-cli
+      host_path: <TMP>/ws/alpha
+    default:
+      allowed_agents:
+      - base-cli
+      - claude
+      - codex
+      - derived-cli
+      allowed_runners:
+      - local
+      host_path: <TMP>/default-ws
+  server:
+    addr: 0.0.0.0:8765
+    preview:
+      default_ttl_sec: 1800
+      idle_timeout_sec: 900
+      max_connections: 16
+      max_ttl_sec: 28800
+      port_range: 18100-18199
+    token_env: GOFER_TEST_TOKEN
+    web_enabled: true
+injected_agents:
+- codex
+injected_projects:
+- default
+overlay_warnings: []
+caller_warnings: []
+source_files:
+- <TMP>/config.yaml

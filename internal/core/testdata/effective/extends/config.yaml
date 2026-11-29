@@ -1,0 +1,23 @@
+server:
+  token_env: GOFER_TEST_TOKEN
+agents:
+  base-cli:
+    type: cli-agent
+    command: base-cli
+    args: [run, "{{prompt}}"]
+    detect:
+      command: base-cli
+      args: [--version]
+  derived-cli:
+    extends: base-cli
+    command: derived-cli
+    max_concurrent: 2
+  claude:
+    extends: builtin
+    max_concurrent: 3
+projects:
+  alpha:
+    host_path: "{{TMP}}/ws/alpha"
+    allowed_agents: [base-cli, derived-cli, claude]
+    allowed_runners: [local]
+    default_agent: derived-cli

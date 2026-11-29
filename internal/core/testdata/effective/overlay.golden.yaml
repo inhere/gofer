@@ -1,0 +1,48 @@
+config:
+  agents:
+    claude: <injected template>
+    codex: <injected template>
+  log:
+    max_age_days: 14
+    max_backups: 10
+    max_size_mb: 50
+  projects:
+    alpha:
+      allowed_runners:
+      - local
+      capture_diff: false
+      default_agent: claude
+      host_path: <TMP>/ws/alpha
+      max_concurrent_jobs: 4
+      notify_enabled: false
+    beta:
+      allowed_runners:
+      - local
+      host_path: <TMP>/ws/missing
+    default:
+      allowed_agents:
+      - claude
+      - codex
+      allowed_runners:
+      - local
+      host_path: <TMP>/default-ws
+  server:
+    addr: 0.0.0.0:8765
+    preview:
+      default_ttl_sec: 1800
+      idle_timeout_sec: 900
+      max_connections: 16
+      max_ttl_sec: 28800
+      port_range: 18100-18199
+    token: "***"
+    web_enabled: true
+injected_agents:
+- claude
+- codex
+injected_projects:
+- default
+overlay_warnings:
+- "project \"alpha\": overlay key \"server\" is not allowed (准入/server 留全局, D2) — ignored"
+caller_warnings: []
+source_files:
+- <TMP>/config.yaml

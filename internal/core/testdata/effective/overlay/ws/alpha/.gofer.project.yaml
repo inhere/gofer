@@ -1,0 +1,7 @@
+key: alpha
+default_agent: claude
+max_concurrent_jobs: 4
+capture_diff: "off"
+notify_enabled: false
+server:
+  addr: 127.0.0.1:1

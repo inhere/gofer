@@ -1,0 +1,105 @@
+config:
+  agents:
+    claude:
+      args:
+      - -p
+      - --output-format
+      - stream-json
+      - --verbose
+      - "{{prompt}}"
+      command: claude
+      detect:
+        args:
+        - --version
+        command: claude
+      interactive_args: []
+      type: cli-agent
+    codex:
+      args:
+      - exec
+      - "{{prompt}}"
+      command: codex
+      detect:
+        args:
+        - --version
+        command: codex
+      global_args:
+      - -s
+      - danger-full-access
+      - -a
+      - never
+      interactive_args: []
+      type: cli-agent
+    exec:
+      detect:
+        args:
+        - -c
+        - "true"
+        command: sh
+      type: exec
+    omp:
+      args:
+      - --approval-mode=yolo
+      - --mode
+      - json
+      - -p
+      - "{{prompt}}"
+      command: omp
+      detect:
+        args:
+        - --version
+        command: omp
+      output_format: ndjson
+      type: cli-agent
+    opencode:
+      args:
+      - run
+      - "{{prompt}}"
+      command: opencode
+      detect:
+        args:
+        - --version
+        command: opencode
+      type: cli-agent
+  log:
+    max_age_days: 14
+    max_backups: 10
+    max_size_mb: 50
+  projects:
+    default:
+      allowed_agents:
+      - claude
+      - codex
+      - omp
+      - opencode
+      allowed_runners:
+      - local
+      host_path: <TMP>/default-ws
+  runners:
+    docker-peer:
+      base_url: http://127.0.0.1:8766
+      token_env: CONTAINER_BRIDGE_TOKEN
+      type: peer-http
+    local:
+      type: local
+  server:
+    addr: 0.0.0.0:8765
+    audit_retention_days: 90
+    language: auto
+    metrics:
+      enabled: false
+    preview:
+      default_ttl_sec: 1800
+      idle_timeout_sec: 900
+      max_connections: 16
+      max_ttl_sec: 28800
+      port_range: 18100-18199
+    token_env: GOFER_TOKEN
+    web_enabled: true
+injected_agents: []
+injected_projects:
+- default
+overlay_warnings: []
+caller_warnings: []
+source_files:
+- <TMP>/config.yaml

@@ -1,0 +1,35 @@
+config:
+  agents:
+    claude: <injected template>
+    codex: <injected template>
+  log:
+    max_age_days: 14
+    max_backups: 10
+    max_size_mb: 50
+  projects:
+    default:
+      allowed_agents:
+      - claude
+      - codex
+      allowed_runners:
+      - local
+      host_path: <TMP>/default-ws
+  server:
+    addr: 0.0.0.0:8765
+    preview:
+      default_ttl_sec: 1800
+      idle_timeout_sec: 900
+      max_connections: 16
+      max_ttl_sec: 28800
+      port_range: 18100-18199
+    token: "***"
+    web_enabled: true
+injected_agents:
+- claude
+- codex
+injected_projects:
+- default
+overlay_warnings: []
+caller_warnings: []
+source_files:
+- <TMP>/config.yaml

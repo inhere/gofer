@@ -1,0 +1,11 @@
+server:
+  token: file-token-value
+projects:
+  alpha:
+    host_path: "{{TMP}}/ws/alpha"
+    allowed_runners: [local]
+    default_agent: exec
+    max_concurrent_jobs: 1
+  beta:
+    host_path: "{{TMP}}/ws/missing"
+    allowed_runners: [local]

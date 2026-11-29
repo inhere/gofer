@@ -1,0 +1,8 @@
+include:
+  - config.d/*.yaml
+server:
+  token: file-token-value
+  language: en
+runners:
+  local:
+    type: local

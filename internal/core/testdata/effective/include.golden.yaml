@@ -1,0 +1,63 @@
+config:
+  agents:
+    claude: <injected template>
+    codex: <injected template>
+    worker-cli:
+      args:
+      - run
+      - "{{prompt}}"
+      command: worker-cli
+      env:
+        API_KEY: "***"
+      type: cli-agent
+  include:
+  - config.d/*.yaml
+  log:
+    max_age_days: 14
+    max_backups: 10
+    max_size_mb: 50
+  projects:
+    alpha:
+      allow_exec: true
+      allowed_agents:
+      - worker-cli
+      allowed_runners:
+      - local
+      host_path: <TMP>/ws/alpha
+      verify:
+      - make
+      - check
+      verify_timeout_sec: 120
+    default:
+      allowed_agents:
+      - claude
+      - codex
+      - worker-cli
+      allowed_runners:
+      - local
+      host_path: <TMP>/default-ws
+  runners:
+    local:
+      type: local
+  server:
+    addr: 0.0.0.0:8765
+    language: en
+    preview:
+      default_ttl_sec: 1800
+      idle_timeout_sec: 900
+      max_connections: 16
+      max_ttl_sec: 28800
+      port_range: 18100-18199
+    token: "***"
+    web_enabled: true
+injected_agents:
+- claude
+- codex
+injected_projects:
+- default
+overlay_warnings: []
+caller_warnings: []
+source_files:
+- <TMP>/config.d/agents.yaml
+- <TMP>/config.d/projects.yaml
+- <TMP>/config.yaml
