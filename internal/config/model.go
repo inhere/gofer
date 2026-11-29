@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -363,6 +364,11 @@ func (c *Config) Clone() *Config {
 		}
 		clone.projectOverlays = m
 	}
+	// Every exported section is independent of the source (the hand-written copies above
+	// stay: they keep their documented shape, this pass makes the remaining sharing — the
+	// runners, roles, leader and schedule blocks and the slices / maps / pointers nested in
+	// the agent, project and server entries — private too).
+	deepCopyExported(reflect.ValueOf(&clone).Elem(), reflect.ValueOf(c).Elem())
 	return &clone
 }
 
