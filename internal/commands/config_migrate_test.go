@@ -52,7 +52,7 @@ func cannedMigrateResult() config.MigrateResult {
 		DryRun: true,
 		Entries: []config.MigrateEntry{
 			{Path: "projects.fp", Dest: "db", Reason: "applies on reload"},
-			{Path: "server.event_hooks", Dest: "file", Reason: "留文件（P3 入库）: high-risk entry", HighRisk: true},
+			{Path: "server.event_hooks", Dest: "file", Reason: "stays in the file (a later release moves it to the database): high-risk entry", HighRisk: true},
 		},
 		Users:           []config.MigrateUser{{ID: "ci", Dest: "db"}, {ID: "ops", Dest: "file", Reason: "root administrator: stays in the file"}},
 		Files:           []config.MigrateFile{{Path: "/etc/gofer/config.yaml", Summary: "100 → 80 bytes", LostComments: []string{"# fp inner note"}}},

@@ -149,8 +149,8 @@ type WriteRefusal struct {
 func (e *WriteRefusal) Error() string { return "config write refused: " + e.Path + ": " + e.Reason }
 
 const (
-	refusalFileOnly  = "this field is read from the configuration file only; edit the configuration file (只从文件读，请改配置文件)"
-	refusalEntryExec = "this field runs or grants commands and may not be changed through a plain config write while the entries live in the database; edit the configuration file (存储模式下高危字段不能经普通配置写入修改，请改配置文件)"
+	refusalFileOnly  = "this field is read from the configuration file only; edit the configuration file"
+	refusalEntryExec = "this field runs or grants commands and may not be changed through a plain config write while the entries live in the database; edit the configuration file"
 )
 
 // CheckStoreWrite refuses a store-mode write that changes a file-only field (the file is

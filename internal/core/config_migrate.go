@@ -357,15 +357,15 @@ func planEntries(fileCfg *config.Config, p *migrationPlan) {
 		switch owner := config.EntryOwnerOf(e.Path); owner {
 		case config.OwnerDBHot:
 			if keys := config.EntryExecKeys(e.Path, e.ValueYAML); len(keys) > 0 {
-				me.Reason = "留文件（P3 入库）: sets high-risk field(s) " + strings.Join(keys, ", ")
+				me.Reason = "stays in the file (a later release moves it to the database): sets high-risk field(s) " + strings.Join(keys, ", ")
 				me.HighRisk = true
 			} else {
 				me.Dest, me.Reason = "db", "applies on reload"
 			}
 		case config.OwnerDBRestart:
-			me.Reason = "留文件（P3 入库）: read at process start"
+			me.Reason = "stays in the file (a later release moves it to the database): read at process start"
 		case config.OwnerDBExec:
-			me.Reason = "留文件（P3 入库）: high-risk entry"
+			me.Reason = "stays in the file (a later release moves it to the database): high-risk entry"
 			me.HighRisk = true
 		default:
 			me.Reason = "owner " + string(owner) + ": stays in the file"

@@ -184,7 +184,7 @@ func TestMigrateDryRunChangesNothing(t *testing.T) {
 	e, _ = entryDest(res, "projects.risky")
 	assert.Eq(t, "file", e.Dest)
 	assert.True(t, e.HighRisk)
-	assert.Contains(t, e.Reason, "P3")
+	assert.Contains(t, e.Reason, "a later release moves it")
 	e, _ = entryDest(res, "server.event_hooks")
 	assert.Eq(t, "file", e.Dest)
 	assert.True(t, e.HighRisk)

@@ -216,7 +216,7 @@ func TestStoreUpdateRefusesFileOnlyFields(t *testing.T) {
 			continue
 		}
 		assert.Eq(t, path, refusal.Path)
-		assert.Contains(t, refusal.Reason, "配置文件")
+		assert.Contains(t, refusal.Reason, "edit the configuration file")
 	}
 	assert.Eq(t, fileBefore, readBytes(t, d.cfgPath))
 	assert.Eq(t, dbBefore, storedEntries(t, st))
