@@ -118,6 +118,41 @@ func loadAgentRegistry(explicitPath string) (*agent.Registry, error) {
 	return agent.NewRegistry(cfg), nil
 }
 
+// loadAgentRegistryForStore is loadAgentRegistry for a command whose only CONFIGURATION
+// input is the agent set (`agent detect`). config-into-db T7b: in a store deployment the
+// agents live in the database, so they come from GET /v1/config; the local detection
+// (PATH resolution, version probe) is unchanged, because it is a fact about this box.
+// A store deployment without a server is an ERROR, not a fall-back to the file.
+func loadAgentRegistryForStore() (*agent.Registry, error) {
+	cfg, _, err := config.Load(config.InputCfgFile)
+	if err != nil {
+		return nil, err
+	}
+	v, store, verr := storeConfigView(cfg)
+	if !store {
+		return loadAgentRegistry(config.InputCfgFile)
+	}
+	if verr != nil {
+		return nil, verr
+	}
+	// The view's entries become the config's agent table verbatim: what the server
+	// merged is what serve runs, and the registry's Detect reads no other field.
+	storeCfg := *cfg
+	storeCfg.Agents = make(map[string]config.AgentConfig, len(v.Agents))
+	for _, a := range v.Agents {
+		storeCfg.Agents[a.Key] = config.AgentConfig{
+			Type:        a.Type,
+			Interactive: a.Interactive,
+			Command:     a.Command,
+			Args:        a.Args,
+			GlobalArgs:  a.GlobalArgs,
+			AllowRawCmd: a.AllowRawCmd,
+			Detect:      config.DetectConfig{Command: a.Detect.Command, Args: a.Detect.Args},
+		}
+	}
+	return agent.NewRegistry(&storeCfg), nil
+}
+
 // runAgentList lists agents. Source precedence: an explicit --runner (server / a
 // configured runner id) wins; then the shared dual-mode rule (useServerAPI) — a
 // client node, or any box with no local server config (a worker/container), reads the
@@ -131,7 +166,9 @@ func runAgentList(c *gcli.Command, _ []string) error {
 	if ch := useServerAPI(agentListOpts.local); ch.remote {
 		return ch.wrap(runAgentListMeta(c))
 	}
-	reg, err := loadAgentRegistry(config.InputCfgFile)
+	// In a store deployment the local branch would list the FILE's agents, which is not
+	// the set serve runs (config-into-db T7b: the entries live in the database).
+	reg, err := loadAgentRegistryForStore()
 	if err != nil {
 		return err
 	}
@@ -231,8 +268,14 @@ func printRemoteAgents(c *gcli.Command, source string, agents []client.AgentMeta
 
 // runAgentDetect probes every agent. Unavailable CLIs are reported but the
 // command still exits 0 (plan §9-P3): detection never fails the process.
+//
+// config-into-db T7b: the DETECTION itself (is the CLI on this box's PATH?) stays
+// local — it is a fact about this machine, not about the configuration. What comes from
+// the server is the SET of agents to probe and their commands, which in a store
+// deployment live in the database; probing the file's set would report a configured
+// agent as absent (and a removed one as present).
 func runAgentDetect(c *gcli.Command, _ []string) error {
-	reg, err := loadAgentRegistry(config.InputCfgFile)
+	reg, err := loadAgentRegistryForStore()
 	if err != nil {
 		return err
 	}
@@ -251,6 +294,22 @@ func runAgentShow(c *gcli.Command, _ []string) error {
 	key := argKey(c)
 	if key == "" {
 		return fmt.Errorf("agent show requires a <key> argument")
+	}
+	// config-into-db T7b: a store deployment keeps the agents in the database, so the
+	// entry comes from GET /v1/config. An unreachable server is an ERROR here: the file's
+	// agent table is not the one serve runs.
+	if cfg, _, cerr := config.Load(config.InputCfgFile); cerr == nil && cfg != nil {
+		if v, store, verr := storeConfigView(cfg); store {
+			if verr != nil {
+				return verr
+			}
+			a, ok := v.Agent(key)
+			if !ok {
+				return fmt.Errorf("unknown agent %q", key)
+			}
+			printStoreAgent(c, a)
+			return nil
+		}
 	}
 	reg, err := loadAgentRegistry(config.InputCfgFile)
 	if err != nil {
@@ -280,6 +339,29 @@ func runAgentShow(c *gcli.Command, _ []string) error {
 	}
 	c.Printf("detect:        command=%s args=%v\n", ac.Detect.Command, ac.Detect.Args)
 	return nil
+}
+
+// printStoreAgent renders one agent from the server's view, in the same shape as the
+// file path above. The one difference is env: the API publishes the VARIABLE NAMES only
+// (a value may be a credential), so the values are reported as not readable here rather
+// than printed from a file that no longer holds them.
+func printStoreAgent(c *gcli.Command, a client.ConfigViewAgent) {
+	c.Printf("key:           %s\n", a.Key)
+	c.Printf("type:          %s\n", a.Type)
+	c.Printf("command:       %s\n", a.Command)
+	c.Printf("args:          %v\n", a.Args)
+	c.Printf("allow_raw_cmd: %v\n", a.AllowRawCmd)
+	if len(a.EnvKeys) > 0 {
+		keys := append([]string(nil), a.EnvKeys...)
+		sort.Strings(keys)
+		c.Println("env:")
+		for _, k := range keys {
+			c.Printf("  %s=(not readable over the API)\n", k)
+		}
+	} else {
+		c.Printf("env:           (none)\n")
+	}
+	c.Printf("detect:        command=%s args=%v\n", a.Detect.Command, a.Detect.Args)
 }
 
 // usageWindow24h is the window `agent status` reports usage for: the server's

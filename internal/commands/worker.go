@@ -188,37 +188,16 @@ func runWorkerAdd(c *gcli.Command, _ []string) error {
 	var resolveBinary func(context.Context, string, string) (string, error)
 	var releaseDir string
 	if workerManageOpts.binaryURL == "" && workerManageOpts.binary == "" {
-		if cfg, _, loadErr := config.Load(config.InputCfgFile); loadErr == nil {
-			checker := updatecheck.New("", func() config.UpdateConfig { return cfg.Server.Update })
-			if dir, dirErr := os.MkdirTemp("", "gofer-worker-add-"); dirErr == nil {
-				releaseDir = dir
-				defer os.RemoveAll(releaseDir)
-				resolveURL = func(ctx context.Context, goos, goarch string) (string, error) {
-					st := checker.Check(ctx)
-					if st.Error != "" {
-						return "", errors.New(st.Error)
-					}
-					a, assetErr := checker.AssetFor(goos, goarch)
-					if assetErr != nil {
-						return "", assetErr
-					}
-					if strings.HasSuffix(a.Name, ".zip") || strings.HasSuffix(a.Name, ".tar.gz") || strings.HasSuffix(a.Name, ".tgz") {
-						return "", errors.New("release asset is an archive")
-					}
-					return a.URL, nil
-				}
-				resolveBinary = func(ctx context.Context, goos, goarch string) (string, error) {
-					st := checker.Check(ctx)
-					if st.Error != "" {
-						return "", errors.New(st.Error)
-					}
-					a, assetErr := checker.AssetFor(goos, goarch)
-					if assetErr != nil {
-						return "", assetErr
-					}
-					return checker.Download(ctx, a, releaseDir)
-				}
-			}
+		// config-into-db T7b: in a store deployment server.update (the release source the
+		// remote worker binary is fetched from) lives in the database, so it comes from
+		// GET /v1/config. An unreachable server is an ERROR rather than a silent
+		// fall-back: the registration already succeeded and a wrong update source would
+		// provision the worker with a binary from somewhere the operator did not choose.
+		if err := resolveWorkerReleaseSource(&resolveURL, &resolveBinary, &releaseDir); err != nil {
+			return errorx.Failf(configExitErr, "worker %s registered, but -- %v\nmanual recovery: gofer worker init --server %s --id %s --token-stdin --yes", id, err, cli.BaseURL(), id)
+		}
+		if releaseDir != "" {
+			defer os.RemoveAll(releaseDir)
 		}
 	}
 	exec := workerprovision.SystemExecutor{SSH: strings.TrimSpace(workerManageOpts.ssh), WSL: strings.TrimSpace(workerManageOpts.wsl)}
@@ -239,6 +218,65 @@ func runWorkerAdd(c *gcli.Command, _ []string) error {
 		time.Sleep(500 * time.Millisecond)
 	}
 	return errorx.Failf(configExitErr, "worker %s was provisioned but did not connect within %s; run gofer worker show %s", id, workerManageOpts.wait, id)
+}
+
+// resolveWorkerReleaseSource sets up the release resolvers `worker add` fetches the
+// remote binary with, drawn from server.update. config-into-db T7b: in a store
+// deployment that block lives in the database, so the cleanest answer is the server's
+// (GET /v1/config) and an unreachable one is an ERROR — the caller is provisioning a
+// worker, and silently switching to another release source is not its call to make.
+//
+// *releaseDir receives the scratch download directory, which the caller removes.
+func resolveWorkerReleaseSource(resolveURL, resolveBinary *func(context.Context, string, string) (string, error), releaseDir *string) error {
+	cfg, _, loadErr := config.Load(config.InputCfgFile)
+	if loadErr != nil {
+		return nil // no config to read: the pre-store behaviour was "no resolvers either"
+	}
+	update := cfg.Server.Update
+	if v, store, verr := storeConfigView(cfg); store {
+		if verr != nil {
+			return fmt.Errorf("read server.update from the store deployment: %w", verr)
+		}
+		update = config.UpdateConfig{
+			Enabled:     &v.Server.Update.Enabled,
+			Interval:    v.Server.Update.Interval,
+			Repo:        v.Server.Update.Repo,
+			LatestURL:   v.Server.Update.LatestURL,
+			URLTemplate: v.Server.Update.URLTemplate,
+		}
+	}
+	checker := updatecheck.New("", func() config.UpdateConfig { return update })
+	dir, dirErr := os.MkdirTemp("", "gofer-worker-add-")
+	if dirErr != nil {
+		return nil // a scratch dir that cannot be made leaves the manual-fetch path
+	}
+	*releaseDir = dir
+	*resolveURL = func(ctx context.Context, goos, goarch string) (string, error) {
+		st := checker.Check(ctx)
+		if st.Error != "" {
+			return "", errors.New(st.Error)
+		}
+		a, assetErr := checker.AssetFor(goos, goarch)
+		if assetErr != nil {
+			return "", assetErr
+		}
+		if strings.HasSuffix(a.Name, ".zip") || strings.HasSuffix(a.Name, ".tar.gz") || strings.HasSuffix(a.Name, ".tgz") {
+			return "", errors.New("release asset is an archive")
+		}
+		return a.URL, nil
+	}
+	*resolveBinary = func(ctx context.Context, goos, goarch string) (string, error) {
+		st := checker.Check(ctx)
+		if st.Error != "" {
+			return "", errors.New(st.Error)
+		}
+		a, assetErr := checker.AssetFor(goos, goarch)
+		if assetErr != nil {
+			return "", assetErr
+		}
+		return checker.Download(ctx, a, dir)
+	}
+	return nil
 }
 
 func NewWorkerRemoveCmd() *gcli.Command {

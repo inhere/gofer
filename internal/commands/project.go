@@ -579,6 +579,13 @@ func runProjectAddInteractive(c *gcli.Command) error {
 		proj.AllowedAgents = splitCSV(agents)
 	}
 
+	// config-into-db T7b: the same store-mode split as the non-interactive path — the
+	// registry lives in the database there, so the project is written through the
+	// server's API instead of a file entry the database would shadow.
+	if storeModeRegistry() {
+		return addProjectViaServer(c, key, proj, projectAddOpts.force)
+	}
+
 	reg, err := loadRegistry(config.InputCfgFile)
 	if err != nil {
 		return err
@@ -609,6 +616,12 @@ func runProjectRemove(c *gcli.Command, _ []string) error {
 	key := argKey(c)
 	if key == "" {
 		return fmt.Errorf("project remove requires a <key> argument")
+	}
+	// config-into-db T7b: a store deployment keeps the registry in the database, so the
+	// removal goes through the server's project API (DELETE /v1/projects/{key}). Removing
+	// the entry from the config file there would leave the database's copy in force.
+	if storeModeRegistry() {
+		return removeProjectViaServer(c, key)
 	}
 	reg, err := loadRegistry(config.InputCfgFile)
 	if err != nil {
