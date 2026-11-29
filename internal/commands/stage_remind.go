@@ -61,11 +61,32 @@ func stageRemindAgent(agent string) bool {
 // stageEnabledFor reads the project's `stage.enabled` from this machine's config (the CLI
 // holds no server session here). An unknown or unresolvable project is not reminded: the
 // switch exists so a project can keep the hint out of its output.
+//
+// config-into-db T7b: in a store deployment the project entries (and with them the stage
+// switch) live in the database, so the answer comes from GET /v1/config. The caller is a
+// HINT: a server that cannot answer means no hint, never a failed command.
 func stageEnabledFor(projectKey string) bool {
 	key := strings.TrimSpace(projectKey)
 	cfg, _, err := config.Load(config.InputCfgFile)
 	if err != nil || cfg == nil {
 		return false
+	}
+	if v, store := storeConfigViewSoft(cfg, stageStoreReadTimeout); store {
+		if key == "" {
+			if abs, aerr := filepath.Abs("."); aerr == nil {
+				if k, _, found := client.MatchProjectPath(viewProjectMetas(v), abs); found {
+					key = k
+				}
+			}
+		}
+		if key == "" {
+			return false
+		}
+		p, ok := v.Project(key)
+		if !ok {
+			return false
+		}
+		return p.Stage.Enabled
 	}
 	if key == "" {
 		// No -p: the project of this directory, from the config alone (no server round trip
@@ -85,6 +106,10 @@ func stageEnabledFor(projectKey string) bool {
 	}
 	return cfg.StageEnabledFor(key)
 }
+
+// stageStoreReadTimeout bounds the store-mode read behind the stage hint: the hint is
+// printed after a job was submitted, so it must not add a noticeable delay.
+const stageStoreReadTimeout = 2 * time.Second
 
 func stageRemindDir() (string, bool) {
 	dir, err := config.ConfigDir()

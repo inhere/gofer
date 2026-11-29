@@ -18,6 +18,7 @@ import (
 
 	configtmpl "github.com/inhere/gofer/config"
 	"github.com/inhere/gofer/internal/agent"
+	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/configlint"
 	"github.com/inhere/gofer/internal/hookrelay"
@@ -1110,6 +1111,22 @@ func runConfigShow(c *gcli.Command, _ []string) error {
 	if err != nil {
 		return errorx.Failf(configExitErr, "%v", err)
 	}
+	// config-into-db T7b: in a store deployment the project entry lives in the database, so
+	// the view comes from GET /v1/config (which publishes the same fields, the resolved
+	// subdirs included). A store deployment without a server is an ERROR: printing the
+	// file's stale table would answer a question the operator asked about the live one.
+	if v, store, verr := storeConfigView(cfg); store {
+		if verr != nil {
+			return errorx.Failf(configExitErr, "%v", verr)
+		}
+		p, ok := v.Project(key)
+		if !ok {
+			return errorx.Failf(configExitErr, "project %q not registered", key)
+		}
+		printConfigShow(c, key, p)
+		c.Println(cliText("cli.config.show.diagnostic_note"))
+		return nil
+	}
 	// Diagnostic merge: surface overlay-merged effective config (NOT a ruling, D2).
 	for _, w := range config.ApplyProjectOverlays(cfg) {
 		c.Printf("overlay warn: %s\n", w)
@@ -1136,6 +1153,25 @@ func runConfigShow(c *gcli.Command, _ []string) error {
 	c.Printf("stage_verify_templates: %v\n", p.StageVerifyTemplates())
 	c.Println(cliText("cli.config.show.diagnostic_note"))
 	return nil
+}
+
+// printConfigShow renders one project the way `config show <key>` prints it, so the file
+// path and the store path (GET /v1/config) cannot drift apart.
+func printConfigShow(c *gcli.Command, key string, p client.ConfigViewProject) {
+	c.Printf("project: %s\n", key)
+	c.Printf("host_path: %s\n", p.HostPath)
+	c.Printf("container_path: %s\n", p.ContainerPath)
+	c.Printf("exchange_subdir: %s\n", p.ExchangeSubdir)
+	c.Printf("result_subdir: %s\n", p.ResultSubdir)
+	c.Printf("default_agent: %s\n", p.DefaultAgent)
+	c.Printf("allowed_agents: %v\n", p.AllowedAgents)
+	c.Printf("allowed_runners: %v\n", p.AllowedRunners)
+	c.Printf("allow_exec: %v\n", p.AllowExec)
+	c.Printf("max_concurrent_jobs: %d\n", p.MaxConcurrentJobs)
+	c.Printf("capture_diff: %s\n", boolPtrStr(p.CaptureDiff))
+	c.Printf("notify_enabled: %s\n", boolPtrStr(p.NotifyEnabled))
+	c.Printf("stage_enabled: %v\n", p.Stage.Enabled)
+	c.Printf("stage_verify_templates: %v\n", p.Stage.VerifyTemplates)
 }
 
 // boolPtrStr renders an optional *bool overlay/config field: nil prints as
