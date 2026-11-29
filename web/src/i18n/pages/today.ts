@@ -47,6 +47,7 @@ export const today: PageDict = {
     'today.kind.memory': '记忆整理',
     'today.kind.capture': '收集箱',
     'today.kind.mail_held': '信件待指派',
+    'today.kind.mail_notice': '系统通知',
     'today.kind.worker_enroll': 'worker 申请',
     // 设计 2026-11-12 §1：定时任务连续失败被 gofer 自己暂停（internal/inbox/schedule_paused.go）
     'today.kind.schedule.paused': '定时任务已暂停',
@@ -83,6 +84,7 @@ export const today: PageDict = {
     'today.action.openSeat': '打开 seat',
     'today.action.openCapture': '去整理',
     'today.action.openMailHeld': '去指派',
+    'today.action.openMailNotice': '去查看',
     'today.action.openPlan': '打开 plan',
     'today.action.openEnroll': '去处理',
     // 定时任务被自动暂停的卡（设计 2026-11-12 §1）：直接把调度重新启用
@@ -274,6 +276,7 @@ export const today: PageDict = {
     'today.kind.memory': 'Memory cleanup',
     'today.kind.capture': 'Inbox',
     'today.kind.mail_held': 'Unassigned mail',
+    'today.kind.mail_notice': 'System notice',
     'today.kind.worker_enroll': 'Worker request',
     'today.kind.schedule.paused': 'Schedule paused',
     'today.kind.seat_schedule': 'Seat message waiting',
@@ -307,6 +310,7 @@ export const today: PageDict = {
     'today.action.openSeat': 'Open seat',
     'today.action.openCapture': 'Triage it',
     'today.action.openMailHeld': 'Assign it',
+    'today.action.openMailNotice': 'View',
     'today.action.openPlan': 'Open the plan',
     'today.action.openEnroll': 'Handle it',
     'today.action.enableSchedule': 'Enable',

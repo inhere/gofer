@@ -507,6 +507,15 @@ func (s *Store) MarkMailRead(id int64) (Mail, bool, error) {
 	return m, true, nil
 }
 
+// DeliverNotice stores a notice for a person: pending → delivered without a delivery path.
+// A caller box has no session to claim a letter, so a system letter addressed to it is
+// delivered the moment it is written; it then stays unread (read_at / ack_at 0) until the
+// person reads or acknowledges it. A team route that queued it settles as delivered.
+func (s *Store) DeliverNotice(id int64) (Mail, bool, error) {
+	return s.moveMailWhere(id, MailDelivered, ", delivered_at=?, claim_until=0, last_error=''",
+		[]any{s.unixNow()}, " AND state=?", []any{MailPending})
+}
+
 // MarkMailAnswered records the recipient's reply: delivered → answered. ok is false when the
 // letter was never delivered (an unanswered delivery cannot be answered).
 func (s *Store) MarkMailAnswered(id int64) (Mail, bool, error) {
@@ -753,6 +762,12 @@ type ListMailOpts struct {
 	States   []string
 	Since    int64
 	Until    int64
+	// SystemOnly keeps only the letters gofer wrote itself (system_kind set); NoSystem keeps
+	// only the letters a sender wrote (system_kind empty). The two are mutually exclusive.
+	SystemOnly bool
+	NoSystem   bool
+	// Unread keeps only the letters nobody read or acknowledged (read_at and ack_at both 0).
+	Unread bool
 	// OldestFirst orders by id ascending (a thread read from its first letter) instead of
 	// the default newest-first listing.
 	OldestFirst bool
@@ -802,6 +817,15 @@ func (s *Store) ListMail(opts ListMailOpts) ([]Mail, error) {
 			args = append(args, strings.TrimSpace(st))
 		}
 		where = append(where, "state IN ("+strings.Join(ph, ",")+")")
+	}
+	if opts.SystemOnly {
+		where = append(where, "COALESCE(system_kind,'')<>''")
+	}
+	if opts.NoSystem {
+		where = append(where, "COALESCE(system_kind,'')=''")
+	}
+	if opts.Unread {
+		where = append(where, "COALESCE(read_at,0)=0 AND COALESCE(ack_at,0)=0")
 	}
 	if opts.Since > 0 {
 		where = append(where, "created_at>=?")

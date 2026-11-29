@@ -252,6 +252,9 @@ func (s *Service) cardAlive(key string) (bool, error) {
 	case KindMailHeld:
 		rows, err := st.ListMail(jobstore.ListMailOpts{States: []string{jobstore.MailHeld}, Limit: 1})
 		return len(rows) > 0, err
+	case KindMailNotice:
+		rows, err := st.ListMail(jobstore.ListMailOpts{ToKind: jobstore.MailKindCaller, States: []string{jobstore.MailDelivered}, SystemOnly: true, Unread: true, Limit: 1})
+		return len(rows) > 0, err
 	}
 	return false, nil
 }

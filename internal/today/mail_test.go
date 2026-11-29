@@ -88,3 +88,43 @@ func TestMailHeldSummaryLineFallsBackWithoutAnAddress(t *testing.T) {
 		FromKind: jobstore.MailKindJob, FromID: "job-1", ToAddress: "job:j2", Body: " 把这一行\n压成一行 ",
 	}))
 }
+
+func TestMailNoticeCardAndHeldExclusion(t *testing.T) {
+	svc, st := newTestService(t)
+	sys := jobstore.MailInput{
+		FromKind: jobstore.MailKindGofer, ToKind: jobstore.MailKindCaller, ToCaller: "c1", ToAddress: "caller:c1",
+		Body: "team result", SystemKind: "chain_end",
+	}
+	m, err := st.InsertMail(sys)
+	assert.NoErr(t, err)
+	_, ok, err := st.DeliverNotice(m.ID)
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+	// a system letter parked by an older build does not count as held mail either
+	old := heldMail(t, st, sys)
+	assert.Eq(t, jobstore.MailHeld, old.State)
+
+	cards, err := svc.Decisions(false)
+	assert.NoErr(t, err)
+	_, held := find(cards, MailHeldCardKey)
+	assert.False(t, held)
+	card, ok := find(cards, MailNoticeCardKey)
+	assert.True(t, ok)
+	assert.Eq(t, KindMailNotice, card.Kind)
+	assert.Eq(t, "系统通知 1 封未读", card.Title)
+	assert.Eq(t, MailNoticeLink, card.Actions[0].Value)
+	alive, err := svc.cardAlive(MailNoticeCardKey)
+	assert.NoErr(t, err)
+	assert.True(t, alive)
+
+	// reading it clears the card
+	_, _, err = st.MarkMailRead(m.ID)
+	assert.NoErr(t, err)
+	cards, err = svc.Decisions(false)
+	assert.NoErr(t, err)
+	_, ok = find(cards, MailNoticeCardKey)
+	assert.False(t, ok)
+	alive, err = svc.cardAlive(MailNoticeCardKey)
+	assert.NoErr(t, err)
+	assert.False(t, alive)
+}

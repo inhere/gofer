@@ -134,6 +134,8 @@ func signalsOf(c today.Card) (subject string, s Signals, ok bool) {
 		return "plan:" + c.Refs.PlanID, Signals{PlanBlocked: true}, true
 	case today.KindMailHeld:
 		return c.Key, Signals{DeliveryHeld: true}, true
+	case today.KindMailNotice:
+		return c.Key, Signals{Attention: true}, true
 	case KindJobFailed:
 		return "job:" + c.Refs.JobID, Signals{FailedBySelf: true}, true
 	case KindChildWakeFailed:

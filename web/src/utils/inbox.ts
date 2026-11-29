@@ -106,6 +106,7 @@ export const INBOX_KINDS: readonly string[] = [
   'memory',
   'capture',
   'mail_held',
+  'mail_notice',
   'worker_enroll',
   // 设计 2026-11-12 §1：定时任务连续失败被 gofer 自己暂停（动作：启用 / 打开）
   'schedule.paused',
