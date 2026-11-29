@@ -20,7 +20,9 @@ import (
 
 // FlushPending sends the queued texts of every seat that can take them now and drops the
 // expired ones. It returns how many texts went out; a failed send stays queued for the next
-// pass.
+// pass. A seat that keeps failing for the same reason backs off (pending_backoff.go): it is
+// not retried on every sweep, and only the first failure of a reason and its recovery are
+// logged at WARN.
 func (s *Service) FlushPending(ctx context.Context) (int, error) {
 	if _, err := s.store.DropExpiredSeatPending(); err != nil {
 		return 0, err
@@ -31,11 +33,12 @@ func (s *Service) FlushPending(ctx context.Context) (int, error) {
 	}
 	sent := 0
 	for _, id := range ids {
+		if !s.flushDue(id) {
+			continue
+		}
 		n, err := s.flushSeat(ctx, id)
 		sent += n
-		if err != nil {
-			slog.Warn("seat pending flush", "seat_id", id, "err", err)
-		}
+		s.flushRecord(id, err)
 	}
 	return sent, nil
 }
@@ -126,6 +129,7 @@ func (s *Service) FlushSeatOf(ctx context.Context, ref string) (int, error) {
 	if err != nil || !ok {
 		return 0, err
 	}
+	s.flushReset(x.ID) // the session just came back: attempt now, and warn about its failures
 	return s.flushSeat(ctx, x.ID)
 }
 
@@ -147,6 +151,7 @@ func (s *Service) flushAfterBind(seatID string) {
 	if err != nil || len(rows) == 0 {
 		return
 	}
+	s.flushReset(seatID) // a fresh session: retry now and warn about its own failures
 	ctx, cancel := context.WithTimeout(context.Background(), bindFlushTimeout)
 	defer cancel()
 	if _, err := s.flushSeat(ctx, seatID); err != nil {
