@@ -26,6 +26,7 @@
   - **控制台配置页显示条目来源、可清库里的遮蔽副本、可改 role 与 agent 的提交闸门 / env**：`GET /v1/config` 新增 `store {mode, id}` 与 `entry_sources`（条目路径 → `file` / `db` / `shadowed`，文件模式不给）。存储模式下，配置页顶部显示「存储模式 · 库 <id 前 8 位>」，每个条目带来源徽标（文件 / 数据库 / 被文件遮蔽），被遮蔽的条目可以一键「清理库里的值」（二次确认后调 `DELETE /v1/config/entries/<path>` 并刷新）；文件模式下这两处都不出现，只多一行说明（可用 `gofer config migrate --dry-run` 预览迁移）。同一页现在可以编辑 role（新建 / 修改 / 删除，字段：agent、system_prompt、project、tags、can_submit、submit_agents、env），agent 表单补上 `can_submit` / `submit_agents` 与 `env`。
 - **控制台能建团队、管成员、建座位**：`/team` 列表顶部可新建团队（项目、团队名、说明、leader 与成员座位，高级项可改 relay 模式与三个阈值，也可以就地新建座位），团队页可加 / 移成员、换 leader、改说明、归档团队；工作台「常驻会话」名册标题旁可直接新建座位。
 - **新增窄权限 `mail.send.others`（gofer-ci2n）**：只允许给他人的某个明确 `session:<id>` 发一封普通（非加急）信，不含读 / 确认 / 取消 / 改投他人的信，也不含加急、多收件人与其他地址类型；独立调用方不必再被授予范围过宽的 `session.reply.others`。
+- **配置入库修复**：存储模式下只改库条目的配置写入（例如第一次新建 role）不再重写配置文件——此前用 `gofer init server` 生成的带注释模板会被整体重写、丢掉注释和空的顶层键；Windows 上 `config migrate` 的备份文件、`config export -o` 的输出文件和 `init server` 写出的配置文件现在会用 ACL 收紧到只有当前用户可访问（此前只设了 0600，对 Windows 无效），收紧失败则迁移不执行 / 命令报错。
 
 ### 修复
 

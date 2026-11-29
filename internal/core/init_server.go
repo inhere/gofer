@@ -13,6 +13,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/dblock"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/privfile"
 )
 
 // `gofer init server` (配置入库 P2 T5, design docs/design/2026-11-03-config-into-db-design.md
@@ -173,6 +174,10 @@ func InitServer(opts InitServerOptions) (InitServerResult, error) {
 	}
 	if err := writeFileReplace(path, []byte(content), 0o600, initFaults.beforeRename); err != nil {
 		return InitServerResult{}, err
+	}
+	// The file can hold the root token (adopt): on Windows the mode above does not restrict it.
+	if err := privfile.Secure(target, privfile.Full); err != nil {
+		return InitServerResult{}, fmt.Errorf("init server: %w", err)
 	}
 	res.Path = target
 	return res, nil

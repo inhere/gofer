@@ -20,6 +20,7 @@ import (
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/privfile"
 )
 
 // `gofer config migrate` (配置入库 P2 T6, design docs/design/2026-11-03-config-into-db-design.md
@@ -945,6 +946,13 @@ func writeBackup(target, stamp string, data []byte) (string, error) {
 			continue
 		}
 		if err != nil {
+			return "", fmt.Errorf("back up %s: %w", target, err)
+		}
+		// The copy holds plaintext tokens: restrict it before anything is written (the open
+		// handle keeps its access). A failure stops the migration.
+		if err := privfile.Secure(name, privfile.Read); err != nil {
+			_ = f.Close()
+			_ = os.Remove(name)
 			return "", fmt.Errorf("back up %s: %w", target, err)
 		}
 		_, werr := f.Write(data)

@@ -1129,3 +1129,9 @@ gofer serve reload -c <config>         # 让 server 重读（打印 rev / change
 
 - worker 侧怎么配（roots / guards / agents）见 [worker-config.md](worker-config.md)。
 - 加 project / 建 worker / 迁移的分步配方见 [setup-recipes.md](setup-recipes.md)。
+
+## 已知限制（配置入库）
+
+- 库锁只在同一个操作系统内互斥：Windows 主机和容器（挂载同一个目录）之间不互斥，不要让两边的 server 或离线命令同时使用同一个库。
+- `init server --adopt-store` 写出的是最小配置，没有 `server.addr`，启动前先补上监听地址（默认监听所有网卡的 8765 端口）。
+- `auth caller repair --offline` 除了库锁，还会检查 pid 文件（可用 `--force` 跳过 pid 检查，但不能跳过库锁）。

@@ -90,7 +90,7 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 	if err != nil {
 		return err
 	}
-	writes, err := config.PrepareSave(path, next)
+	writes, err := prepareFileWrites(path, cur, next)
 	if err != nil {
 		return err
 	}
