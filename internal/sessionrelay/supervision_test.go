@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
@@ -101,4 +102,24 @@ func TestSupervisionIsPerSession(t *testing.T) {
 	// A plain job awaiting input is still live work.
 	seedSourceSessionJob(t, s, "job-pj-plain", "sv-mine", "default", "self", "local", "", "awaiting_input", now.Unix()-5)
 	assert.Eq(t, 1, s.Supervision(a).Jobs)
+}
+
+// A job submitted from the session carries only the submitted_by_session tag (no
+// source_session_id); it counts for that session, and the jobstore copy of the tag
+// prefix must stay equal to the job package's.
+func TestSupervisionCountsSubmittedBySessionTag(t *testing.T) {
+	assert.Eq(t, job.TagSubmittedBySession, jobstore.SubmittedBySessionTag)
+	s := newSvc(t)
+	now := time.Now()
+	s.nowFn = func() time.Time { return now }
+	seedSourceSessionJob(t, s, "job-tg-1", "", "default", "self", "local", "", "running", now.Unix()-5)
+	rec, ok, err := s.store.GetJob("job-tg-1")
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+	rec.TagsJSON = `["` + job.TagSubmittedBySession + `sv-tag"]`
+	assert.NoErr(t, s.store.UpsertJob(rec))
+
+	assert.Eq(t, 1, s.Supervision(jobstore.AgentSession{SessionID: "sv-tag"}).Jobs)
+	assert.False(t, s.Supervision(jobstore.AgentSession{SessionID: "sv-ta"}).Any())
+	assert.False(t, s.Supervision(jobstore.AgentSession{SessionID: "sv-tag2"}).Any())
 }
