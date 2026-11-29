@@ -928,6 +928,36 @@ gofer auth caller repair <id> --offline       # 见上
 
 `gofer agent rule …` / `gofer agent skill …` 只经 server 执行（没有 `--local`）；server 没在运行时直接报错，不会自己打开数据库。
 
+### 迁移已有部署到数据库（config migrate）
+
+已有的文件模式部署不会自动迁移；想用库里的配置与用户时执行 `gofer config migrate`（server 必须在运行，迁移由它执行，只有根管理员可以；先 `--dry-run`）：
+
+```bash
+gofer config migrate --dry-run          # 列出每个条目与用户的去向、会丢的注释、重复 / 弱 token、高危项、阻塞项；什么都不改
+gofer config migrate                    # 真正迁移
+gofer config migrate --root-admin ops   # 还没有任何 caller 带 can_admin 时，指定谁成为根管理员（留在文件里）
+```
+
+步骤与规则：
+
+1. **前置检查**（不满足就拒绝，dry-run 把它们列在「blockers」）：部署还不是存储模式；有根管理员（没有就必须 `--root-admin`）；会移入用户表、又靠 `can_answer` / `can_attach` / `can_tunnel`（对应 `require_*_capability` 打开）拿到权限的用户，这些权限已经授给 `caller:<id>`（入库用户没有能力位）；移走的用户不能与别的身份共用 token（移走会改变请求匹配到谁）。
+2. **条目**：改了立即生效的条目移入数据库；重启才生效的条目、会执行命令的条目（hooks、triggers、MCP servers、项目的 `verify` 等高危字段）这一阶段仍留在文件，dry-run 里单独标出。根管理员、`server.token`、`storage` / `server.addr` 等启动前要读的项一直在文件。
+3. **用户**：文件里不是根管理员的 `server.callers` 移入用户表，token 在 server 进程里算哈希；`token_env` 在 server 进程的环境里取值，取不到就留在文件并列出。迁移后改环境变量不再能轮换这些用户的 token，改用 `gofer auth caller rotate`。
+4. **备份**：每个被替换的文件先复制成同目录的 `<文件名>.pre-migrate-<时间>.bak`（权限 0600，**含明文 token**）：确认迁移无误后保管或销毁。
+5. **核对**：从新文件和数据库读回的配置必须与迁移前一致（排除 token；身份集合、能力位、上限单独核对），不一致就整体不改并报告差异。
+6. **落盘顺序**：数据库事务（条目、用户、库 id、审计）先提交，再用临时文件加 rename 替换文件并写入 `config_store` 标记，最后发布新配置。两步之间崩溃时文件还没有标记，部署仍是文件模式，重跑迁移会覆盖这批条目并补完。
+7. 被移入数据库的条目上的注释不会保留（被改写的块在文件里重新生成）；dry-run 的 `comment lost` 逐行列出。
+
+导出当前合并后的配置（文件 + 库 + 用户，不含 token 哈希）：
+
+```bash
+gofer config export                             # 打码：按字段表 secret 列显示 ***
+gofer config export --include-secrets -o b.yaml # 显示原值，只有根管理员；-o 写文件权限 0600
+gofer config export --offline -c <config.yaml>  # server 已停时直接读库（取库锁，server 在跑就拒绝）；离线可直接 --include-secrets
+```
+
+回退到迁移前的版本：**先用迁移前的备份文件恢复配置文件**（旧版本不严格解码，读到迁移后的文件会静默只带核心项启动），再启动旧版本；迁移后新建的库用户只有哈希，回退后要重新发 token。
+
 ### 备份与回退
 
 配置与用户都在数据库里时，**备份数据库就是备份配置**：用 SQLite 的一致性备份（`.backup` / `VACUUM INTO`），不要直接拷文件（有 WAL）。回退到不认识入库用户的旧版本前：先取消这些用户名下的 schedule、计划与排队 job——旧版本查不到这些用户，上限就不再生效，这些自动化会无上限地跑。回退后这些用户的 token 一律 401、它们的授权被标孤儿；重新升级回来后在 web「设置 → 权限」里逐条重新启用，或对每条调 `POST /v1/auth/grants/{id}/activate`（CLI 没有 `auth grant activate`，`auth grant` 只有 `renew`）。没用用户入库的部署不受影响。

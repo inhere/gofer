@@ -32,6 +32,25 @@ config entry rm	examples
 config entry rm	flag config	path to the gofer config file
 config entry rm	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
 config entry rm	flag yes	delete without asking
+config export	desc	Print the merged configuration (file + database + users) as YAML, secrets masked
+config export	help	Prints the configuration the server runs with: file entries, database entries and users
+(never a token hash) as one YAML document. Secret fields are masked; --include-secrets shows
+them and needs the root administrator. -o writes the document to a file with mode 0600.
+
+--offline reads the files and the database of a stopped server directly (it takes the database
+lock, so it refuses while a server is running); there --include-secrets needs no permission,
+because whoever can read the database file can read the secrets anyway.
+
+  gofer config export
+  gofer config export --include-secrets -o backup.yaml
+  gofer config export --offline -c /etc/gofer/config.yaml
+config export	examples	
+config export	flag config	path to the gofer config file
+config export	flag include-secrets	show secret values (root administrator; offline: always allowed)
+config export	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
+config export	flag output	write the YAML to this file (mode 0600) instead of stdout
+config export	flag server	server address (overrides config server.addr)
+config export	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 config info	desc	Show the resolved config path, key ENV and key settings
 config info	help	
 config info	examples	
@@ -41,6 +60,33 @@ config lint	help
 config lint	examples	
 config lint	flag config	path to the gofer config file
 config lint	flag fix	delete the removable keys (files are backed up; the result is checked to load the same)
+config migrate	desc	Move this deployment's configuration entries and users into the database (the server runs it)
+config migrate	help	Moves a file-mode deployment into store mode. The server does the work, under its
+configuration write lock:
+
+  - entries that apply on reload move into the database; entries that apply after a restart or
+    that run commands (hooks, triggers, MCP servers, verify commands, ...) stay in the file
+  - callers of the file that are not the root administrator move into the user table; their
+    tokens are stored as hashes (a token_env is read in the server process)
+  - each file that is replaced is first copied to <name>.pre-migrate-<time>.bak (mode 0600;
+    it holds plaintext tokens, keep it safe or destroy it)
+  - the configuration read back from the new files and the database must equal the one the
+    migration started from, otherwise nothing changes
+
+Run --dry-run first: it lists where everything goes, the comments that would be lost, duplicate
+and weak tokens, and whatever blocks the migration. To go back to an earlier version, restore
+the .bak file(s) before starting the older binary; users created after the migration need new
+tokens after a rollback.
+
+  gofer config migrate --dry-run
+  gofer config migrate
+  gofer config migrate --root-admin ops   # no caller has can_admin yet: promote ops
+config migrate	examples	
+config migrate	flag config	path to the gofer config file
+config migrate	flag dry-run	report what would happen and change nothing
+config migrate	flag root-admin	the caller that becomes the root administrator when none exists (stays in the file)
+config migrate	flag server	server address (overrides config server.addr)
+config migrate	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 config show	desc	Show the effective (overlay-merged) config of a project
 config show	help	
 config show	examples	

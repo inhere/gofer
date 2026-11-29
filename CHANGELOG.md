@@ -19,6 +19,7 @@
 - **控制台能建团队、管成员、建座位**：`/team` 列表顶部可新建团队（项目、团队名、说明、leader 与成员座位，高级项可改 relay 模式与三个阈值，也可以就地新建座位），团队页可加 / 移成员、换 leader、改说明、归档团队；工作台「常驻会话」名册标题旁可直接新建座位。
 - **新增窄权限 `mail.send.others`（gofer-ci2n）**：只允许给他人的某个明确 `session:<id>` 发一封普通（非加急）信，不含读 / 确认 / 取消 / 改投他人的信，也不含加急、多收件人与其他地址类型；独立调用方不必再被授予范围过宽的 `session.reply.others`。
 - **离线修复命令**：`gofer config store show --offline [--db <库>]`、`config store rebuild --offline`（库换新 id、只改文件标记）、`config doctor --offline`（列出坏条目路径）、`config entry rm <path> --offline [--yes]`（先打印打码的旧值）；`gofer init server --adopt-store <id> --db <库>` 在配置文件丢失后接回库并重新生成根管理员 token（只显示一次）。都先取数据库锁，server 运行时拒绝；写操作记审计，操作人为 `offline:<OS 用户名>`。`auth caller repair --offline` 也改为持数据库锁。
+- **新增 `gofer config migrate` 与 `gofer config export`**：`config migrate [--dry-run] [--root-admin <id>]` 由 server 执行，把文件模式部署迁入数据库——改了立即生效的条目移入库，重启才生效的条目与会执行命令的条目（hooks、triggers、MCP servers、项目 `verify` 等）暂时仍留文件；文件里不是根管理员的 caller 移入用户表（token 在 server 进程里算哈希，`token_env` 在 server 环境取值，取不到的留在文件）。先备份每个被替换的文件（`<名>.pre-migrate-<时间>.bak`，权限 0600、含明文 token），再用同一数据库事务写条目、用户、库 id 与审计，随后临时文件加 rename 写入带 `config_store` 标记的新文件；落盘前读回新配置与迁移前逐项核对（排除 token，身份、能力位、上限单独核对），不一致就整体不改。`--dry-run` 不改任何东西，列出每项去向、会丢的注释、重复 / 弱 token 与阻塞项（没有根管理员、能力位未转成授权等）。`config export [--include-secrets] [-o 文件]` 输出合并后的完整配置 YAML，默认按字段表打码，`--include-secrets` 只有根管理员可用，`-o` 文件权限 0600；`config export --offline` 取库锁后只读合并，server 在运行时拒绝。接口：`POST /v1/config/migrate`（`auth.manage`）、`GET /v1/config/export`（`config.read`）。回退到旧版本前要先用迁移前备份恢复配置文件。
 
 ### 修复
 
