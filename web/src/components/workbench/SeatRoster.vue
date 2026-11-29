@@ -21,6 +21,7 @@ import {
   seatDot,
   seatRefLabel,
   seatThreadID,
+  seatTopicOf,
   type SeatDot,
   type SeatHistoryRow,
   type SeatProjectTeamGroup,
@@ -45,6 +46,9 @@ const props = defineProps<{
   patchSeat: (seatID: string, patch: SeatPatch) => Promise<SeatView>
   // 编辑弹窗里的章程历史（GET /v1/seats/{id}/history）
   fetchHistory: (seatID: string) => Promise<SeatHistory>
+  // 坐在里面的会话的主题（会话 id → 主题一句话；GET /v1/seats 不带它，由取数层另拉）。
+  // 缺省 / 查不到就不显示主题那一行，名册行回到两行。
+  topics?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -264,6 +268,12 @@ function switchShell(): void {
 function reasonText(reason: string): string {
   return reason ? t(`workbench.seat.reason.${reason}`) : ''
 }
+
+// topicOf 是行上第二行显示的主题（由取数层从会话列表里按会话 id 补；GET /v1/seats 不含它）。
+// 没有主题时返回空串，那一行就不渲染，名册行回到两行。
+function topicOf(seat: SeatView): string {
+  return seatTopicOf(seat, props.topics)
+}
 </script>
 
 <template>
@@ -307,6 +317,8 @@ function reasonText(reason: string): string {
               </span>
               <span class="nm" :title="row.seat.name">{{ row.seat.name }}</span>
               <span v-if="row.seat.unread" class="unread" :title="t('workbench.seat.unread')" aria-hidden="true">●</span>
+              <!-- 坐在里面的会话有主题时多一行（名字 / 主题 / 用途与引用）；没有就是两行 -->
+              <span v-if="topicOf(row.seat)" class="topic" :title="topicOf(row.seat)">{{ topicOf(row.seat) }}</span>
               <span class="meta">
                 <span class="use">{{ row.seat.purpose || t('workbench.seat.noPurpose') }}</span>
                 <span v-if="seatRefLabel(row.seat)" class="ref">{{ seatRefLabel(row.seat) }}</span>
@@ -496,7 +508,7 @@ function reasonText(reason: string): string {
 .seat-row {
   position: relative;
 }
-/* 名册行是一张固定三列的小网格：状态点 / 名字 / 未读点。第二行起（用途与引用）
+/* 名册行是一张固定三列的小网格：状态点 / 名字 / 未读点。第二行起（主题、用途与引用）
    都从名字那一列开始。每一格都写明列位置，不靠自动排布——自动排布会跳过第一行已有的格子，
    于是一行里同时有未读点和 job 引用时，引用被塞到下一行第 1 列，把第一列撑宽、名字被挤到中间。 */
 .seat {
@@ -585,6 +597,15 @@ function reasonText(reason: string): string {
   align-items: baseline;
   gap: var(--s1);
   min-width: 0;
+}
+/* 主题（坐在里面的会话的一句话主题）：名字下面一行，超长省略 */
+.topic {
+  grid-column: 2 / 4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
 }
 .use {
   flex: 1 1 auto;

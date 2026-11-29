@@ -22,7 +22,10 @@ import {
   seatDot,
   seatHintOf,
   seatRefLabel,
+  seatSessionIDs,
   seatThreadID,
+  seatTopicOf,
+  seatTopics,
   seatWaitingKey,
   sessionIDOfThread,
   teamOfSeat,
@@ -425,6 +428,55 @@ describe('the roster component', () => {
     expect(css).toMatch(/\.nm \{[\s\S]*?grid-column: 2;/)
     expect(css).toMatch(/\.unread \{[\s\S]*?grid-column: 3;/)
     expect(css).toMatch(/\.meta \{[\s\S]*?grid-column: 2 \/ 4;/)
+    expect(css).toMatch(/\.topic \{[\s\S]*?grid-column: 2 \/ 4;/)
+  })
+
+  // 主题（用户 2026-11-29 反馈）：坐着的会话有主题时多一行，没有就是两行。
+  it('shows the sitting session topic as a third line only when there is one', async () => {
+    const rows = [
+      seat({ id: 'a', name: 'api', project_key: 'p1', current_ref: 'sid-1' }),
+      seat({ id: 'b', name: 'docs', project_key: 'p1', current_ref: 'sid-2' }),
+    ]
+    const withTopic = await render({ seats: rows, topics: { 'sid-1': '审 PR 队列' } })
+    expect(withTopic).toMatch(/<span class="topic" title="审 PR 队列"( data-v-\w+)?>审 PR 队列<\/span>/)
+    // 只有有主题的那一行多一行：整页一个 .topic
+    expect(withTopic.split('class="topic"').length - 1).toBe(1)
+    // 名字 / 主题 / 用途与引用 的顺序
+    expect(withTopic.indexOf('class="nm"')).toBeLessThan(withTopic.indexOf('class="topic"'))
+    expect(withTopic.indexOf('class="topic"')).toBeLessThan(withTopic.indexOf('class="meta"'))
+    // 没有主题（或根本没给这张表）时保持两行，没有 .topic
+    expect(await render({ seats: rows })).not.toContain('class="topic"')
+    expect(await render({ seats: rows, topics: {} })).not.toContain('class="topic"')
+  })
+})
+
+describe('the topic of a seated session', () => {
+  const rows = [
+    seat({ id: 'a', name: 'api', current_ref: 'sid-1' }),
+    seat({ id: 'b', name: 'docs', current_ref: 'sid-2', thread_id: 's:sid-2' }),
+    seat({ id: 'c', name: 'vacant', current_ref: '', state: 'none' }),
+    seat({ id: 'd', name: 'acp', kind: 'acp', current_ref: 'job-1' }),
+  ]
+
+  it('reads the topic by the session the seat is sitting in', () => {
+    expect(seatTopicOf(rows[0], { 'sid-1': '审 PR 队列' })).toBe('审 PR 队列')
+    // seat 自己给的线程（s:）也取会话 id
+    expect(seatTopicOf(rows[1], { 'sid-2': '写文档' })).toBe('写文档')
+    // 空位、acp 座位（引用是 job）没有会话主题
+    expect(seatTopicOf(rows[2], { 'sid-2': '写文档' })).toBe('')
+    expect(seatTopicOf(rows[3], { 'job-1': 'x' })).toBe('')
+    expect(seatTopicOf(rows[0], undefined)).toBe('')
+  })
+
+  it('collects the session ids of the roster and maps the topics it found', () => {
+    expect(seatSessionIDs(rows)).toEqual(['sid-1', 'sid-2'])
+    expect(seatSessionIDs([])).toEqual([])
+    const got = seatTopics(rows, [
+      { session_id: 'sid-1', topic: ' 审 PR 队列 ' },
+      { session_id: 'sid-2', topic: '' },
+      { session_id: 'other', topic: '不在这张名册上' },
+    ])
+    expect(got).toEqual({ 'sid-1': '审 PR 队列' })
   })
 })
 
