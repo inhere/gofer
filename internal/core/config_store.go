@@ -24,13 +24,6 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
-// ErrStoreWritesDisabled is what a configuration write answers while the deployment is in
-// store mode: the write routing (database for stored entries, file for the others) is not
-// built yet.
-//
-// TODO(config-into-db T4): replace this refusal with the write split.
-var ErrStoreWritesDisabled = errors.New("配置写入在存储模式下尚未启用（config writes are not enabled in store mode yet）")
-
 // storeModeHint is appended to a refusal an operator can resolve offline.
 const storeRebuildHint = "if the database was lost or replaced, rebuild the binding with `gofer config store rebuild --offline`"
 

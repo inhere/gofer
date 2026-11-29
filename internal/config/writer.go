@@ -116,6 +116,21 @@ func Save(path string, cfg *Config) error {
 // not have before is written to the main file. Only files whose content changed are
 // rewritten.
 func saveSplit(src *configSources, cfg *Config) error {
+	writes, err := prepareSplit(src, cfg)
+	if err != nil {
+		return err
+	}
+	for _, w := range writes {
+		if err := os.WriteFile(w.Path, w.Data, 0o644); err != nil {
+			return fmt.Errorf("write config %s: %w", w.Path, err)
+		}
+	}
+	return nil
+}
+
+// prepareSplit renders every file of a split config and returns the writes of the files
+// whose content changed (the rendering half of saveSplit).
+func prepareSplit(src *configSources, cfg *Config) ([]FileWrite, error) {
 	clean := withoutRuntimeValues(fileProjection(cfg))
 	owner := func(key string) string {
 		if f, ok := src.byKey[key]; ok {
@@ -123,24 +138,23 @@ func saveSplit(src *configSources, cfg *Config) error {
 		}
 		return src.main
 	}
+	var writes []FileWrite
 	for _, file := range append([]string{src.main}, src.files...) {
 		part := projectTopKeys(clean, func(key string) bool { return owner(key) == file })
 		newBytes, err := yaml.Marshal(part)
 		if err != nil {
-			return fmt.Errorf("marshal config: %w", err)
+			return nil, fmt.Errorf("marshal config: %w", err)
 		}
 		out, err := renderWith(file, newBytes)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if orig, err := os.ReadFile(file); err == nil && bytes.Equal(orig, out) {
 			continue
 		}
-		if err := os.WriteFile(file, out, 0o644); err != nil {
-			return fmt.Errorf("write config %s: %w", file, err)
-		}
+		writes = append(writes, FileWrite{Path: file, Data: out})
 	}
-	return nil
+	return writes, nil
 }
 
 // projectTopKeys returns a copy of c holding only the top-level sections keep accepts

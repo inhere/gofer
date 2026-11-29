@@ -549,8 +549,13 @@ func SplitForStore(cfg *Config) []Entry {
 	if cfg == nil {
 		return nil
 	}
-	clean := withoutRuntimeValues(fileProjection(cfg))
-	root := reflect.ValueOf(clean).Elem()
+	clean := withoutRuntimeValues(callersProjection(cfg))
+	return entriesOfRoot(reflect.ValueOf(clean).Elem())
+}
+
+// entriesOfRoot lists the database-owned entries of the Config struct value root, ordered
+// by path (the common half of SplitForStore and the write-diff's effective view).
+func entriesOfRoot(root reflect.Value) []Entry {
 	var out []Entry
 	add := func(ref entryRef, v reflect.Value) {
 		if !entryOwnedByDB(ref) {

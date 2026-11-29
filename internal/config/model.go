@@ -150,6 +150,10 @@ type Config struct {
 	entrySources map[string]EntrySource
 	// storeMarkerID is the id written in the `config_store` marker ("" when absent).
 	storeMarkerID string
+	// storeMerged marks a configuration loaded with the database entries merged over a
+	// marked file (LoadMerged): saving it then writes only the entries the FILE owns
+	// (fileProjection). Runtime-only; Clone copies it with the struct.
+	storeMerged bool
 }
 
 type serveRuntimeOverride struct {
