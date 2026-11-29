@@ -30,7 +30,7 @@ func workerNodeNoConfig(t *testing.T, serverURL string) {
 	t.Cleanup(func() {
 		config.InputCfgFile = ""
 		jobConnOpts.server, jobConnOpts.token = "", ""
-		agentSkillOpts.local, agentSkillOpts.out = false, ""
+		agentSkillOpts.out = ""
 		agentListOpts.local, agentListOpts.runner = false, ""
 	})
 }
@@ -75,43 +75,18 @@ func TestSkillCmdFallsBackToHTTPWithoutLocalServerConfig(t *testing.T) {
 	}
 }
 
-// TestSkillCmdLocalFlagForcesLocal proves --local still wins over the fallback: with
-// a REACHABLE server configured, --local on a box without a local config fails on the
-// local library rather than silently answering from the server.
-func TestSkillCmdLocalFlagForcesLocal(t *testing.T) {
-	workerNodeNoConfig(t, skillsServer(t, []map[string]any{
-		{"name": "from-server", "version": "abc123", "size": 42},
-	}))
-	// Bind first: gcli's BoolOpt writes the flag default into the option var.
-	c := skillListCmd(t)
-	agentSkillOpts.local = true
-
-	err := runAgentSkillList(c, nil)
-	if err == nil {
-		t.Fatal("--local without a local gofer config must fail, got a listing")
-	}
-	if !strings.Contains(err.Error(), "no local gofer config found") {
-		t.Fatalf("--local must report the missing local config, got: %v", err)
-	}
-	if strings.Contains(err.Error(), "本机没有 server 配置") {
-		t.Fatalf("--local must not fall back to the server, got: %v", err)
-	}
-}
-
-// TestSkillCmdFallbackErrorExplainsWorkerMode pins the error a fallback prints when
-// the server cannot be reached: it must name the actual decision (no local server
-// config, run mode=worker) instead of sending the operator hunting for a --local flag
-// they never passed.
-func TestSkillCmdFallbackErrorExplainsWorkerMode(t *testing.T) {
-	workerNodeNoConfig(t, "")
+// TestSkillCmdServerDownSaysSo pins the error of an unreachable server: the skill commands
+// have no local path (config-into-db D4), so the message says the server is not running
+// instead of falling back to opening the database.
+func TestSkillCmdServerDownSaysSo(t *testing.T) {
+	workerNodeNoConfig(t, "http://127.0.0.1:1")
 
 	err := runAgentSkillList(skillListCmd(t), nil)
 	if err == nil {
-		t.Fatal("worker mode without a local config and without a server address must fail")
+		t.Fatal("an unreachable server must fail the command")
 	}
-	want := "本机没有 server 配置（运行模式=worker），且连接 server 失败："
-	if !strings.Contains(err.Error(), want) {
-		t.Fatalf("fallback error = %v, want it to contain %q", err, want)
+	if !strings.Contains(err.Error(), "the gofer server is not reachable") {
+		t.Fatalf("error = %v, want the server-not-reachable text", err)
 	}
 }
 

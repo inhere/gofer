@@ -22,7 +22,13 @@ import (
 type serverAPIChoice struct {
 	remote   bool
 	fallback bool
+	// serverOnly marks a command that has no local path at all (config-into-db D4):
+	// a failed transport call says the server is not running instead of explaining a detour.
+	serverOnly bool
 }
+
+// serverOnlyChoice is the choice of a command that always goes through the server API.
+func serverOnlyChoice() serverAPIChoice { return serverAPIChoice{remote: true, serverOnly: true} }
 
 // useServerAPI decides whether a dual-mode command reads the SERVER's API:
 //
@@ -83,6 +89,9 @@ func (ch serverAPIChoice) client() (*client.Client, error) {
 // prefix — a server that answered (any HTTP status) tells its own story, and
 // "connection failed" would be a lie over a 404.
 func (ch serverAPIChoice) wrap(err error) error {
+	if err != nil && ch.serverOnly && client.StatusOf(err) == 0 {
+		return fmt.Errorf("the gofer server is not reachable (this command works through the running server, it does not open the database itself; start it with `gofer serve`): %w", err)
+	}
 	if err == nil || !ch.fallback || client.StatusOf(err) != 0 {
 		return err
 	}

@@ -14,21 +14,20 @@ import (
 	"github.com/inhere/gofer/internal/job"
 )
 
-// TestAgentRuleCommands drives the `agent rule` surface in LOCAL mode — no server, no
-// HTTP — over a temp config dir: set a rule from a file, list it, show its text, then
+// TestAgentRuleCommands drives the `agent rule` surface over HTTP against a real server
+// (the commands never open the database themselves): set a rule from a file, list it, show its text, then
 // remove it and watch it disappear. It also pins the failing exits (bad name, missing
 // -f, unknown rule) that make the command usable in a script.
 func TestAgentRuleCommands(t *testing.T) {
 	isolateConfigEnv(t)
-	// The local path is what this test covers; a client-mode env in the shell must not
-	// silently route it to a server.
 	t.Setenv(config.EnvRunMode, "server")
 
 	cfgPath := writeRawConfig(t, "# gofer rule CLI test\n")
 	config.InputCfgFile = cfgPath
 	t.Cleanup(func() { config.InputCfgFile = "" })
-	agentRuleOpts.local, agentRuleOpts.file = false, ""
-	t.Cleanup(func() { agentRuleOpts.local, agentRuleOpts.file = false, "" })
+	agentRuleOpts.file = ""
+	t.Cleanup(func() { agentRuleOpts.file = "" })
+	serverURL := libraryTestServer(t)
 
 	const body = "NEVER push; apply_patch only.\n"
 	src := filepath.Join(t.TempDir(), "house.md")
@@ -43,7 +42,7 @@ func TestAgentRuleCommands(t *testing.T) {
 		// gcli keeps the bound struct between invocations: a flag left over from the
 		// previous `run` would silently satisfy the next one, so each call starts clean.
 		agentRuleOpts.file = ""
-		args = append(args, "-c", cfgPath)
+		args = append(args, "-c", cfgPath, "--server", serverURL)
 		var code int
 		out := captureOutput(t, func() { code = NewApp("test").Run(args) })
 		return out, code
