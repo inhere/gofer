@@ -1038,6 +1038,7 @@ server:
 
 - 项目表取自 `GET /v1/meta`：`job run` / `schedule add` 的项目自动识别、`gofer project ls`、`gofer template ls|show` 的项目匹配、`repo init` / `repo prime` 的项目 key、会话 hook 的记忆范围（hook 用很短的超时，取不到就不报错、也不阻塞）。
 - `gofer project add` 经 `PUT /v1/projects/{key}` 写库，配置文件一个字节都不动；`--exchange-subdir` / `--result-subdir` 在存储模式下会被拒绝（写接口没有这两个字段），请改配置文件里的条目。
+- `gofer config show <项目>`、`agent list|show|detect`、`agent mcp list|show`、`project rm`、`worker add` 的更新源经 `GET /v1/config` / `GET /v1/mcp-servers` 等读取；`agent show` 只显示 env 的键名。语言、stage 提示这类提示性读取取不到时用默认值，不报错。
 
 没有标记的部署行为与以前完全一致（照旧读文件，不需要 server 在线）。
 

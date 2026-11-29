@@ -63,29 +63,29 @@
 
 | # | 位置 | 命令 / 函数 | 读的字段 | 去向 | ⚠ 静默答错 |
 |---|---|---|---|---|---|
-| 1 | `internal/commands/agent.go:113` | `loadAgentRegistry`（`agent list --local` / `detect` / `show`） | `agents` + 内置模板 | 改走 server（`list` 已有 server 分支；`detect`/`show` 补；`--local` 明确只看文件与模板） | ⚠ `detect`/`show` 与 `list` 本地分支漏 DB 里的 agent |
+| 1 | `internal/commands/agent.go:113` | `loadAgentRegistry`（`agent list --local` / `detect` / `show`） | `agents` + 内置模板 | 改走 server（`list` 已有 server 分支；`detect`/`show` 补；`--local` 明确只看文件与模板）（T7b 已改：`show`/`detect`/`list` 本地分支存储模式下经 `GET /v1/config` 的 agents 视图；`detect` 的 PATH 探测仍在本机） | ⚠ `detect`/`show` 与 `list` 本地分支漏 DB 里的 agent |
 | 2 | `internal/commands/agent_mcp.go:88` | `loadMCPInfos`（`agent mcp list/show`） | `mcp_servers` | 改走 server（已有 server 分支，本地分支仅文件模式用） | ⚠ 本地分支漏 DB 条目 |
 | 3 | `internal/commands/agent_rule.go:102` | `openLocalRuleStore`（`agent rule *`） | `ResolveDBPath` | 改走 server（D4；与 #J1 同一处） | ⚠ 绕过 server 直接写库 |
 | 4 | `internal/commands/agent_skill.go:130` | `openLocalSkillStore`（`agent skill *`） | `server.skill_limits`、`ResolveDBPath` | 改走 server（D4；与 #J2 同一处） | ⚠ 同上，且读不到 DB 里的 `skill_limits` |
 | 5 | `internal/commands/auth_caller.go:663` | `runAuthCallerRepair`（`--offline`） | `ResolveDBPathChecked` | 不变（T5 加库锁，server 在用库时拒绝；与 #J3 同一处） | — |
-| 6 | `internal/commands/brief.go:53` | `briefLanguage` | `LanguageFor(project)`（`server.language`、`projects.*.language`） | 改走 server（brief 已连 server，从 server 取语言） | ⚠ 语言静默落回默认 |
+| 6 | `internal/commands/brief.go:53` | `briefLanguage` | `LanguageFor(project)`（`server.language`、`projects.*.language`） | 改走 server（brief 已连 server，从 server 取语言）（T7b 已改） | ⚠ 语言静默落回默认 |
 | 7 | `internal/commands/config.go:949` | `printClientConfigInfo`（`config info`，client 模式） | `server.addr` | 不变 | — |
 | 8 | `internal/commands/config.go:972` | `printServerConfigInfo`（`config info`） | `SourceFiles`、`server.path_view/web_enabled/addr`、`SectionSources`、`runners/projects/agents` 计数、`ResolveDBPath` | 只读（只读合并后再计数；文件来源信息保留） | ⚠ 三个计数只数文件条目 |
-| 9 | `internal/commands/config.go:1103` | `runConfigShow`（`config show <project>`） | `projects`、`ResolvedResultSubdir/ExchangeSubdir` | 改走 server | ⚠ 项目只在 DB 时报「找不到项目」 |
+| 9 | `internal/commands/config.go:1103` | `runConfigShow`（`config show <project>`） | `projects`、`ResolvedResultSubdir/ExchangeSubdir` | 改走 server（T7b 已改：`GET /v1/config` 取 `projects[]`，子目录已解析；server 不在时明确报错） | ⚠ 项目只在 DB 时报「找不到项目」 |
 | 10 | `internal/commands/config.go:1638` | `reportProjectLevelDuplicates` | `projects` | 只读 | ⚠ 漏掉 DB 项目 |
 | 11 | `internal/commands/dual_mode.go:57` | `hasLocalServerConfig`（所有双模命令的分流） | `len(projects)>0`、`RunMode` | 不变 + 补一条：有存储标记即视为本地 server 配置 | ⚠ 存储模式非 server 角色节点 `projects` 为空 → 误判成「无本地配置」→ 改走远端 |
 | 12 | `internal/commands/doctor.go:151` | `collectDiagnostics`（`doctor` 诊断包 `config.json`） | 整份配置（打码） | 只读（文件部分 + 标注「DB 条目未含」；server 在线时附 `GET /v1/config`） | ⚠ 诊断包缺 DB 条目 |
-| 13 | `internal/commands/hook.go:118` | `runHook`（会话 hook，每次 agent 调用都跑） | `session.*` 三项（progress / auto_relay_idle / stop_job_wait） | 改走 server（register/heartbeat 响应下发；不可达时用默认并不报错，hook 不能阻塞） | ⚠ 静默用默认值 |
+| 13 | `internal/commands/hook.go:118` | `runHook`（会话 hook，每次 agent 调用都跑） | `session.*` 三项（progress / auto_relay_idle / stop_job_wait） | 改走 server（register/heartbeat 响应下发；不可达时用默认并不报错，hook 不能阻塞）——**T7b 未做，留待 hookrelay**（协议侧，另行处理） | ⚠ 静默用默认值 |
 | 14 | `internal/commands/hook.go:235` | `runPreToolUseHook` | `projects`（cwd → 项目 key，用于记忆范围） | 改走 server（项目解析接口）（T7 已改） | ⚠ 匹配不到项目 → 记忆范围错 |
 | 15 | `internal/commands/init_workspace.go:148` | `existingDefaultHostPath`（`init --force`） | `projects.default.host_path` | 不变（T5 重写 init，不再写 `default` 项目，本函数随之删除） | — |
 | 16 | `internal/commands/job.go:1656` | `newClient` | `server.addr/token` | 不变 | — |
 | 17 | `internal/commands/job.go:2050` | `autoDetectJobProject`（`job run`、`schedule` 等） | `projects`（cwd 匹配、`InjectDefaultProject`） | 改走 server（项目解析接口）（T7 已改） | ⚠ cwd 匹配不到项目，job 静默落到 `default` |
 | 18 | `internal/commands/mcp.go:135` | `runMcp`（standalone） | 整份配置 → `core.Build` | 合并（只读合并，不取库锁） | ⚠ 现在只看文件 |
-| 19 | `internal/commands/project.go:139` | `loadRegistry`（`project add/rm/edit/enable…`） | `projects`，并写回文件 | 改走 server（`project add` 改走 API，设计已定）（T7 部分已改：`add` 经 `PUT /v1/projects/{key}`；`rm/edit/enable` 仍未改） | ⚠ 写进文件但 server 以 DB 为准：被遮蔽或不生效 |
+| 19 | `internal/commands/project.go:139` | `loadRegistry`（`project add/rm/edit/enable…`） | `projects`，并写回文件 | 改走 server（`project add` 改走 API，设计已定）（T7 部分已改：`add` 经 `PUT /v1/projects/{key}`；T7b 补齐 `rm` 经 `DELETE /v1/projects/{key}`、`add -i` 同 `add`。本仓库没有 `project edit` / `enable` 子命令） | ⚠ 写进文件但 server 以 DB 为准：被遮蔽或不生效 |
 | 20 | `internal/commands/project.go:208` | `localProjects`（`project ls` 本地） | `projects`、`InjectedProjects` | 改走 server（`--remote` 已有）（T7 已改） | ⚠ 漏 DB 项目 |
-| 21 | `internal/commands/repo.go:380` | `primeSynthesisCitationEnabled` | `memory.synthesis.prime_citation` | 改走 server | ⚠ 静默 false |
-| 22 | `internal/commands/repo.go:387` | `deploymentLang`（`repo prime`） | `ProjectForPath`、`LanguageFor`、`Language` | 改走 server | ⚠ 语言 / 项目匹配 |
-| 23 | `internal/commands/repo.go:448` | `managedBlockLanguage`（`repo init`） | 同上 | 改走 server | ⚠ 同上 |
+| 21 | `internal/commands/repo.go:380` | `primeSynthesisCitationEnabled` | `memory.synthesis.prime_citation` | 改走 server（T7b 已改：短超时软读，取不到保持默认 off、不阻塞） | ⚠ 静默 false |
+| 22 | `internal/commands/repo.go:387` | `deploymentLang`（`repo prime`） | `ProjectForPath`、`LanguageFor`、`Language` | 改走 server（T7b 已改：`GET /v1/config` 的 `server.language` + `projects[].language`，cwd 经 `client.MatchProjectPath` 匹配；软读） | ⚠ 语言 / 项目匹配 |
+| 23 | `internal/commands/repo.go:448` | `managedBlockLanguage`（`repo init`） | 同上 | 改走 server（T7b 已改：同 #22，root 匹配项目） | ⚠ 同上 |
 | 24 | `internal/commands/repo.go:662` | `primeServerTarget` | `server.addr`（不变）+ `ProjectForPath` | `addr` 不变；项目 key 改走 server（T7 已改） | ⚠ 项目 key 为空 |
 | 25 | `internal/commands/repo_projectkey.go:37` | `bindTrackerProjectKeyWith` | `ProjectMatchForPath` | 改走 server（同文件已传入 `fetchServerProjects`）（T7 已改：存储模式直接取 server 列表） | ⚠ 匹配不到 |
 | 26 | `internal/commands/serve.go:196` | `serveHealthURL` | `server.addr` | 不变 | — |
@@ -94,10 +94,10 @@
 | 29 | `internal/commands/serve_management.go:517` | `inspectManagedStatus` | `server.addr/token…` | 不变 | — |
 | 30 | `internal/commands/serve_management.go:654` | `managedApplicationLog` | `log.file/dir` | 不变 | — |
 | 31 | `internal/commands/serve_token.go:287` | `managedAuthTokenStatus` | `server` 令牌来源 | 不变（根管理员留文件；DB 用户令牌本来不在这里展示） | — |
-| 32 | `internal/commands/stage_remind.go:66` | `stageEnabledFor` | `StageEnabledFor`、`projects` | 改走 server | ⚠ 静默按默认处理 |
+| 32 | `internal/commands/stage_remind.go:66` | `stageEnabledFor` | `StageEnabledFor`、`projects` | 改走 server（T7b 已改：`GET /v1/config` 的 `projects[].stage.enabled`；软读，取不到就不提示） | ⚠ 静默按默认处理 |
 | 33 | `internal/commands/template.go:175` | `templateProject` | `project.ResolveByCwd` | 改走 server（T7 已改） | ⚠ project 为空 → 列全局模板 |
 | 34 | `internal/commands/tool.go:642` | `runToolHookTest` | `server.decision_hooks` | 只读（读合并后的 hook 定义；hook 在本机试跑） | ⚠ hook 只在 DB 时报「不存在」 |
-| 35 | `internal/commands/worker.go:191` | `runWorkerAdd` | `server.update`（取 worker 二进制的更新源） | 改走 server | ⚠ 静默无更新源 → 回退到别的取法 |
+| 35 | `internal/commands/worker.go:191` | `runWorkerAdd` | `server.update`（取 worker 二进制的更新源） | 改走 server（T7b 已改：`GET /v1/config` 的 `server.update`；server 不在时明确报错，注册已成功但不会从不明来源取二进制） | ⚠ 静默无更新源 → 回退到别的取法 |
 | 36 | `internal/core/core.go:726` | `reloadFromPathLocked`（reload） | 整份配置 | 合并（T3：启动与 reload 同一函数） | — |
 | 37 | `internal/servicemgr/upgrade_helper.go:301` | `waitManagedHealthy` | `server.addr` | 不变 | — |
 | 38 | `internal/servicemgr/upgrade_prepare.go:165` | `BeginUpgrade` 预检 | 整份配置（只看能否加载） | 只读（只读合并校验，不取库锁，D3） | ⚠ 只验文件，合并后非法的配置会在新进程启动时才失败 |

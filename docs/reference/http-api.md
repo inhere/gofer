@@ -170,6 +170,18 @@ Worth knowing:
 - `server.*` additions: `web_dir`, `web_base_url`, `tls {addr, cert_file, key_file, enabled}`, `update {enabled, interval, repo, latest_url, url_template, proxy_set}`, `worker_enrollment {enabled, decide_sec, collect_sec, per_source_per_min, max_pending, trusted_proxies}`, `push {vapid_subject}`, `session_messaging {enabled, messenger_command, messenger_timeout_sec, messenger_idle_sec, messenger_max_messages, messenger_max_age_sec}` (the last two resolved), `policy_repush`, `agent_fallback {configured, on_failure, pre_dispatch}`, `xfer {max_bytes, ttl_sec, collect_max_bytes}`, `attachments {max_bytes, max_per_message, hourly_per_caller}`, `worker_queue_max_wait_sec`, `hold {default_timeout_sec, max_timeout_sec}`, `notification.desktop {enabled, events, projects, merge_sec}`.
 - `server.governance` gains `require_tunnel_capability` and `attach_origins`; `server.callers[]` gains `can_attach` / `can_tunnel`; `storage` gains `mail_retention_days` / `attachment_retention_days`.
 
+## Config view: fields a store-mode command reads (config-into-db T7b)
+
+In a store deployment (`config_store` marker) the entries live in the database and the server merges them at load, so the CLI may not answer these from its own config file. `GET /v1/config` carries them; they are the same values a file deployment keeps in the file:
+
+- `server.language` — exactly as stored (`en` / `zh-CN`, `auto` for the automatic choice, empty when unset). The API echoes the RAW value; resolving `auto` / unset to a concrete language is the reader's job (it depends on the machine's system language).
+- `projects[]` gains `language` (the project's own, empty = inherits `server.language`), `exchange_subdir` / `result_subdir` (**resolved**: project → `storage.default_*` → built-in default, i.e. what `gofer config show <key>` prints for a file), `capture_diff` / `notify_enabled` (the raw pointers, omitted when unset — `(default)` is a different answer from an explicit `false`) and `stage {enabled, verify_templates}` (already there, published resolved).
+- `memory {synthesis {enabled, prime_citation}}` — the block behind `gofer repo prime` citing the latest synthesis.
+- `server.update {enabled, interval, repo, latest_url, url_template}` — the release source `gofer worker add` provisions a remote worker from (`proxy_set` reports the proxy without echoing it).
+- Agents keep publishing `env_keys` only; env VALUES are never part of this API. A store-mode `gofer agent show` prints the key names with a `(not readable over the API)` note instead of a value.
+
+`gofer config show <key>`, `agent show`, `agent detect`, `agent list`, `project ls`, `project rm`, `project add`, `issue brief`, `repo prime`, `repo init`, `worker add` and the stage hint read these in store mode; a server that cannot answer is an error where the command owns the answer (an unreachable hub is reported as such) and a silent default where the read is a hint or an opening (`repo prime` / `repo init` language, the stage hint, `prime_citation`). A file WITHOUT the marker is unchanged.
+
 ## Restarting the server (`/v1/server/restart`, gofer-4uk5)
 
 Restart the managed serve without downloading anything — the one-click update's handover with the running binary as the candidate.

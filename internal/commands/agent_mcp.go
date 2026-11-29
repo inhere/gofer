@@ -65,29 +65,21 @@ func newAgentMCPCmd() *gcli.Command {
 }
 
 // loadMCPInfos reads the registry from the server (remote) or the local config.
+//
+// config-into-db T7b: in a store deployment the registry is merged from the database by
+// the server, so the local branch reads the server's view too — the file alone is not
+// what serve injects. An unreachable server there is an error (this command owns the
+// answer), while a file WITHOUT the marker keeps the local read byte for byte.
 func loadMCPInfos() ([]client.MCPServerInfo, string, error) {
 	if ch := useServerAPI(agentMCPOpts.local); ch.remote {
-		cli, err := ch.client()
-		if err != nil {
-			return nil, "", err
-		}
-		list, err := cli.MCPServers()
-		if err != nil {
-			return nil, "", ch.wrap(err)
-		}
-		if agentMCPOpts.here {
-			for i := range list {
-				for j := range list[i].Secrets {
-					_, list[i].Secrets[j].Set = os.LookupEnv(list[i].Secrets[j].Env)
-				}
-			}
-			return list, "here", nil
-		}
-		return list, "server", nil
+		return mcpInfosFromServer(ch)
 	}
 	cfg, _, err := config.Load(config.InputCfgFile)
 	if err != nil {
 		return nil, "", err
+	}
+	if cfg != nil && cfg.HasStoreMarker() {
+		return mcpInfosFromServer(serverOnlyChoice())
 	}
 	names := make([]string, 0, len(cfg.MCPServers))
 	for n := range cfg.MCPServers {
@@ -120,6 +112,29 @@ func localMCPInfo(cfg *config.Config, name string) client.MCPServerInfo {
 	}
 	info.Bound.Server, info.Bound.Agents, info.Bound.Projects = cfg.MCPBoundBy(name)
 	return info
+}
+
+// mcpInfosFromServer reads the registry over HTTP (GET /v1/mcp-servers). `--here`
+// re-checks the secret variables against THIS machine's environment, which the server
+// cannot answer for a worker that runs the jobs elsewhere.
+func mcpInfosFromServer(ch serverAPIChoice) ([]client.MCPServerInfo, string, error) {
+	cli, err := ch.client()
+	if err != nil {
+		return nil, "", err
+	}
+	list, err := cli.MCPServers()
+	if err != nil {
+		return nil, "", ch.wrap(err)
+	}
+	if agentMCPOpts.here {
+		for i := range list {
+			for j := range list[i].Secrets {
+				_, list[i].Secrets[j].Set = os.LookupEnv(list[i].Secrets[j].Env)
+			}
+		}
+		return list, "here", nil
+	}
+	return list, "server", nil
 }
 
 func sortedStringKeys(m map[string]string) []string {
