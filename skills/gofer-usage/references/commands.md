@@ -269,9 +269,13 @@ gofer config show <project>             # 某 project 合并后的有效配置
 gofer config validate server|worker     # 校验；worker 按模式给判据 + 校验 roots
 gofer config edit [--key agents]        # $VISUAL / $EDITOR 打开；--key 打开该段所在的文件（配置拆分后）
 gofer config split [--keys agents,projects] [--dir config.d] [--dry-run]   # 把大段搬到单独文件并 include
-gofer config store show|rebuild --offline  /  config doctor --offline  /  config entry rm <path> --offline [--yes]   # 离线修复（先停 server，见 server-config.md）
 gofer config lint [server|worker] [--fix]  # 找出删掉也不影响生效配置的键（--fix 删除）与可改写成 extends: builtin 的 agent；worker 查 worker.yaml
+gofer config migrate [--dry-run] [--root-admin <id>]        # 把文件模式部署迁入数据库（server 执行，根管理员）
+gofer config export [--include-secrets] [-o <file>] [--offline]   # 导出合并后的配置 YAML（默认打码）
+gofer config store show|rebuild --offline  /  config doctor --offline  /  config entry rm <path> --offline [--yes]   # 离线修复（先停 server）
 ```
+
+`migrate` / `export` / `store` / `doctor` / `entry` 与 `config_store` 标记的关系见 [server-config.md](server-config.md)「配置存储模式」；没有标记的部署不需要它们。
 
 ## settings
 
@@ -295,7 +299,7 @@ gofer settings import <file|-> [--yes]            # 默认预览：逐键 新增
 
 ```bash
 gofer init [server|worker|client]       # 从内置模板生成配置（默认 server）；client 只生成 <config-dir>/.env
-gofer init server --adopt-store <id> --db <库文件>   # 配置文件丢了、库还在：接回并重新生成根管理员 token
+gofer init server --adopt-store <id> --db <库文件>   # 配置文件丢了、库还在：接回并重新生成根管理员 token（见 server-config.md）
 gofer init -g worker                    # 写到用户全局 config 目录
 gofer init [-g] skill [-o <dir>] [--force]   # 装本 skill：默认写 ./.claude/skills 与 ./.agents/skills；-g 写 ~/.claude 与 ~/.agents
 gofer init hooks …                      # 见 session
