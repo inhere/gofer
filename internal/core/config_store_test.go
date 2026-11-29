@@ -326,3 +326,23 @@ func TestReadOnlyMergeValidatesStoredEntries(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.Eq(t, "/x", merged.Projects["p1"].HostPath)
 }
+
+// The entries read fails while the store id still reads (config_entries is gone): the
+// reload fails and keeps the old snapshot instead of publishing a configuration without
+// the stored entries.
+func TestReloadKeepsSnapshotWhenOnlyEntriesReadFails(t *testing.T) {
+	d := newMarkedDeployment(t, map[string]string{"projects.p1": "host_path: /srv/p1\n"}, "")
+	cr, _ := buildStoreMode(t, d)
+	before := cr.Snapshot()
+	raw, err := sql.Open("sqlite", d.dbPath)
+	assert.NoErr(t, err)
+	_, err = raw.Exec(`DROP TABLE config_entries`)
+	assert.NoErr(t, err)
+	assert.NoErr(t, raw.Close())
+	_, err = cr.ReloadDetailed(d.cfgPath)
+	assert.Err(t, err)
+	assert.Contains(t, err.Error(), "read configuration entries")
+	after := cr.Snapshot()
+	assert.Eq(t, before.Rev, after.Rev)
+	assert.Eq(t, "/srv/p1", cr.Config().Projects["p1"].HostPath)
+}
