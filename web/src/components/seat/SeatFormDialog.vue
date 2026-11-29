@@ -29,6 +29,11 @@ const error = ref('')
 // fixedProject：外面已经定了项目，表单不再让选（团队对话框里建的座位必然属于团队的项目）。
 const fixedProject = computed(() => (props.project ?? '').trim())
 const projectItems = computed<SearchOption[]>(() => projects.value.map((key) => ({ value: key, label: key })))
+// 座位类型：terminal 是终端里的会话，acp 是 gofer 拉起的 ACP 会话（团队 MCP 工具只在 ACP 会话里可用）。
+const kindItems = computed<SearchOption[]>(() => [
+  { value: 'terminal', label: t('seat.form.kindTerminal') },
+  { value: 'acp', label: t('seat.form.kindAcp') },
+])
 
 async function loadProjects(): Promise<void> {
   try {
@@ -107,6 +112,17 @@ async function submit(): Promise<void> {
           data-test="seat-form-purpose"
         />
       </label>
+      <div class="sf-field">
+        <span>{{ t('seat.form.kind') }}</span>
+        <SearchSelect
+          v-model="form.kind"
+          test-id="seat-form-kind"
+          variant="field"
+          :options="kindItems"
+          :label="t('seat.form.kind')"
+          :placeholder="t('seat.form.kind')"
+        />
+      </div>
       <label class="sf-field">
         <span>{{ t('seat.form.agent') }}</span>
         <input
