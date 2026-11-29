@@ -79,10 +79,15 @@ func (s *Service) configureResidentACP(entry *jobEntry, request *runner.ACPReque
 		}
 		return nil
 	}
-	request.TurnNote = func() string {
+	request.TurnNote = func(prompt string) string {
 		note := s.needsReplyConvention(entry)
 		if hold := entry.dirHold.Load(); hold != nil {
 			note += hold.takeNote()
+		}
+		// A turn gofer itself opened with a stage line (the remind level's "continue" turn) gets
+		// no second one: the session would read two lines about the same step.
+		if carriesStageLine(prompt) {
+			return note + s.teamNoteOf(entry)
 		}
 		return note + s.teamNoteOf(entry) + s.stageNoteOf(entry)
 	}

@@ -343,7 +343,7 @@ func runResident(ctx context.Context, req runner.Request, client *acp.Client, h 
 				}
 			}
 			if req.ACP.TurnNote != nil {
-				if note := req.ACP.TurnNote(); note != "" {
+				if note := req.ACP.TurnNote(prompt); note != "" {
 					prompt = note + prompt
 				}
 			}

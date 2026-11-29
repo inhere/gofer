@@ -2,12 +2,10 @@ package stage
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
@@ -126,24 +124,44 @@ func (s *Service) cachedGate(ws jobstore.WorkStage, item jobstore.WorkItem) (Gat
 }
 
 // failedVerifyRun finds the newest run of a verify template that started after doing
-// finished (the verify step was entered), and reports whether it failed.
+// finished (the verify step was entered) and whose base commit contains the commit doing
+// finished at — the verify gate's own criterion (runContains), so a failed run of another
+// flow never raises this card. It reports whether that run failed.
+//
+// A flow with no recorded doing commit, and a run that cannot be compared (no recorded base
+// commit, git not readable), are the gate's undecidable case: nothing is matched here, and the
+// gate itself answers needs_human.
 func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem) (jobstore.Workflow, bool, error) {
-	templates := slices.Clone(config.DefaultStageVerifyTemplates)
-	if c := s.config(); c != nil {
-		templates = c.StageVerifyTemplatesFor(item.ProjectKey)
+	if ws.DoingDoneSHA == "" || !shaRe.MatchString(ws.DoingDoneSHA) {
+		return jobstore.Workflow{}, false, nil
+	}
+	// A run may have started on a commit BEFORE the doing commit (the flow went back and did
+	// more): the run's base only counts when it contains that commit. Newer runs first, so the
+	// first match is the newest one.
+	sha := ws.DoingDoneSHA
+	in, err := s.evalInputOf(ws, item)
+	if err != nil {
+		return jobstore.Workflow{}, false, err
 	}
 	var newest jobstore.Workflow
-	for _, tpl := range templates {
+	for _, tpl := range in.verifyTemplates {
 		f := jobstore.WorkflowListFilter{Template: strings.TrimSpace(tpl)}
 		if item.ProjectKey != "" {
 			f.ProjectKeys = []string{item.ProjectKey}
 		}
-		runs, _, err := s.store.ListWorkflowsPage(f, 1, 0)
+		runs, _, err := s.store.ListWorkflowsPage(f, 10, 0)
 		if err != nil {
 			return jobstore.Workflow{}, false, err
 		}
-		if len(runs) > 0 && runs[0].CreatedAt >= ws.StepEnteredAt && runs[0].CreatedAt >= newest.CreatedAt {
-			newest = runs[0]
+		for _, run := range runs {
+			if run.CreatedAt < ws.StepEnteredAt || run.CreatedAt < newest.CreatedAt {
+				continue
+			}
+			contains, err := s.runContains(in, run.ID, sha)
+			if err != nil || !contains {
+				continue // undecidable or another flow's run: the gate decides
+			}
+			newest = run
 		}
 	}
 	return newest, newest.ID != "" && newest.Status == jobstore.WorkflowFailed, nil

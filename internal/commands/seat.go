@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/hookrelay"
+	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/seat"
 )
@@ -386,6 +387,25 @@ func seatRefLabel(kind, ref string) string {
 	return shortSID(ref)
 }
 
+// bindRefError adds what a terminal seat's failed bind means when the ref is a job: a job is not
+// a terminal session, so the same ref binds fine to a seat of kind acp (gofer-o37a).
+func bindRefError(cli *client.Client, kind, ref string, err error) error {
+	if kind == jobstore.SeatKindACP || !seatRefIsJob(cli, ref) {
+		return err
+	}
+	return fmt.Errorf("%w\n  %s", err, cliText("cli.seat.bind.job_needs_acp", "job", ref))
+}
+
+// seatRefIsJob reports whether a ref names a job rather than a terminal session: its id, or the
+// agent session id a job carries.
+func seatRefIsJob(cli *client.Client, ref string) bool {
+	if strings.HasPrefix(ref, job.JobIDPrefix) {
+		return true
+	}
+	_, err := cli.GetJob(ref)
+	return err == nil
+}
+
 func runSeatShow(c *gcli.Command, _ []string) error {
 	cli, err := seatClient()
 	if err != nil {
@@ -491,16 +511,18 @@ func runSeatBind(c *gcli.Command, _ []string) error {
 		}
 		ref = sid
 	} else if x.Kind != jobstore.SeatKindACP {
-		if ref, err = resolveSessionID(cli, ref); err != nil {
-			return err
+		sid, err := resolveSessionID(cli, ref)
+		if err != nil {
+			return bindRefError(cli, x.Kind, ref, err)
 		}
+		ref = sid
 	}
 	got, err := cli.BindSeat(x.ID, ref, seatBindOpts.replace)
 	if err != nil {
 		if client.StatusOf(err) == 409 {
 			return fmt.Errorf("%w\n  the seat is held by another session, or the session sits in another seat; add --replace to take it over", err)
 		}
-		return err
+		return bindRefError(cli, x.Kind, ref, err)
 	}
 	c.Printf("seat %s now holds session %s\n", got.Name, seatRefLabel(x.Kind, got.CurrentRef))
 	if x.Kind == jobstore.SeatKindACP {

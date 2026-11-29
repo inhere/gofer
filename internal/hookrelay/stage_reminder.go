@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/internal/client"
+	"github.com/inhere/gofer/internal/msgprefix"
 	"github.com/inhere/gofer/internal/stagenote"
 )
 
@@ -13,8 +14,14 @@ import (
 // agent reads, and it is added for harness-generated prompts too — the flow does not pause
 // while a job notice is being delivered. Nothing is added for a session with no flow in
 // progress, or for an agent whose hook output does not reach the model.
+//
+// A prompt that IS a stage line (the remind level's "continue" turn) is left alone: the turn
+// already says which step it is, and a second line would only repeat it.
 func (r *runner) stageTurnReminder(res Result, a client.AgentSession) Result {
 	if a.Stage == nil || !a.Stage.InFlow() || !CatchUpAgent(r.p.dialect()) {
+		return res
+	}
+	if kind, _ := msgprefix.Classify(r.p.Prompt); kind == msgprefix.Stage {
 		return res
 	}
 	return r.appendContext(res, stagenote.Line(r.lang(), *a.Stage))

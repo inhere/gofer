@@ -324,9 +324,9 @@ type ACPRequest struct {
 	// OnImageCapability.
 	OnLoadCapability func(bool)
 	OnTurnStart      func() error
-	// TurnNote, when set, is called right after OnTurnStart succeeded and returns text
-	// put in front of that turn's prompt ("" = nothing).
-	TurnNote             func() string
+	// TurnNote, when set, is called right after OnTurnStart succeeded, with the prompt of that
+	// turn, and returns text put in front of it ("" = nothing).
+	TurnNote             func(prompt string) string
 	OnTurnEnd            func(string) error
 	OnAwaitInput         func() error
 	TurnTimeoutSec       int

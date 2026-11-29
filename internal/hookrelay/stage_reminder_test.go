@@ -55,6 +55,36 @@ func TestStageLineClosesTheContextOfEveryPrompt(t *testing.T) {
 	}
 }
 
+// A prompt that IS a stage line (the remind level's "continue" turn typed into the terminal)
+// collects no second one: the prompt itself already names the step (gofer-o37a).
+func TestRemindPromptCollectsNoSecondStageLine(t *testing.T) {
+	a := inFlow(i18n.ZhCN)
+	line := stagenote.Line(i18n.ZhCN, *a.Stage)
+	remind := stagenote.RemindLine(i18n.ZhCN, *a.Stage)
+	if remind == line || !strings.Contains(remind, "继续下一步") {
+		t.Fatalf("remind = %q, line = %q", remind, line)
+	}
+	f := newFake()
+	f.sessions["sid-stage"] = a
+	res, err := Run(f, stagePayload(t, "claude", "sid-stage", "UserPromptSubmit", remind), fastOpts(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(res.Context, "gofer stage done") {
+		t.Fatalf("the remind turn must not carry a second stage line: %q", res.Context)
+	}
+	// An ordinary prompt of the same session still gets its line.
+	f = newFake()
+	f.sessions["sid-stage"] = a
+	res, err = Run(f, stagePayload(t, "claude", "sid-stage", "UserPromptSubmit", "开始发版"), fastOpts(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(res.Context, line) {
+		t.Fatalf("a person's prompt keeps the per-turn line: %q", res.Context)
+	}
+}
+
 // With no flow in progress (or no stage object at all) a prompt carries no stage line; and
 // an agent whose hook output never reaches the model gets none either.
 func TestStageLineAbsentWithoutAFlow(t *testing.T) {

@@ -93,6 +93,8 @@ type Deps struct {
 type Service struct {
 	store *jobstore.Store
 	d     Deps
+	// flush keeps the per-seat retry budget of the pending queue's late send (pending.go).
+	flush flushRetries
 }
 
 // New builds a Service over the metadata store.

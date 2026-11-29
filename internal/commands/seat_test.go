@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,6 +28,11 @@ type seatStub struct {
 	// bindAnswer is what POST /v1/seats/{id}/bind answers instead of the default row (a test
 	// needs the charter outcome of a bind).
 	bindAnswer map[string]any
+	// bindRefused makes POST /v1/seats/{id}/bind answer the not-found refusal a seat gives for a
+	// ref that is no terminal session.
+	bindRefused bool
+	// jobs answers GET /v1/jobs/{id}: a ref that names a job binds to an acp seat.
+	jobs map[string]map[string]any
 }
 
 // projectRows is the project list the stub answers for /v1/meta and /v1/projects: the default pair,
@@ -53,6 +59,12 @@ func (s *seatStub) handler() http.Handler {
 			_ = json.NewEncoder(w).Encode(map[string]any{"sessions": s.sessions})
 		case strings.HasPrefix(r.URL.Path, "/v1/sessions/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"session": map[string]any{"session_id": "sid-current", "agent": "claude", "state": "idle"}})
+		case strings.HasPrefix(r.URL.Path, "/v1/jobs/"):
+			if job, ok := s.jobs[strings.TrimPrefix(r.URL.Path, "/v1/jobs/")]; ok {
+				_ = json.NewEncoder(w).Encode(job)
+				return
+			}
+			http.NotFound(w, r)
 		case r.URL.Path == "/v1/seats" && r.Method == http.MethodGet:
 			project := r.URL.Query().Get("project")
 			rows := []map[string]any{}
@@ -72,6 +84,11 @@ func (s *seatStub) handler() http.Handler {
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			s.binds = append(s.binds, body)
+			if s.bindRefused {
+				w.WriteHeader(http.StatusNotFound)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "bind failed", "detail": "session \"" + fmt.Sprint(body["ref"]) + "\" not found"})
+				return
+			}
 			if s.occupied && body["replace"] != true {
 				w.WriteHeader(http.StatusConflict)
 				_ = json.NewEncoder(w).Encode(map[string]any{"error": "seat is occupied", "detail": "seat-1 is held by sid-old"})
@@ -179,6 +196,40 @@ func TestSeatBindOccupiedSuggestsReplace(t *testing.T) {
 	}
 	if !strings.Contains(out, "--replace") {
 		t.Errorf("the refusal must point at --replace: %s", out)
+	}
+}
+
+// TestSeatBindJobIDOnATerminalSeatSaysToUseACP: binding a job into a terminal seat fails, and
+// the refusal says the job needs a seat of kind acp (gofer-o37a).
+func TestSeatBindJobIDOnATerminalSeatSaysToUseACP(t *testing.T) {
+	for _, tc := range []struct{ name, ref, why string }{
+		// A job id is looked up as a session id and matches nothing.
+		{"job id", "job-20261126-101010-ab12cd34", "no session matches"},
+		// A full agent session id passes the lookup and the server refuses the bind itself.
+		{"agent session id of a job", "52155a55-0d5b-4c0e-9a77-3b1f0c2d4e66", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &seatStub{
+				seats: []map[string]any{{"id": "seat-1", "name": "desk", "project_key": "p1", "kind": "terminal", "state": "none", "charter_by": "user"}},
+				jobs:  map[string]map[string]any{tc.ref: {"id": tc.ref, "project_key": "p1", "status": "awaiting_input", "session": true}},
+				// The server knows no terminal session by that ref.
+				bindRefused: true,
+			}
+			seatTestStub(t, stub)
+			var code int
+			out := captureOutput(t, func() {
+				code = NewApp("test").Run([]string{"seat", "bind", "desk", "--ref", tc.ref})
+			})
+			if code == 0 {
+				t.Fatalf("binding job %s into a terminal seat must fail: %s", tc.ref, out)
+			}
+			if !strings.Contains(out, "--kind acp") {
+				t.Errorf("the refusal must say the job needs an acp seat: %s", out)
+			}
+			if tc.why != "" && !strings.Contains(out, tc.why) {
+				t.Errorf("the refusal must keep the original reason %q: %s", tc.why, out)
+			}
+		})
 	}
 }
 
