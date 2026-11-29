@@ -39,6 +39,10 @@ const (
 	// KindMailHeld is the single summary card for letters nobody could receive (the gofer
 	// mailbox, plan M7): they wait as held until somebody readdresses or cancels them.
 	KindMailHeld = "mail_held"
+	// KindMailNotice is the single summary card for the notices gofer wrote to a person's
+	// caller box (team chain_end / member_failed system letters): delivered letters nobody read
+	// or acknowledged yet. They have nothing to assign; reading or acking a letter clears it.
+	KindMailNotice = "mail_notice"
 	// KindJobFailed is the card of a failed job a person submitted (inbox.TerminalCards builds
 	// it outside this package). It enters the 「等我」 list but is not a queue card: advice
 	// cannot be written for it.
@@ -98,6 +102,10 @@ const (
 const (
 	MailHeldCardKey = KindMailHeld + ":box"
 	MailHeldLink    = "/mail?state=held"
+	// MailNoticeCardKey / MailNoticeLink: the unread-notice summary card and the mailbox page
+	// its 「去查看」 action opens.
+	MailNoticeCardKey = KindMailNotice + ":box"
+	MailNoticeLink    = "/mail"
 )
 
 // Urgency values. now = will time out soon, blocking = something waits on it.

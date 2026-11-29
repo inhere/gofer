@@ -120,6 +120,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   'open:打开 seat': 'today.action.openSeat',
   'open:去整理': 'today.action.openCapture',
   'open:去指派': 'today.action.openMailHeld',
+  'open:去查看': 'today.action.openMailNotice',
   'open:打开 plan': 'today.action.openPlan',
   'open:去处理': 'today.action.openEnroll',
   // 被 gofer 自己暂停的定时任务（设计 2026-11-12 §1）：主动作是直接重新启用它。
@@ -203,6 +204,9 @@ export function cardLink(card: TodayCard): string {
     case 'mail_held':
       // 信箱「信件待指派」汇总卡（gofer 信箱 M7）：没人接收的信件在信箱的待指派页签里改投 / 撤回
       return MAIL_HELD_LINK
+    case 'mail_notice':
+      // 系统通知汇总卡：通知是已送达的信，在信箱里打开即标记已读
+      return '/mail'
     case 'worker_enroll':
       // worker 自助注册：卡片的唯一动作就是跳 Runners 页的「待接受」区
       return ENROLLMENTS_LINK

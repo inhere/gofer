@@ -450,7 +450,7 @@ func TestRuleMemberFailedSystemLetter(t *testing.T) {
 	if _, err := x.svc.Reply(ReplyInput{ID: got[0].ID, Body: "ok", Origin: sess("sess-lead")}); !errors.Is(err, ErrNotAnswerable) {
 		t.Fatalf("reply to a system letter err = %v", err)
 	}
-	// a leader that cannot be reached: the team creator's box (held)
+	// a leader that cannot be reached: the team creator's box (an unread notice, not held)
 	x.addJob(t, "job-m2", "failed")
 	acp2 := x.seat(t, "proj", "acpm2", "acp", "job-m2")
 	if err := x.store.AddTeamMember(x.tm.ID, acp2.ID); err != nil {
@@ -463,7 +463,7 @@ func TestRuleMemberFailedSystemLetter(t *testing.T) {
 		t.Fatal(err)
 	}
 	held, err := x.store.ListMail(jobstore.ListMailOpts{ToKind: jobstore.MailKindCaller, Limit: 10})
-	if err != nil || len(held) != 1 || held[0].State != jobstore.MailHeld || held[0].SystemKind != team.SystemMemberFailed || held[0].CaptureItemID == "" {
+	if err != nil || len(held) != 1 || held[0].State != jobstore.MailDelivered || held[0].ReadAt != 0 || held[0].SystemKind != team.SystemMemberFailed || held[0].CaptureItemID != "" {
 		t.Fatalf("creator letter = %+v err %v", held, err)
 	}
 	// a failure of the leader's own job is not covered

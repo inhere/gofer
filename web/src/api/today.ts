@@ -25,6 +25,9 @@ export type TodayCardKind =
   // 信箱「信件待指派」汇总卡（key mail_held:box，gofer 信箱 M7）：held 的信件没人接收，
   // 点「去指派」跳 /mail?state=held
   | 'mail_held'
+  // 系统通知汇总卡（key mail_notice:box）：gofer 写给调用方信箱的团队通知（chain_end / member_failed），
+  // 已送达但未读；读或确认后消失，点「去查看」跳 /mail
+  | 'mail_notice'
   // worker 自助注册：有 worker 申请注册等管理员接受（只有持有 worker.manage 的人会收到这张卡），
   // 点「去处理」跳 Runners 页的「待接受」区（/runners#enrollments）。
   | 'worker_enroll'

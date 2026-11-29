@@ -14,9 +14,9 @@ import (
 // sitting in a MEMBER seat of a team makes gofer write the leader a system letter (plan §2.3
 // rule 9, rule member_failed). The letter goes to the leader — never back to the member whose
 // job it was, so a failure cannot start a recovery loop between them. A leader nobody can reach
-// (vacant seat, ended job) sends it to the team creator's box, which is the capture box and so
-// the person's 「等我」. The letter is a system letter: terminal, never routed, not counted by
-// the loop guard, never escalated again.
+// (vacant seat, ended job) sends it to the team creator's box, where it waits as an
+// unread notice in the person's 「等我」 (see storeLetter). The letter is a system letter:
+// terminal, never routed, not counted by the loop guard, never escalated again.
 //
 // It is idempotent per job: the ledger row carries a route key, so a repeated notification
 // (a restarted hook) stores nothing.
@@ -66,6 +66,9 @@ func (s *Service) NoteJobEnded(jobID, status string) error {
 	outcome := jobstore.TeamOutcomeQueued
 	if out.Held {
 		outcome = jobstore.TeamOutcomeHeld
+	} else if out.Mail.State == jobstore.MailDelivered {
+		// A notice to the creator's box is delivered on the spot (see storeLetter).
+		outcome = jobstore.TeamOutcomeDelivered
 	}
 	s.settleRoutes([]int64{row.ID}, out.Mail.ID, outcome)
 	if err != nil {
@@ -75,7 +78,8 @@ func (s *Service) NoteJobEnded(jobID, status string) error {
 }
 
 // NoteChainEnd puts the result that ended a team's chain in front of a person: a system letter
-// to the team creator's box (the capture box, hence their 「等我」 list as a held letter). The
+// to the team creator's box, delivered at once and shown in their 「等我」 list as an unread
+// notice (never held, never in the capture box: there is nothing to assign). The
 // leader protocol calls it when a leader turn woken by a member result ends with no letter sent,
 // nothing dispatched and no wakeup left (plan §2.4). Why a letter and not a card of its own: the
 // card of a leader that missed its evaluations is a STATE (derived, it clears itself when the
@@ -121,6 +125,9 @@ func (s *Service) NoteChainEnd(ce team.ChainEnd) error {
 	outcome := jobstore.TeamOutcomeQueued
 	if out.Held {
 		outcome = jobstore.TeamOutcomeHeld
+	} else if out.Mail.State == jobstore.MailDelivered {
+		// A notice to the creator's box is delivered on the spot (see storeLetter).
+		outcome = jobstore.TeamOutcomeDelivered
 	}
 	s.settleRoutes([]int64{row.ID}, out.Mail.ID, outcome)
 	return err

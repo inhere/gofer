@@ -470,6 +470,16 @@ func (s *Service) storeLetter(mi jobstore.MailInput, res resolution, org Origin)
 	if res.target.Deliver {
 		return out, nil
 	}
+	if mi.SystemKind != "" && res.target.Kind == jobstore.MailKindCaller {
+		// A system letter to a person's caller box is an event to read, not something to
+		// assign: it is delivered at once and waits unread (no held state, no capture item).
+		if got, ok, err := s.store.DeliverNotice(m.ID); err != nil {
+			return out, err
+		} else if ok {
+			out.Mail = got
+		}
+		return out, nil
+	}
 	reason := res.reason
 	if reason == "" {
 		reason = subjectWithoutTarget(mi.ToAddress, res.candidates)

@@ -161,10 +161,55 @@ func TestChainEndNoticeReachesThePerson(t *testing.T) {
 			if m.SystemKind != team.SystemChainEnd || m.ToKind != jobstore.MailKindCaller || !strings.Contains(m.Body, "all green") {
 				t.Fatalf("chain end letter = %+v", m)
 			}
+			// an event to read, not a letter to assign: delivered, unread, never held / captured
+			if m.State != jobstore.MailDelivered || m.ReadAt != 0 || m.CaptureItemID != "" || r.Outcome != jobstore.TeamOutcomeDelivered {
+				t.Fatalf("chain end notice state = %s read=%d capture=%q outcome=%s", m.State, m.ReadAt, m.CaptureItemID, r.Outcome)
+			}
 		}
 	}
 	if n != 1 {
 		t.Fatalf("chain end rows = %d, want 1 (idempotent)", n)
+	}
+	if held, err := x.store.ListMail(jobstore.ListMailOpts{States: []string{jobstore.MailHeld}}); err != nil || len(held) != 0 {
+		t.Fatalf("held letters = %+v err %v", held, err)
+	}
+	unread := jobstore.ListMailOpts{ToKind: jobstore.MailKindCaller, SystemOnly: true, Unread: true}
+	if got, err := x.store.ListMail(unread); err != nil || len(got) != 1 {
+		t.Fatalf("unread notices = %+v err %v", got, err)
+	}
+	// reading it clears the notice
+	rows2, _ := x.store.ListMail(unread)
+	if _, _, err := x.store.MarkMailRead(rows2[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := x.store.ListMail(unread); err != nil || len(got) != 0 {
+		t.Fatalf("unread after read = %+v err %v", got, err)
+	}
+}
+
+func TestChainEndNoticeAckClearsIt(t *testing.T) {
+	x := newProtoFx(t)
+	x.send(t, sess("sess-a"), "team:core", "all green")
+	x.p.BeginTurn(i18n.EN, "sess-lead", false)
+	if _, err := x.p.RecordEval(leaderParty(), jobstore.TeamEvalIdle, "done"); err != nil {
+		t.Fatal(err)
+	}
+	x.p.EndTurn("sess-lead")
+	ce := x.ends[0]
+	ce.Team.CallerID = "alice"
+	if err := x.svc.NoteChainEnd(ce); err != nil {
+		t.Fatal(err)
+	}
+	unread := jobstore.ListMailOpts{ToKind: jobstore.MailKindCaller, SystemOnly: true, Unread: true}
+	got, err := x.store.ListMail(unread)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("unread notices = %+v err %v", got, err)
+	}
+	if _, _, err := x.store.SetMailAck(got[0].ID, "received", "caller:alice"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := x.store.ListMail(unread); err != nil || len(got) != 0 {
+		t.Fatalf("unread after ack = %+v err %v", got, err)
 	}
 }
 

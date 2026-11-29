@@ -47,6 +47,7 @@ func (s *Service) decisionsIn(lang i18n.Lang, includeExec bool) ([]Card, int64, 
 		b.approvals,
 		b.awaitingMerge,
 		b.mailHeld,
+		b.mailNotice,
 		b.blockedPlans,
 	}
 	for _, step := range steps {
@@ -602,7 +603,7 @@ const mailHeldSummaryRunes = 40
 // held until somebody readdresses or cancels them. The mailbox page's 待指派 tab is where that
 // happens, so the card only counts and points there.
 func (b *builder) mailHeld() error {
-	rows, err := b.store().ListMail(jobstore.ListMailOpts{States: []string{jobstore.MailHeld}, Limit: jobstore.MailListMaxLimit})
+	rows, err := b.store().ListMail(jobstore.ListMailOpts{States: []string{jobstore.MailHeld}, NoSystem: true, Limit: jobstore.MailListMaxLimit})
 	if err != nil {
 		return err
 	}
@@ -625,6 +626,39 @@ func (b *builder) mailHeld() error {
 		WaitingSince: oldest, ActivityAt: newest,
 		Summary: oneLine(mailHeldSummary(b.lang, rows[0]), summaryRunes),
 		Actions: []Action{{ID: "open", Label: b.tr("action.assign"), Style: "link", Value: MailHeldLink}},
+	})
+	return nil
+}
+
+// mailNotice adds the one summary card 「系统通知 N 封未读」: system letters gofer wrote to a
+// person's caller box (a team chain ended, a member failed) are events to read, not letters to
+// assign, so they are delivered, never held. The card lasts until every one is read or acked.
+func (b *builder) mailNotice() error {
+	rows, err := b.store().ListMail(jobstore.ListMailOpts{
+		ToKind: jobstore.MailKindCaller, States: []string{jobstore.MailDelivered},
+		SystemOnly: true, Unread: true, Limit: jobstore.MailListMaxLimit,
+	})
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	oldest, newest := rows[0].CreatedAt, rows[0].CreatedAt
+	for _, m := range rows {
+		if m.CreatedAt < oldest {
+			oldest = m.CreatedAt
+		}
+		if m.CreatedAt > newest {
+			newest = m.CreatedAt
+		}
+	}
+	b.cards = append(b.cards, Card{
+		Key: MailNoticeCardKey, Kind: KindMailNotice, Tag: b.tr("tag.mail"),
+		Title:        b.tr("card.mail_notice_title", "n", len(rows)),
+		WaitingSince: oldest, ActivityAt: newest,
+		Summary: oneLine(mailHeldSummary(b.lang, rows[0]), summaryRunes),
+		Actions: []Action{{ID: "open", Label: b.tr("action.view_notice"), Style: "link", Value: MailNoticeLink}},
 	})
 	return nil
 }
