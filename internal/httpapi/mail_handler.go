@@ -433,6 +433,37 @@ func (s *Server) requireMailAccess(c *rux.Context, write bool) (jobstore.Mail, b
 // rules (a reply goes back to whoever wrote; the right to answer is the right to touch the
 // letter, decided by mayTouchMail) but never the ceiling.
 func (s *Server) mailAuthorize(c *rux.Context, org mail.Origin, replying bool) func(mail.Target) error {
+	return s.mailAuthorizeNarrow(c, org, replying, nil)
+}
+
+// mailNarrow is what POST /v1/mail tells the recipient judgement about the request itself, so
+// that `mail.send.others` can open exactly one thing: a plain new letter to one explicit
+// session. refuse is empty when the request is that, else the reason it is not (named in the
+// 403 of a caller holding only the narrow permission). A nil *mailNarrow (every other route)
+// means the narrow permission does not apply.
+type mailNarrow struct{ refuse string }
+
+// mailNarrowOf judges the request of POST /v1/mail against what mail.send.others covers: ONE
+// recipient, written as a `session:<id>` address, not urgent. The broader permission is never
+// consulted here (the caller of this judgement asks s.can once the recipient is known).
+func mailNarrowOf(to []string, urgent bool) *mailNarrow {
+	const covers = "mail.send.others covers only a plain (non-urgent) letter to one explicit session:<id> address"
+	if urgent {
+		return &mailNarrow{refuse: covers + "; an urgent letter is not covered"}
+	}
+	if len(to) != 1 {
+		return &mailNarrow{refuse: covers + "; sending to several addresses is not covered"}
+	}
+	addr, err := mail.ParseAddress(to[0])
+	if err != nil || addr.Scheme != mail.SchemeSession || addr.Each {
+		return &mailNarrow{refuse: covers + "; other kinds of address (team:, seat:, topic:, path:, agent:, job:, caller, each:) are not covered"}
+	}
+	return &mailNarrow{}
+}
+
+// mailAuthorizeNarrow is mailAuthorize with the request's narrow-permission judgement (see
+// mailNarrow); nil narrow is the plain judgement.
+func (s *Server) mailAuthorizeNarrow(c *rux.Context, org mail.Origin, replying bool, narrow *mailNarrow) func(mail.Target) error {
 	ceil := s.ceilingOf(c)
 	jc, isJob := jobCallerFromCtx(c)
 	var allowedSessions map[string]bool
@@ -501,7 +532,14 @@ func (s *Server) mailAuthorize(c *rux.Context, org mail.Origin, replying bool) f
 				return nil
 			}
 			if !s.mayReplyToSession(c, a.CallerID) {
-				return mailForbidden("another caller's session", authz.PermSessionReplyOthers)
+				// mail.send.others (gofer-ci2n): only a plain new letter to an explicit session.
+				if narrow != nil && s.can(c, authz.PermMailSendOthers) {
+					if narrow.refuse == "" {
+						return nil
+					}
+					return mailForbidden("another caller's session (needs session.reply.others): " + narrow.refuse)
+				}
+				return mailForbidden("another caller's session", authz.PermSessionReplyOthers, authz.PermMailSendOthers)
 			}
 		case jobstore.MailKindJob:
 			rec, ok := s.jobs.Get(t.ID)
@@ -655,6 +693,7 @@ func (s *Server) handleMailSend(c *rux.Context) {
 			return
 		}
 	}
+	authorize := s.mailAuthorizeNarrow(c, org, false, mailNarrowOf(to, req.Urgent))
 	// BodyProject: a named project bounds the lookup; the recipient's own project is judged in
 	// Authorize once the address is resolved.
 	if p := strings.TrimSpace(req.Project); p != "" && !s.requireProjectScope(c, p) {
@@ -663,7 +702,7 @@ func (s *Server) handleMailSend(c *rux.Context) {
 	if req.DryRun {
 		res, err := s.mail.Preview(mail.BroadcastInput{
 			To: to, Body: req.Body, Urgent: req.Urgent, Origin: org, Project: strings.TrimSpace(req.Project),
-			Visible: s.mailVisibleForAll(c, to), Roots: s.projectRoots, Authorize: s.mailAuthorize(c, org, false),
+			Visible: s.mailVisibleForAll(c, to), Roots: s.projectRoots, Authorize: authorize,
 		})
 		c.Set(ctxCeilingChecked, true)
 		if err != nil {
@@ -676,7 +715,7 @@ func (s *Server) handleMailSend(c *rux.Context) {
 	if broadcast {
 		res, err := s.mail.Broadcast(mail.BroadcastInput{
 			To: to, Body: req.Body, Urgent: req.Urgent, Origin: org, Project: strings.TrimSpace(req.Project),
-			Visible: s.mailVisibleForAll(c, to), Roots: s.projectRoots, Authorize: s.mailAuthorize(c, org, false),
+			Visible: s.mailVisibleForAll(c, to), Roots: s.projectRoots, Authorize: authorize,
 		})
 		c.Set(ctxCeilingChecked, true)
 		if err != nil {
@@ -688,7 +727,7 @@ func (s *Server) handleMailSend(c *rux.Context) {
 	}
 	res, err := s.mail.Send(mail.SendInput{
 		To: to[0], Body: req.Body, Urgent: req.Urgent, Origin: org, Project: strings.TrimSpace(req.Project),
-		Visible: s.mailVisibleFor(c, to[0]), Roots: s.projectRoots, Authorize: s.mailAuthorize(c, org, false),
+		Visible: s.mailVisibleFor(c, to[0]), Roots: s.projectRoots, Authorize: authorize,
 	})
 	c.Set(ctxCeilingChecked, true)
 	if err != nil {
