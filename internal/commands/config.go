@@ -677,6 +677,9 @@ func NewConfigCmd() *gcli.Command {
 				},
 				Func: runConfigInfo,
 			},
+			newConfigStoreCmd(),
+			newConfigEntryCmd(),
+			newConfigDoctorCmd(),
 		},
 	}
 }
@@ -688,6 +691,10 @@ var configOpts struct {
 	splitDir  string
 	dryRun    bool
 	fix       bool
+	// offline / db / yes belong to the offline repair commands (config_offline.go).
+	offline bool
+	db      string
+	yes     bool
 }
 
 // runConfigLint prints configlint's report, or applies its removals with --fix.

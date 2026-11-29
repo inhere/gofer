@@ -11,6 +11,7 @@ import (
 
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/core"
 	"github.com/inhere/gofer/internal/daemon"
 	"github.com/inhere/gofer/internal/jobstore"
 )
@@ -669,6 +670,13 @@ func runAuthCallerRepair(c *gcli.Command, _ []string) error {
 		return authFail("%v", err)
 	}
 	c.Printf("database:    %s\n", dbPath)
+	// The repair holds the database lock like every offline command: a running server owns
+	// it, and --force (which only relaxes the pid file hint) does not override it.
+	lock, err := core.LockOffline(dbPath)
+	if err != nil {
+		return authFail("%v", err)
+	}
+	defer func() { _ = lock.Release() }()
 	st, err := jobstore.OpenExistingForRepair(dbPath)
 	if err != nil {
 		return authFail("%v", err)
