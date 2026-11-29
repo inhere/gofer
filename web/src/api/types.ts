@@ -4464,6 +4464,18 @@ export interface SeatView {
   stage?: SessionStageBrief
 }
 
+// POST /v1/seats 的请求体（新建座位，见 internal/httpapi/seat_handler.go 的 seatCreateReq）:
+// 名字是必填，其余空字段不发；kind 不发时服务端取 terminal。
+export interface SeatCreate {
+  project_key: string
+  name: string
+  rel_cwd?: string
+  purpose?: string
+  charter?: string
+  kind?: SeatKind
+  agent?: string
+}
+
 export interface SeatPatch {
   name?: string
   rel_cwd?: string
@@ -4528,6 +4540,33 @@ export type TeamRole = 'leader' | 'member'
 
 export interface TeamRosterEntry extends SeatView {
   role: TeamRole
+}
+
+// POST /v1/teams 的请求体（internal/httpapi/team_handler.go 的 teamCreateReq）：leader / members
+// 是座位 id 或座位名，服务端都认；relay_mode 空着不发（服务端默认 leader），三个阈值空着也不发
+// （服务端各有默认值）。
+export interface TeamCreate {
+  project_key: string
+  name: string
+  leader: string
+  members?: string[]
+  brief?: string
+  relay_mode?: string
+  relay_round_limit?: number
+  relay_daily_limit?: number
+  merge_window_sec?: number
+}
+
+// PATCH /v1/teams/{id} 的请求体：字段都可选，archived=true 归档团队。
+export interface TeamPatch {
+  name?: string
+  leader?: string
+  brief?: string
+  relay_mode?: string
+  relay_round_limit?: number
+  relay_daily_limit?: number
+  merge_window_sec?: number
+  archived?: boolean
 }
 
 export interface TeamView {

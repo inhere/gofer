@@ -6,8 +6,17 @@
 // 团队页只是一个视图，状态放模块级 ref，页面与单测读同一份（与 store/inbox.ts 同法）。
 import { ref } from 'vue'
 import { ApiError, sendMail } from '../api/client'
-import { getTeam, getTeamTimeline, listTeams } from '../api/teams'
-import type { TeamTimelineItem, TeamView } from '../api/types'
+import {
+  addTeamMember as apiAddTeamMember,
+  archiveTeam as apiArchiveTeam,
+  createTeam as apiCreateTeam,
+  getTeam,
+  getTeamTimeline,
+  listTeams,
+  patchTeam as apiPatchTeam,
+  removeTeamMember as apiRemoveTeamMember,
+} from '../api/teams'
+import type { TeamCreate, TeamTimelineItem, TeamView } from '../api/types'
 import { teamAddress } from '../utils/team'
 
 // PAGE_SIZE 是一页取多少条时间线（服务端上限 200）。
@@ -124,7 +133,81 @@ export async function sayToTeam(team: Pick<TeamView, 'id' | 'name' | 'project_ke
   }
 }
 
-// ---- 团队列表（/team 不带 id） ----
+// ---- 写操作：团队列表的新建 + 团队页的管理动作 ----
+//
+// 一面是列表页的「新建团队」，一面是团队页的加 / 移成员、换 leader、改说明、归档。
+// 所有失败都原样交给调用方（对话框 / 页面就地显示），不把整页变成错误状态：403 是没权限、
+// 409 是座位已经在别的团队里 / 名字重复，都应当让用户看到服务端自己说的话。
+export const teamSaving = ref(false)
+
+// createTeamAction 建一个团队：成功给服务端回的团队（带花名册），失败给原因（空串 = 成功）。
+export async function createTeamAction(
+  req: TeamCreate,
+): Promise<{ team: TeamView | null; error: string }> {
+  teamSaving.value = true
+  try {
+    const team = await apiCreateTeam(req)
+    return { team, error: '' }
+  } catch (e) {
+    return { team: null, error: e instanceof Error ? e.message : String(e) }
+  } finally {
+    teamSaving.value = false
+  }
+}
+
+// manageTeam 是团队页各写动作的公共壳：写成功后重读这个团队（花名册 + 时间线第一页），
+// 画面上的成员 / leader / 说明都跟着服务端的结果走。返回空串 = 成功。
+async function manageTeam(id: string, run: () => Promise<unknown>): Promise<string> {
+  const teamID = (id ?? '').trim()
+  if (!teamID) return ''
+  teamSaving.value = true
+  try {
+    await run()
+    await loadTeam(teamID)
+    return ''
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  } finally {
+    teamSaving.value = false
+  }
+}
+
+// addTeamMemberAction 把一个座位加成成员（seat 是座位 id 或名字）。
+export function addTeamMemberAction(id: string, seat: string): Promise<string> {
+  return manageTeam(id, () => apiAddTeamMember(id, seat))
+}
+
+// removeTeamMemberAction 把一个成员移出团队（座位本身不动）。
+export function removeTeamMemberAction(id: string, seat: string): Promise<string> {
+  return manageTeam(id, () => apiRemoveTeamMember(id, seat))
+}
+
+// setTeamLeaderAction 换 leader（服务端只接受这个团队的座位）。
+export function setTeamLeaderAction(id: string, seat: string): Promise<string> {
+  return manageTeam(id, () => apiPatchTeam(id, { leader: seat }))
+}
+
+// setTeamBriefAction 改团队说明。
+export function setTeamBriefAction(id: string, brief: string): Promise<string> {
+  return manageTeam(id, () => apiPatchTeam(id, { brief }))
+}
+
+// archiveCurrentTeamAction 归档团队：成功后就地清掉当前团队的视图（页面再回列表）。
+export async function archiveCurrentTeamAction(id: string): Promise<string> {
+  const teamID = (id ?? '').trim()
+  if (!teamID) return ''
+  teamSaving.value = true
+  try {
+    await apiArchiveTeam(teamID)
+    resetTeam()
+    return ''
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  } finally {
+    teamSaving.value = false
+  }
+}
+
 //
 // GET /v1/teams 只给团队行，不带花名册（见 internal/httpapi/team_handler.go 的 teamViewOf），
 // 所以拿到列表后逐个补一次单团队详情，只为把 leader 座位名与成员数填上；某一行读不到就留着

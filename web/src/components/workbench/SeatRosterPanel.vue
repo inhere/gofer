@@ -4,6 +4,8 @@
 // 渲染与行菜单在 SeatRoster.vue。
 // 取数层还负责 `?seat=<id>` 的定位：名册落到手之后才能判断那一行在不在，所以判断放在这里，
 // 高亮与滚动交给 SeatRoster（它知道分组与 DOM）。
+// 标题旁的「新建座位」也在这里接：表单是 components/seat/SeatFormDialog.vue（与团队对话框
+// 共用同一个），建完就重拉名册。
 import { ref, watch } from 'vue'
 import type { SeatView, TeamView } from '../../api/types'
 import { listSeats, patchSeat, seatHistory, seatOpenPlan } from '../../api/seats'
@@ -11,6 +13,7 @@ import { listTeams, getTeam } from '../../api/teams'
 import { listAgentSessions } from '../../api/client'
 import { useLiveTopic } from '../../utils/useLiveTopic'
 import { useWaiting } from '../../composables/useWaiting'
+import SeatFormDialog from '../seat/SeatFormDialog.vue'
 import { seatSessionIDs, seatTopics, seatWaitingKey } from './seatRoster'
 import SeatRoster from './SeatRoster.vue'
 
@@ -37,6 +40,8 @@ const listProject = ref<string | null>(null)
 const pendingFocus = ref('')
 // 交给 SeatRoster 去滚动 / 高亮的那一行（空 = 不高亮）。
 const highlightSeat = ref('')
+// 新建座位表单的开关（标题旁的加号）；建完就重拉名册。
+const createSeatOpen = ref(false)
 const waiting = useWaiting()
 const waitingKeys = ref<string[]>([])
 // 坐在里面的会话的主题（会话 id → 一句话）：GET /v1/seats 的视图不带它，也不能按会话逐个拉，
@@ -158,9 +163,13 @@ watch(() => props.reload, () => { void refresh() })
     :waiting-keys="waitingKeys"
     :topics="topics"
     :highlight="highlightSeat"
+    can-create
     :fetch-open-plan="seatOpenPlan"
     :patch-seat="patchSeat"
     :fetch-history="seatHistory"
     @refresh="refresh"
+    @create="createSeatOpen = true"
   />
+  <!-- 新建座位：项目跟名册的项目筛选（没筛选就自己选），建完重拉名册 -->
+  <SeatFormDialog v-model="createSeatOpen" :project="project" @created="refresh" />
 </template>

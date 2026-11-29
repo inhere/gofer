@@ -4,7 +4,7 @@
 // 以及会话的候选座位。
 // CLI 侧的写操作（content 里的 charter 等）仍走各自接口，这里只做名册用到的部分。
 import { request } from './client'
-import type { SeatHistory, SeatOpenPlan, SeatPatch, SeatView } from './types'
+import type { SeatCreate, SeatHistory, SeatOpenPlan, SeatPatch, SeatView } from './types'
 
 interface SeatsResp {
   seats: SeatView[]
@@ -24,6 +24,16 @@ export function listSeats(opts: SeatListOpts = {}): Promise<SeatView[]> {
   if (opts.all) q.set('all', '1')
   const qs = q.toString()
   return request<SeatsResp>(`/v1/seats${qs ? `?${qs}` : ''}`).then((resp) => resp.seats ?? [])
+}
+
+// createSeat 建一个空着的座位（与控制台的「新建座位」同一个接口：POST /v1/seats）。名字必填，
+// 其余空字段不发，kind 缺省由服务端取 terminal。
+export function createSeat(input: SeatCreate): Promise<SeatView> {
+  return request<SeatView>('/v1/seats', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
 }
 
 export function getSeat(id: string): Promise<SeatView> {

@@ -11,23 +11,31 @@
 //  - 不带 ?id= 时就是团队列表（components/team/TeamList.vue）：一行一个团队，点进去就是上面的详情。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { seatOpenPlan } from '../api/seats'
-import type { TeamRosterEntry } from '../api/types'
+import { seatOpenPlan, listSeats } from '../api/seats'
+import type { SeatView, TeamRosterEntry, TeamView } from '../api/types'
 import { fmtDateTime } from '../api/time'
 import { t } from '../i18n'
 import ConversationTimeline from '../components/ConversationTimeline.vue'
+import TeamCreateDialog from '../components/team/TeamCreateDialog.vue'
 import TeamList from '../components/team/TeamList.vue'
 import TeamRoster from '../components/team/TeamRoster.vue'
 import TeamEvent from '../components/team/TeamEvent.vue'
+import { seatOptions } from '../components/team/teamCreate'
 import Icon from '../ui/Icon.vue'
+import SearchSelect from '../ui/SearchSelect.vue'
 import { ChevronRight, Send } from '@lucide/vue'
 import {
+  addTeamMemberAction,
+  archiveCurrentTeamAction,
   loadMoreTimeline,
   loadTeam,
   loadTeamList,
+  removeTeamMemberAction,
   resetTeam,
   resetTeamList,
   sayToTeam,
+  setTeamBriefAction,
+  setTeamLeaderAction,
   teamError,
   teamForbidden,
   teamItems,
@@ -38,6 +46,7 @@ import {
   teamMissing,
   teamMoreLoading,
   teamNext,
+  teamSaving,
   teamSending,
   teamView,
 } from '../store/team'
@@ -48,6 +57,7 @@ import {
   letterThread,
   outcomeLabel,
   ruleLabel,
+  teamLink,
   teamListRows,
   teamWaitingIDs,
   timelineEntries,
@@ -205,6 +215,107 @@ const pageTitle = computed(() => (teamID.value ? (teamView.value?.name ?? '').tr
 // 三种空状态各由 store 的一个标记驱动（403 / 404 / 其它错误），页面只决定显示哪一句。
 const forbidden = computed(() => teamForbidden.value)
 const missing = computed(() => teamMissing.value)
+
+// ---- 新建团队（列表页） ----
+// 对话框里的项目默认跟列表的筛选（没筛选 = 空，得自己选一个）。
+const createOpen = ref(false)
+
+// onCreateTeam：建好了先刷新列表（回来时已经是最新的一行），再进新团队页。
+async function onCreateTeam(team: TeamView): Promise<void> {
+  createOpen.value = false
+  if (!team?.id) return
+  void loadTeamList(projectFilter.value)
+  void router.push(teamLink(team.id))
+}
+
+// ---- 团队页的管理（加 / 移成员、换 leader、改说明、归档） ----
+// 一切写动作都走 store 的 *_Action（成功后重读这个团队），失败原因就地显示在管理栏下面；
+// 没有权限时服务端自己说 403，不把整页变成错误状态。
+const projectSeats = ref<SeatView[]>([])
+const addSeat = ref('')
+const briefDraft = ref('')
+const manageError = ref('')
+const confirmingArchive = ref(false)
+
+// 加成员的候选：同项目的座位，去掉花名册里已有的（leader 也算）。
+const addSeatOptions = computed(() =>
+  seatOptions(projectSeats.value, new Set((teamView.value?.roster ?? []).map((seat) => seat.id))),
+)
+
+async function loadProjectSeats(project: string): Promise<void> {
+  if (!project) {
+    projectSeats.value = []
+    return
+  }
+  try {
+    projectSeats.value = await listSeats({ project })
+  } catch {
+    // 候选列不出来不影响管理栏的其它动作（提交时服务端会说座位不存在）
+    projectSeats.value = []
+  }
+}
+
+watch(
+  () => teamView.value?.project_key,
+  (project) => {
+    addSeat.value = ''
+    manageError.value = ''
+    void loadProjectSeats(project ?? '')
+  },
+)
+// 团队换了（或服务端刚重读完）就把说明草稿拉回到服务端那一份。
+watch(
+  () => teamView.value?.brief,
+  (brief) => {
+    briefDraft.value = brief ?? ''
+  },
+  { immediate: true },
+)
+
+async function addMember(): Promise<void> {
+  const team = teamView.value
+  const seat = addSeat.value.trim()
+  if (!team || !seat || teamSaving.value) return
+  manageError.value = await addTeamMemberAction(team.id, seat)
+  if (!manageError.value) {
+    addSeat.value = ''
+    await loadProjectSeats(team.project_key)
+  }
+}
+
+async function removeMember(seat: TeamRosterEntry): Promise<void> {
+  const team = teamView.value
+  if (!team || teamSaving.value) return
+  if (!window.confirm(t('team.manage.confirmRemove', { name: seat.name }))) return
+  manageError.value = await removeTeamMemberAction(team.id, seat.id)
+  if (!manageError.value) await loadProjectSeats(team.project_key)
+}
+
+async function makeLeader(seat: TeamRosterEntry): Promise<void> {
+  const team = teamView.value
+  if (!team || teamSaving.value) return
+  manageError.value = await setTeamLeaderAction(team.id, seat.id)
+}
+
+async function saveBrief(): Promise<void> {
+  const team = teamView.value
+  if (!team || teamSaving.value) return
+  manageError.value = await setTeamBriefAction(team.id, briefDraft.value.trim())
+}
+
+// archiveTeam：二次确认后归档，成功就回列表（归档的团队不再出现在列表里）。
+async function archiveTeam(): Promise<void> {
+  const team = teamView.value
+  if (!team || teamSaving.value) return
+  const err = await archiveCurrentTeamAction(team.id)
+  if (err) {
+    manageError.value = err
+    return
+  }
+  confirmingArchive.value = false
+  await loadTeamList(projectFilter.value)
+  void router.push({ path: '/team' })
+}
 </script>
 
 <template>
@@ -240,7 +351,15 @@ const missing = computed(() => teamMissing.value)
     </header>
 
     <!-- 不带 ?id=：团队列表（一行一个团队，点一行就是这个团队自己的页面） -->
-    <TeamList v-if="!teamID" :rows="listRows" :loading="teamListLoading" :error="teamListError" />
+    <TeamList
+      v-if="!teamID"
+      :rows="listRows"
+      :loading="teamListLoading"
+      :error="teamListError"
+      :create-block="sendBlock"
+      @create="createOpen = true"
+    />
+    <TeamCreateDialog v-if="!teamID" v-model="createOpen" :project="projectFilter" @created="onCreateTeam" />
 
     <template v-else>
       <p v-if="forbidden" class="team-note" data-test="team-forbidden">{{ t('team.forbidden') }}</p>
@@ -260,8 +379,89 @@ const missing = computed(() => teamMissing.value)
           :roster="teamView.roster"
           :leader-seat-id="teamView.leader_seat_id"
           :active-seat="activeSeat"
+          manage
           @pick="pickMember"
+          @make-leader="makeLeader"
+          @remove="removeMember"
         />
+
+        <!-- 管理：加成员 / 改说明 / 归档（换 leader 与移成员在名册行尾） -->
+        <section class="team-manage" data-test="team-manage">
+          <h2 class="manage-title">
+            {{ t('team.manage.title') }}
+            <span v-if="teamSaving" class="manage-busy">{{ t('team.loading') }}</span>
+          </h2>
+          <div class="manage-row">
+            <SearchSelect
+              v-model="addSeat"
+              class="manage-pick"
+              test-id="team-add-member"
+              variant="field"
+              :options="addSeatOptions"
+              :label="t('team.manage.addMember')"
+              :placeholder="t('team.manage.pickSeat')"
+              :empty-text="t('team.manage.noSeats')"
+            />
+            <button
+              class="team-btn"
+              type="button"
+              :disabled="!addSeat || teamSaving"
+              data-test="team-add-member-submit"
+              @click="addMember"
+            >
+              {{ t('team.manage.add') }}
+            </button>
+          </div>
+          <label class="manage-field">
+            <span>{{ t('team.manage.briefLabel') }}</span>
+            <textarea
+              v-model="briefDraft"
+              rows="2"
+              :placeholder="t('team.manage.briefPlaceholder')"
+              data-test="team-brief-input"
+            />
+          </label>
+          <button
+            class="team-btn manage-save"
+            type="button"
+            :disabled="teamSaving"
+            data-test="team-brief-save"
+            @click="saveBrief"
+          >
+            {{ t('team.manage.saveBrief') }}
+          </button>
+          <template v-if="confirmingArchive">
+            <p class="manage-note" data-test="team-archive-ask">{{ t('team.manage.archiveConfirm') }}</p>
+            <div class="manage-row">
+              <button
+                class="team-btn team-btn--danger"
+                type="button"
+                :disabled="teamSaving"
+                data-test="team-archive-confirm"
+                @click="archiveTeam"
+              >
+                {{ t('team.manage.archiveYes') }}
+              </button>
+              <button class="team-btn" type="button" @click="confirmingArchive = false">
+                {{ t('team.manage.cancel') }}
+              </button>
+            </div>
+          </template>
+          <button
+            v-else
+            class="team-btn"
+            type="button"
+            :disabled="teamSaving || !!sendBlock"
+            :title="sendBlock || undefined"
+            data-test="team-archive"
+            @click="confirmingArchive = true"
+          >
+            {{ t('team.manage.archive') }}
+          </button>
+          <p v-if="manageError" class="manage-error" role="alert" data-test="team-manage-error">
+            {{ t('team.manage.failed', { msg: manageError }) }}
+          </p>
+        </section>
       </aside>
 
       <section class="team-main" data-test="team-timeline">
@@ -447,6 +647,82 @@ const missing = computed(() => teamMissing.value)
 }
 .team-side {
   min-width: 0;
+}
+.team-manage {
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.manage-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.manage-busy {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.manage-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.manage-pick {
+  flex: 1;
+  min-width: 0;
+}
+.manage-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.manage-field textarea {
+  min-width: 0;
+  padding: 6px 7px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  font: inherit;
+  font-size: var(--fs-sm);
+  resize: vertical;
+}
+.manage-field textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+.manage-save {
+  align-self: flex-start;
+}
+.manage-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.manage-error {
+  margin: 0;
+  color: var(--fail);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+.team-btn--danger {
+  color: var(--fail);
+  border-color: var(--fail);
+}
+.team-btn--danger:hover:not(:disabled) {
+  color: var(--fail);
 }
 .team-brief {
   margin: 0 0 var(--s3);
