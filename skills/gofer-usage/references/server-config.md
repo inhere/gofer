@@ -1072,7 +1072,7 @@ gofer auth caller repair <id> --offline       # 坏的用户行，见上文「�
 
 ### 迁移已有部署到数据库（config migrate）
 
-已有的文件模式部署**不会自动迁移**，升级后行为不变；想改用户库里的配置与用户时执行 `gofer config migrate`（server 必须在运行，迁移由它执行，只有根管理员可以；先 `--dry-run`）：
+已有的文件模式部署**不会自动迁移**，升级后行为不变；想把配置条目与用户改存进库时执行 `gofer config migrate`（server 必须在运行，迁移由它执行，只有根管理员可以；先 `--dry-run`）：
 
 ```bash
 gofer config migrate --dry-run          # 列出每个条目与用户的去向、会丢的注释、重复 / 弱 token、高危项、阻塞项；什么都不改
