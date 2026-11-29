@@ -335,10 +335,10 @@ func TestMigrateMovesEntriesAndUsers(t *testing.T) {
 	assert.Contains(t, text, "config_store:")
 	assert.Contains(t, text, "id: "+res.StoreID+"\n")
 	assert.Contains(t, text, "# operator note kept")
-	assert.Contains(t, text, "event_hooks")      // db-exec stays
+	assert.Contains(t, text, "event_hooks")        // db-exec stays
 	assert.Contains(t, text, "default_rate_limit") // db-restart stays
 	assert.Contains(t, text, "risky")              // entry-exec field: stays
-	assert.NotContains(t, text, "allowed_agents") // fp moved
+	assert.NotContains(t, text, "allowed_agents")  // fp moved
 	assert.NotContains(t, text, "language: en")
 	assert.NotContains(t, text, "id: ci")
 	assert.Contains(t, text, "id: ops")

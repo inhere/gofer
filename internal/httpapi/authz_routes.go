@@ -844,6 +844,11 @@ var routeDecls = map[string]routeDecl{
 	// A stored entry the configuration file shadows (both declare it) is dormant; removing it is
 	// a config write. A live entry answers 409: it is changed through the ordinary routes.
 	"DELETE /v1/config/entries/{path}": {user: Require(authz.PermConfigWrite), scope: NoProject()},
+	// Moving a file-mode deployment into the database moves its users too: root only
+	// (auth.manage, the permission the user routes need). The merged export is a config.read;
+	// include_secrets=1 is refused in the handler unless the caller holds auth.manage.
+	"POST /v1/config/migrate": {user: Require(authz.PermAuthManage), scope: NoProject()},
+	"GET /v1/config/export":   {user: Require(authz.PermConfigRead), scope: NoProject()},
 	// Inbound triggers (design 2026-10-28-trigger-design.md 3.3): the redacted views are a
 	// trigger.read of their own (medium risk, never granted to a session). A job credential
 	// is refused in the handler (jobcredential reads pass the whole GET surface).

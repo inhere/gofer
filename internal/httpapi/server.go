@@ -1430,6 +1430,10 @@ func (s *Server) buildRouter() *rux.Router {
 		r.PUT("/config/roles/{key}", s.handlePutConfigRole)
 		r.DELETE("/config/roles/{key}", s.handleDeleteConfigRole)
 		r.DELETE("/config/entries/*path", s.handleDeleteConfigEntry)
+		// Configuration into the database (P2): the migration of a file-mode deployment and
+		// the merged, masked export.
+		r.POST("/config/migrate", s.handleConfigMigrate)
+		r.GET("/config/export", s.handleConfigExport)
 		r.GET("/steward", s.handleStewardStatus)
 		r.POST("/steward/start", s.handleStewardStart)
 		r.POST("/steward/stop", s.handleStewardStop)

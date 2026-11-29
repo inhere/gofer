@@ -120,7 +120,6 @@ func (c *Core) migrateLocked(opts config.MigrateOptions) (config.MigrateResult, 
 	return c.applyMigration(plan, opts)
 }
 
-
 // planMigration reads the configuration FILE as it is on disk, decides the destination of
 // every entry and caller, renders the rewritten files in memory and verifies the result.
 func (c *Core) planMigration(path string, opts config.MigrateOptions) (*migrationPlan, error) {
