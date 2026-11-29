@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -52,6 +53,14 @@ var agentFieldIndex = func() map[string]int {
 // mapping — never from zero values, so `interactive: false` or `interactive_args: []`
 // really override the base. Used for config.yaml (via Load) and worker.yaml.
 func ApplyAgentExtends(agents map[string]AgentConfig, raw []byte) error {
+	return applyAgentExtends(agents, raw, false)
+}
+
+// applyAgentExtends is ApplyAgentExtends with a lenient mode: an agent whose base is an
+// agent this document does not declare is left unresolved instead of failing. A
+// configuration file read WITHOUT its stored entries (config_store marker, nothing merged
+// yet) uses it, because the base may live in the database; the merged load decides.
+func applyAgentExtends(agents map[string]AgentConfig, raw []byte, lenient bool) error {
 	need := false
 	for _, a := range agents {
 		if a.Extends != "" {
@@ -68,7 +77,7 @@ func ApplyAgentExtends(agents map[string]AgentConfig, raw []byte) error {
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return fmt.Errorf("decode agents: %w", err)
 	}
-	r := extendsResolver{agents: agents, raw: doc.Agents, state: map[string]int{}}
+	r := extendsResolver{agents: agents, raw: doc.Agents, state: map[string]int{}, lenient: lenient}
 	names := make([]string, 0, len(agents))
 	for name := range agents {
 		names = append(names, name)
@@ -88,7 +97,14 @@ type extendsResolver struct {
 	agents map[string]AgentConfig
 	raw    map[string]map[string]any
 	state  map[string]int
+	// lenient leaves an agent with a missing (non-builtin) base unresolved.
+	lenient bool
 }
+
+// extendsMissingBaseError is the "base agent not declared here" failure.
+type extendsMissingBaseError struct{ msg string }
+
+func (e *extendsMissingBaseError) Error() string { return e.msg }
 
 func (r *extendsResolver) resolve(name string, chain []string) error {
 	switch r.state[name] {
@@ -105,6 +121,11 @@ func (r *extendsResolver) resolve(name string, chain []string) error {
 	r.state[name] = 1
 	base, err := r.base(name, a.Extends, append(chain, name))
 	if err != nil {
+		var missing *extendsMissingBaseError
+		if r.lenient && errors.As(err, &missing) {
+			r.state[name] = 2
+			return nil
+		}
 		return err
 	}
 	declared := map[string]bool{}
@@ -153,8 +174,8 @@ func (r *extendsResolver) base(name, extends string, chain []string) (AgentConfi
 		return AgentConfig{}, fmt.Errorf("agents.%s.extends: an agent cannot extend itself (use %q for the built-in template)", name, ExtendsBuiltin)
 	}
 	if _, ok := r.agents[extends]; !ok {
-		return AgentConfig{}, fmt.Errorf("agents.%s.extends: %q is neither %q, %q nor an agent declared in this config",
-			name, extends, ExtendsBuiltin, extendsBuiltinPrefix+"<template>")
+		return AgentConfig{}, &extendsMissingBaseError{msg: fmt.Sprintf("agents.%s.extends: %q is neither %q, %q nor an agent declared in this config",
+			name, extends, ExtendsBuiltin, extendsBuiltinPrefix+"<template>")}
 	}
 	if err := r.resolve(extends, chain); err != nil {
 		return AgentConfig{}, err

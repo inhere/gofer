@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"flag"
 	"io/fs"
 	"os"
@@ -99,9 +100,10 @@ func normalizeEffective(v any, parent string) any {
 }
 
 func scrub(s, tmp string) string {
-	if strings.Contains(s, tmp) {
-		s = strings.ReplaceAll(s, tmp, "<TMP>")
-		s = strings.ReplaceAll(s, `\`, "/")
+	// Windows paths come back with backslashes: compare both sides in slash form.
+	tmp = strings.ReplaceAll(tmp, `\`, "/")
+	if slashed := strings.ReplaceAll(s, `\`, "/"); strings.Contains(slashed, tmp) {
+		s = strings.ReplaceAll(slashed, tmp, "<TMP>")
 	}
 	return s
 }
@@ -235,6 +237,8 @@ func TestEffectiveConfigGolden(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read golden (run with -update to create): %v", err)
 			}
+			// A Windows checkout (autocrlf) has CRLF goldens.
+			want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 			if string(want) != string(got) {
 				t.Errorf("effective config for %q changed (file mode must stay identical; refresh with -update only for an intended change)\n--- want\n%s\n--- got\n%s", name, want, got)
 			}

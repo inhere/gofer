@@ -52,34 +52,6 @@ func loadedCallerConfig(t *testing.T) (*config.Config, string) {
 	return cfg, path
 }
 
-// TestPrepareCallerStoreRefusesStoreMarkerWithoutCreatingDB (D11): a configuration carrying
-// the P2 marker is refused BEFORE the database is opened — no empty database appears beside
-// the operator's real one.
-func TestPrepareCallerStoreRefusesStoreMarkerWithoutCreatingDB(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "gofer.db")
-	cfg := &config.Config{
-		Storage: config.StorageConfig{
-			Root:   dir,
-			DBPath: dbPath,
-		},
-	}
-	assert.True(t, strings.Contains(config.StorageConfig{}.DBPath, ""), "sanity")
-	// The marker can only come from a document, so write one.
-	path := filepath.Join(dir, "config.yaml")
-	assert.NoErr(t, os.WriteFile(path, []byte("config_store:\n  id: 42\nstorage:\n  db_path: "+dbPath+"\n"), 0o600))
-	marked, _, err := config.Load(path)
-	assert.NoErr(t, err)
-	assert.True(t, marked.HasStoreMarker())
-
-	store, err := PrepareCallerStore(marked, CallerMergeServer)
-	assert.ErrIs(t, err, ErrStoreMarker)
-	assert.Nil(t, store)
-	_, statErr := os.Stat(dbPath)
-	assert.True(t, os.IsNotExist(statErr), "the refused start must not create %s", dbPath)
-	_ = cfg
-}
-
 // TestMergeStoredCallersReadFailureIsFatal: a callers read that FAILED is never read as "no
 // stored callers" — the merge answers the error and the configuration stays as the file left
 // it (the reverse verification of T3: returning an empty set here loses every stored

@@ -608,6 +608,10 @@ func (c *Core) updateLocked(mut func(*config.Config) error) error {
 	c.updateMu.Lock()
 	defer c.updateMu.Unlock()
 	next := c.snap.Load().Cfg.Clone()
+	// TODO(config-into-db T4): route the write to the database / the file by entry source.
+	if next.HasStoreMarker() {
+		return ErrStoreWritesDisabled
+	}
 	if err := mut(next); err != nil {
 		return err // old generation untouched: no save, no publish
 	}
@@ -728,6 +732,16 @@ func (c *Core) reloadFromPathLocked(path string) (config.ReloadResult, error) {
 		reloadErr := fmt.Errorf("reload config: %w", err)
 		return config.ReloadResult{Rev: c.snap.Load().Rev, Path: path, Error: reloadErr.Error()}, reloadErr
 	}
+	// Store mode (the file carries the config_store marker): the stored entries are read
+	// and merged on every reload. A failed read keeps the OLD snapshot — never "no entries".
+	if newCfg.HasStoreMarker() {
+		merged, mergeErr := c.mergeStoredEntries(path, newCfg)
+		if mergeErr != nil {
+			reloadErr := fmt.Errorf("reload config: %w", mergeErr)
+			return config.ReloadResult{Rev: c.snap.Load().Rev, Path: path, Error: reloadErr.Error()}, reloadErr
+		}
+		newCfg = merged
+	}
 	// D6: reload merges overlays too. Fail-safe — overlay parse failures only warn
 	// (returned slice), they never make the reload fail. On this runtime reload path
 	// there is no console handle, so log each warn via slog instead of dropping it.
@@ -741,9 +755,6 @@ func (c *Core) reloadFromPathLocked(path string) (config.ReloadResult, error) {
 	// complete caller set. It is not inside reloadLocked because a caller that owns no
 	// database (a worker) reloads through ReloadWith and must not need a store.
 	if c.Store != nil {
-		if newCfg.HasStoreMarker() {
-			return config.ReloadResult{Rev: c.snap.Load().Rev, Path: path, Error: ErrStoreMarker.Error()}, ErrStoreMarker
-		}
 		if err := MergeStoredCallers(newCfg, c.Store, CallerMergeServer); err != nil {
 			reloadErr := fmt.Errorf("reload config: %w", err)
 			return config.ReloadResult{Rev: c.snap.Load().Rev, Path: path, Error: reloadErr.Error()}, reloadErr
