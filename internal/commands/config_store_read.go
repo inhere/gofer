@@ -1,7 +1,9 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"strings"
 
@@ -227,5 +229,25 @@ func addProjectViaServer(c *gcli.Command, key string, proj config.ProjectConfig,
 		return ch.wrap(err)
 	}
 	c.Printf("project %q saved to the server (%s)\n", res.Key, res.HostPath)
+	return nil
+}
+
+// removeProjectViaServer drops one project from a store deployment's registry through
+// the server API (DELETE /v1/projects/{key}). The built-in `default` project is refused
+// by the server with a conflict, which is reported as the same message the file path
+// uses so an operator sees one rule either way.
+func removeProjectViaServer(c *gcli.Command, key string) error {
+	ch := serverOnlyChoice()
+	cli, err := ch.client()
+	if err != nil {
+		return err
+	}
+	if err := cli.DeleteProject(key); err != nil {
+		if client.StatusOf(err) == http.StatusConflict {
+			return errors.New(cliText("err.builtin_project"))
+		}
+		return ch.wrap(err)
+	}
+	c.Printf("project %q removed from the server (config store)\n", key)
 	return nil
 }

@@ -51,6 +51,16 @@ func briefOptions(s *tracker.Store) brief.Options {
 // locale (the same rule as repo prime).
 func briefLanguage(project string) i18n.Lang {
 	if cfg, _, err := config.Load(config.InputCfgFile); err == nil && cfg != nil {
+		// config-into-db T7b: in a store deployment the language knobs (server.language,
+		// projects.<key>.language) live in the database, so the file's answers are stale.
+		// The brief connects to the server anyway, and a failed read there says so
+		// instead of silently answering in the wrong language.
+		if v, store, verr := storeConfigView(cfg); store {
+			if verr != nil {
+				return i18n.Auto()
+			}
+			return storeViewLanguageFor(v, project)
+		}
 		return cfg.LanguageFor(project)
 	}
 	if l := i18n.FromEnvVar(); l != "" {

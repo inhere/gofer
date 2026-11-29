@@ -376,17 +376,42 @@ func primeSynthesisSection(s *tracker.Store, configPath string, now time.Time, b
 
 // primeSynthesisCitationEnabled reports memory.synthesis.prime_citation from the readable
 // config; an unreadable config (a client-only node) means off.
+//
+// config-into-db T7b: in a store deployment the memory block lives in the database, so
+// the switch comes from GET /v1/config. prime is best effort (it opens a session, it
+// never blocks one), so a server that cannot answer keeps the documented default: off.
 func primeSynthesisCitationEnabled(configPath string) bool {
 	appCfg, _, err := config.Load(configPath)
-	return err == nil && appCfg.Memory.Synthesis.PrimeCitation
+	if err != nil || appCfg == nil {
+		return false
+	}
+	if v, store := storeConfigViewSoft(appCfg, primeStoreReadTimeout); store {
+		return v.Memory.Synthesis.PrimeCitation
+	}
+	return appCfg.Memory.Synthesis.PrimeCitation
 }
+
+// primeStoreReadTimeout bounds the store-mode config read of the prime paths: the
+// session opening must not wait on a hub that is merely slow.
+const primeStoreReadTimeout = 3 * time.Second
 
 // deploymentLang is the language of the text gofer writes for an agent working in cwd:
 // the project's language, then the server's, else fallback when no config is readable.
+//
+// config-into-db T7b: a store deployment keeps server.language and
+// projects.<key>.language in the database, so they come from GET /v1/config. The read
+// is soft (prime is an opening, not a gate): a server that cannot answer leaves the
+// caller's fallback in place rather than holding the session up.
 func deploymentLang(configPath, cwd string, fallback i18n.Lang) i18n.Lang {
 	appCfg, _, err := config.Load(configPath)
 	if err != nil {
 		return fallback
+	}
+	if v, store := storeConfigViewSoft(appCfg, primeStoreReadTimeout); store {
+		if key, _, ok := client.MatchProjectPath(viewProjectMetas(v), cwd); ok {
+			return storeViewLanguageFor(v, key)
+		}
+		return storeViewLanguage(v)
 	}
 	if key, ok := appCfg.ProjectForPath(cwd); ok {
 		return appCfg.LanguageFor(key)
@@ -448,6 +473,16 @@ func managedBlockLanguage(root string) i18n.Lang {
 	cfg, _, err := config.Load(config.InputCfgFile)
 	if err != nil || cfg == nil {
 		return i18n.Auto()
+	}
+	// config-into-db T7b: the language knobs live in the database in a store
+	// deployment. `repo init` DOES write files into the repository, so an answer it
+	// cannot get is reported rather than guessed — but the command keeps going with the
+	// deployment default instead of failing: the block is still worth writing.
+	if v, store := storeConfigViewSoft(cfg, primeStoreReadTimeout); store {
+		if key, _, ok := client.MatchProjectPath(viewProjectMetas(v), root); ok {
+			return storeViewLanguageFor(v, key)
+		}
+		return storeViewLanguage(v)
 	}
 	if key, ok := cfg.ProjectForPath(root); ok {
 		return cfg.LanguageFor(key)

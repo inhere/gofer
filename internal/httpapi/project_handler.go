@@ -79,6 +79,19 @@ type projectView struct {
 	// Stage is the project's stage flow setting (projects.<key>.stage), published resolved:
 	// the default is enabled with the `verify` template.
 	Stage projectStageView `json:"stage"`
+	// Language is the project's OWN text language (projects.<key>.language) as stored, with
+	// an explicit "auto" kept as written; EMPTY when the project names none, which is how a
+	// reader tells "inherits server.language" from "pinned to auto".
+	Language string `json:"language"`
+	// ExchangeSubdir / ResultSubdir are the RESOLVED subdirs (project → storage.default_* →
+	// built-in default), i.e. the values `config show <key>` prints for a config file.
+	ExchangeSubdir string `json:"exchange_subdir"`
+	ResultSubdir   string `json:"result_subdir"`
+	// CaptureDiff / NotifyEnabled are the project's optional switches, published as the raw
+	// pointers so a reader can tell "unset (default)" from an explicit false — the same
+	// distinction `config show <key>` prints as "(default)" in file mode.
+	CaptureDiff   *bool `json:"capture_diff,omitempty"`
+	NotifyEnabled *bool `json:"notify_enabled,omitempty"`
 	// Injected marks the built-in `default` project the operator did not declare
 	// (config.InjectDefaultProject). Editing it writes it into the config (it becomes a
 	// declared project); deleting it is refused.
@@ -346,6 +359,9 @@ func projectViewOf(key string, proj config.ProjectConfig) projectView {
 		JobEnvAllow:       proj.JobEnvAllow,
 		Rules:             proj.Rules,
 		Stage:             projectStageView{Enabled: proj.StageEnabled(), VerifyTemplates: proj.StageVerifyTemplates()},
+		Language:          proj.Language,
+		CaptureDiff:       proj.CaptureDiff,
+		NotifyEnabled:     proj.NotifyEnabled,
 	}
 }
 

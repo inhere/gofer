@@ -148,6 +148,21 @@ type httpProxyConfigView struct {
 	AllowSites  []string `json:"allow_sites"`
 }
 
+// memoryConfigView is the top-level `memory:` block as far as a store-mode CLI reads
+// it (config-into-db T7b): the knob behind the `repo prime` synthesis citation. It is
+// not an editing surface, so nothing else of the block is published.
+type memoryConfigView struct {
+	Synthesis synthesisConfigView `json:"synthesis"`
+}
+
+type synthesisConfigView struct {
+	Enabled bool `json:"enabled"`
+	// PrimeCitation is memory.synthesis.prime_citation: whether `repo prime` cites the
+	// latest successful synthesis. Off by default, so false is the documented default
+	// rather than an unknown.
+	PrimeCitation bool `json:"prime_citation"`
+}
+
 // The server.* blocks the console could not see.
 
 type tlsConfigView struct {
@@ -234,6 +249,13 @@ func buildLogConfigView(lc config.LogConfig) logConfigView {
 
 func buildWakeupConfigView(wc config.WakeupConfig) wakeupConfigView {
 	return wakeupConfigView{TTLSec: wc.TTLSec}
+}
+
+func buildMemoryConfigView(mc config.MemoryConfig) memoryConfigView {
+	return memoryConfigView{Synthesis: synthesisConfigView{
+		Enabled:       mc.Synthesis.Enabled,
+		PrimeCitation: mc.Synthesis.PrimeCitation,
+	}}
 }
 
 func buildSessionConfigView(sc config.SessionConfig) sessionConfigView {

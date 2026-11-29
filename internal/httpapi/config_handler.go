@@ -43,9 +43,12 @@ type configView struct {
 	Mail       mailConfigView        `json:"mail"`
 	Tools      []toolView            `json:"tools"`
 	MCPServers []mcpServerConfigView `json:"mcp_servers"`
-	Secrets    []secretConfigView    `json:"secrets"`
-	Pricing    []modelPriceView      `json:"pricing"`
-	HTTPProxy  httpProxyConfigView   `json:"http_proxy"`
+	// Memory is the top-level `memory:` block, published for the knobs a CLI reads in a
+	// store deployment (the memory.synthesis citation line of `repo prime`).
+	Memory    memoryConfigView    `json:"memory"`
+	Secrets   []secretConfigView  `json:"secrets"`
+	Pricing   []modelPriceView    `json:"pricing"`
+	HTTPProxy httpProxyConfigView `json:"http_proxy"`
 	// Warnings are load-time notices about retired config sections that are now
 	// ignored (see config.Config.LoadWarnings).
 	Warnings []string `json:"warnings,omitempty"`
@@ -60,18 +63,23 @@ type fieldPolicyView struct {
 }
 
 type serverConfigView struct {
-	Addr            string              `json:"addr"`
-	PathView        string              `json:"path_view"`
-	AllowEmptyToken bool                `json:"allow_empty_token"`
-	WebEnabled      bool                `json:"web_enabled"`
-	TokenSet        bool                `json:"token_set"`
-	Governance      governanceView      `json:"governance"`
-	Callers         []callerConfigView  `json:"callers"`
-	Workers         []workerConfigView  `json:"workers"`
-	RunnerProbe     runnerProbeView     `json:"runner_probe"`
-	Notification    *notificationView   `json:"notification,omitempty"`
-	Inbox           *config.InboxConfig `json:"inbox,omitempty"`
-	Metrics         metricsConfigView   `json:"metrics"`
+	Addr            string `json:"addr"`
+	PathView        string `json:"path_view"`
+	AllowEmptyToken bool   `json:"allow_empty_token"`
+	WebEnabled      bool   `json:"web_enabled"`
+	TokenSet        bool   `json:"token_set"`
+	// Language is server.language exactly as stored (canonical form, "auto" for the
+	// automatic choice, empty when unset). It is echoed RAW, not resolved: in a store
+	// deployment the CLI resolves it the way config.Language does, which includes the
+	// machine's own system language for auto/unset (config-into-db T7b).
+	Language     string              `json:"language"`
+	Governance   governanceView      `json:"governance"`
+	Callers      []callerConfigView  `json:"callers"`
+	Workers      []workerConfigView  `json:"workers"`
+	RunnerProbe  runnerProbeView     `json:"runner_probe"`
+	Notification *notificationView   `json:"notification,omitempty"`
+	Inbox        *config.InboxConfig `json:"inbox,omitempty"`
+	Metrics      metricsConfigView   `json:"metrics"`
 	// The edited-by-console knobs (WEB-04③ V1.1). Pointer fields are emitted as null
 	// when unset, which is a DIFFERENT decision from 0 (inherit vs off) and is exactly
 	// what the edit form has to send back.
@@ -524,7 +532,7 @@ func buildConfigView(cfg *config.Config) configView {
 	return configView{
 		Server:       buildServerConfigView(cfg.Server),
 		Storage:      buildStorageConfigView(cfg.Storage),
-		Projects:     buildProjectViews(cfg.Projects, cfg.InjectedProjects()),
+		Projects:     buildProjectViews(cfg),
 		Agents:       buildAgentViews(cfg.Agents, cfg.InjectedAgents()),
 		Runners:      buildRunnerViews(cfg.Runners),
 		Roles:        buildRoleViews(cfg.Roles),
@@ -543,6 +551,7 @@ func buildConfigView(cfg *config.Config) configView {
 		Mail:         buildMailConfigView(cfg.Mail),
 		Tools:        buildToolViews(cfg.Tools),
 		MCPServers:   buildMCPServerConfigViews(cfg.MCPServers),
+		Memory:       buildMemoryConfigView(cfg.Memory),
 		Secrets:      buildSecretConfigViews(cfg.Secrets),
 		Pricing:      buildModelPriceViews(cfg.Pricing),
 		HTTPProxy:    buildHTTPProxyConfigView(cfg.HTTPProxy),
@@ -571,6 +580,7 @@ func buildServerConfigView(sc config.ServerConfig) serverConfigView {
 		AllowEmptyToken: sc.AllowEmptyToken,
 		WebEnabled:      sc.IsWebEnabled(),
 		TokenSet:        sc.Token != "" || sc.TokenEnv != "",
+		Language:        sc.Language,
 		Governance: governanceView{
 			DefaultCallerMaxConcurrent: sc.Governance.DefaultCallerMaxConcurrent,
 			DefaultRateLimit:           sc.Governance.DefaultRateLimit,
@@ -758,12 +768,19 @@ func buildStorageConfigView(sc config.StorageConfig) storageConfigView {
 	}
 }
 
-func buildProjectViews(projects map[string]config.ProjectConfig, injected map[string]bool) []projectView {
+func buildProjectViews(cfg *config.Config) []projectView {
+	projects := cfg.Projects
+	injected := cfg.InjectedProjects()
 	keys := sortedMapKeys(projects)
 	out := make([]projectView, 0, len(keys))
 	for _, k := range keys {
 		v := projectViewOf(k, projects[k])
 		v.Injected = injected[k]
+		// The RESOLVED storage subdirs, i.e. exactly what `config show <key>` prints from
+		// a config file: a project entry usually names neither, so the store-mode CLI has
+		// no way to derive them from the entry alone.
+		v.ExchangeSubdir = cfg.ResolvedExchangeSubdir(projects[k])
+		v.ResultSubdir = cfg.ResolvedResultSubdir(projects[k])
 		out = append(out, v)
 	}
 	return out
