@@ -158,6 +158,9 @@ func (c *Core) planMigration(path string, opts config.MigrateOptions) (*migratio
 	if err != nil {
 		return nil, err
 	}
+	if root != "" {
+		promoteRoot(fileCfg, root)
+	}
 	planCallers(fileCfg, p)
 	planEntries(fileCfg, p)
 	if err := c.checkCapabilityGrants(fileCfg, p); err != nil {
@@ -763,6 +766,7 @@ func sortedBoolKeys(m map[string]bool) []string {
 // applyMigration is the real run: backup, stage, one transaction, rename, reload.
 func (c *Core) applyMigration(p *migrationPlan, opts config.MigrateOptions) (config.MigrateResult, error) {
 	res := p.res
+	res.StoreID = p.storeID
 	actor := strings.TrimSpace(opts.Actor)
 	if actor == "" {
 		actor = migrateActorSystem
@@ -984,4 +988,29 @@ func (c *Core) reloadMigratedLocked(path string) error {
 // entries and users; never a token hash). Secrets are masked unless includeSecrets.
 func (c *Core) ExportConfig(includeSecrets bool) ([]byte, error) {
 	return config.ExportYAML(c.snap.Load().Cfg, includeSecrets)
+}
+
+// ExportOffline is `gofer config export --offline`: with the database lock held (so no
+// server is running on it) the configuration file is merged with the database read-only and
+// rendered like ExportConfig. The caller can read the database file anyway, so
+// includeSecrets needs no further permission here.
+func ExportOffline(cfgPath string, includeSecrets bool) ([]byte, error) {
+	cfg, resolved, err := config.Load(cfgPath)
+	if err != nil {
+		return nil, err
+	}
+	dbPath, err := cfg.ResolveDBPathChecked()
+	if err != nil {
+		return nil, err
+	}
+	lock, err := LockOffline(dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = lock.Release() }()
+	merged, err := ReadOnlyMerge(cfg, resolved)
+	if err != nil {
+		return nil, err
+	}
+	return config.ExportYAML(merged, includeSecrets)
 }
