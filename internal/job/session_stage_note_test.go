@@ -8,6 +8,7 @@ import (
 
 	"github.com/inhere/gofer/internal/acp/acptest"
 	"github.com/inhere/gofer/internal/i18n"
+	"github.com/inhere/gofer/internal/msgprefix"
 	"github.com/inhere/gofer/internal/needsreply"
 	"github.com/inhere/gofer/internal/store"
 	"github.com/inhere/gofer/internal/testutil/wait"
@@ -70,6 +71,40 @@ func TestLocalSessionTurnsCarryTheStageLine(t *testing.T) {
 		if len(ids) == 0 || ids[0] != j.ID {
 			t.Fatalf("the lookup must lead with the job id: %v", noter.seen)
 		}
+	}
+}
+
+// A turn gofer itself opened with the stage line (the remind level's "continue" turn) carries
+// that one line only: the per-turn line would repeat the same step (gofer-o37a).
+func TestRemindTurnCarriesOneStageLine(t *testing.T) {
+	const line = "[gofer · 流程] STAGE-NOTE-LINE"
+	s := newACPService(t, t.TempDir(), acptest.Options{EchoPrompt: true})
+	s.SetStageNotes(&fakeStageNoter{line: line})
+	j, err := s.Submit(JobRequest{
+		ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",
+		Prompt: "first message", Session: true, TimeoutSec: 30, IdleTimeoutSec: 30,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Cancel(j.ID) })
+	waitAwaitingInput(t, s, j.ID, 1)
+	remind := msgprefix.FormatIn(i18n.ZhCN, msgprefix.Stage, "", "continue with verify")
+	if err := s.SaySession(j.ID, remind); err != nil {
+		t.Fatal(err)
+	}
+	wait.Until(t, 10*time.Second, "the remind turn", func() bool {
+		r, _ := s.Get(j.ID)
+		return r.Status == StatusAwaitingInput && r.TurnNo == 2
+	})
+	cur, _ := s.Get(j.ID)
+	stdout := readJobLog(t, cur, store.StdoutFile)
+	if !strings.Contains(stdout, "continue with verify") {
+		t.Fatalf("the remind text must reach the turn:\n%s", stdout)
+	}
+	// The first turn has its per-turn line; the remind turn adds none of its own.
+	if n := strings.Count(stdout, "STAGE-NOTE-LINE"); n != 1 {
+		t.Fatalf("stage line appears %d times, want only the first turn's:\n%s", n, stdout)
 	}
 }
 
