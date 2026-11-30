@@ -152,7 +152,7 @@ const LEVELS: StageLevel[] = ['record', 'remind']
 .stage-note--blocked { color: var(--fail); }
 .stage-note--human { color: var(--run); }
 .stage-since { margin: 0 0 var(--s2); }
-.stage-repo { margin-left: var(--s2); padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-sm, 4px); }
+.stage-repo { margin-left: var(--s2); padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-chip); }
 .stage-hint { font-size: var(--fs-xs); color: var(--ink-3); }
 .stage-missing { margin: 0 0 var(--s2); padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
 .stage-level { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s2); font-size: var(--fs-xs); }
