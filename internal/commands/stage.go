@@ -29,6 +29,7 @@ import (
 type stageOptions struct {
 	asJSON                      bool
 	size, work, project, reason string
+	repo                        string
 }
 
 var stageOpts stageOptions
@@ -56,6 +57,7 @@ func NewStageCmd() *gcli.Command {
 					c.StrOpt(&stageOpts.size, "size", "", "", "template: feature (design->review->plan->doing->verify->done, default) | small (doing->verify->done)")
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (instead of / along with the issue)")
 					c.StrOpt(&stageOpts.project, "project", "p", "", "project key (only when a new work item is created; default: the project of this directory)")
+					c.StrOpt(&stageOpts.repo, "repo", "", "", "sub-directory of the project root holding the flow's own git repository (default: the repository of the design / plan doc)")
 				},
 				Func: runStageStart,
 			},
@@ -248,6 +250,9 @@ func printStage(c *gcli.Command, v stage.View) {
 		c.Printf("  project %s", v.ProjectKey)
 	}
 	c.Printf("  status %s\n", v.Status)
+	if v.Repo != "" {
+		c.Printf("  repo %s\n", v.Repo)
+	}
 	c.Printf("  %s\n", stageStepsLine(v))
 	if v.BlockedReason != "" {
 		c.Printf("blocked: %s\n", v.BlockedReason)
@@ -289,13 +294,13 @@ func runStageStart(c *gcli.Command, _ []string) error {
 		if rerr != nil {
 			return rerr
 		}
-		v, err = cli.StageStartOn(id, issue, tpl, sid)
+		v, err = cli.StageStartOn(id, issue, tpl, sid, strings.TrimSpace(stageOpts.repo))
 	} else {
 		project := strings.TrimSpace(stageOpts.project)
 		if project == "" {
 			project = currentProjectKey(cli)
 		}
-		v, err = cli.StageStartByIssue(issue, tpl, project, "", sid)
+		v, err = cli.StageStartByIssue(issue, tpl, project, "", sid, strings.TrimSpace(stageOpts.repo))
 	}
 	if err != nil {
 		return err

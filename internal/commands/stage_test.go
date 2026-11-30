@@ -121,7 +121,7 @@ func TestStageRemindOncePerSession(t *testing.T) {
 
 	// A session that already has a flow in progress is not told to start one.
 	t.Setenv(client.ExplicitSessionEnv, "sess-stage-has-flow")
-	if _, err := cli.StageStartByIssue("gofer-93", "small", "self", "", "sess-stage-has-flow"); err != nil {
+	if _, err := cli.StageStartByIssue("gofer-93", "small", "self", "", "sess-stage-has-flow", ""); err != nil {
 		t.Fatalf("start a flow for the session: %v", err)
 	}
 	if quiet := captureOutput(t, func() { stageRemind(cmd, cli, "self") }); strings.TrimSpace(quiet) != "" {

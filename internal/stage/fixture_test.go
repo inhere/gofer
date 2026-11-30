@@ -23,6 +23,10 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// testVerifyCmd is the project's stage.verify_cmd in every fixture: a run of the built-in verify
+// template counts only when it ran this command.
+const testVerifyCmd = "make check"
+
 // fix is one test world: a store with a controllable clock, a temporary git repository
 // registered as project "p", and a service wired to both.
 type fix struct {
@@ -45,7 +49,7 @@ func newFix(t *testing.T) *fix {
 	t.Cleanup(func() { _ = s.Close() })
 	s.SetClock(func() time.Time { return time.Unix(f.clock.Load(), 0) })
 	f.store = s
-	f.cfg = &config.Config{Projects: map[string]config.ProjectConfig{"p": {HostPath: f.repo}}}
+	f.cfg = &config.Config{Projects: map[string]config.ProjectConfig{"p": {HostPath: f.repo, Stage: &config.ProjectStage{VerifyCmd: testVerifyCmd}}}}
 	f.svc = New(Deps{Store: s, Config: func() *config.Config { return f.cfg }})
 	f.git("init", "-q", "-b", "main")
 	return f

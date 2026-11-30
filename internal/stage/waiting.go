@@ -143,6 +143,7 @@ func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem)
 	if err != nil {
 		return jobstore.Workflow{}, false, err
 	}
+	in = in.atCode()
 	var newest jobstore.Workflow
 	for _, tpl := range in.verifyTemplates {
 		f := jobstore.WorkflowListFilter{Template: strings.TrimSpace(tpl)}
@@ -156,6 +157,11 @@ func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem)
 		for _, run := range runs {
 			if run.CreatedAt < ws.StepEnteredAt || run.CreatedAt < newest.CreatedAt {
 				continue
+			}
+			if isBuiltinVerifyRun(run) {
+				if same, err := in.runCmdMatches(run); err != nil || !same || in.verifyCmd == "" {
+					continue // not the configured check: the gate does not count it either
+				}
 			}
 			contains, err := s.runContains(in, run.ID, sha)
 			if err != nil || !contains {

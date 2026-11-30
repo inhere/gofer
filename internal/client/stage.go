@@ -23,10 +23,11 @@ func stagePath(id string, rest ...string) string {
 
 // StageStartOn starts a flow on a work item, linking issue to it when given. template is a
 // built-in name (feature | small) or "" for the server default; sessionID, when set,
-// becomes a current session of the item.
-func (c *Client) StageStartOn(workItemID, issue, template, sessionID string) (stage.View, error) {
+// becomes a current session of the item; repo is the nested git repository (a
+// sub-directory of the project root) the flow's code lives in, "" = decided from the docs.
+func (c *Client) StageStartOn(workItemID, issue, template, sessionID, repo string) (stage.View, error) {
 	fields := map[string]any{"issue": issue}
-	for k, v := range map[string]string{"template": template, "session_id": sessionID} {
+	for k, v := range map[string]string{"template": template, "session_id": sessionID, "repo": repo} {
 		if v != "" {
 			fields[k] = v
 		}
@@ -42,9 +43,9 @@ func (c *Client) StageStartOn(workItemID, issue, template, sessionID string) (st
 
 // StageStartByIssue starts a flow by issue: the open work item already linked to it, else
 // a new item linked to it. projectKey / title are used only when the item is created.
-func (c *Client) StageStartByIssue(issue, template, projectKey, title, sessionID string) (stage.View, error) {
+func (c *Client) StageStartByIssue(issue, template, projectKey, title, sessionID, repo string) (stage.View, error) {
 	fields := map[string]any{"issue": issue}
-	for k, v := range map[string]string{"template": template, "project": projectKey, "title": title, "session_id": sessionID} {
+	for k, v := range map[string]string{"template": template, "project": projectKey, "title": title, "session_id": sessionID, "repo": repo} {
 		if v != "" {
 			fields[k] = v
 		}

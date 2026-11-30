@@ -62,6 +62,10 @@ type WorkStage struct {
 	PlanDoc   bool  `json:"plan_doc"`
 	CreatedAt int64 `json:"created_at"`
 	UpdatedAt int64 `json:"updated_at"`
+
+	// Repo is the sub-directory (relative to the project root) of the independent git
+	// repository holding the flow's code; "" = decided from the doc links, else the project root.
+	Repo string `json:"repo,omitempty"`
 }
 
 // StepName is the name of the current step ("" when Step is out of range).
@@ -76,14 +80,14 @@ func (w WorkStage) StepName() string {
 func (w WorkStage) Open() bool { return w.Status == StageActive || w.Status == StageBlocked }
 
 const selectStageCols = `SELECT work_item_id, template, steps_json, step, step_entered_at, level, status, blocked_reason,
-  doing_done_sha, approved_step, review_max, plan_doc, created_at, updated_at FROM work_stages`
+  doing_done_sha, approved_step, review_max, plan_doc, repo, created_at, updated_at FROM work_stages`
 
 func scanWorkStage(sc rowScanner) (WorkStage, error) {
 	var w WorkStage
 	var stepsJSON string
 	var planDoc int
 	if err := sc.Scan(&w.WorkItemID, &w.Template, &stepsJSON, &w.Step, &w.StepEnteredAt, &w.Level, &w.Status,
-		&w.BlockedReason, &w.DoingDoneSHA, &w.ApprovedStep, &w.ReviewMax, &planDoc, &w.CreatedAt, &w.UpdatedAt); err != nil {
+		&w.BlockedReason, &w.DoingDoneSHA, &w.ApprovedStep, &w.ReviewMax, &planDoc, &w.Repo, &w.CreatedAt, &w.UpdatedAt); err != nil {
 		return WorkStage{}, err
 	}
 	w.PlanDoc = planDoc != 0
@@ -143,9 +147,9 @@ func (s *Store) StartWorkStage(in WorkStage, by string) (WorkStage, error) {
 		level = StageLevelRecord
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO work_stages(work_item_id, template, steps_json, step, step_entered_at, level,
-  status, blocked_reason, doing_done_sha, approved_step, review_max, plan_doc, created_at, updated_at)
-  VALUES (?,?,?,0,?,?,?, '', '', -1, ?,?,?,?)`,
-		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), now, now); err != nil {
+  status, blocked_reason, doing_done_sha, approved_step, review_max, plan_doc, repo, created_at, updated_at)
+  VALUES (?,?,?,0,?,?,?, '', '', -1, ?,?,?,?,?)`,
+		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), in.Repo, now, now); err != nil {
 		return WorkStage{}, fmt.Errorf("jobstore: start work stage: %w", err)
 	}
 	text := fmt.Sprintf("stage start: %s [%s] at %s", in.Template, strings.Join(in.Steps, " > "), in.Steps[0])

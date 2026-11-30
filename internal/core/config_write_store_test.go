@@ -263,6 +263,15 @@ func TestStoreUpdateRefusesEntryExecFields(t *testing.T) {
 		assert.Eq(t, "projects."+key+".allow_exec", refusal.Path)
 	}
 	err := cr.Update(func(next *config.Config) error {
+		p := next.Projects["sp"]
+		p.Stage = &config.ProjectStage{VerifyCmd: "make check"}
+		next.Projects["sp"] = p
+		return nil
+	})
+	var stageRefusal *config.WriteRefusal
+	assert.True(t, errors.As(err, &stageRefusal))
+	assert.Eq(t, "projects.sp.stage.verify_cmd", stageRefusal.Path)
+	err = cr.Update(func(next *config.Config) error {
 		next.Session.InjectCommands = []string{"x"}
 		return nil
 	})

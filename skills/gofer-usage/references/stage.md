@@ -3,7 +3,7 @@
 一项实现类工作先开流程，再写设计 / 建 plan / 派实施 job：流程让你和人都看得见「现在在哪一步、还差什么」。
 
 ```bash
-gofer stage start <issue> [--size feature|small] [--work <id>] [-p <项目>]
+gofer stage start <issue> [--size feature|small] [--work <id>] [-p <项目>] [--repo <子目录>]
 gofer stage status [--work <id>]      # 当前步、步骤条、门禁缺项
 gofer stage done                      # 门禁过了进下一步；没过退出码 2，并列出缺什么
 gofer stage back --reason "…"         # 退一步（评审打回）
@@ -23,9 +23,10 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
   - review：人在 web /「等我」批准，或关联的评审 job（`gofer work link <id> --job <job> --role review`）`result_decision=pass`；
   - plan：`gofer work link <id> --plan <plan>`，plan 至少一条 todo（`feature` 还要 `--doc … --role plan` 已提交）；
   - doing：关联 plan 的 todo 全部 done / skipped；
-  - verify：有一次 `stage.verify_templates`（默认 `verify`）里的工作流运行，完成时间晚于 doing、且其 `base_sha` 等于或晚于 doing 完成时的 HEAD。
+  - verify：有一次 `stage.verify_templates`（默认 `verify`）里的工作流运行，完成时间晚于 doing、且其 `base_sha` 等于或晚于 doing 完成时的 HEAD。内置 `verify` 模板的运行还要求实际跑的命令等于项目的 `stage.verify_cmd`（去首尾空白后逐字相等），否则不计入；`gofer wf run --template verify` 不给 `--var cmd` 时就用它。项目只用内置 `verify` 且没配 `verify_cmd` 时，验证步是 `needs_human`（人 `gofer stage approve`）；`verify_templates` 里列的项目自有模板不受此限。
 - `needs_human` 表示这台 server 判不了（项目不在本机、git 读不了）或只有人能给：在 web 控制台或会话外 `gofer stage approve`。
 - 项目可用 `projects.<key>.stage.enabled: false` 关掉（关掉后不再提示开流程）。
+- 嵌套仓库：项目根下的子目录是另一个独立 git 仓库（外层不跟踪）时，design / plan 文档在它们所在的最近一层仓库里判「已提交」；流程的代码仓库用 `stage start --repo <子目录>` 指定，不指定则取第一个落在嵌套仓库里的设计 / 计划文档所在仓库，doing 完成提交与 verify 的祖先判断都在该仓库里做；`stage status` 显示 `repo`。
 
 ### 放权等级与「等我」卡
 

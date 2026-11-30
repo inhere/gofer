@@ -13,6 +13,7 @@ import (
 //	    stage:
 //	      enabled: false              # default true; false stops the start-a-flow prompts
 //	      verify_templates: [verify]  # workflow templates whose finished run satisfies the verify gate
+//	      verify_cmd: go test ./...   # the check command the built-in verify template must have run
 //
 // A flow that was already started is not affected by `enabled`.
 type ProjectStage struct {
@@ -21,6 +22,11 @@ type ProjectStage struct {
 	// VerifyTemplates names the workflow templates whose runs count for the verify gate.
 	// Empty = DefaultStageVerifyTemplates.
 	VerifyTemplates []string `yaml:"verify_templates,omitempty"`
+	// VerifyCmd is the check command of the built-in `verify` workflow template (a bash
+	// script, the same meaning as the template's `run:`). A run of that template satisfies
+	// the verify gate only when it ran exactly this command; `wf run --template verify`
+	// without `cmd` uses it. It executes a command, so it is an entry-exec field.
+	VerifyCmd string `yaml:"verify_cmd,omitempty"`
 }
 
 // DefaultStageVerifyTemplates is the verify gate's template list when a project names none.
@@ -41,6 +47,22 @@ func (p ProjectConfig) StageVerifyTemplates() []string {
 		return append([]string(nil), p.Stage.VerifyTemplates...)
 	}
 	return append([]string(nil), DefaultStageVerifyTemplates...)
+}
+
+// StageVerifyCmd returns the project's configured check command, trimmed ("" = not configured).
+func (p ProjectConfig) StageVerifyCmd() string {
+	if p.Stage == nil {
+		return ""
+	}
+	return strings.TrimSpace(p.Stage.VerifyCmd)
+}
+
+// StageVerifyCmdFor is StageVerifyCmd of the named project ("" for an unknown key).
+func (c *Config) StageVerifyCmdFor(projectKey string) string {
+	if p, ok := c.Projects[projectKey]; ok {
+		return p.StageVerifyCmd()
+	}
+	return ""
 }
 
 // StageEnabledFor is StageEnabled of the named project; an unknown key is enabled (the default).

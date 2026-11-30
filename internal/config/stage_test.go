@@ -52,3 +52,17 @@ func TestStageConfigYAMLAndValidation(t *testing.T) {
 }
 
 func boolPtrT(b bool) *bool { return &b }
+
+func TestStageVerifyCmd(t *testing.T) {
+	var cfg Config
+	src := "projects:\n  a:\n    host_path: /x\n    stage:\n      verify_cmd: |\n        go vet ./...\n        go test ./...\n  b:\n    host_path: /y\n    stage:\n      enabled: true\n"
+	if err := yaml.Unmarshal([]byte(src), &cfg); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got := cfg.StageVerifyCmdFor("a"); got != "go vet ./...\ngo test ./..." {
+		t.Errorf("verify_cmd = %q (surrounding whitespace must be trimmed)", got)
+	}
+	if cfg.StageVerifyCmdFor("b") != "" || cfg.StageVerifyCmdFor("none") != "" {
+		t.Error("an unset verify_cmd must read as empty")
+	}
+}

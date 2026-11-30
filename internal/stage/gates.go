@@ -66,6 +66,12 @@ type evalInput struct {
 	verifyTemplates []string
 	// repo is the project's execution root; "" when the project is unknown here.
 	repo string
+	// codeRepo is the git work tree the flow's code lives in (the project root unless the
+	// flow names a nested repository or its docs sit in one); codeRel is its sub-directory
+	// relative to repo, "" for the root.
+	codeRepo, codeRel string
+	// verifyCmd is the project's stage.verify_cmd ("" = not configured).
+	verifyCmd string
 }
 
 func (in evalInput) linksOf(kind, role string) []jobstore.WorkLink {
@@ -97,7 +103,9 @@ func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (ev
 	in := evalInput{ws: ws, item: item, links: links, verifyTemplates: slices.Clone(config.DefaultStageVerifyTemplates), repo: s.repoOf(item)}
 	if c := s.config(); c != nil {
 		in.verifyTemplates = c.StageVerifyTemplatesFor(item.ProjectKey)
+		in.verifyCmd = c.StageVerifyCmdFor(item.ProjectKey)
 	}
+	in.codeRepo, in.codeRel = in.resolveCodeRepo()
 	return in, nil
 }
 
@@ -135,16 +143,24 @@ func (s *Service) evaluate(in evalInput) Gate {
 
 // gitOut runs a read-only git command in the project root.
 func (s *Service) gitOut(in evalInput, args ...string) (string, error) {
-	if in.repo == "" {
+	return s.gitAt(in.repo, args...)
+}
+
+// gitAt runs a read-only git command in dir (a work tree under the project root).
+func (s *Service) gitAt(dir string, args ...string) (string, error) {
+	if dir == "" {
 		return "", errors.New("the work item's project is not registered on this server")
 	}
-	return s.git(in.repo, gitOutCap, args...)
+	return s.git(dir, gitOutCap, args...)
 }
 
 // gitReady checks that the project root is a git work tree this server can read; the reason
 // is the needs_human text.
-func (s *Service) gitReady(in evalInput) error {
-	out, err := s.gitOut(in, "rev-parse", "--is-inside-work-tree")
+func (s *Service) gitReady(in evalInput) error { return s.gitReadyAt(in.repo) }
+
+// gitReadyAt is gitReady for the work tree dir.
+func (s *Service) gitReadyAt(dir string) error {
+	out, err := s.gitAt(dir, "rev-parse", "--is-inside-work-tree")
 	if err != nil || strings.TrimSpace(out) != "true" {
 		reason := "not a git work tree"
 		if err != nil {
@@ -170,8 +186,8 @@ func cleanDocPath(p string) (string, bool) {
 
 // docCommitted reports whether git has a commit touching rel on HEAD. A git failure is
 // returned as an error (needs_human), not as "not committed".
-func (s *Service) docCommitted(in evalInput, rel string) (bool, error) {
-	out, err := s.gitOut(in, "log", "-1", "--format=%H", "--", rel)
+func (s *Service) docCommitted(dir, rel string) (bool, error) {
+	out, err := s.gitAt(dir, "log", "-1", "--format=%H", "--", rel)
 	if err != nil {
 		return false, err
 	}
@@ -190,16 +206,21 @@ func (s *Service) designGate(in evalInput, g Gate) Gate {
 	if len(docs) == 0 || len(issues) == 0 {
 		return g.finish()
 	}
-	if err := s.gitReady(in); err != nil {
-		return g.human(err.Error()).finish()
-	}
+	ready := map[string]bool{}
 	for _, d := range docs {
 		rel, ok := cleanDocPath(d.Ref)
 		if !ok {
 			g = g.fail(fmt.Sprintf("design doc %q must be a repository-relative path inside the project", d.Ref))
 			continue
 		}
-		committed, err := s.docCommitted(in, rel)
+		dir, relIn, _ := in.docRepoOf(d.Ref)
+		if !ready[dir] {
+			if err := s.gitReadyAt(dir); err != nil {
+				return g.human(err.Error()).finish()
+			}
+			ready[dir] = true
+		}
+		committed, err := s.docCommitted(dir, relIn)
 		if err != nil {
 			return g.human("cannot read git history of the design doc: " + err.Error()).finish()
 		}
@@ -207,7 +228,7 @@ func (s *Service) designGate(in evalInput, g Gate) Gate {
 			g = g.fail(fmt.Sprintf("design doc %s is not committed on the project's current branch: commit it", rel))
 			continue
 		}
-		body, err := s.gitOut(in, "show", "HEAD:./"+rel)
+		body, err := s.gitAt(dir, "show", "HEAD:./"+relIn)
 		if err != nil {
 			return g.human("cannot read the committed design doc: " + err.Error()).finish()
 		}
@@ -319,16 +340,21 @@ func (s *Service) planGate(in evalInput, g Gate) Gate {
 	if len(docs) == 0 {
 		return g.fail("link the plan doc to the work item (a doc link with role plan, a repository-relative path) and commit it").finish()
 	}
-	if err := s.gitReady(in); err != nil {
-		return g.human(err.Error()).finish()
-	}
+	ready := map[string]bool{}
 	for _, d := range docs {
 		rel, ok := cleanDocPath(d.Ref)
 		if !ok {
 			g = g.fail(fmt.Sprintf("plan doc %q must be a repository-relative path inside the project", d.Ref))
 			continue
 		}
-		committed, err := s.docCommitted(in, rel)
+		dir, relIn, _ := in.docRepoOf(d.Ref)
+		if !ready[dir] {
+			if err := s.gitReadyAt(dir); err != nil {
+				return g.human(err.Error()).finish()
+			}
+			ready[dir] = true
+		}
+		committed, err := s.docCommitted(dir, relIn)
 		if err != nil {
 			return g.human("cannot read git history of the plan doc: " + err.Error()).finish()
 		}
@@ -375,6 +401,7 @@ func (s *Service) doingGate(in evalInput, g Gate) Gate {
 }
 
 func (s *Service) verifyGate(in evalInput, g Gate) Gate {
+	in = in.atCode()
 	if in.ws.DoingDoneSHA == "" {
 		return g.human("the commit the doing step finished on was not recorded (git was not readable then): a person has to confirm the verification").finish()
 	}
@@ -389,7 +416,7 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 	if len(short) > 8 {
 		short = short[:8]
 	}
-	var after, undecided int
+	var after, undecided, otherCmd int
 	for _, tpl := range templates {
 		f := jobstore.WorkflowListFilter{Status: jobstore.WorkflowDone, Template: tpl}
 		if in.item.ProjectKey != "" {
@@ -403,6 +430,20 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 			if w.CreatedAt < in.ws.StepEnteredAt {
 				continue
 			}
+			if isBuiltinVerifyRun(w) {
+				if in.verifyCmd == "" {
+					continue // no configured command: no run of the built-in template can match it
+				}
+				same, err := in.runCmdMatches(w)
+				if err != nil {
+					undecided++
+					continue
+				}
+				if !same {
+					otherCmd++
+					continue
+				}
+			}
 			after++
 			contains, err := s.runContains(in, w.ID, in.ws.DoingDoneSHA)
 			if err != nil {
@@ -415,12 +456,18 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 		}
 	}
 	want := strings.Join(templates, ", ")
+	if in.verifyCmd == "" && onlyBuiltinVerify(templates) {
+		return g.human("this project has no check command configured (projects.<key>.stage.verify_cmd), so this step needs a person to confirm: gofer stage approve").finish()
+	}
 	if undecided > 0 {
 		return g.human(fmt.Sprintf("%d finished run(s) of workflow template(s) [%s] could not be matched to commit %s (no recorded base commit, or git cannot compare it here): a person has to confirm", undecided, want, short)).finish()
 	}
+	if otherCmd > 0 {
+		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template did not run the project's configured check command (the check command of the run is not stage.verify_cmd): run `gofer wf run --template verify` without --var cmd", otherCmd))
+	}
 	if after > 0 {
 		g = g.fail(fmt.Sprintf("%d finished run(s) of [%s] ran on commits that do not contain %s (where doing finished): run it again on the current HEAD", after, want, short))
-	} else {
+	} else if otherCmd == 0 {
 		g = g.fail(fmt.Sprintf("no finished run of workflow template(s) [%s] started after doing finished: run one on the commit that contains %s (gofer wf run --template <name>)", want, short))
 	}
 	return g.finish()

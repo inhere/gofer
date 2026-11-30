@@ -99,7 +99,7 @@ func BuiltinWorkflowTemplatesIn(lang i18n.Lang) []WorkflowTemplate {
 			Spec: Spec{Title: "verify ${vars.commit}", Vars: map[string]gotemplate.Var{
 				"project": {Required: true, Desc: "project key"},
 				"commit":  {Required: true, Desc: "commit, branch or tag to check"},
-				"cmd":     {Required: true, Desc: "the check command line, e.g. 'go test ./...'"},
+				"cmd":     {Required: true, Desc: "the check command line, e.g. 'go test ./...'; left out, the project's stage.verify_cmd is used"},
 				"runner":  runnerVar,
 			}, Steps: []StepSpec{{
 				Name: "check", ProjectKey: "${vars.project}", Agent: "exec", Runner: "${vars.runner}", Ref: "${vars.commit}",

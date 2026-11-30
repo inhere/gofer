@@ -163,7 +163,7 @@ gofer team rm <team>                                        # 归档：名字与
 ## stage
 
 ```bash
-gofer stage start <issue> [--size feature|small] [--work <id>]
+gofer stage start <issue> [--size feature|small] [--work <id>] [--repo <子目录>]
 gofer stage status | done | back --reason "…" | blocked --reason "…" | approve | drop | ls
 ```
 

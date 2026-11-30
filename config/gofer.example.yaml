@@ -614,9 +614,13 @@ projects:
   #   # stage：本项目工作项的流程推进（设计稿 → 评审 → 计划 → 实施 → 验证 → 完成）。
   #   # enabled 默认 true；false 后不再提示「实现类工作先开流程」，已开始的流程不受影响。
   #   # verify_templates：verify 步的门禁看这些 workflow 模板的运行，默认 [verify]。
+  #   # verify_cmd：内置 verify 模板必须跑的检查命令（bash 脚本，与模板的 run: 同语义）；
+  #   # 内置模板的运行只有命令与它相同才计入门禁，`wf run --template verify` 不给 cmd 时也用它。
+  #   # 只用内置 verify 又没配它时，验证步需要人确认。它会执行命令，只能写在配置文件里。
   #   # stage:
   #   #   enabled: true
   #   #   verify_templates: [verify]
+  #   #   verify_cmd: go test ./...
 
   #   # capture_diff：是否在 job 结果里记录 git diff：auto（默认）/ on / off。
   #   # auto 在 cwd 是 git 工作树时记录；off 彻底关闭。

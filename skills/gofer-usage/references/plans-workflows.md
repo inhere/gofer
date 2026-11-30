@@ -395,7 +395,7 @@ gofer workflow init release [--dir <仓库目录>] [--force]    # 生成 .gofer/
 
 | 模板 | var | 做什么 |
 |---|---|---|
-| `verify` | `project`、`commit`、`cmd`（必填）、`runner` | 在 `commit` 的临时检出里跑一条脚本（`run: <cmd>`，`bash -eo pipefail -c`，例如 `go test ./...`） |
+| `verify` | `project`、`commit`（必填）、`cmd`（不给则用项目的 `stage.verify_cmd`，没配就报错）、`runner` | 在 `commit` 的临时检出里跑一条脚本（`run: <cmd>`，`bash -eo pipefail -c`，例如 `go test ./...`）；只有实际跑的命令等于 `stage.verify_cmd` 的运行才计入流程的验证门禁 |
 | `release` | `project`、`version`（必填）、`branch`（默认 `main`）、`runner` | `gofer/push` 推 `branch` 与 `v<version>` → `gofer/wait-ci` 等该 tag 的检查 |
 
 ```bash
