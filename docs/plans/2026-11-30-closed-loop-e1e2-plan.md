@@ -2,9 +2,9 @@
 
 > issue：gofer-eeod
 > 设计：`docs/design/2026-11-30-closed-loop-backbone-design.md` 0.2（Q1–Q6 用户 2026-11-30 定：全部按推荐）
-> 状态：**待批准**（计划级决定 D1–D3 见 §0）
+> 状态：**已批准**（用户 2026-11-30：「计划批准，按推荐，D2 只做模拟测试」）
 
-## 0. 计划级决定（待确认）
+## 0. 计划级决定（2026-11-30 已定：D1、D3 按推荐，D2 只做模拟测试）
 
 1. **D1 分两次发版**：推荐 E1（线程与调度、触发接线）先发，跑几天后再发 E2（PR 跟到合并）。备选：E1 + E2 一起发（少一次发版，但两块新机制同时上线，出问题难分辨）。
 2. **D2 E2 的真实验收用什么 PR**：推荐**自动化测试用假平台服务（httptest 模拟 GitHub REST）全覆盖**，真实环境只在一个你指定的私有沙箱仓库上开一个 PR 走一遍（开 PR、CI 失败唤醒、合并后待办完成）。备选：只做假平台测试，不碰真实仓库。
@@ -33,7 +33,7 @@
 | T6 | **PR 绑定**：交付 `pr` 模式成功后建 `source=delivery` 线程（键为 PR 坐标）、挂 `pr` link，承接方取该 job 的会话（无则 job）；`gofer work link <工作项> --pr <url>` 与 job 自报结果里的 `pr_url` 也能绑定 | sonnet | E1 | E2 |
 | T7 | **PR 轮询与事件**：provider 增加查 PR 状态 / check-runs / 评审与评论（GitHub 必做，GitLab / Gitea 同口径能做就做、做不了在文档写明）、ETag 与 since 游标、按状态指纹去重；事件 `ci_failed`（失败 check 名 + 日志尾 4KB，每 PR 自动唤醒上限 3、超限出卡）、`review`（可信评审人：缺省仓库有写权限的人，`pr_follow.trusted_reviewers` 覆盖）、`merged`（交付结果改 `merged` 并记合并提交 → 现有 `complete_on=merge` 完成待办、清 `awaiting_merge` 卡、线程关闭）、`closed`（出卡）；webhook 命中同一 PR 线程时入队、轮询兜底；配额不足降频并进运行健康 | sonnet | T6 | E2 |
 | T8 | **CLI / web / 文档（E2）**：工作项详情显示 PR 状态与最近事件；「今天」卡（PR 被关、唤醒超限）；`pr_follow:` 配置示例与 skill references、http-api、CHANGELOG | suga（cmdc） | T7 | E2 |
-| T9 | **E2 验收与发版**（我）：假平台全流程自动化测试；按 D2 在沙箱仓库走一遍真实 PR | 我 | T6–T8 | E2 |
+| T9 | **E2 验收与发版**（我）：假平台（httptest 模拟 GitHub REST）全流程自动化测试；按 D2 不碰真实仓库 | 我 | T6–T8 | E2 |
 
 ## 3. 每个任务的共同验收
 
