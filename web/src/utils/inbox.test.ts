@@ -128,6 +128,13 @@ describe('labels, families and links', () => {
     expect(INBOX_KINDS).toContain('job.terminal')
   })
 
+  it('knows the external-thread card: its own label and a link to the thread work item', () => {
+    expect(kindLabelKey('thread.limited')).toBe('inbox.kind.thread.limited')
+    expect(itemLink({ kind: 'thread.limited', refs: { thread_id: 'th-1', work_item_id: 'w 1' } })).toBe('/work?id=w%201')
+    expect(itemLink({ kind: 'thread.limited', refs: { thread_id: 'th-1' } })).toBe('')
+    expect(itemFamily({ kind: 'thread.limited', column: 'action' })).toBe('need')
+  })
+
   it('colours failures as fail, fyi as idle and the rest of the action column as need', () => {
     expect(itemFamily({ kind: 'job.failed', column: 'action' })).toBe('fail')
     expect(itemFamily({ kind: 'job.terminal', column: 'fyi' })).toBe('idle')
