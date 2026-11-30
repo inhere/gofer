@@ -688,6 +688,20 @@ The read views show `provider`, an `im` object (`command_prefix`, `allowed_conve
 
 There is no HTTP route that creates, edits, rotates or deletes a trigger: edit the file and `gofer serve reload`.
 
+### External threads (`thread:` block and `/v1/threads`)
+
+A trigger with a `thread:` block queues its events on an external thread instead of starting one job per event; a trigger without it is unchanged. Block fields (`server.triggers[].thread`, file only like the rest of the trigger): `key` (template of text and `{{ref}}` placeholders, a ref being what the provider's `input.vars` accept; default: IM = `{{im.conversation_id}}`, github = `{{github.repository}}#{{github.number}}`, generic = required), `owner` (`job` default, `seat:<name>`, `session:<id>`), `idle_close_hours` (default 72), `merge_window_sec` (default 20, `-1` none, max 3600), `cooldown_sec` (default 0, max 86400), `max_dispatch_per_day` (default 20, `-1` no cap, max 10000). An invalid owner shape or number is refused when the config loads, naming `server.triggers[N].thread.<field>`.
+
+When the key renders, `POST /v1/triggers/{name}/invoke` answers `202 {"trigger","request_id","thread_id"}` (no `job_id`: the scheduler starts the job after the merge window, one dispatch in flight per thread, later events wait and replay as one batch). A redelivery of the same event is `200 "duplicate":true`. When the key cannot be rendered (a placeholder the event lacks) the event is handled as before and answers with a `job_id`.
+
+A thread has `state` `open` / `idle` / `closed` (quiet for `idle_close_hours` without in-flight work: idle; twice that: closed; a new event reopens it).
+
+- `GET /v1/threads?project=&owner=&state=&source=&limit=` -> `{threads:[Thread]}`, newest activity first, default 100 and at most 500; `state` outside `open|idle|closed` is `400`. A caller with a project ceiling sees only the threads of its projects.
+- `GET /v1/threads/{id}?events=N` -> `{thread, work_item_id, events:[{seq, kind, summary, state, batch, dispatch_ref, created_at, dispatched_at, done_at}]}`: the newest N events (default 50, max 500), oldest first; `state` is `pending|dispatched|done|dropped`. The raw payload and the dedup key are not shown. Unknown id (or one outside the caller's ceiling): `404`.
+- `Thread`: `id`, `source` (trigger name), `external_key`, `project_key`, `work_item_id`, `owner`, `state`, `created_at`, `last_event_at`, `last_dispatch_at`, `dispatch_count`, `limited_at` (set while the daily cap holds events back).
+
+Both routes need `thread.read` (medium risk, held by root administrators, grantable, never to a session); a **job credential is refused** (`403`, `thread_read_job_credential`) because the event text comes from outside. There is no write route and no `thread.manage` permission in this version. A thread at its daily cap raises a `thread.limited` card in the waiting list / inbox until it dispatches again.
+
 ## Schedule run health, pre-run checks and cross-run context
 
 A schedule carries its own run-health bookkeeping. Every field below is additive: a row that predates it behaves as before (`overlap: allow`, `max_failures: 0`, `max_runs: 0`, `context: off`), while a NEWLY created schedule defaults to `overlap: skip`, `max_failures: 3`, `max_runs: 0`, `context: on`.
