@@ -63,6 +63,10 @@ type Plan struct {
 	Proxy        string   `json:"proxy,omitempty"`     // push + API proxy; "" = git's http.proxy, then the environment
 	Title        string   `json:"title"`
 	Body         string   `json:"body"`
+	// BusyWith names the jobs still working in Worktree, filled by the machine that
+	// dispatched the plan when it could see them (a worker's own job service); a merge or
+	// a cleanup is refused while it is not empty (CheckIdle).
+	BusyWith []string `json:"busy_with,omitempty"`
 }
 
 // Result is what a delivery did.
@@ -79,6 +83,20 @@ type Result struct {
 	Note       string `json:"note,omitempty"`
 	Error      string `json:"error,omitempty"`
 	At         int64  `json:"at"`
+}
+
+// CheckIdle refuses a plan whose worktree another job still works in: the same rule the
+// delivering machine applies before it merges or cleans up, checked here for a delivery
+// that runs where the worktree is (a worker) and cannot ask the hub.
+func CheckIdle(p Plan) error {
+	if p.Mode != ModeMerge && !p.Cleanup {
+		return nil
+	}
+	if len(p.BusyWith) > 0 {
+		return fmt.Errorf("worktree is still used by a running job: %s is used by %s; wait for them to finish or cancel them",
+			p.Worktree, strings.Join(p.BusyWith, ", "))
+	}
+	return nil
 }
 
 // Env lets the caller supply the environment and the CLI token helpers (tests).

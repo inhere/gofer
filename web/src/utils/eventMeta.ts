@@ -150,7 +150,7 @@ export function eventLabel(type: string): string {
 
 // 定时任务本轮跳过的原因（设计 2026-11-12 §1/§2）：reason 是后端固定枚举，
 // 不认识的就原样显示（服务端新增原因时不会变成空白）。
-const SKIP_REASONS = ['previous_running', 'precheck', 'unchanged', 'check_running', 'server_draining']
+const SKIP_REASONS = ['previous_running', 'precheck', 'unchanged', 'check_running', 'server_draining', 'server_stopped']
 function skipReasonText(reason: unknown): string {
   const r = String(reason ?? '')
   if (r === '') return ''

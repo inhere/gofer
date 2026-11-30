@@ -543,10 +543,11 @@ func (cl *Client) observeJobEvent(localID, eventType string, detail map[string]a
 		// The queue is full: drop and account for it. A mirror is informational (the
 		// event is already durably recorded on this side) and must never push back on
 		// the job that raised it.
-		if n := cl.jobEventDropped.Add(1); n == 1 || n%100 == 0 {
-			slog.Warn("worker.job_event_dropped", "event", "worker.job_event_dropped", "component", "worker",
-				"worker_id", cl.workerID, "job_id", remoteID, "type", eventType, "dropped", n)
-		}
+		n := cl.jobEventDropped.Add(1)
+		// Stamped already: a later seq the hub acks would skip over it, so it can never be
+		// replayed — count it as lost like any other gap in the mirror.
+		cl.countLostJobEvent(remoteID)
+		warnJobEventDropped(cl, remoteID, eventType, n)
 	}
 }
 

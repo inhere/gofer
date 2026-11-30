@@ -221,7 +221,7 @@ gofer schedule rotate-token <id>        # 换 webhook 触发 token（旧的立�
 
 `--precheck "<命令> <参数…>"` 让 server 在每次到点、提交 job 之前先跑一条命令（`--precheck-timeout` 秒，默认 60、上限 300；`--precheck-skip-unchanged` 输出没变就跳过）。
 
-- **结局看退出码**：`0` = 正常提交；`2` = 这一轮跳过（不算失败，也不会触发补跑）；其它退出码或超时 = 这一轮算失败（计入连续失败，可能因此自动暂停）。
+- **结局看退出码**：`0` = 正常提交；`2` = 这一轮跳过（不算失败，也不会触发补跑）；其它退出码或超时 = 这一轮算失败（计入连续失败，可能因此自动暂停）。检查还在跑时 server 关机 / 停机，这一轮记一条 `schedule.run_skipped`（原因 `server_stopped`），既不算失败也不计运行次数。
 - **不经 shell**：argv 直接执行，`argv[0]` 按 server 进程的 PATH 解析，命令里的 `>`、`|`、变量展开都不会生效（要 shell 就自己写个脚本再调它）。CLI 的 `--precheck` 按空格切参数，参数里带空格时改用 web 表单（一行一个参数）或 HTTP 的 `precheck.argv` 数组。
 - **只在 server 本机执行**，cwd 是项目的执行目录；runner 是 worker / 对端的调度不能设置（会 400）。
 - **输出怎么用**：stdout 末尾 4KB 作为环境变量 `GOFER_PRECHECK_OUTPUT` 传给 job；任务书模板可用 `{{precheck_output}}`。stderr 不保留、正文不进日志与事件（只记退出码、耗时、是否截断）。输出按 job 的 secret 掩码后传递。重跑（`job rerun`）与自动重试**不带**这个变量：检查是给那一轮做的，新的一轮没有自己的检查结论（需要就用 `env_set` 显式给一个值）。

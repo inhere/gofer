@@ -286,6 +286,8 @@ func (d *ScheduleDispatcher) runCheckedRun(rec jobstore.ScheduleRecord, pc Sched
 	case d.pool.slots <- struct{}{}:
 		defer func() { <-d.pool.slots }()
 	case <-d.s.bg.closingCh():
+		// Shutdown before the check could start: the tick is skipped, not lost.
+		d.recordSkipped(rec, ScheduleSkipServerStopped, "")
 		return
 	}
 	cfg := d.s.config()
@@ -305,6 +307,9 @@ func (d *ScheduleDispatcher) runCheckedRun(rec jobstore.ScheduleRecord, pc Sched
 	}()
 	res := runPrecheck(ctx, cfg, cfg.ExecPath(proj), pc, req.Env)
 	if ctx.Err() != nil && !res.TimedOut { // server shutdown: no verdict
+		// The check was cut off by the shutdown, not by its own timeout: the tick is
+		// skipped (never a failure, never a run) so it is not lost silently.
+		d.recordSkipped(rec, ScheduleSkipServerStopped, "")
 		return
 	}
 	detail := map[string]any{

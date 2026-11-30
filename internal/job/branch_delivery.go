@@ -91,7 +91,7 @@ func (s *Service) autoDeliver(snap JobResult) {
 		s.recordEvent(snap.ID, EventJobDeliverySkipped, map[string]any{"reason": "no commits ahead of the base"})
 		return
 	}
-	if _, err := s.Deliver(snap.ID, DeliverOptions{}); err != nil {
+	if _, err := s.deliver(snap.ID, DeliverOptions{}, true); err != nil {
 		slog.Warn("job: auto delivery", "job_id", snap.ID, "err", err)
 	}
 }
@@ -100,6 +100,12 @@ func (s *Service) autoDeliver(snap JobResult) {
 // A job run on this machine is delivered here; a job on a worker is delivered on that
 // worker (deliverRemote).
 func (s *Service) Deliver(jobID string, opts DeliverOptions) (DeliveryResult, error) {
+	return s.deliver(jobID, opts, false)
+}
+
+// deliver is Deliver; auto marks the automatic delivery of a finished job, the only kind
+// that waits for a worktree another job still works in and is retried when it frees up.
+func (s *Service) deliver(jobID string, opts DeliverOptions, auto bool) (DeliveryResult, error) {
 	if opts.DryRun {
 		return DeliveryResult{}, fmt.Errorf("%w: use PreviewDelivery for a dry run", ErrInvalidRequest)
 	}
@@ -128,6 +134,9 @@ func (s *Service) Deliver(jobID string, opts DeliverOptions) (DeliveryResult, er
 	if gerr := s.guardDeliveryWorktreeIdle(jobID, plan); gerr != nil {
 		res := DeliveryResult{Mode: plan.Mode, State: delivery.StateFailed, Branch: plan.RemoteBranch,
 			Error: gerr.Error(), At: s.nowFn().Unix()}
+		if auto {
+			s.noteBusyDelivery(jobID, &res)
+		}
 		return res, s.recordDelivery(jobID, res)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), deliveryTimeout)
