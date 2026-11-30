@@ -158,6 +158,11 @@ func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem)
 			if run.CreatedAt < ws.StepEnteredAt || run.CreatedAt < newest.CreatedAt {
 				continue
 			}
+			if isBuiltinVerifyRun(run) {
+				if same, err := in.runCmdMatches(run); err != nil || !same || in.verifyCmd == "" {
+					continue // not the configured check: the gate does not count it either
+				}
+			}
 			contains, err := s.runContains(in, run.ID, sha)
 			if err != nil || !contains {
 				continue // undecidable or another flow's run: the gate decides

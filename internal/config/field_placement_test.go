@@ -129,6 +129,8 @@ func TestFieldMetaForKnownRows(t *testing.T) {
 		{"agents.claude.env", FieldMeta{Path: "agents.*.env", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, true, ExceptionNone}, Writable: true}},
 		{"agents.claude.acp.modes", FieldMeta{Path: "agents.*.acp", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionNone}, Writable: true}},
 		{"projects.p.verify", FieldMeta{Path: "projects.*.verify", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionEntryExec}, Writable: false}},
+		{"projects.p.stage.verify_cmd", FieldMeta{Path: "projects.*.stage.verify_cmd", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionEntryExec}, Writable: false}},
+		{"projects.p.stage.enabled", FieldMeta{Path: "projects.*.stage", FieldPlacement: FieldPlacement{OwnerDBHot, TimingHot, false, ExceptionNone}, Writable: false}},
 		{"projects.p.secrets", FieldMeta{Path: "projects.*.secrets", FieldPlacement: FieldPlacement{OwnerFileSecret, TimingHot, false, ExceptionFileOnly}, Writable: false}},
 		{"server.callers.ci.ceiling", FieldMeta{Path: "server.callers.*.ceiling", FieldPlacement: FieldPlacement{OwnerUsersTable, TimingHot, false, ExceptionNone}, Writable: false}},
 		{"server.event_hooks", FieldMeta{Path: "server.event_hooks", FieldPlacement: FieldPlacement{OwnerDBExec, TimingHot, false, ExceptionNone}, Writable: false}},
@@ -171,7 +173,7 @@ func TestPlacementWritableDivergesFromExceptionOnlyForKnownRows(t *testing.T) {
 // Every project field that executes commands or grants the ability to is entry-exec.
 func TestExecClassProjectFields(t *testing.T) {
 	got := EntryExecFields("projects.")
-	want := []string{"projects.*.allow_exec", "projects.*.delivery", "projects.*.job_env_allow", "projects.*.verify"}
+	want := []string{"projects.*.allow_exec", "projects.*.delivery", "projects.*.job_env_allow", "projects.*.stage.verify_cmd", "projects.*.verify"}
 	if !slices.Equal(got, want) {
 		t.Errorf("entry-exec project fields = %v, want %v", got, want)
 	}
@@ -250,6 +252,7 @@ var sensitiveKeyAssessments = map[string]assessment{
 	"projects.*.budget.agent_tokens":    {verdictOrdinary, "a number of tokens"},
 	"projects.*.verify":                 {verdictExec, "argv run on the server / worker after a job"},
 	"projects.*.verify_timeout_sec":     {verdictOrdinary, "a timeout number; cannot change what runs"},
+	"projects.*.stage.verify_cmd":       {verdictExec, "check command the built-in verify template runs on the server / worker"},
 	"projects.*.stage.verify_templates": {verdictOrdinary, "names of workflow templates, not commands"},
 	// agents
 	"agents.*.command":                   {verdictOrdinary, "already editable through the write endpoint; moving to the database does not widen exposure"},

@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -272,9 +273,17 @@ func newVerifyWorld(t *testing.T) *verifyWorld {
 // first step job started on base.
 func (w *verifyWorld) run(wfID, tpl, status, base string) {
 	w.t.Helper()
+	w.runCmd(wfID, tpl, status, base, testVerifyCmd)
+}
+
+// runCmd is run with the check script the step executed (the stored spec carries the `run:` of
+// the built-in verify template as bash -eo pipefail -c <script>).
+func (w *verifyWorld) runCmd(wfID, tpl, status, base, script string) {
+	w.t.Helper()
+	argv, _ := json.Marshal([]string{"bash", "-eo", "pipefail", "-c", script})
 	if err := w.store.InsertWorkflow(jobstore.Workflow{
-		ID: wfID, Title: wfID, Status: status, TotalSteps: 1, SpecJSON: `{"project":"p","steps":[{"project_key":"p"}]}`,
-		CreatedAt: w.clock.Load(), UpdatedAt: w.clock.Load(), Template: tpl,
+		ID: wfID, Title: wfID, Status: status, TotalSteps: 1, SpecJSON: `{"project":"p","steps":[{"project_key":"p","cmd":` + string(argv) + `}]}`,
+		CreatedAt: w.clock.Load(), UpdatedAt: w.clock.Load(), Template: tpl, TemplateSource: "builtin",
 	}); err != nil {
 		w.t.Fatal(err)
 	}

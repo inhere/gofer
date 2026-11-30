@@ -183,6 +183,8 @@ var fieldPlacements = buildPlacements([]placementGroup{
 	{owner: OwnerDBHot, timing: TimingHot, exception: ExceptionEntryExec, paths: []string{
 		"projects.*.verify", "projects.*.delivery", "projects.*.allow_exec", "projects.*.job_env_allow",
 	}},
+	// The check command the built-in verify workflow template runs for the stage verify gate.
+	{owner: OwnerDBHot, timing: TimingHot, exception: ExceptionEntryExec, paths: []string{"projects.*.stage.verify_cmd"}},
 	// Agent fields that probe the host or switch raw-command handling: file-only today,
 	// so they are high risk once they could be written through a plain config.write.
 	{owner: OwnerDBHot, timing: TimingHot, exception: ExceptionEntryExec, paths: []string{

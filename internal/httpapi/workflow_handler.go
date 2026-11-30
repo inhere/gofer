@@ -95,6 +95,10 @@ func (s *Server) handleCreateWorkflow(c *rux.Context) {
 				}
 			}
 		}
+		if err := s.fillVerifyCmd(name, templateSourceOf(name, projectDir, globalDir), projectKey, vars); err != nil {
+			writeError(c, http.StatusBadRequest, "workflow template rejected", err.Error())
+			return
+		}
 		spec, err = workflow.ResolveWorkflowTemplateIn(s.textLanguage(projectKey), name, vars, projectDir, globalDir)
 		if err != nil {
 			writeError(c, http.StatusBadRequest, "workflow template rejected", err.Error())

@@ -70,6 +70,8 @@ type evalInput struct {
 	// flow names a nested repository or its docs sit in one); codeRel is its sub-directory
 	// relative to repo, "" for the root.
 	codeRepo, codeRel string
+	// verifyCmd is the project's stage.verify_cmd ("" = not configured).
+	verifyCmd string
 }
 
 func (in evalInput) linksOf(kind, role string) []jobstore.WorkLink {
@@ -101,6 +103,7 @@ func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (ev
 	in := evalInput{ws: ws, item: item, links: links, verifyTemplates: slices.Clone(config.DefaultStageVerifyTemplates), repo: s.repoOf(item)}
 	if c := s.config(); c != nil {
 		in.verifyTemplates = c.StageVerifyTemplatesFor(item.ProjectKey)
+		in.verifyCmd = c.StageVerifyCmdFor(item.ProjectKey)
 	}
 	in.codeRepo, in.codeRel = in.resolveCodeRepo()
 	return in, nil
@@ -413,7 +416,7 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 	if len(short) > 8 {
 		short = short[:8]
 	}
-	var after, undecided int
+	var after, undecided, otherCmd int
 	for _, tpl := range templates {
 		f := jobstore.WorkflowListFilter{Status: jobstore.WorkflowDone, Template: tpl}
 		if in.item.ProjectKey != "" {
@@ -427,6 +430,20 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 			if w.CreatedAt < in.ws.StepEnteredAt {
 				continue
 			}
+			if isBuiltinVerifyRun(w) {
+				if in.verifyCmd == "" {
+					continue // no configured command: no run of the built-in template can match it
+				}
+				same, err := in.runCmdMatches(w)
+				if err != nil {
+					undecided++
+					continue
+				}
+				if !same {
+					otherCmd++
+					continue
+				}
+			}
 			after++
 			contains, err := s.runContains(in, w.ID, in.ws.DoingDoneSHA)
 			if err != nil {
@@ -439,12 +456,18 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 		}
 	}
 	want := strings.Join(templates, ", ")
+	if in.verifyCmd == "" && onlyBuiltinVerify(templates) {
+		return g.human("this project has no check command configured (projects.<key>.stage.verify_cmd), so this step needs a person to confirm: gofer stage approve").finish()
+	}
 	if undecided > 0 {
 		return g.human(fmt.Sprintf("%d finished run(s) of workflow template(s) [%s] could not be matched to commit %s (no recorded base commit, or git cannot compare it here): a person has to confirm", undecided, want, short)).finish()
 	}
+	if otherCmd > 0 {
+		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template did not run the project's configured check command (the check command of the run is not stage.verify_cmd): run `gofer wf run --template verify` without --var cmd", otherCmd))
+	}
 	if after > 0 {
 		g = g.fail(fmt.Sprintf("%d finished run(s) of [%s] ran on commits that do not contain %s (where doing finished): run it again on the current HEAD", after, want, short))
-	} else {
+	} else if otherCmd == 0 {
 		g = g.fail(fmt.Sprintf("no finished run of workflow template(s) [%s] started after doing finished: run one on the commit that contains %s (gofer wf run --template <name>)", want, short))
 	}
 	return g.finish()
