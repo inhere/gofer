@@ -78,6 +78,11 @@ type Plan struct {
 	// Paused holds the automatic chain advance (PLAN-03): a todo that finishes while
 	// the plan is paused does NOT start its dependents.
 	Paused bool
+	// PausedReason and PausedUntil describe a watch period: why the plan is held and
+	// when to look at it again (unix seconds, 0 = no deadline). Both are cleared when the
+	// pause is released.
+	PausedReason string
+	PausedUntil  int64
 	// BlockedTodo is the item a FAILED chain job parked the plan on ("" = not
 	// blocked). Status is PlanBlocked while it is set.
 	BlockedTodo string
@@ -110,7 +115,8 @@ const selectPlanCols = `SELECT plan_id, COALESCE(title,''), COALESCE(description
   status, COALESCE(owner,''), COALESCE(progress,0), COALESCE(project_key,''),
   COALESCE(paused,0), COALESCE(blocked_todo,''), COALESCE(leader,'off'),
   COALESCE(tags_json,''), created_at, updated_at, COALESCE(supervisor_session_id,''),
-  COALESCE(notify,'off'), COALESCE(complete_on,'job') FROM plans`
+  COALESCE(notify,'off'), COALESCE(complete_on,'job'),
+  COALESCE(paused_reason,''), COALESCE(paused_until,0) FROM plans`
 
 func scanPlan(sc rowScanner) (Plan, error) {
 	var (
@@ -119,7 +125,7 @@ func scanPlan(sc rowScanner) (Plan, error) {
 		tagsJSON string
 	)
 	err := sc.Scan(&p.PlanID, &p.Title, &p.Description, &p.Status, &p.Owner,
-		&p.Progress, &p.ProjectKey, &paused, &p.BlockedTodo, &p.Leader, &tagsJSON, &p.CreatedAt, &p.UpdatedAt, &p.SupervisorSessionID, &p.Notify, &p.CompleteOn)
+		&p.Progress, &p.ProjectKey, &paused, &p.BlockedTodo, &p.Leader, &tagsJSON, &p.CreatedAt, &p.UpdatedAt, &p.SupervisorSessionID, &p.Notify, &p.CompleteOn, &p.PausedReason, &p.PausedUntil)
 	if tagsJSON != "" {
 		_ = json.Unmarshal([]byte(tagsJSON), &p.Tags)
 	}
@@ -469,9 +475,25 @@ func (s *Store) SetPlanPaused(id string, paused bool) error {
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if _, err := s.db.Exec(`UPDATE plans SET paused=?, updated_at=? WHERE plan_id=?`,
-		v, s.unixNow(), id); err != nil {
+	// A release also drops the watch note, so a resumed plan never shows a stale reason.
+	if _, err := s.db.Exec(`UPDATE plans SET paused=?, paused_reason=CASE WHEN ?=0 THEN '' ELSE paused_reason END,
+  paused_until=CASE WHEN ?=0 THEN 0 ELSE paused_until END, updated_at=? WHERE plan_id=?`,
+		v, v, v, s.unixNow(), id); err != nil {
 		return fmt.Errorf("jobstore: set plan %q paused: %w", id, err)
+	}
+	return nil
+}
+
+// SetPlanWatch pauses a plan and records why and until when (unix seconds, 0 = no
+// deadline); it replaces any earlier reason and deadline, so pausing again extends the
+// watch. progress is untouched.
+func (s *Store) SetPlanWatch(id, reason string, until int64) error {
+	defer s.emit(Change{Kind: ChangePlan})
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if _, err := s.db.Exec(`UPDATE plans SET paused=1, paused_reason=?, paused_until=?, updated_at=? WHERE plan_id=?`,
+		reason, until, s.unixNow(), id); err != nil {
+		return fmt.Errorf("jobstore: set plan %q watch: %w", id, err)
 	}
 	return nil
 }

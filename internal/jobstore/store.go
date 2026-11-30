@@ -419,6 +419,10 @@ var schemaStmts = []string{
   -- complete_on: when a todo of the plan counts as done ('job' = job finished, the
   -- default; 'merge' = delivery landed). Added by migratePlans on a pre-existing db.
   complete_on  TEXT NOT NULL DEFAULT 'job',
+  -- paused_reason / paused_until: why a paused plan is being watched and when to look at
+  -- it again (unix seconds, 0 = no deadline). Added by migratePlans on a pre-existing db.
+  paused_reason TEXT NOT NULL DEFAULT '',
+  paused_until  INTEGER NOT NULL DEFAULT 0,
   tags_json    TEXT NOT NULL DEFAULT '[]',
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
@@ -2524,6 +2528,12 @@ func (s *Store) migratePlans() error {
 	// complete_on: `job` for an existing plan — the pre-column behaviour (a todo is done
 	// when its job is done), so an upgrade never changes when a plan's todos complete.
 	if err := add("complete_on", "complete_on TEXT NOT NULL DEFAULT 'job'"); err != nil {
+		return err
+	}
+	if err := add("paused_reason", "paused_reason TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := add("paused_until", "paused_until INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
 	if err := add("tags_json", "tags_json TEXT NOT NULL DEFAULT '[]'"); err != nil {

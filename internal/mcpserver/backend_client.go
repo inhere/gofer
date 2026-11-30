@@ -414,6 +414,8 @@ func clientPlanToView(p client.Plan) planView {
 		Notify:              p.Notify,
 		CompleteOn:          p.CompleteOn,
 		Paused:              p.Paused,
+		PausedReason:        p.PausedReason,
+		PausedUntil:         p.PausedUntil,
 		BlockedTodo:         p.BlockedTodo,
 		CreatedAt:           p.CreatedAt,
 		UpdatedAt:           p.UpdatedAt,

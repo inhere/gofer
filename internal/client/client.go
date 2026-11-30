@@ -1810,6 +1810,9 @@ type Plan struct {
 	// job parked the plan on.
 	Paused      bool   `json:"paused,omitempty"`
 	BlockedTodo string `json:"blocked_todo,omitempty"`
+	// PausedReason / PausedUntil are the watch note of a paused plan (unix seconds).
+	PausedReason string `json:"paused_reason,omitempty"`
+	PausedUntil  int64  `json:"paused_until,omitempty"`
 	// Leader is this plan's leader-round switch (LEAD-02): on|off, `off` by default.
 	Leader string `json:"leader,omitempty"`
 	// Notify is this plan's end-notification switch (gofer-3db4): on|off, `off` by
@@ -2177,6 +2180,25 @@ func (c *Client) RunPlan(planID string) (Plan, error) {
 // PausePlan holds a plan's automatic chain advance (POST /v1/plans/{id}/pause).
 func (c *Client) PausePlan(planID string) (Plan, error) {
 	return c.planAction(planID, "pause")
+}
+
+// WatchPlan pauses a plan with a watch note: reason says why, until (unix seconds, 0 = no
+// deadline) when to look again (POST /v1/plans/{id}/pause with a body).
+func (c *Client) WatchPlan(planID, reason string, until int64) (Plan, error) {
+	req := map[string]any{}
+	if reason != "" {
+		req["reason"] = reason
+	}
+	if until > 0 {
+		req["until"] = until
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		return Plan{}, fmt.Errorf("encode plan watch: %w", err)
+	}
+	var p Plan
+	err = c.doJSON(http.MethodPost, "/v1/plans/"+url.PathEscape(planID)+"/pause", bytes.NewReader(body), &p)
+	return p, err
 }
 
 // ResumePlan releases a plan's pause and block and advances the chain

@@ -20,8 +20,10 @@ package job
 //     two terminal outcomes racing on the same plan cannot double-queue an item.
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/inhere/gofer/internal/jobstore"
 )
@@ -30,6 +32,9 @@ import (
 // owned by PlanEventScope and parsed back by the notification renderer (which turns the
 // scope into the /plans/{id} link of an IM message).
 const planScopePrefix = "plan:"
+
+// ErrBadWatch marks a plan watch request the caller must fix (a deadline already past).
+var ErrBadWatch = errors.New("invalid watch")
 
 // RunPlan starts a plan's chain: `plan run <plan>` (PLAN-03). It releases a pause and
 // a block, then queues every pending item whose dependencies are satisfied AND that has
@@ -93,12 +98,23 @@ func (s *Service) RunPlan(planID, by string) (jobstore.Plan, error) {
 // stays finished, but nothing after it starts (PLAN-03). advancePlan records
 // plan.advance_paused instead of moving, so the pause is visible in the event stream.
 func (s *Service) PausePlan(planID string) (jobstore.Plan, error) {
+	return s.WatchPlan(planID, "", 0)
+}
+
+// WatchPlan pauses a plan like PausePlan and records the watch period: why it is held
+// (reason, may be empty) and when to look at it again (until, unix seconds, 0 = no
+// deadline). A past deadline is refused. Pausing an already paused plan replaces the
+// note, which is how a watch is extended.
+func (s *Service) WatchPlan(planID, reason string, until int64) (jobstore.Plan, error) {
+	if until > 0 && until <= s.meta.UnixNow() {
+		return jobstore.Plan{}, fmt.Errorf("%w: watch deadline is in the past", ErrBadWatch)
+	}
 	if _, ok, err := s.meta.GetPlan(planID); err != nil {
 		return jobstore.Plan{}, err
 	} else if !ok {
 		return jobstore.Plan{}, fmt.Errorf("%w: unknown plan %q", ErrInvalidRequest, planID)
 	}
-	if err := s.meta.SetPlanPaused(planID, true); err != nil {
+	if err := s.meta.SetPlanWatch(planID, strings.TrimSpace(reason), until); err != nil {
 		return jobstore.Plan{}, err
 	}
 	return s.planOrEmpty(planID)
