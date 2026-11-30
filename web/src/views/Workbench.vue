@@ -62,6 +62,7 @@ import {
 } from '../components/workbench/threadPaging'
 import { includeIDs, needsReload } from '../components/workbench/deepLink'
 import { useThreadTopics } from '../components/workbench/threadTopics'
+import { useCollapsedTabBar } from '../utils/tabBar'
 
 interface FocusedThreadActions {
   stopCurrent(): Promise<void>
@@ -218,6 +219,9 @@ function onSessionCreated(payload: { jobID: string; sessionID: string; type: 'pt
 }
 const mobilePane = ref<'sidebar' | 'main'>('sidebar')
 const mobileLayout = ref(false)
+// 手机宽度下打开会话的对话页时，底部标签栏默认收起（腾出的高度给对话区），
+// 角落的展开按钮由外壳给（utils/tabBar.ts）：这里只登记「这页收起」。会话列表页不收起。
+useCollapsedTabBar('workbench-chat', () => mobileLayout.value && mobilePane.value === 'main')
 const mru = ref<string[]>([])
 const layoutDocument = ref<LayoutDocument>(createLayoutDocument())
 const layoutVersion = ref(0)

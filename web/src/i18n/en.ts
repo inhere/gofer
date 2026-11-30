@@ -75,6 +75,7 @@ export const en: Dict = {
   'shell.conn.disconnected': 'Offline (polling)',
   'shell.conn.paused': 'Paused',
   'shell.conn.offline': 'Offline',
+  'shell.tabs.expand': 'Show the bottom menu',
 
   'palette.title': 'Command palette',
   'palette.placeholder': 'Jump to a page, or p:<project> to filter',
