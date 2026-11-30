@@ -61,6 +61,8 @@ import {
   type ThreadListFilters,
 } from '../components/workbench/threadPaging'
 import { includeIDs, needsReload } from '../components/workbench/deepLink'
+import { useThreadTopics } from '../components/workbench/threadTopics'
+import { useCollapsedTabBar } from '../utils/tabBar'
 
 interface FocusedThreadActions {
   stopCurrent(): Promise<void>
@@ -217,6 +219,9 @@ function onSessionCreated(payload: { jobID: string; sessionID: string; type: 'pt
 }
 const mobilePane = ref<'sidebar' | 'main'>('sidebar')
 const mobileLayout = ref(false)
+// 手机宽度下打开会话的对话页时，底部标签栏默认收起（腾出的高度给对话区），
+// 角落的展开按钮由外壳给（utils/tabBar.ts）：这里只登记「这页收起」。会话列表页不收起。
+useCollapsedTabBar('workbench-chat', () => mobileLayout.value && mobilePane.value === 'main')
 const mru = ref<string[]>([])
 const layoutDocument = ref<LayoutDocument>(createLayoutDocument())
 const layoutVersion = ref(0)
@@ -257,6 +262,8 @@ let wideQuery: MediaQueryList | null = null
 let touchStart: { x: number; y: number } | null = null
 
 const threads = computed(() => response.value.projects.flatMap((project) => project.threads))
+// 会话主题（侧栏每行第二行）：线程投影不带主题，按页面已经拿到的会话数据补（不新增接口）。
+const threadTopics = useThreadTopics()
 const threadsByID = computed(() => new Map(threads.value.map((thread) => [thread.id, thread])))
 const selectedThread = computed(() => threadsByID.value.get(selectedID.value))
 const currentTab = computed(() => activeTab(layoutDocument.value))
@@ -967,6 +974,7 @@ onUnmounted(() => {
         :loading-more="loadingMore"
         :read-only="readOnly"
         :focus-seat="seatTarget"
+        :topics="threadTopics"
         @seat-located="onSeatLocated"
         @load-more="loadMoreThreads"
         @select="selectThread"
@@ -1001,6 +1009,7 @@ onUnmounted(() => {
           :loading-more="loadingMore"
           :read-only="readOnly"
           :focus-seat="seatTarget"
+          :topics="threadTopics"
           @seat-located="onSeatLocated"
           @load-more="loadMoreThreads"
           @select="selectThread"

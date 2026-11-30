@@ -60,6 +60,7 @@ export const zh: Dict = {
   'shell.conn.disconnected': '已断开（轮询中）',
   'shell.conn.paused': '已暂停',
   'shell.conn.offline': '离线',
+  'shell.tabs.expand': '展开底部菜单',
 
   'palette.title': '命令面板',
   'palette.placeholder': '跳转到页面，或 p:<项目> 过滤',

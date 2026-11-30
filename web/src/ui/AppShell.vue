@@ -28,6 +28,7 @@ import { liveStatus } from '../api/live'
 import { decisionCount } from '../store/today'
 import { inboxBadgeCount } from '../store/inbox'
 import { createPoller } from '../utils/poller'
+import { useTabBar } from '../utils/tabBar'
 import { runnerOnline } from '../utils/runners'
 import { t } from '../i18n'
 import { staleBuild } from '../store/staleBuild'
@@ -69,6 +70,11 @@ const groups = computed(() => sidebarNavGroups(hiddenNav.value))
 const more = computed(() => moreItems(hiddenNav.value))
 const tabs = computed(() => tabBarItems(hiddenNav.value))
 const connected = ref(false)
+// 手机底部标签栏的通用开关（utils/tabBar.ts）：页面（如工作台对话页）登记「这页收起底栏」，
+// 这里只看登记结果，不认识任何具体路由。
+const tabBar = useTabBar()
+// 收起后从角落里的小按钮手动展开过：选中某项、点空白处或换页面后再收起。
+const tabsPeek = computed(() => hasTabBar(form.value) && tabBar.owners.value.length > 0 && tabBar.opened.value)
 
 function loadNavHidden(): void {
   void getMetaCached().then((meta) => {
@@ -140,6 +146,8 @@ watch(
   () => route.path,
   () => {
     moreOpen.value = false
+    // 换了页面：收起的手动展开状态复位（下一个对话页仍是默认收起）
+    tabBar.close()
   },
 )
 
@@ -342,13 +350,15 @@ onUnmounted(() => {
       </main>
 
       <!-- 手机底部标签栏 -->
-      <nav v-if="hasTabBar(form)" class="tabs" :aria-label="t('shell.nav')">
+      <!-- 被页面收起时（utils/tabBar.ts）：整条不渲染，只剩左下角一个小按钮 -->
+      <nav v-if="hasTabBar(form) && !tabBar.hidden.value" class="tabs" :aria-label="t('shell.nav')">
         <RouterLink
           v-for="item in tabs"
           :key="item.to"
           :to="item.to"
           class="tab"
           :class="{ 'tab--active': tabBarActive(route.path, tabs) === item.to }"
+          @click="tabBar.close()"
         >
           <Icon :icon="navIcon(item.icon)" size="lg" />
           <span class="tab-label">{{ t(item.key) }}</span>
@@ -365,7 +375,21 @@ onUnmounted(() => {
           <span class="tab-label">{{ t('nav.more') }}</span>
         </button>
       </nav>
+      <button
+        v-else-if="hasTabBar(form) && tabBar.hidden.value"
+        class="tabs-handle"
+        type="button"
+        :aria-label="t('shell.tabs.expand')"
+        :title="t('shell.tabs.expand')"
+        data-test="tabs-handle"
+        @click="tabBar.open()"
+      >
+        <Icon :icon="navIcon('more')" size="sm" />
+      </button>
     </div>
+
+    <!-- 手动展开的菜单：点菜单以外的地方（空白处）收起 -->
+    <div v-if="tabsPeek" class="tabs-scrim" data-test="tabs-scrim" @click.self="tabBar.close()"></div>
 
     <!-- 更多抽屉（手机） -->
     <div v-if="moreOpen && hasTabBar(form)" class="more-scrim" @click.self="moreOpen = false">
@@ -735,11 +759,44 @@ onUnmounted(() => {
 .tabs {
   position: sticky;
   bottom: 0;
+  z-index: 50;
   display: flex;
   align-items: stretch;
   background: var(--surface);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom, 0);
+}
+/* 收起后角落里的展开按钮：贴在左侧边缘、底部安全区之上，只占 16px 宽（输入框与发送按钮
+   都在 ≥16px 的内缩里，不挡它们）。 */
+.tabs-handle {
+  position: fixed;
+  left: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 28px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 var(--r-chip) var(--r-chip) 0;
+  color: var(--ink-3);
+  opacity: 0.72;
+  cursor: pointer;
+}
+.tabs-handle:hover,
+.tabs-handle:focus-visible {
+  opacity: 1;
+  color: var(--ink);
+}
+/* 手动展开时的空白遮罩：点一下就收起（不挡底栏本身：底栏 z-index 更高） */
+.tabs-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: transparent;
 }
 .tab {
   flex: 1 1 0;

@@ -14,6 +14,7 @@ import { WORKBENCH_THREAD_DRAG_TYPE } from './layoutTree'
 import { groupOfThread, groupThreads, THREAD_GROUP_ORDER, threadGroupLabelKey } from './threadGroups'
 import SeatRosterPanel from './SeatRosterPanel.vue'
 import SeatBindMenu from './SeatBindMenu.vue'
+import { threadTopicOf, type SessionTopic } from './threadTopics'
 
 const props = defineProps<{
   threads: WorkbenchThread[]
@@ -34,6 +35,9 @@ const props = defineProps<{
   readOnly?: boolean
   // 要定位的常驻会话 id（工作台 ?seat=）：名册展开、滚到那一行并高亮
   focusSeat?: string
+  // 会话主题（会话 id → 主题）：线程投影不带主题，由页面按会话列表补（workbench/threadTopics.ts）。
+  // 缺省 / 查不到 / 没有主题就不渲染主题那一行，行高与以前一致。
+  topics?: Record<string, SessionTopic>
 }>()
 
 const emit = defineEmits<{
@@ -105,6 +109,16 @@ function durationText(thread: WorkbenchThread): string {
   const ended = thread.status === 'done' ? thread.updated_at : Math.floor(Date.now() / 1000)
   if (!started || ended < started) return ''
   return formatDuration((ended - started) * 1000)
+}
+
+// topicOf 是行上第二行显示的主题（规则同会话卡片：推断值灰显）；没有主题时返回空串，
+// 那一行就不渲染。title 放全文，超长由 CSS 截断。
+function topicOf(thread: WorkbenchThread): string {
+  return threadTopicOf(thread.id, props.topics).text
+}
+
+function topicInferred(thread: WorkbenchThread): boolean {
+  return threadTopicOf(thread.id, props.topics).inferred
 }
 
 function focusSearch(): void {
@@ -244,6 +258,14 @@ defineExpose({ focusSearch })
                 <span v-if="thread.stalled" class="ln-stalled" :title="t('workbench.stalled')">stalled</span>
                 <span v-if="thread.status === 'awaiting_input' && !thread.seen_at" class="ln-new" aria-hidden="true">●</span>
               </span>
+              <!-- 会话主题（有才多一行）：样式对齐常驻名册的主题行，超长单行截断 -->
+              <span
+                v-if="topicOf(thread)"
+                class="tp"
+                :class="{ 'tp--inferred': topicInferred(thread) }"
+                :title="topicOf(thread)"
+                data-test="thread-topic"
+              >{{ topicOf(thread) }}</span>
             </button>
             <!-- 设为常驻（会话行菜单 + 「设为 X？」提示） -->
             <SeatBindMenu :thread="thread" :active="selectedId === thread.id" @refresh="refreshSeats" />
@@ -517,6 +539,19 @@ defineExpose({ focusSearch })
   flex: none;
   color: var(--need);
   font-size: 8px;
+}
+/* 主题（与常驻名册的 .topic 同一套：名字下面一行、超长省略） */
+.tp {
+  grid-column: 2 / 4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+}
+/* 推断出来的主题灰显（不是人写的一句话） */
+.tp--inferred {
+  color: var(--ink-3);
 }
 .empty {
   margin: 0;
