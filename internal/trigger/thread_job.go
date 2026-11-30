@@ -39,6 +39,23 @@ func ThreadSettings(cfg func() *config.Config) func(jobstore.Thread) thread.Para
 	}
 }
 
+// ThreadsConfigured returns the check of whether any trigger of the live configuration has
+// a `thread:` block (read on every call, so a reload applies to the next event).
+func ThreadsConfigured(cfg func() *config.Config) func() bool {
+	return func() bool {
+		c := cfg()
+		if c == nil {
+			return false
+		}
+		for _, tc := range c.Server.Triggers {
+			if tc.Thread != nil {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 // ThreadJobRequest returns the scheduler's builder of the one-off job of a batch: the
 // thread's trigger template, the variables of the batch's newest event, the owner caller as
 // the origin (admitted again here, as a trigger's own submit is), and the annotated batch

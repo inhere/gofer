@@ -103,6 +103,9 @@ type Deps struct {
 	ScanInterval time.Duration
 	RetryDelay   time.Duration
 	StaleClaim   time.Duration
+	// Active reports whether any trigger of the deployment has a `thread:` block; while it
+	// is false the job-event observer returns at once without marking a scan. Nil = always.
+	Active func() bool
 }
 
 // Scheduler dispatches thread batches. Create with New, Start once, Stop before the store
@@ -115,6 +118,13 @@ type Scheduler struct {
 	closed bool
 	wg     sync.WaitGroup
 	stop   chan struct{}
+
+	// scanCh is the coalescing mark of a wanted scan (capacity 1); one resident worker
+	// drains it, so event bursts never run scans side by side.
+	scanCh   chan struct{}
+	workerOn bool
+	// scanProbe, when set (tests), is called with true / false around every worker scan.
+	scanProbe func(begin bool)
 }
 
 // New builds a scheduler; it does nothing until Start (or the first Enqueue / signal).
@@ -131,7 +141,7 @@ func New(d Deps) *Scheduler {
 	if d.StaleClaim <= 0 {
 		d.StaleClaim = DefaultStaleClaim
 	}
-	return &Scheduler{d: d, timers: map[string]Timer{}, stop: make(chan struct{})}
+	return &Scheduler{d: d, timers: map[string]Timer{}, stop: make(chan struct{}), scanCh: make(chan struct{}, 1)}
 }
 
 // Start runs one recovery scan synchronously (events pending after a restart are picked up,
@@ -220,19 +230,56 @@ func (s *Scheduler) JobTerminal(res job.JobResult) {
 }
 
 // JobEvent is the job.Service.AddEventObserver hook: a resident session returning to
-// awaiting_input ends the turn that carried a batch. It only starts a goroutine, as an
-// observer runs on the recording path.
+// awaiting_input ends the turn that carried a batch. It only marks a scan and wakes the
+// resident worker without blocking, as an observer runs on the recording path; events that
+// arrive while a scan runs make the worker scan once more, never in parallel.
 func (s *Scheduler) JobEvent(jobID, eventType string, _ map[string]any) {
 	if eventType != job.EventJobAwaitingInput && eventType != job.EventJobTerminal {
 		return
 	}
-	if !s.begin() {
+	if s.d.Active != nil && !s.d.Active() {
 		return
 	}
-	go func() {
-		defer s.wg.Done()
-		s.settleAndDispatch()
-	}()
+	if !s.ensureWorker() {
+		return
+	}
+	select {
+	case s.scanCh <- struct{}{}:
+	default:
+	}
+}
+
+// ensureWorker starts the resident scan worker once; false once the scheduler is stopped.
+func (s *Scheduler) ensureWorker() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	if !s.workerOn {
+		s.workerOn = true
+		s.wg.Add(1)
+		go s.scanWorker()
+	}
+	return true
+}
+
+func (s *Scheduler) scanWorker() {
+	defer s.wg.Done()
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-s.scanCh:
+			if s.scanProbe != nil {
+				s.scanProbe(true)
+			}
+			s.settleAndDispatch()
+			if s.scanProbe != nil {
+				s.scanProbe(false)
+			}
+		}
+	}
 }
 
 // Scan settles the batches whose carrier ended and evaluates every thread with pending events.

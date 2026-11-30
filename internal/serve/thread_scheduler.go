@@ -22,6 +22,7 @@ func startThreadScheduler(cr *core.Core, can trigger.PermissionFunc) *thread.Sch
 		Lang:       func(project string) i18n.Lang { return cr.Config().LanguageFor(project) },
 		Settings:   trigger.ThreadSettings(cr.Config),
 		JobRequest: trigger.ThreadJobRequest(cr.Config, cr.Store, adm),
+		Active:     trigger.ThreadsConfigured(cr.Config),
 	})
 	cr.Jobs.OnTerminal(ts.JobTerminal)
 	cr.Jobs.AddEventObserver(ts.JobEvent)
