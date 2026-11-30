@@ -125,6 +125,11 @@ func (s *Service) Deliver(jobID string, opts DeliverOptions) (DeliveryResult, er
 	mu := s.deliveryLock(snap.ProjectKey)
 	mu.Lock()
 	defer mu.Unlock()
+	if gerr := s.guardDeliveryWorktreeIdle(jobID, plan); gerr != nil {
+		res := DeliveryResult{Mode: plan.Mode, State: delivery.StateFailed, Branch: plan.RemoteBranch,
+			Error: gerr.Error(), At: s.nowFn().Unix()}
+		return res, s.recordDelivery(jobID, res)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), deliveryTimeout)
 	defer cancel()
 	res := delivery.Execute(ctx, plan, delivery.Env{})
