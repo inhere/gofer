@@ -84,6 +84,7 @@ describe('waitingPop · 哪些弹', () => {
     'schedule.paused',
     'seat_schedule',
     'thread.limited',
+    'thread.dropped',
     'todo_awaiting_merge',
     'plan_blocked',
     'mail_held',

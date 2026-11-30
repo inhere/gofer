@@ -125,6 +125,10 @@ type Scheduler struct {
 	workerOn bool
 	// scanProbe, when set (tests), is called with true / false around every worker scan.
 	scanProbe func(begin bool)
+
+	// failures counts the consecutive failed job dispatches of a thread (memory only: a
+	// restart starts counting again).
+	failures map[string]*failureRun
 }
 
 // New builds a scheduler; it does nothing until Start (or the first Enqueue / signal).
@@ -141,7 +145,7 @@ func New(d Deps) *Scheduler {
 	if d.StaleClaim <= 0 {
 		d.StaleClaim = DefaultStaleClaim
 	}
-	return &Scheduler{d: d, timers: map[string]Timer{}, stop: make(chan struct{}), scanCh: make(chan struct{}, 1)}
+	return &Scheduler{d: d, timers: map[string]Timer{}, failures: map[string]*failureRun{}, stop: make(chan struct{}), scanCh: make(chan struct{}, 1)}
 }
 
 // Start runs one recovery scan synchronously (events pending after a restart are picked up,
@@ -436,6 +440,10 @@ func (s *Scheduler) tryDispatch(threadID string, immediate bool) {
 		derr = s.dispatchJob(th, batch, input)
 	}
 	if derr == nil {
+		s.clearFailures(threadID)
+		return
+	}
+	if tg.kind == "job" && s.failedTooLong(th, batch, derr) {
 		return
 	}
 	if _, err := s.d.Store.ReleaseThreadBatch(threadID, batch); err != nil {

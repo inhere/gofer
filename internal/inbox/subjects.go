@@ -79,6 +79,12 @@ func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fy
 		if limited, err = ThreadLimitedCards(in.Store, in.Lang, in.Allow); err != nil {
 			return nil, nil, err
 		}
+		// ...and so does one whose batch the scheduler gave up after repeated failures.
+		dropped, err := ThreadDroppedCards(in.Store, in.Lang, in.Allow)
+		if err != nil {
+			return nil, nil, err
+		}
+		limited = append(limited, dropped...)
 	}
 	if in.Stage != nil {
 		// A stage flow waiting for a person's approval or look.

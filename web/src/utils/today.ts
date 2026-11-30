@@ -200,6 +200,7 @@ export function cardLink(card: TodayCard): string {
       // 团队「等我」卡（计划 2026-11-26 §2.6）：三种 subtype 都打开这个团队的时间线
       return r.team_id ? `/team?id=${encodeURIComponent(r.team_id)}` : '/team'
     case 'thread.limited':
+    case 'thread.dropped':
       // 外部线程「等我」卡：线程没有自己的页面，打开它所属的工作项（动作 open 带同一条路径）
       if (r.work_item_id) return `/work?id=${encodeURIComponent(r.work_item_id)}`
       break

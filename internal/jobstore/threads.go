@@ -53,6 +53,12 @@ type Thread struct {
 	// LimitedAt is when a claim last stopped at the daily dispatch limit with events
 	// pending (0 = not limited now); a later successful claim clears it.
 	LimitedAt int64 `json:"limited_at,omitempty"`
+	// DroppedAt is when the scheduler gave up a batch it could not build a job for (0 = none
+	// outstanding); DropCount is how many events went with it and DropNote the failure
+	// reason. A later successful claim clears all three.
+	DroppedAt int64  `json:"dropped_at,omitempty"`
+	DropCount int    `json:"drop_count,omitempty"`
+	DropNote  string `json:"drop_note,omitempty"`
 }
 
 // ThreadEvent is one queued event of a thread.
@@ -80,13 +86,13 @@ type ThreadFilter struct {
 	Limit      int
 }
 
-const threadCols = `id,source,external_key,project_key,work_item_id,owner,state,reply_target,cursor,created_at,last_event_at,last_dispatch_at,dispatch_day,dispatch_count,limited_at`
+const threadCols = `id,source,external_key,project_key,work_item_id,owner,state,reply_target,cursor,created_at,last_event_at,last_dispatch_at,dispatch_day,dispatch_count,limited_at,dropped_at,drop_count,drop_note`
 
 const threadEventCols = `thread_id,seq,kind,summary,payload,dedup_key,state,batch,dispatch_ref,created_at,dispatched_at,done_at`
 
 func scanThread(r rowScanner) (Thread, error) {
 	var t Thread
-	err := r.Scan(&t.ID, &t.Source, &t.ExternalKey, &t.ProjectKey, &t.WorkItemID, &t.Owner, &t.State, &t.ReplyTarget, &t.Cursor, &t.CreatedAt, &t.LastEventAt, &t.LastDispatchAt, &t.DispatchDay, &t.DispatchCount, &t.LimitedAt)
+	err := r.Scan(&t.ID, &t.Source, &t.ExternalKey, &t.ProjectKey, &t.WorkItemID, &t.Owner, &t.State, &t.ReplyTarget, &t.Cursor, &t.CreatedAt, &t.LastEventAt, &t.LastDispatchAt, &t.DispatchDay, &t.DispatchCount, &t.LimitedAt, &t.DroppedAt, &t.DropCount, &t.DropNote)
 	return t, err
 }
 
@@ -394,7 +400,7 @@ func (s *Store) ClaimThreadBatch(threadID string, now int64, day string, maxPerD
 	if n, _ := res.RowsAffected(); n == 0 {
 		return 0, nil, false, nil
 	}
-	if _, err := tx.Exec(`UPDATE threads SET last_dispatch_at=?, dispatch_day=?, dispatch_count=?, limited_at=0 WHERE id=?`, now, day, count+1, threadID); err != nil {
+	if _, err := tx.Exec(`UPDATE threads SET last_dispatch_at=?, dispatch_day=?, dispatch_count=?, limited_at=0, dropped_at=0, drop_count=0, drop_note='' WHERE id=?`, now, day, count+1, threadID); err != nil {
 		return 0, nil, false, fmt.Errorf("jobstore: claim thread batch: %w", err)
 	}
 	rows, err := tx.Query(`SELECT `+threadEventCols+` FROM thread_events WHERE thread_id=? AND state='dispatched' AND batch=? ORDER BY seq`, threadID, batch)

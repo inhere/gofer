@@ -698,7 +698,7 @@ A thread has `state` `open` / `idle` / `closed` (quiet for `idle_close_hours` wi
 
 - `GET /v1/threads?project=&owner=&state=&source=&limit=` -> `{threads:[Thread]}`, newest activity first, default 100 and at most 500; `state` outside `open|idle|closed` is `400`. A caller with a project ceiling sees only the threads of its projects.
 - `GET /v1/threads/{id}?events=N` -> `{thread, work_item_id, events:[{seq, kind, summary, state, batch, dispatch_ref, created_at, dispatched_at, done_at}]}`: the newest N events (default 50, max 500), oldest first; `state` is `pending|dispatched|done|dropped`. The raw payload and the dedup key are not shown. Unknown id (or one outside the caller's ceiling): `404`.
-- `Thread`: `id`, `source` (trigger name), `external_key`, `project_key`, `work_item_id`, `owner`, `state`, `created_at`, `last_event_at`, `last_dispatch_at`, `dispatch_count`, `limited_at` (set while the daily cap holds events back).
+- `Thread`: `id`, `source` (trigger name), `external_key`, `project_key`, `work_item_id`, `owner`, `state`, `created_at`, `last_event_at`, `last_dispatch_at`, `dispatch_count`, `limited_at` (set while the daily cap holds events back), `dropped_at` / `drop_count` / `drop_note` (set when a batch that kept failing to dispatch was given up; cleared by the next successful dispatch, shown as a `thread.dropped` card).
 
 Both routes need `thread.read` (medium risk, held by root administrators, grantable, never to a session); a **job credential is refused** (`403`, `thread_read_job_credential`) because the event text comes from outside. There is no write route and no `thread.manage` permission in this version. A thread at its daily cap raises a `thread.limited` card in the waiting list / inbox until it dispatches again.
 
