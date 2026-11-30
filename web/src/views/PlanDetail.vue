@@ -24,6 +24,7 @@ import CommentThread from '../components/CommentThread.vue'
 import DocLinkText from '../components/DocLinkText.vue'
 import MarkdownBlock from '../components/MarkdownBlock.vue'
 import PlanSupervisor from '../components/PlanSupervisor.vue'
+import PlanWatch from '../components/PlanWatch.vue'
 import PlanDriverTab from '../components/PlanDriverTab.vue'
 import ExperimentalBadge from '../components/ExperimentalBadge.vue'
 import BackLink from '../ui/BackLink.vue'
@@ -713,6 +714,12 @@ async function onPlanAction(kind: 'run' | 'pause' | 'resume'): Promise<void> {
   }
 }
 
+// 观察期（PlanWatch）：设置 / 修改 / 结束观察后整刷一次详情，并用同一套浮层提示结果。
+function onWatchChanged(toastKey: string): void {
+  void fetchPlan()
+  setToast(t(toastKey))
+}
+
 // blocked 横幅的两个出口（PLAN-03）：重派 = 该条目回 ready、跳过 = 该条目 skipped——服务端
 // 在这两种写入里都会解除 block 并继续推进链（httpapi 的 PlanTodoChanged）。
 async function onReleaseBlocked(status: 'ready' | 'skipped'): Promise<void> {
@@ -1166,6 +1173,8 @@ onUnmounted(() => {
 
     <div v-if="plan" class="head-card">
       <h1 class="plan-title">{{ plan.title || plan.plan_id }}</h1>
+      <!-- 观察期：页头一条「观察中 · 到 <日期> · <原因>」+ 设置 / 修改 / 结束观察。 -->
+      <PlanWatch :plan="plan" :write-block="planWriteBlock()" @changed="onWatchChanged" />
       <!-- 头部进度（设计稿 §7）：大号分段进度条 + 图例，旁边是 job 运行数、失败数与最近活动。 -->
       <div v-if="progress" class="head-progress" data-test="plan-detail-progress">
         <ProgressBar
