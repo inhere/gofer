@@ -66,23 +66,21 @@ func TestVerifyGateWithoutConfiguredCommandNeedsHuman(t *testing.T) {
 	}
 }
 
-// A project's own template named verify (not the built-in one) keeps its old rule.
-func TestVerifyGateProjectTemplateNeedsNoCommand(t *testing.T) {
+// A template of the same name kept in the repository (.gofer/workflows) is editable by the
+// agent under check, so a run of it never counts, whatever command it ran.
+func TestVerifyGateRepoTemplateNotCounted(t *testing.T) {
 	w := newVerifyWorld(t)
-	w.cfg.Projects["p"] = config.ProjectConfig{HostPath: w.repo}
 	w.tick()
-	w.run("wf-own", "verify", jobstore.WorkflowDone, w.c1)
-	if err := w.store.InsertWorkflow(jobstore.Workflow{
-		ID: "wf-own2", Title: "x", Status: jobstore.WorkflowDone, TotalSteps: 1, SpecJSON: `{"steps":[{"project_key":"p"}]}`,
-		CreatedAt: w.clock.Load(), UpdatedAt: w.clock.Load(), Template: "verify", TemplateSource: "project",
-	}); err != nil {
-		t.Fatal(err)
+	w.runAt("wf-own", "verify", jobstore.WorkflowDone, w.c1, testVerifyCmd, "", "project")
+	g := w.gate(w.id)
+	if g.OK || g.NeedsHuman || !missingHas(g, "kept in the repository", "global template directory") {
+		t.Fatalf("a repository template: %+v", g)
 	}
-	if err := w.store.UpsertJob(jobstore.JobRecord{ID: "wf-own2-j1", ProjectKey: "p", Agent: "exec", Runner: "local", Status: "done", WorkflowID: "wf-own2", StepIndex: 1, BaseSHA: w.c1}); err != nil {
-		t.Fatal(err)
-	}
+	// The same run from the server's global template directory counts.
+	w.tick()
+	w.runAt("wf-global", "verify", jobstore.WorkflowDone, w.c1, "anything", "", "global")
 	if g := w.gate(w.id); !g.OK {
-		t.Fatalf("a project template: %+v", g)
+		t.Fatalf("a global template: %+v", g)
 	}
 }
 
@@ -108,5 +106,19 @@ func TestWaitingVerifyFailedIgnoresOtherCommandRuns(t *testing.T) {
 	w.run("wf-failed2", "verify", jobstore.WorkflowFailed, w.c1)
 	if got := waitingKinds(t, w.fix, nil); got[w.id] != WaitVerifyFailed {
 		t.Fatalf("a failed run of the configured command: %v", got)
+	}
+}
+
+func TestWaitingVerifyFailedIgnoresRepoTemplateRuns(t *testing.T) {
+	w := newVerifyWorld(t)
+	w.tick()
+	w.runAt("wf-failed", "verify", jobstore.WorkflowFailed, w.c1, testVerifyCmd, "", "project")
+	if got := waitingKinds(t, w.fix, nil); got[w.id] == WaitVerifyFailed {
+		t.Fatalf("a failed run of a repository template raised the card: %v", got)
+	}
+	w.tick()
+	w.runAt("wf-failed2", "verify", jobstore.WorkflowFailed, w.c1, testVerifyCmd, "other/repo", "builtin")
+	if got := waitingKinds(t, w.fix, nil); got[w.id] == WaitVerifyFailed {
+		t.Fatalf("a failed run in another repository raised the card: %v", got)
 	}
 }

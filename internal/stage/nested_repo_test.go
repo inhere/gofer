@@ -164,11 +164,16 @@ func TestVerifyGateNestedRepo(t *testing.T) {
 			c2 := w.commitInner("a.txt", "2\n")
 			vw := &verifyWorld{fix: w.fix, id: id}
 			w.tick()
-			vw.run("wf-old", "verify", jobstore.WorkflowDone, c0)
+			vw.runAt("wf-old", "verify", jobstore.WorkflowDone, c0, testVerifyCmd, "inner/proj", "builtin")
 			if g := w.gate(id); g.OK || g.NeedsHuman || !missingHas(g, "do not contain") {
 				t.Fatalf("run on an older inner commit: %+v", g)
 			}
-			vw.run("wf-new", "verify", jobstore.WorkflowDone, c2)
+			// The same descendant run made from the project root checked out the wrong repository.
+			vw.run("wf-root", "verify", jobstore.WorkflowDone, c2)
+			if g := w.gate(id); g.OK || !missingHas(g, "another repository", "repo=inner/proj") {
+				t.Fatalf("run from the project root: %+v", g)
+			}
+			vw.runAt("wf-new", "verify", jobstore.WorkflowDone, c2, testVerifyCmd, "inner/proj", "builtin")
 			if g := w.gate(id); !g.OK {
 				t.Fatalf("run on a descendant in the inner repository: %+v", g)
 			}

@@ -280,10 +280,17 @@ func (w *verifyWorld) run(wfID, tpl, status, base string) {
 // the built-in verify template as bash -eo pipefail -c <script>).
 func (w *verifyWorld) runCmd(wfID, tpl, status, base, script string) {
 	w.t.Helper()
+	w.runAt(wfID, tpl, status, base, script, "", "builtin")
+}
+
+// runAt is runCmd with the step's cwd (the verify template's repo) and the template source.
+func (w *verifyWorld) runAt(wfID, tpl, status, base, script, cwd, source string) {
+	w.t.Helper()
 	argv, _ := json.Marshal([]string{"bash", "-eo", "pipefail", "-c", script})
+	cwdJSON, _ := json.Marshal(cwd)
 	if err := w.store.InsertWorkflow(jobstore.Workflow{
-		ID: wfID, Title: wfID, Status: status, TotalSteps: 1, SpecJSON: `{"project":"p","steps":[{"project_key":"p","cmd":` + string(argv) + `}]}`,
-		CreatedAt: w.clock.Load(), UpdatedAt: w.clock.Load(), Template: tpl, TemplateSource: "builtin",
+		ID: wfID, Title: wfID, Status: status, TotalSteps: 1, SpecJSON: `{"project":"p","steps":[{"project_key":"p","cwd":` + string(cwdJSON) + `,"cmd":` + string(argv) + `}]}`,
+		CreatedAt: w.clock.Load(), UpdatedAt: w.clock.Load(), Template: tpl, TemplateSource: source,
 	}); err != nil {
 		w.t.Fatal(err)
 	}

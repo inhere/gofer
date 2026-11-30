@@ -3928,6 +3928,8 @@ export interface WorkStageView {
   level: StageLevel
   blocked_reason?: string
   doing_done_sha?: string
+  // 流程代码所在的嵌套仓库（相对项目根的子目录）；项目根仓库时没有
+  repo?: string
   review_max: number
   approved?: boolean
   // 流程结束时没有（列表视图也不带）
