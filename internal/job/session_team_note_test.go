@@ -74,6 +74,12 @@ func TestLocalSessionTurnsCarryTheTeamBlock(t *testing.T) {
 			t.Fatalf("the team block must sit right before %q:\n%s", text, stdout)
 		}
 	}
+	// The turn end is reported after the awaiting_input state is persisted (awaitSessionInput),
+	// so the second report can trail the state the wait above saw.
+	wait.Until(t, 10*time.Second, "both turn ends reported", func() bool {
+		_, ended := noter.counts()
+		return ended == 2
+	})
 	if began, ended := noter.counts(); began != 2 || ended != 2 {
 		t.Fatalf("turns began %d / ended %d, want 2 / 2", began, ended)
 	}

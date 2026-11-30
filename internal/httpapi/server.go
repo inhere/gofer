@@ -252,12 +252,12 @@ type Server struct {
 
 	// webEnabled mounts the embedded web console (static SPA) as the NotFound
 	// fallback for GET requests. Resolved from serverCfg.IsWebEnabled() in New.
-	webEnabled        bool
-	webDir            string
+	webEnabled bool
+	webDir     string
 	// webPlaceholderOnce makes the「the console is only the placeholder page」WARN a
 	// startup note printed once, however many times the router is rebuilt.
 	webPlaceholderOnce sync.Once
-	residentMessenger interface {
+	residentMessenger  interface {
 		Status(runner string) string
 		Snapshot(runner string) messenger.Snapshot
 		ListAgents(ctx context.Context, runner, cwd string, command []string) (messenger.AgentList, error)

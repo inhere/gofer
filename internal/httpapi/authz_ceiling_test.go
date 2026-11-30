@@ -20,7 +20,7 @@ var kindParam = map[string]string{
 	"session": "sid", "work_item": "id", "tracker_repo": "tracker_id", "worker": "id",
 	"xfer": "id", "wakeup": "wid", "retry": "rid", "decision": "id", "nudge": "id",
 	"workbench_thread": "id", "merge_suggestion": "n", "memory_candidate": "n",
-	"issue": "id", "mail": "id", "attachment": "id", "seat": "id", "team": "id",
+	"issue": "id", "mail": "id", "attachment": "id", "seat": "id", "team": "id", "thread": "id",
 }
 
 // kindID is the id of the world's record of `kind`.
@@ -73,6 +73,8 @@ func (w ceilWorld) kindID(kind string) string {
 		return w.seatID
 	case "team":
 		return w.teamID
+	case "thread":
+		return w.threadID
 	}
 	return "x"
 }
@@ -317,6 +319,7 @@ var ceilingStateCases = []struct {
 	{"mail", "POST /v1/mail/{id}/cancel", true},
 	{"seat", "POST /v1/seats/{id}/unbind", true},
 	{"team", "DELETE /v1/teams/{id}", true},
+	{"thread", "GET /v1/threads/{id}", true},
 	// A sent attachment is judged by the handler (thread visibility), which answers 404 — not a
 	// permission 403 — to a caller that may not read it.
 	{"attachment", "GET /v1/attachments/{id}", false},

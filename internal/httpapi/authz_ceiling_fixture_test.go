@@ -39,6 +39,7 @@ type ceilWorld struct {
 	attachmentID                                  string
 	seatID                                        string
 	teamID                                        string
+	threadID                                      string
 }
 
 // allPermissionNames lists every permission of the catalog: a caller granted all of them is
@@ -210,6 +211,9 @@ func seedCeilingWorld(t *testing.T, s *Server, project string) ceilWorld {
 	tm, err := st.CreateTeam(jobstore.Team{ProjectKey: project, Name: "team " + project, LeaderSeatID: sx.ID, RelayRoundLimit: 3, RelayDailyLimit: 20, MergeWindowSec: 120}, nil)
 	must("team", err)
 	w.teamID = tm.ID
+	th, _, err := st.GetOrCreateThread(jobstore.Thread{Source: "trig-" + project, ExternalKey: "key-" + project, ProjectKey: project, Owner: "job", State: "open", CreatedAt: now})
+	must("thread", err)
+	w.threadID = th.ID
 
 	// A SENT attachment: bound to the world's job thread, so it belongs to this project.
 	w.attachmentID = "att00000000000000-" + project
@@ -227,7 +231,7 @@ func (w ceilWorld) ids() []string {
 		w.jobID, w.planID, w.todoID, w.scheduleID, w.workflowID, w.sessionID, w.workItemID, w.workItem2ID,
 		w.trackerID, w.issueID, w.xferID, w.wakeupID, w.retryID, w.nudgeID,
 		"item " + w.project, "plan " + w.project, "sch " + w.project, "issue " + w.project,
-		"content " + w.project, "candidate " + w.project, "mailbody-" + w.project, w.seatID, "seat " + w.project, w.teamID, "team " + w.project,
+		"content " + w.project, "candidate " + w.project, "mailbody-" + w.project, w.seatID, "seat " + w.project, w.teamID, "team " + w.project, w.threadID,
 	}
 }
 
