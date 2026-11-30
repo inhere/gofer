@@ -1475,6 +1475,47 @@ var schemaStmts = []string{
   cleared_at  INTEGER
 )`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS idx_waiting_notices_open ON waiting_notices(subject_key) WHERE cleared_at IS NULL`,
+	// threads / thread_events are the external-thread ledger (design 2026-11-30-closed-loop-
+	// backbone §4–§5): one thread per (source, external_key), its events queued with a
+	// per-thread seq and a pending / dispatched / done / dropped state. batch groups the events
+	// one dispatch took; dispatch_ref names what carries the batch (job id / session id) so a
+	// restart can settle it. New tables + indexes only (IF NOT EXISTS) — no migrate() ALTER.
+	`CREATE TABLE IF NOT EXISTS threads (
+  id               TEXT PRIMARY KEY,
+  source           TEXT NOT NULL,
+  external_key     TEXT NOT NULL,
+  project_key      TEXT NOT NULL DEFAULT '',
+  work_item_id     TEXT NOT NULL DEFAULT '',
+  owner            TEXT NOT NULL DEFAULT 'job',
+  state            TEXT NOT NULL DEFAULT 'open',
+  reply_target     TEXT NOT NULL DEFAULT '',
+  cursor           TEXT NOT NULL DEFAULT '',
+  created_at       INTEGER NOT NULL,
+  last_event_at    INTEGER NOT NULL DEFAULT 0,
+  last_dispatch_at INTEGER NOT NULL DEFAULT 0,
+  dispatch_day     TEXT NOT NULL DEFAULT '',
+  dispatch_count   INTEGER NOT NULL DEFAULT 0,
+  limited_at       INTEGER NOT NULL DEFAULT 0
+)`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_source_key ON threads(source, external_key)`,
+	`CREATE INDEX IF NOT EXISTS idx_threads_owner ON threads(owner, state)`,
+	`CREATE TABLE IF NOT EXISTS thread_events (
+  thread_id     TEXT NOT NULL,
+  seq           INTEGER NOT NULL,
+  kind          TEXT NOT NULL DEFAULT '',
+  summary       TEXT NOT NULL DEFAULT '',
+  payload       TEXT NOT NULL DEFAULT '',
+  dedup_key     TEXT NOT NULL DEFAULT '',
+  state         TEXT NOT NULL DEFAULT 'pending',
+  batch         INTEGER NOT NULL DEFAULT 0,
+  dispatch_ref  TEXT NOT NULL DEFAULT '',
+  created_at    INTEGER NOT NULL,
+  dispatched_at INTEGER NOT NULL DEFAULT 0,
+  done_at       INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (thread_id, seq)
+)`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS idx_thread_events_dedup ON thread_events(thread_id, dedup_key) WHERE dedup_key <> ''`,
+	`CREATE INDEX IF NOT EXISTS idx_thread_events_state ON thread_events(state, thread_id)`,
 	// attachments is the workbench image-attachment index (design 2026-10-19-workbench-image-
 	// attachments-design.md 「附件存储（server）」): one row per uploaded file, the file itself
 	// lives under <config-dir>/attachments/ (path is relative to that root). thread_id is empty

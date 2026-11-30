@@ -109,6 +109,10 @@ const (
 	WorkLinkJob   = "job"
 	// WorkLinkDoc points at a repository-relative document; its Role says which one.
 	WorkLinkDoc = "doc"
+	// WorkLinkThread points at an external thread (ref = thread id); WorkLinkPR at a pull
+	// request (ref = its coordinates).
+	WorkLinkThread = "thread"
+	WorkLinkPR     = "pr"
 )
 
 // Errors surfaced to the entry layers.
@@ -907,7 +911,7 @@ func (s *Store) DetachWorkSession(id, sid, by string) error {
 
 func validWorkLinkKind(k string) bool {
 	switch k {
-	case WorkLinkIssue, WorkLinkPlan, WorkLinkTodo, WorkLinkJob, WorkLinkDoc:
+	case WorkLinkIssue, WorkLinkPlan, WorkLinkTodo, WorkLinkJob, WorkLinkDoc, WorkLinkThread, WorkLinkPR:
 		return true
 	}
 	return false

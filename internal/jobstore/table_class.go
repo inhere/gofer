@@ -47,7 +47,7 @@ var (
 		"session_job_watches", "session_nudges", "session_usage_daily", "settings",
 		"skills", "steward_events", "steward_jobs", "steward_observations",
 		"steward_reviews", "summarizer_sessions", "team_evals", "team_members",
-		"team_routes", "teams", "today_snooze", "tracker_issues", "tracker_memories",
+		"team_routes", "teams", "thread_events", "threads", "today_snooze", "tracker_issues", "tracker_memories",
 		"tracker_repos", "tracker_sync_clients", "trigger_receipts", "tunnel_presets",
 		"waiting_notices", "work_field_sources", "work_item_sessions", "work_items",
 		"work_journal", "work_links", "work_merge_suggestions", "work_requests",
