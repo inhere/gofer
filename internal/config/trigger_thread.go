@@ -54,6 +54,13 @@ func ThreadKeyRefs(tmpl string) []string {
 	return out
 }
 
+// ReplaceThreadKeyRefs rewrites every {{ref}} placeholder of a key template with fn(ref).
+func ReplaceThreadKeyRefs(tmpl string, fn func(ref string) string) string {
+	return threadKeyRefRE.ReplaceAllStringFunc(tmpl, func(m string) string {
+		return fn(strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(m, "{{"), "}}")))
+	})
+}
+
 // ThreadKeyTemplate is the key template in force: the configured one, else the provider's
 // default ("" when neither exists).
 func (t TriggerConfig) ThreadKeyTemplate() string {

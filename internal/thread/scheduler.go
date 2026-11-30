@@ -32,6 +32,9 @@ type Params struct {
 	MergeWindowSec    int
 	CooldownSec       int
 	MaxDispatchPerDay int
+	// IdleCloseHours is the quiet period after which a thread turns idle (and, after the
+	// same period again, closed); 0 = DefaultIdleCloseHours.
+	IdleCloseHours int
 }
 
 func (p Params) window() time.Duration {
@@ -186,9 +189,13 @@ func (s *Scheduler) begin() bool {
 // already queued under the same DedupKey (nothing is queued then).
 func (s *Scheduler) Enqueue(threadID string, ev jobstore.ThreadEvent) (stored jobstore.ThreadEvent, duplicate bool, err error) {
 	ev.CreatedAt = s.d.Clock.Now().Unix()
+	prev, known, _ := s.d.Store.GetThread(threadID)
 	stored, duplicate, err = s.d.Store.AppendThreadEvent(threadID, ev)
 	if err != nil || duplicate {
 		return stored, duplicate, err
+	}
+	if known {
+		s.reopen(prev)
 	}
 	s.TryDispatch(threadID)
 	return stored, false, nil
@@ -239,6 +246,7 @@ func (s *Scheduler) Scan() {
 
 func (s *Scheduler) settleAndDispatch() {
 	s.settleInflight()
+	s.SweepIdle()
 	ths, err := s.d.Store.ListThreadsWithPending()
 	if err != nil {
 		slog.Warn("thread: list pending", "err", err)

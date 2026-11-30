@@ -27,6 +27,8 @@ type triggerInvokeResponse struct {
 	Trigger   string `json:"trigger"`
 	RequestID string `json:"request_id"`
 	JobID     string `json:"job_id,omitempty"`
+	// ThreadID is the external thread the event was queued on (a trigger with `thread:`).
+	ThreadID  string `json:"thread_id,omitempty"`
 	Duplicate bool   `json:"duplicate"`
 	// Status is the receipt status of the first delivery, set for a duplicate only.
 	Status string `json:"status,omitempty"`
@@ -72,7 +74,7 @@ func (s *Server) handleTriggerInvoke(c *rux.Context) {
 		c.JSON(http.StatusOK, map[string]string{"challenge": res.Challenge})
 		return
 	}
-	out := triggerInvokeResponse{Trigger: name, RequestID: res.RequestID, JobID: res.JobID, Duplicate: res.Duplicate, Status: res.Status, Ignored: res.Ignored, Reason: res.Reason}
+	out := triggerInvokeResponse{Trigger: name, RequestID: res.RequestID, JobID: res.JobID, ThreadID: res.ThreadID, Duplicate: res.Duplicate, Status: res.Status, Ignored: res.Ignored, Reason: res.Reason}
 	status := http.StatusAccepted
 	if res.Duplicate || res.Ignored {
 		// A known result (or nothing to do): 200 lets the sender stop retrying.
