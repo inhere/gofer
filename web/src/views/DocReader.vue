@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, getProjectDoc } from '../api/client'
 import type { ProjectDoc } from '../api/types'
 import MarkdownBlock from '../components/MarkdownBlock.vue'
 import { t } from '../i18n'
+import { docBackAction } from '../utils/docBack'
 
 interface Heading { id: string; level: number; text: string }
 
 const route = useRoute()
+const router = useRouter()
 const doc = ref<ProjectDoc | null>(null)
 const loading = ref(false)
 const errorStatus = ref(0)
@@ -94,6 +96,13 @@ function readerUrl(): string {
   return window.location.href
 }
 
+// 返回：站内点进来（计划 / 待办里的 docs/... 链接）时回到来处，否则回项目页。
+function goBack(): void {
+  const action = docBackAction(window.history.state?.back)
+  if (action.kind === 'back') router.back()
+  else void router.push(action.to)
+}
+
 async function copyPath(): Promise<void> {
   try {
     await navigator.clipboard.writeText(readerUrl())
@@ -111,6 +120,7 @@ onMounted(() => void load())
 <template>
   <main class="page doc-reader" data-test="doc-reader">
     <header class="doc-head">
+      <button class="doc-back" type="button" data-test="doc-back" @click="goBack">{{ t('act.back') }}</button>
       <div>
         <p class="doc-project mono">{{ projectKey }}</p>
         <h1 class="doc-path mono">{{ doc?.path || path }}</h1>
@@ -145,6 +155,7 @@ onMounted(() => void load())
 <style scoped>
 .doc-reader { max-width: 1180px; }
 .doc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+.doc-head > div { flex: 1 1 auto; min-width: 0; }
 .doc-project { margin: 0 0 4px; color: var(--accent); }
 .doc-path { margin: 0; overflow-wrap: anywhere; }
 .doc-line, .doc-warning { color: var(--ink-3); margin: 6px 0 0; }
@@ -159,9 +170,14 @@ onMounted(() => void load())
 .doc-toc a:hover { color: var(--accent); }
 .doc-toc-l2 { padding-left: 10px; }
 .doc-toc-l3 { padding-left: 20px; }
-.doc-copy { flex: none; background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: var(--r-chip); padding: 4px 10px; font-size: 12px; cursor: pointer; }
-.doc-copy:hover { border-color: var(--accent); }
+.doc-copy, .doc-back { flex: none; background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: var(--r-chip); padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.doc-copy:hover, .doc-back:hover { border-color: var(--accent); }
 @media (max-width: 760px) {
+  /* 手机上页头改纵向：返回 / 复制按钮排在标题前面一行（与桌面一样都显示）。 */
+  .doc-head { flex-wrap: wrap; }
+  .doc-back { order: -2; }
+  .doc-copy { order: -1; }
+  .doc-head > div { flex-basis: 100%; }
   .doc-layout { display: flex; flex-direction: column; }
   .doc-toc { position: static; order: -1; width: 100%; border-left: 0; border-bottom: 1px solid var(--line); padding: 0 0 10px; }
 }

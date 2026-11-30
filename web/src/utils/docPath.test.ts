@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docReaderLocation, findDocPaths, isDocPath, normalizeDocBase, parseDocRef, projectRelativeBase, resolveDocHref } from './docPath'
+import { docReaderLocation, findDocPaths, isDocPath, normalizeDocBase, parseDocRef, planDocBase, projectRelativeBase, resolveDocHref } from './docPath'
 
 describe('docPath', () => {
   it('parses paths and optional line or anchor suffixes', () => {
@@ -51,5 +51,38 @@ describe('docPath', () => {
       path: '/projects/demo/doc',
       query: { path: 'docs/a.md', base: 'repo', line: '3', wtb: 'feature/x' },
     })
+  })
+
+  it('takes the base of plan-level text from the repo named in the description', () => {
+    // 项目根是工作空间，仓库在它的子目录里：描述里的 docs/... 是仓库内路径。
+    const desc = '仓库 gofer；设计 docs/design/x.md；计划 docs/plans/y.md'
+    expect(planDocBase(desc, [{ cwd: 'other/repo' }])).toBe('gofer')
+    expect(planDocBase('repo gofer，设计 docs/design/x.md', [])).toBe('gofer')
+  })
+
+  it('accepts every separator the description may use after the repo directory', () => {
+    // 中英文分隔符与换行都要认（目录名到分隔符为止，不吃进后面的正文）。
+    for (const sep of ['；', ';', '，', ',', ' ', '\n']) {
+      expect(planDocBase(`仓库 inhere-tools/gofer${sep}设计 docs/design/x.md`, [])).toBe('inhere-tools/gofer')
+      expect(planDocBase(`repo inhere-tools/gofer${sep}see docs/design/x.md`, [])).toBe('inhere-tools/gofer')
+    }
+    expect(planDocBase('见仓库 inhere-tools/gofer 一节 docs/a.md', [])).toBe('inhere-tools/gofer')
+  })
+
+  it('uses the only todo cwd when the description names no repo', () => {
+    expect(planDocBase('设计 docs/design/x.md', [{ cwd: 'repo-a' }, { cwd: 'repo-a' }, {}])).toBe('repo-a')
+    // 没有待办 cwd / 多个不同 cwd 都说不准，交给项目根（undefined）。
+    expect(planDocBase('设计 docs/design/x.md', [])).toBeUndefined()
+    expect(planDocBase(undefined, undefined)).toBeUndefined()
+    expect(planDocBase('设计 docs/design/x.md', [{ cwd: 'repo-a' }, { cwd: 'repo-b' }])).toBeUndefined()
+  })
+
+  it('falls back to the project root for unsafe repo directories', () => {
+    for (const dir of ['../outside', '/abs/repo', 'C:/repo', 'sub\\repo', '.worktrees/a', '.']) {
+      expect(planDocBase(`仓库 ${dir}；设计 docs/a.md`, []), dir).toBeUndefined()
+      // 非法时再往下看待办 cwd，而不是直接给一个坏 base
+      expect(planDocBase(`仓库 ${dir}；设计 docs/a.md`, [{ cwd: 'repo-b' }]), dir).toBe('repo-b')
+    }
+    expect(planDocBase(`repo ${'../x'} and docs/a.md`, [{ cwd: '../x' }])).toBeUndefined()
   })
 })
