@@ -28,6 +28,19 @@ func raiseEvents(cl *Client, n int) {
 	}
 }
 
+// raiseEventsConnected raises n events with the hub connected: every raise first takes one
+// event off the send queue, exactly as the live jobEventLoop does, so what these tests
+// measure is the REPLAY buffer and never a full send queue.
+func raiseEventsConnected(cl *Client, n int) {
+	for i := 0; i < n; i++ {
+		select {
+		case <-cl.jobEvents:
+		default:
+		}
+		cl.observeJobEvent("local-1", job.EventJobVerifyStarted, map[string]any{"i": i})
+	}
+}
+
 // framesOf returns the (type, seq) of the frames the recording hub saw, in order.
 func collectFrames(frames chan wsproto.Envelope, want int) []wsproto.Envelope {
 	var out []wsproto.Envelope
@@ -99,7 +112,7 @@ func TestJobEventsBufferedAndReplayedAfterAck(t *testing.T) {
 // the count.
 func TestJobEventBufferOverflowReportsLost(t *testing.T) {
 	cl := replayClient(t, wsproto.JobEventSeqMinProtocolVersion)
-	raiseEvents(cl, jobEventBufPerJob+44)
+	raiseEventsConnected(cl, jobEventBufPerJob+44)
 
 	cl.inflMu.Lock()
 	n, lost := len(cl.inflight["job-1"].evBuf), cl.inflight["job-1"].evLost
@@ -138,9 +151,9 @@ func TestJobEventBufferOverflowReportsLost(t *testing.T) {
 // pushed out of the buffer is not missing — only never-sent ones are reported.
 func TestJobEventOverflowOfSentEventsIsNotLost(t *testing.T) {
 	cl := replayClient(t, wsproto.JobEventSeqMinProtocolVersion)
-	raiseEvents(cl, 10)
+	raiseEventsConnected(cl, 10)
 	cl.markJobEventSent("job-1", 10)
-	raiseEvents(cl, jobEventBufPerJob)
+	raiseEventsConnected(cl, jobEventBufPerJob)
 	cl.inflMu.Lock()
 	lost := cl.inflight["job-1"].evLost
 	cl.inflMu.Unlock()
