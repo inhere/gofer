@@ -19,6 +19,7 @@ export const conversation: PageDict = {
     'conversation.permission.allowed': '已允许',
     'conversation.permission.denied': '已拒绝',
     'conversation.permission.auto': '自动允许',
+    'conversation.fullscreen.label': '消息全文',
   },
   en: {
     'conversation.tools': '{n} tool calls',
@@ -36,5 +37,6 @@ export const conversation: PageDict = {
     'conversation.permission.allowed': 'Allowed',
     'conversation.permission.denied': 'Denied',
     'conversation.permission.auto': 'Auto-allowed',
+    'conversation.fullscreen.label': 'Full message',
   },
 }

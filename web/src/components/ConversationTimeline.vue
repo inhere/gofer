@@ -16,6 +16,7 @@ import { t } from '../i18n'
 import MarkdownBlock from './MarkdownBlock.vue'
 import AttachmentThumbs from './AttachmentThumbs.vue'
 import InteractionCard from './InteractionCard.vue'
+import MessageFullscreen from './MessageFullscreen.vue'
 import StatusGlyph from '../ui/StatusGlyph.vue'
 import Icon from '../ui/Icon.vue'
 import { ChevronDown, ChevronRight } from '@lucide/vue'
@@ -26,6 +27,7 @@ import type {
   ConversationUnsentEntry,
 } from '../utils/conversationTimeline'
 import { conversationEntryKey } from '../utils/conversationTimeline'
+import { browserMessageFullscreen } from '../utils/messageFullscreen'
 
 const props = defineProps<{
   entries: ConversationEntry[]
@@ -73,6 +75,14 @@ function toggleText(id: string): void {
 function attachmentsOf(entry: ConversationMessageEntry): AttachmentRef[] {
   return entry.attachments ?? []
 }
+
+// 双击看全文（手机与窄屏里消息被气泡宽度裁着）：单击行为不变，双击打开全屏层。
+// 双击选中文字是浏览器的默认行为，打开前由 messageFullscreen 清掉选区。
+const fullscreen = browserMessageFullscreen()
+
+function openFullscreen(entry: ConversationMessageEntry): void {
+  fullscreen.open(entry)
+}
 </script>
 
 <template>
@@ -84,6 +94,7 @@ function attachmentsOf(entry: ConversationMessageEntry): AttachmentRef[] {
         class="msg"
         :class="entry.kind === 'user' ? 'msg--me' : 'msg--agent'"
         :data-kind="entry.kind"
+        @dblclick="openFullscreen(entry)"
       >
         <div class="who">
           <span class="who-name">{{ entry.label }}</span>
@@ -200,6 +211,12 @@ function attachmentsOf(entry: ConversationMessageEntry): AttachmentRef[] {
       <!-- 调用方自己渲染的一条（会话抽屉的终端轮次） -->
       <slot v-else name="custom" :entry="entry" />
     </template>
+    <!-- 双击某条消息打开的全屏层（完整内容、保留原渲染、可滚动） -->
+    <MessageFullscreen
+      v-if="fullscreen.entry.value"
+      :entry="fullscreen.entry.value"
+      @close="fullscreen.closeByUser()"
+    />
   </div>
 </template>
 
