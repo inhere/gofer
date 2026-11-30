@@ -216,6 +216,18 @@ server:
   #     input:
   #       vars: {repo: github.repository, number: github.number, title: github.title, url: github.url}
 
+  # thread：给 trigger 加 thread: 块后，事件按线程键归到同一个外部线程(合批、同线程单在途、
+  # 在途期间的事件排队后合成一批)，不再一条事件一个 job；不写 thread: 的 trigger 行为不变。
+  # key 是带 {{引用}} 的模板，引用写法同 input.vars(IM 缺省 {{im.conversation_id}}，github 缺省
+  # {{github.repository}}#{{github.number}}，generic 必填)；owner: job(缺省) | seat:<名> | session:<id>。
+  #     thread:
+  #       key: "{{body.room}}"
+  #       owner: job
+  #       idle_close_hours: 72      # 无新事件满此时长转 idle，再满同样时长转 closed
+  #       merge_window_sec: 20      # -1 = 不等
+  #       cooldown_sec: 0
+  #       max_dispatch_per_day: 20  # -1 = 不限；超限出「等我」卡、事件保留待处理
+
   # IM 入站(provider: dingtalk | feishu)：群聊文本消息 -> 一次性 job，不回 IM。变量只能写 im.<字段>：
   # provider / sender_id / sender_name / conversation_id / text / timestamp。
   # feishu 的 secret_env 是 Encrypt Key，另需 verification_token_env；dingtalk 的 secret_env 是机器人 app secret。

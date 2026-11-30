@@ -80,6 +80,8 @@ var addedRows = []struct {
 	{PermMcpTest, designRow{PermSettingsRead, RiskLow, true, ScopeYes, SourceSeed, SeedV3}},
 	{PermMcpTest, designRow{PermSettingsWrite, RiskMedium, false, ScopeYes, SourceRoot, NotSeeded}},
 	{PermMcpTest, designRow{PermTriggerRead, RiskMedium, false, ScopeNo, SourceRoot, NotSeeded}},
+	// thread.read (closed-loop backbone design §8): external threads and their events; root-only until granted, never a session's.
+	{PermMcpTest, designRow{PermThreadRead, RiskMedium, false, ScopeYes, SourceRoot, NotSeeded}},
 	// audit.read (design 2026-11-14 §1): the admin audit trail; root-only until granted, never a session's.
 	{PermMcpTest, designRow{PermAuditRead, RiskMedium, false, ScopeNo, SourceRoot, NotSeeded}},
 	// mail.send.others (gofer-ci2n): one plain letter to one explicit session; root-only until granted.
@@ -162,7 +164,7 @@ func TestPermissionConstantsMatchCatalog(t *testing.T) {
 		PermTunnelOpen, PermTunnelHosted, PermTunnelManageOthers,
 		PermXferWrite, PermXferManageOthers, PermSecretScanAll,
 		PermUpdateCheck, PermUpdateApply, PermWorkerUpgrade, PermWorkerUpgradeUpload,
-		PermWorkerManage, PermConfigRead, PermMcpTest, PermSettingsRead, PermSettingsWrite, PermTriggerRead, PermAuditRead,
+		PermWorkerManage, PermConfigRead, PermMcpTest, PermSettingsRead, PermSettingsWrite, PermTriggerRead, PermThreadRead, PermAuditRead,
 		PermConfigWrite, PermProjectWrite,
 		PermRulesWrite, PermSkillsWrite, PermAuthManage,
 	}

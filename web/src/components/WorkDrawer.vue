@@ -11,6 +11,9 @@ import Composer from '../ui/Composer.vue'
 import StatusPill from '../ui/StatusPill.vue'
 import Button from '../ui/Button.vue'
 import { t } from '../i18n'
+import { getThread } from '../api/threads'
+import { summarizeThreadEvent, threadCard, threadLinks, threadsSection } from '../utils/workThread'
+import type { ThreadCard, ThreadLoad } from '../utils/workThread'
 import { isPendingSync, pendingSyncHint, pendingSyncLabel } from '../utils/dispatch'
 import {
   acceptWorkSuggestion,
@@ -126,6 +129,8 @@ async function load(opts?: { silent?: boolean }): Promise<void> {
     detail.value = d
     // 流程（stage）跟着详情一起读：没有流程时接口 404，这里只当「不显示」，不是错误。
     stage.value = await getWorkStage(props.id).catch(() => null)
+    // 外部线程跟着详情一起读：没有 thread link 时不发请求（那一节整节不显示）
+    void loadThreads()
     // 正在编辑时（有未保存改动）不覆盖输入，只刷新其它区域
     if (!opts?.silent || !dirty.value) fillForm(d)
     error.value = ''
@@ -444,6 +449,40 @@ async function removeLink(kind: string, ref: string): Promise<void> {
   const r = await run(() => unlinkWorkItem(d.id, kind, ref), t('work.d.unlinkOk'))
   if (r) detail.value = r
 }
+
+// ---------------- 外部线程 ----------------
+// 工作项的 link 里有 thread 的，读 GET /v1/threads/{id} 显示来源、线程键、状态、承接方和最近
+// 10 条事件。没有 thread.read 权限时服务端 403：这一节说「无权限查看」，不当错误报出来。
+const threadLinkList = computed(() => (detail.value ? threadLinks(detail.value.links) : []))
+const threadCards = ref<ThreadCard[]>([])
+const threadLoad = ref<ThreadLoad>({ denied: false, failed: false, loaded: 0 })
+const threadSection = computed(() => threadsSection(detail.value?.links ?? [], threadLoad.value))
+
+async function loadThreads(): Promise<void> {
+  const links = threadLinkList.value
+  if (links.length === 0) {
+    threadCards.value = []
+    threadLoad.value = { denied: false, failed: false, loaded: 0 }
+    return
+  }
+  const cards: ThreadCard[] = []
+  let denied = false
+  let failed = false
+  for (const l of links) {
+    try {
+      const d = await getThread(l.ref, 10)
+      cards.push(threadCard(d.thread, d.events))
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) denied = true
+      else failed = true
+    }
+  }
+  threadCards.value = cards
+  threadLoad.value = { denied, failed, loaded: cards.length }
+}
+
+// link 增减时才重读（详情重新加载不重复请求）
+watch(() => threadLinkList.value.map((l) => l.ref).join(','), () => void loadThreads())
 
 // ---------------- 收集箱分派 ----------------
 const dispatchDlg = ref(false)
@@ -862,6 +901,31 @@ onUnmounted(() => live.stop())
           </div>
         </section>
 
+        <section v-if="threadSection !== 'none'" class="sec" data-test="work-thread">
+          <h4 class="sec-title">{{ t('work.thread.title') }}</h4>
+          <p v-if="threadSection === 'loading'" class="hint" data-test="work-thread-loading">{{ t('work.thread.loading') }}</p>
+          <p v-else-if="threadSection === 'denied'" class="hint" data-test="work-thread-denied">{{ t('work.thread.denied') }}</p>
+          <p v-else-if="threadSection === 'error'" class="hint" data-test="work-thread-error">{{ t('work.thread.error') }}</p>
+          <article v-for="c in threadCards" :key="c.thread.id" class="thread-card" data-test="work-thread-card">
+            <div class="thread-head">
+              <span class="icard-chip">{{ c.thread.source }}</span>
+              <span class="mono thread-key">{{ c.thread.external_key }}</span>
+              <span class="icard-chip">{{ c.thread.state }}</span>
+              <span class="hint">{{ c.thread.owner }}</span>
+            </div>
+            <p v-if="c.thread.limited_at" class="hint" data-test="work-thread-limited">{{ t('work.thread.limited') }}</p>
+            <ul v-if="c.events.length" class="plain">
+              <li v-for="e in c.events" :key="e.seq" class="thread-event">
+                <span class="mono hint">#{{ e.seq }}</span>
+                <span class="icard-chip">{{ e.state }}</span>
+                <span class="thread-summary">{{ summarizeThreadEvent(e.summary) }}</span>
+                <span class="hint">{{ fmtAgo(e.created_at) }}</span>
+              </li>
+            </ul>
+            <p v-else class="hint">{{ t('work.thread.noEvents') }}</p>
+          </article>
+        </section>
+
         <section class="sec">
           <h4 class="sec-title">{{ t('work.d.mergeSplit') }}</h4>
           <details class="past">
@@ -993,6 +1057,11 @@ onUnmounted(() => live.stop())
 .link-btn:disabled { opacity: 0.45; cursor: default; }
 .plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .link-row { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.thread-card { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-panel); }
+.thread-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.thread-key { min-width: 0; overflow-wrap: anywhere; }
+.thread-event { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--fs-sm); }
+.thread-summary { min-width: 0; overflow-wrap: anywhere; }
 .srow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-panel); }
 .peer-name { align-self: flex-start; padding: 0; }
 .srow-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-sm); }

@@ -56,6 +56,8 @@ export const today: PageDict = {
     'today.kind.server.health': 'server 自检故障',
     // 团队卡（计划 2026-11-26 §2.6）：kind=team，按 subtype 分三种
     'today.kind.team': '团队需要你',
+    // 外部线程达每日派送上限（internal/inbox/thread_limited.go）：事件保留待处理
+    'today.kind.thread.limited': '外部线程达每日上限',
     'today.team.missing_eval': 'team leader 缺评估',
     'today.team.relay_handed': '团队转发改送 leader',
     'today.team.members_offline': '发起团队信件的成员都离线',
@@ -283,6 +285,7 @@ export const today: PageDict = {
     'today.kind.caller.token_expiring': 'Caller token expiring',
     'today.kind.server.health': 'Server self-check failing',
     'today.kind.team': 'Team needs you',
+    'today.kind.thread.limited': 'External thread at its daily limit',
     'today.team.missing_eval': 'Team leader missed its evaluation',
     'today.team.relay_handed': 'Team relay handed to the leader',
     'today.team.members_offline': 'Team members offline',

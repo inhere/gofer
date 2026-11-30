@@ -1,7 +1,7 @@
 # gofer 命令参考
 
 > 每组命令「是什么 + 常用写法 + 去哪看细节」。完整 flag 一律以 `gofer <cmd> [<sub>] --help` 为准。连接、project key、agent / runner 的通用规则见 SKILL.md。
-> 顶级命令分组：配置（`init` `config` `settings` `project` `agent` `mcp` `hook` `doctor`）· 仓库跟踪（`issue` `memory` `repo`）· 控制面（`serve` `worker` `tunnel` `auth`）· 任务（`job` `plan` `workflow` `schedule` `session` `seat` `team` `work` `steward` `template`）· 工具（`tool`）。
+> 顶级命令分组：配置（`init` `config` `settings` `project` `agent` `mcp` `hook` `doctor`）· 仓库跟踪（`issue` `memory` `repo`）· 控制面（`serve` `worker` `tunnel` `auth`）· 任务（`job` `plan` `workflow` `schedule` `session` `seat` `team` `work` `thread` `steward` `template`）· 工具（`tool`）。
 
 ## 目录
 
@@ -13,6 +13,7 @@
 - [seat](#seat)
 - [team](#team)
 - [work（别名 wk）/ steward（别名 stw）](#work别名-wk-steward别名-stw)
+- [thread](#thread)
 - [schedule（别名 sch）](#schedule别名-sch)
 - [template](#template)
 - [agent](#agent)
@@ -177,6 +178,15 @@ gofer steward status | start | restart | stop | ask "…" | notes | review | mer
 ```
 
 细节见 [work-items.md](work-items.md)。
+
+## thread
+
+```bash
+gofer thread ls [-p <项目>] [--owner <承接方>] [--state open|idle|closed] [--source <触发名>] [--limit N] [--json]
+gofer thread show <线程 id> [--events N] [--json]
+```
+
+外部线程：配了 `thread:` 块的 trigger 把同一会话 / PR 的事件归到一个线程，`ls` 看线程的来源、线程键、状态、承接方、最近事件时间和归属工作项，`show` 看它的字段与最近事件（seq / 状态 / 批次 / 摘要 / 时间）。只读；触发配置与调度规则见 [server-config.md](server-config.md)「触发」里的 `thread:` 一节。需要 `thread.read`（root 默认有；job 凭据读不到）。Web 的工作项详情同样显示这节。
 
 ## schedule（别名 sch）
 

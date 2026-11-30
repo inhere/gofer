@@ -633,6 +633,7 @@ var resourceKinds = map[string]resourceKind{
 	"workflow":  {id: paramID("id"), scope: projectScope(workflowProjects)},
 	"session":   {id: paramID("sid"), scope: projectScope(sessionProjects)},
 	"work_item": {id: paramID("id"), scope: projectScope(workItemProjects)},
+	"thread":    {id: paramID("id"), scope: projectScope(threadProjects)},
 	"seat":      {id: paramID("id"), scope: projectScope(seatProjectsOf)},
 	"team":      {id: paramID("id"), scope: projectScope(teamProjectsOf)},
 	"tracker_repo": {

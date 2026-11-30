@@ -51,6 +51,9 @@ export type TodayCardKind =
   // 团队的卡（internal/inbox/team_cards.go）：leader 连续缺评估 / 转发被回环防护改送 leader /
   // 成员全部离线而还有信待送；动作为 open（跳 /team?id=），subtype 是三种之一。
   | 'team'
+  // 外部线程（触发 thread:）达到每日派送上限、事件保留待处理（internal/inbox/thread_limited.go）：
+  // 打开线程对应的工作项；归「需要你处理」类。
+  | 'thread.limited'
 
 // 「等我」七类（互斥、穷尽，按此顺序第一个命中）：待批准 / 待回答 / 待验收 / 计划卡住 / 你提交的任务失败 /
 // 需要你处理（gofer 自己停掉的定时任务、即将到期的 token、自检故障）/ 投递待确认

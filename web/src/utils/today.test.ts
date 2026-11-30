@@ -123,6 +123,11 @@ describe('today helpers', () => {
     expect(cardLink(card({ kind: 'plan_blocked', refs: { plan_id: 'p1' } }))).toBe('/plans/p1')
   })
 
+  it('opens the work item of a thread.limited card, never the workbench thread of its thread_id', () => {
+    expect(cardLink(card({ kind: 'thread.limited', refs: { thread_id: 'th-1', work_item_id: 'w9' } }))).toBe('/work?id=w9')
+    expect(cardLink(card({ kind: 'thread.limited', refs: { thread_id: 'th-1' } }))).toBe('/today')
+  })
+
   it('approval cards call approve / reject directly; the reject reason may be empty', async () => {
     calls.length = 0
     const c = card({

@@ -855,6 +855,11 @@ var routeDecls = map[string]routeDecl{
 	"GET /v1/triggers":                   {user: Require(authz.PermTriggerRead), scope: NoProject()},
 	"GET /v1/triggers/{name}":            {user: Require(authz.PermTriggerRead), scope: NoProject()},
 	"GET /v1/triggers/{name}/deliveries": {user: Require(authz.PermTriggerRead), scope: NoProject()},
+	// External threads (closed-loop backbone design §4): read-only, thread.read (root-only until
+	// granted, never a session's). A job credential is refused in the handler. A ceiling narrows
+	// the list to its projects and answers 404 for a thread outside them.
+	"GET /v1/threads":      {user: Require(authz.PermThreadRead), scope: Filter()},
+	"GET /v1/threads/{id}": {user: Require(authz.PermThreadRead), scope: Resource("thread")},
 	// Extension settings: reading is seeded to `users`, writing is not. Both are
 	// server-global (the keys change the whole deployment), so a restricted caller keeps
 	// the read and the ceiling gate refuses its write.

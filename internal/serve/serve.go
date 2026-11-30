@@ -405,6 +405,10 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		defer dl.Stop()
 		mailDeliverer = dl
 	}
+	// The external-thread scheduler: dispatches queued thread events to their owner and
+	// resumes pending ones after a restart; stops before the store closes.
+	threadSched := startThreadScheduler(cr, srv.CallerHasPermission)
+	defer threadSched.Stop()
 	// Q2: the browser push hub (/v1/ws). Wire every notification source to it, and let a
 	// timer expire due decisions so the bell hears about a deadline nobody read.
 	live := srv.Live()
@@ -610,6 +614,7 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// effective permissions; no HTTP route reaches it yet. The loop settles interrupted
 	// claims at startup and then prunes / reconciles receipts periodically.
 	trig := trigger.NewServerEngine(cr.Config, cr.Jobs, srv.CallerHasPermission)
+	trig.SetThreadQueue(threadSched)
 	srv.SetTriggerEngine(trig)
 	stopTrigger := make(chan struct{})
 	defer close(stopTrigger)

@@ -88,6 +88,9 @@ type Result struct {
 	// Challenge is the answer of a platform endpoint-verification handshake (Feishu); the
 	// HTTP entry returns it instead of the usual body.
 	Challenge string
+	// ThreadID is the external thread the delivery was queued on (a trigger with a
+	// `thread:` block); no job exists yet then, the scheduler starts it.
+	ThreadID string
 }
 
 type SubmitFunc func(context.Context, job.JobRequest) (string, error)
@@ -107,6 +110,7 @@ type Engine struct {
 	limiter      *Limiter
 	now          func() time.Time
 	claimTimeout time.Duration
+	threads      ThreadQueue
 }
 
 func NewEngine(cfg *config.Config, store *jobstore.Store, submit SubmitFunc) *Engine {
@@ -315,6 +319,16 @@ func (e *Engine) Invoke(ctx context.Context, req TriggerRequest) (Result, error)
 		if !proceed {
 			return out, err
 		}
+	}
+	if handled, terr := e.toThread(*tc, req, ad, vars, &out); handled || terr != nil {
+		if terr != nil {
+			e.finishReceipt(tc, req, jobstore.TriggerReceiptFailed, "", terr)
+			e.writeAudit("trigger.rejected", *tc, req, "", terr)
+			return out, terr
+		}
+		e.finishReceipt(tc, req, jobstore.TriggerReceiptSubmitted, "", nil)
+		e.writeAudit("trigger.thread_queued", *tc, req, "", nil)
+		return out, nil
 	}
 	if e.submit == nil {
 		err = errors.New("trigger submitter is not configured")

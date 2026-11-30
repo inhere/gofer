@@ -573,6 +573,30 @@ server:
 - 钉钉：`timestamp`（毫秒）+ `sign`（base64 的 HMAC-SHA256，key 与消息尾都含 app secret），不覆盖 body，所以靠时间窗与 msgId 去重防重放，务必走 TLS。飞书：`X-Lark-Signature`（SHA-256(时间戳 + nonce + Encrypt Key + body)）、AES 解密、verification token 校验，`url_verification` 握手回 `{"challenge":...}`（握手只验 token）。平台侧配置步骤见 http-api 参考。
 - 结果反馈用既有出站通知（终态通知带 job id，job channel 为 `trigger`），`gofer tool trigger show` / deliveries 可由事件对应到 job id。
 
+### 外部线程（trigger 的 `thread:` 块）
+
+同一个会话、同一个 PR 的多条消息不该各起一个 job。给 trigger 加 `thread:` 块后，它的事件不再一条一个 job，而是按「线程键」归到同一个外部线程：合批、同一线程同时只有一次在途派送，在途期间到的事件排队，派送结束后合成一批再派。**没有 `thread:` 块的 trigger 行为完全不变。**
+
+```yaml
+server:
+  triggers:
+    - name: chat-run
+      # ……其余字段同上
+      thread:
+        key: "{{im.conversation_id}}"   # 线程键模板；IM / github 缺省见下，generic 必填
+        owner: job                      # job（缺省）| seat:<名> | session:<id>
+        idle_close_hours: 72            # 无新事件且无在途满这么久转 idle，再满同样久转 closed
+        merge_window_sec: 20            # 合批窗口；-1 = 不等
+        cooldown_sec: 0                 # 两次派送最小间隔
+        max_dispatch_per_day: 20        # 每线程每天派送上限；-1 = 不限
+```
+
+- `key` 是带 `{{引用}}` 的文本，引用写法与该 provider 的 `input.vars` 一致（generic：`body.<路径>` / `header.<名>`；github：`github.<字段>`；IM：`im.<字段>`）。缺省：钉钉 / 飞书 = 会话 id，github = 仓库名加 `#` 加 PR / issue 号，generic 必须自己写。键里有引用取不到（事件没带）时这条事件不进线程，按原样派一个 job。同一 trigger 内相同的键就是同一个线程。
+- 新线程建立时同时建一个工作项（标题取事件摘要，来源 `auto`）并挂 `thread` 链接，工作项 journal 记来源。线程超过 `idle_close_hours` 没有新事件转 `idle`，再满同样时长转 `closed`；`closed` 的线程再来事件会重新打开并在 journal 记一笔。
+- `owner: job`：每批事件派一个一次性 job（用该 trigger 的模板与 owner_caller，变量取这批最新一条事件的 `input.vars`，批内所有事件的摘要带来源标注、作为提示词接在模板正文之后）。`seat:<名>` / `session:<id>`：这批输入直接送进那个常驻会话（会话忙就等本轮结束）；会话不可用时降级为 job 并在工作项 journal 留痕。
+- 外部正文始终带来源标注，并说明「不是用户本人的指令」。线程达到 `max_dispatch_per_day` 后事件保留待处理，出一张「等我」卡（`thread.limited`），次日自动继续。
+- 只读查看：`GET /v1/threads`、`GET /v1/threads/{id}`（需要 `thread.read`，root 默认有，可授予；job 凭据不可读）。本期没有写接口。用 `gofer thread ls` 看有哪些线程、谁在承接、最近事件时间与归到哪个工作项，`gofer thread show <id>` 看一个线程的字段与最近事件；Web 的工作项详情里，项上有 `thread` 链接时也有「外部线程」一节。
+
 启动与 reload 之外的行为（P0）：启动与 reload 之外的行为（P0）：
 
 - **owner 准入**：每次派活都按 owner 的**当前**有效权限判定（需要 `job.submit`，且 owner 必须仍是已声明的非 root caller），再把固定请求（项目 / 模板展开后的 agent / runner）交给 owner 的 ceiling 校验；owner 被撤权或 ceiling 收紧后，下一次触发就被拒绝（不消耗去重名额）。`owner_caller` 的 ceiling 为 `read_only`，或 `projects` 不含该 trigger 的项目，配置加载直接失败。

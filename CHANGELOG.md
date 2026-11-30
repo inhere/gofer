@@ -20,6 +20,7 @@
 
 - **MCP 提交 job 支持 worktree**：`gofer_run_job` 新增 `worktree` / `worktree_base` / `worktree_name` / `worktree_branch_name`，与 HTTP `POST /v1/jobs` 的字段同名同义，agent 经 MCP 提交的 job 也能在独立的受管 worktree 里跑（命名、校验与 CLI 一致）。
 - **流程门禁支持嵌套的独立 git 仓库**：项目根是外层仓库、子目录是另一个独立仓库（外层不跟踪它）时，design / plan 文档的「已提交」与内容检查改在文档所在的最近一层 git 仓库里做，不再因为外层仓库没有这个文件的历史而误判未提交。流程的代码在哪个仓库用 `gofer stage start --repo <子目录>`（相对项目根）指定；不指定时取第一个落在嵌套仓库里的设计 / 计划文档所在的仓库。doing 完成时记录的提交与验证门禁的祖先判断都用这个仓库，`gofer stage status` 会显示它；没有嵌套仓库的项目行为不变。
+- **外部线程：同一会话 / PR 的消息合并处理**：trigger 新增可选的 `thread:` 块（`key` 线程键模板、`owner` 承接方 `job` / `seat:<名>` / `session:<id>`、`idle_close_hours`、`merge_window_sec`、`cooldown_sec`、`max_dispatch_per_day`）。配了它的 trigger，事件不再一条一个 job，而是按线程键归到同一个外部线程（钉钉 / 飞书缺省按会话 id，GitHub 缺省按仓库加 PR / issue 号，generic 必须写 `key`）：新线程同时建一个工作项并挂 `thread` 链接；窗口内（默认 20 秒）的事件合成一批只派一次，同一线程同时只有一次在途派送，在途期间到的事件排队、结束后合成一批再派；每线程每天默认最多派 20 次，超限后事件保留待处理并出「等我」卡（`thread.limited`）；线程长时间没有新事件转 `idle` 再转 `closed`，再来事件会重新打开。外部正文进入 agent 输入前统一加来源标注。新增只读接口 `GET /v1/threads`、`GET /v1/threads/{id}` 与权限 `thread.read`（root 默认有，可授予，job 凭据不可读）；invoke 的应答多一个 `thread_id`。没配 `thread:` 的 trigger 行为完全不变。用 `gofer thread ls` / `gofer thread show <id>` 看线程、承接方、待处理事件与归属工作项；Web 的工作项详情里，项上有 `thread` 链接时显示「外部线程」小节（无 `thread.read` 时说「无权限查看」）。
 
 ### 变更
 

@@ -99,6 +99,8 @@ func flagGlobals() map[string]any {
 		"teamSayOpts":           &teamSayOpts,
 		"teamSetOpts":           &teamSetOpts,
 		"teamShowOpts":          &teamShowOpts,
+		"threadListOpts":        &threadListOpts,
+		"threadShowOpts":        &threadShowOpts,
 		"serveOpts":             &serveOpts,
 		"serveReloadOpts":       &serveReloadOpts,
 		"sessionListOpts":       &sessionListOpts,

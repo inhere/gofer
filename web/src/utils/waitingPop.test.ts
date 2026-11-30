@@ -83,6 +83,7 @@ describe('waitingPop · 哪些弹', () => {
     'server.health',
     'schedule.paused',
     'seat_schedule',
+    'thread.limited',
     'todo_awaiting_merge',
     'plan_blocked',
     'mail_held',
