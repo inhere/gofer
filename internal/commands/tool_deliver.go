@@ -31,6 +31,15 @@ func runToolDeliver(c *gcli.Command, _ []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), deliverToolTimeout)
 	defer cancel()
+	// The same in-use check the server applies before it delivers: this runs on the machine
+	// that owns the worktree (a worker), which is where the jobs using it are known.
+	if err := delivery.CheckIdle(plan); err != nil {
+		res := delivery.Result{Mode: plan.Mode, State: delivery.StateFailed, Branch: plan.RemoteBranch,
+			Error: err.Error(), At: time.Now().Unix()}
+		b, _ := json.Marshal(res)
+		c.Println(string(b))
+		return fmt.Errorf("delivery failed: %s", err)
+	}
 	res := delivery.Execute(ctx, plan, delivery.Env{})
 	b, _ := json.Marshal(res)
 	c.Println(string(b))

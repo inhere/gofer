@@ -580,6 +580,9 @@ func NewService(cfg *config.Config, projects *project.Registry, agents *agent.Re
 	// GIT-02: a worktree job delivers itself once done / accepted (no-op unless its
 	// project or request asks for a delivery mode).
 	s.OnTerminal(s.autoDeliver)
+	// A delivery refused because another job still worked in its worktree is retried when
+	// that job ends.
+	s.OnTerminal(s.retryBusyDeliveries)
 	// A failed todo continuation is taken over from the item's own ordinary request.
 	s.rebuildTodoRequest = s.ordinaryTodoRequest
 	// Follow-ups are durable requests queued against a live session; process them only
