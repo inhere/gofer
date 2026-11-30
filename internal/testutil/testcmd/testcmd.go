@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/inhere/gofer/internal/testutil/wait"
 )
 
 var (
@@ -36,9 +38,20 @@ func Path(t testing.TB) string {
 	return binPath
 }
 
+// lockWait bounds how long a waiter tries to take the build lock before it gives
+// up. A full -race build of the helper on a loaded machine can take minutes, so
+// the budget is generous and scaled by GOFER_TEST_TIMEOUT_SCALE like every other
+// test deadline (wait.Scale).
+const lockWait = 10 * time.Minute
+
 // lockStale is how old a build lock may get before a waiter assumes its owner
 // died (a killed test process leaves the file behind) and reclaims it.
-const lockStale = 5 * time.Minute
+var lockStale = 5 * time.Minute
+
+// lockRefresh is how often the holder touches the lock file while it builds, so
+// a build longer than lockStale never looks abandoned to a waiter (which would
+// then build beside it).
+var lockRefresh = 30 * time.Second
 
 // buildHelper builds (or reuses) the helper binary and returns its path.
 func buildHelper() (string, error) {
@@ -119,12 +132,12 @@ func helperFresh(bin, root string) bool {
 // lockBuild takes the exclusive build lock, waiting for a concurrent build to
 // finish. The returned func releases it.
 func lockBuild(path string) (func(), error) {
-	deadline := time.Now().Add(2 * time.Minute)
+	deadline := time.Now().Add(time.Duration(float64(lockWait) * wait.Scale()))
 	for {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
 			_ = f.Close()
-			return func() { _ = os.Remove(path) }, nil
+			return holdLock(path), nil
 		}
 		// On Windows, creating a file that another process has just removed while a
 		// handle is still open (delete pending) fails with ERROR_ACCESS_DENIED, not
@@ -140,6 +153,35 @@ func lockBuild(path string) (func(), error) {
 			return nil, fmt.Errorf("testcmd: build lock %s not acquired in time", path)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// holdLock keeps the mtime of a lock file this process just created current until
+// the returned release func runs, which stops the refresher FIRST and only then
+// removes the file.
+func holdLock(path string) func() {
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		t := time.NewTicker(lockRefresh)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case now := <-t.C:
+				_ = os.Chtimes(path, now, now)
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			close(stop)
+			<-done
+			_ = os.Remove(path)
+		})
 	}
 }
 

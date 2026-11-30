@@ -15,6 +15,10 @@
 
 - **自动交付合并前检查 worktree 是否还有别的 job 在用**：job 结束触发自动交付（或手动 `job deliver`）时，若同一个 worktree 里还有本 job 以外未结束的 job（续跑、同一 worktree 派的 job），不再在它改动中途合并 / 清理，交付结果为 `failed` 并写明占用的 job，等它们结束后重试即可。远程 worker 的交付不变。
 
+### 新增
+
+- **MCP 提交 job 支持 worktree**：`gofer_run_job` 新增 `worktree` / `worktree_base` / `worktree_name` / `worktree_branch_name`，与 HTTP `POST /v1/jobs` 的字段同名同义，agent 经 MCP 提交的 job 也能在独立的受管 worktree 里跑（命名、校验与 CLI 一致）。
+
 ## [0.222.0] - 2026-11-29
 
 ### 新增

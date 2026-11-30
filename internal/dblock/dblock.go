@@ -58,7 +58,14 @@ func TryAcquire(dbPath string) (*Lock, error) {
 	if dbPath == "" {
 		return nil, errors.New("dblock: empty db path")
 	}
-	lp := Path(dbPath)
+	return TryAcquirePath(Path(dbPath))
+}
+
+// TryAcquirePath makes one non-blocking attempt on an EXPLICIT lock file path, for a caller
+// that names its own lock file instead of deriving `<db>.lock` (servicemgr's
+// service-instance lock). Same semantics as TryAcquire, same file modes
+// (dir 0700, file 0600) and the file is never deleted.
+func TryAcquirePath(lp string) (*Lock, error) {
 	if dir := filepath.Dir(lp); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, fmt.Errorf("dblock: create lock dir: %w", err)
