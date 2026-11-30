@@ -26,7 +26,7 @@ func (s *Server) resolveWebConsole(log *slog.Logger) http.Handler {
 	if !ok {
 		s.webPlaceholderOnce.Do(func() {
 			log.Warn("httpapi: the web console is serving the placeholder page — this binary has no front-end build",
-				"hint", "build the front end first (`make web`) and rebuild the server, or point server.web_dir at a built SPA")
+				"hint", "build the front end first (`make web`) and build the server again, or point server.web_dir at a built SPA")
 		})
 	}
 	return h

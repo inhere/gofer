@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/delivery"
@@ -15,6 +16,9 @@ import (
 // the same delivery merges.
 func TestDeliverMergeRefusedWhileOtherJobLive(t *testing.T) {
 	s, repo, j := mergeFixture(t)
+	// The setup job's own terminal hooks (auto delivery reads the project config) must be
+	// done before the config is changed under them.
+	s.WaitTerminalHooks(10 * time.Second)
 	s.cfg.Load().Projects["repo"] = func(p config.ProjectConfig) config.ProjectConfig {
 		p.Delivery = &config.DeliveryConfig{Mode: "merge"}
 		return p
