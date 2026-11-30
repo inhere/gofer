@@ -61,6 +61,7 @@ import {
   type ThreadListFilters,
 } from '../components/workbench/threadPaging'
 import { includeIDs, needsReload } from '../components/workbench/deepLink'
+import { useThreadTopics } from '../components/workbench/threadTopics'
 
 interface FocusedThreadActions {
   stopCurrent(): Promise<void>
@@ -257,6 +258,8 @@ let wideQuery: MediaQueryList | null = null
 let touchStart: { x: number; y: number } | null = null
 
 const threads = computed(() => response.value.projects.flatMap((project) => project.threads))
+// 会话主题（侧栏每行第二行）：线程投影不带主题，按页面已经拿到的会话数据补（不新增接口）。
+const threadTopics = useThreadTopics()
 const threadsByID = computed(() => new Map(threads.value.map((thread) => [thread.id, thread])))
 const selectedThread = computed(() => threadsByID.value.get(selectedID.value))
 const currentTab = computed(() => activeTab(layoutDocument.value))
@@ -967,6 +970,7 @@ onUnmounted(() => {
         :loading-more="loadingMore"
         :read-only="readOnly"
         :focus-seat="seatTarget"
+        :topics="threadTopics"
         @seat-located="onSeatLocated"
         @load-more="loadMoreThreads"
         @select="selectThread"
@@ -1001,6 +1005,7 @@ onUnmounted(() => {
           :loading-more="loadingMore"
           :read-only="readOnly"
           :focus-seat="seatTarget"
+          :topics="threadTopics"
           @seat-located="onSeatLocated"
           @load-more="loadMoreThreads"
           @select="selectThread"
