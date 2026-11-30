@@ -1140,6 +1140,7 @@ stage start	examples
 stage start	flag config	path to the gofer config file
 stage start	flag json	print JSON
 stage start	flag project	project key (only when a new work item is created; default: the project of this directory)
+stage start	flag repo	sub-directory of the project root holding the flow's own git repository (default: the repository of the design / plan doc)
 stage start	flag server	server address (overrides config server.addr)
 stage start	flag size	template: feature (design->review->plan->doing->verify->done, default) | small (doing->verify->done)
 stage start	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)

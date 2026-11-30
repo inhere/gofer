@@ -11,6 +11,14 @@
 
 ## [未发布]
 
+### 新增
+
+- **流程门禁支持嵌套的独立 git 仓库**：项目根是外层仓库、子目录是另一个独立仓库（外层不跟踪它）时，design / plan 文档的「已提交」与内容检查改在文档所在的最近一层 git 仓库里做，不再因为外层仓库没有这个文件的历史而误判未提交。流程的代码在哪个仓库用 `gofer stage start --repo <子目录>`（相对项目根）指定；不指定时取第一个落在嵌套仓库里的设计 / 计划文档所在的仓库。doing 完成时记录的提交与验证门禁的祖先判断都用这个仓库，`gofer stage status` 会显示它；没有嵌套仓库的项目行为不变。
+
+### 变更
+
+- **验证门禁只认项目配置的检查命令**：新增项目配置 `projects.<key>.stage.verify_cmd`（与内置 `verify` 模板的 `run:` 同语义，只能写在配置文件里）。内置 `verify` 模板的一次运行只有实际跑的命令与它相同才算数——此前可以用 `--var cmd='git rev-parse --short HEAD'` 几秒跑完就过门禁；命令不同的运行仍可作普通检查，只是不计入门禁，门禁会说明「检查命令不是项目配置的 verify_cmd」。`gofer wf run --template verify` 不给 `cmd` 时用该项目的 `verify_cmd`，项目没配就报错并提示配置项。项目只用内置 `verify` 且没配 `verify_cmd` 时，验证步直接是「等人确认」（`gofer stage approve`）；`stage.verify_templates` 里列的其它模板（项目自己的 workflow 模板）行为不变。
+
 ## [0.222.0] - 2026-11-29
 
 ### 新增
