@@ -595,7 +595,7 @@ server:
 - 新线程建立时同时建一个工作项（标题取事件摘要，来源 `auto`）并挂 `thread` 链接，工作项 journal 记来源。线程超过 `idle_close_hours` 没有新事件转 `idle`，再满同样时长转 `closed`；`closed` 的线程再来事件会重新打开并在 journal 记一笔。
 - `owner: job`：每批事件派一个一次性 job（用该 trigger 的模板与 owner_caller，变量取这批最新一条事件的 `input.vars`，批内所有事件的摘要带来源标注、作为提示词接在模板正文之后）。`seat:<名>` / `session:<id>`：这批输入直接送进那个常驻会话（会话忙就等本轮结束）；会话不可用时降级为 job 并在工作项 journal 留痕。
 - 外部正文始终带来源标注，并说明「不是用户本人的指令」。线程达到 `max_dispatch_per_day` 后事件保留待处理，出一张「等我」卡（`thread.limited`），次日自动继续。
-- 只读查看：`GET /v1/threads`、`GET /v1/threads/{id}`（需要 `thread.read`，root 默认有，可授予；job 凭据不可读）。本期没有写接口。
+- 只读查看：`GET /v1/threads`、`GET /v1/threads/{id}`（需要 `thread.read`，root 默认有，可授予；job 凭据不可读）。本期没有写接口。用 `gofer thread ls` 看有哪些线程、谁在承接、最近事件时间与归到哪个工作项，`gofer thread show <id>` 看一个线程的字段与最近事件；Web 的工作项详情里，项上有 `thread` 链接时也有「外部线程」一节。
 
 启动与 reload 之外的行为（P0）：启动与 reload 之外的行为（P0）：
 
