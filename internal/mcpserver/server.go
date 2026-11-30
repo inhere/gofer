@@ -995,7 +995,7 @@ func runJobHandler(b Backend, scoped string) mcp.ToolHandlerFor[runJobInput, job
 			Secrets:        in.Secrets,
 			HoldTimeoutSec: in.HoldTimeoutSec,
 
-			// WT-01：受管 worktree（与 HTTP body 的 worktree 字段同名同义）。
+			// WT-01: the managed worktree, same names and meaning as the HTTP body.
 			Worktree:       in.Worktree,
 			WorktreeBase:   in.WorktreeBase,
 			WorktreeName:   in.WorktreeName,
