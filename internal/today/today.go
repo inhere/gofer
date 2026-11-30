@@ -72,6 +72,11 @@ const (
 	// attention class but is not a queue card: advice cannot be written for it. It goes away
 	// by itself when the thread dispatches again (the next day) or its pending events are gone.
 	KindThreadLimited = "thread.limited"
+	// KindThreadDropped is the card of an external thread whose batch the scheduler gave up
+	// after repeated failures to build its job (inbox.ThreadDroppedCards builds it from the
+	// threads rows). Like KindThreadLimited it files under the attention class and takes no
+	// advice; it goes away when the thread dispatches again.
+	KindThreadDropped = "thread.dropped"
 	// KindStage is the card of a stage flow that waits for a person (inbox.StageCards builds it
 	// outside this package from work_stages): Subtype review (the review step needs an approval,
 	// the 「待你批准」 class), needs_human (the step's gate cannot be judged here) or

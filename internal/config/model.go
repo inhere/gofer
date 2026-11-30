@@ -791,7 +791,9 @@ func DefaultInboxRules() []InboxRule {
 			"team",
 			// thread.limited: an external thread reached its daily dispatch cap with events
 			// still pending; a person decides what to do with them.
-			"thread.limited",
+			// thread.dropped: the scheduler gave up a batch it could not send after repeated
+			// failures (trigger removed / disabled, owner revoked).
+			"thread.limited", "thread.dropped",
 			// caller.token_expiring: a stored caller's token expires within 7 days (or has).
 			// server.health: a server self-check item (storage / disk / sweep / notification) kept
 			// failing past server.health.fail_threshold; only a person can put it right.

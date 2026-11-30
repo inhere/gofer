@@ -121,6 +121,8 @@ export const INBOX_KINDS: readonly string[] = [
   'team',
   // 外部线程达每日派送上限、事件保留待处理（internal/inbox/thread_limited.go）
   'thread.limited',
+  // 外部线程一批事件派送连续失败被放弃（internal/inbox/thread_dropped.go）
+  'thread.dropped',
   'job.terminal',
   'job.failed',
   // 子 job 有结果但回执送不到常驻父 job（父 job 已结束 / 回执过期）
@@ -153,7 +155,7 @@ export function itemLink(item: Pick<InboxItem, 'kind' | 'deep_link' | 'refs'>): 
   // 团队卡：打开那个团队的时间线（与卡片的「看详情」动作同一条深链；没带 id 时进团队页自己的空状态）
   if (item.kind === 'team') return refs.team_id ? `/team?id=${encodeURIComponent(refs.team_id)}` : '/team'
   // 外部线程卡：打开线程所属的工作项（线程本身没有页面；没有工作项时不给深链）
-  if (item.kind === 'thread.limited') return refs.work_item_id ? `/work?id=${encodeURIComponent(refs.work_item_id)}` : ''
+  if (item.kind === 'thread.limited' || item.kind === 'thread.dropped') return refs.work_item_id ? `/work?id=${encodeURIComponent(refs.work_item_id)}` : ''
   if (refs.plan_id) return `/plans/${encodeURIComponent(refs.plan_id)}`
   if (refs.job_id) return `/jobs/${encodeURIComponent(refs.job_id)}`
   if (refs.work_item_id) return '/work'

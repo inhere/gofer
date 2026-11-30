@@ -61,6 +61,7 @@ export const inbox: PageDict = {
     'inbox.kind.team': '团队需要你',
     // 外部线程达每日派送上限（internal/inbox/thread_limited.go）：事件保留待处理
     'inbox.kind.thread.limited': '外部线程达每日上限',
+    'inbox.kind.thread.dropped': '外部线程事件被放弃',
     'inbox.kind.job.terminal': '任务结束',
     'inbox.kind.job.failed': '任务失败',
     'inbox.kind.job.child_wake_failed': '回执送不到',
@@ -132,6 +133,7 @@ export const inbox: PageDict = {
     'inbox.kind.stage': 'Work item flow',
     'inbox.kind.team': 'Team needs you',
     'inbox.kind.thread.limited': 'External thread at its daily limit',
+    'inbox.kind.thread.dropped': 'External thread events given up',
     'inbox.kind.job.terminal': 'Job finished',
     'inbox.kind.job.failed': 'Job failed',
     'inbox.kind.job.child_wake_failed': 'Receipt stranded',

@@ -54,6 +54,8 @@ export type TodayCardKind =
   // 外部线程（触发 thread:）达到每日派送上限、事件保留待处理（internal/inbox/thread_limited.go）：
   // 打开线程对应的工作项；归「需要你处理」类。
   | 'thread.limited'
+  // 外部线程的一批事件连续派送失败后被放弃（internal/inbox/thread_dropped.go）：打开所属工作项；归「需要你处理」类。
+  | 'thread.dropped'
 
 // 「等我」七类（互斥、穷尽，按此顺序第一个命中）：待批准 / 待回答 / 待验收 / 计划卡住 / 你提交的任务失败 /
 // 需要你处理（gofer 自己停掉的定时任务、即将到期的 token、自检故障）/ 投递待确认

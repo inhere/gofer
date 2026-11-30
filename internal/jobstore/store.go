@@ -2052,6 +2052,9 @@ func (s *Store) migrate() error {
 	if err := s.migrateXfers(); err != nil {
 		return err
 	}
+	if err := s.migrateThreadDrop(); err != nil {
+		return err
+	}
 	if err := s.migrateMail(); err != nil {
 		return err
 	}
