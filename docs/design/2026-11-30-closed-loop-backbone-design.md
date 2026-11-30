@@ -142,3 +142,8 @@ gofer 已经能「接一件事、派出去、跟到 job 结束」，但闭环在
 - E1：同一 IM 会话连续三条消息在 20 秒内到达 → 一个线程、一次派送；派送进行中再来两条 → 结束后一批重放；server 重启不丢 pending。
 - E2：交付开出 PR → CI 失败唤醒原会话一次，修好后 CI 绿 → 人在平台上合并 → 待办自动完成、`awaiting_merge` 卡消失、线程关闭。
 - E3：IM 触发的工作完成 → 原群收到一条结论 + 链接；PR 上只有一条原地更新的跟踪评论。
+
+## 13. 实施记录
+
+- **E1（v0.223.0，2026-11-30）**：存储 `internal/jobstore/threads.go`（表 `threads`、`thread_events`，原子认领一批 + 去重键）；调度器 `internal/thread`（合批窗口、单在途、冷却、每日上限出 `thread.limited` 卡、闲置 idle / closed 与重开、重启补派）；trigger `thread:` 配置与接线（`internal/config/trigger_thread.go`、`internal/trigger/thread*.go`）；工作项链接类型 `thread` / `pr`；只读接口 `/v1/threads*`（权限 `thread.read`）、CLI `gofer thread ls|show`、Web 工作项详情「外部线程」。主机真实环境验收 9 个场景（合批、在途排队重放、不同键、去重、重启不丢、不配不变、权限、每日上限、seat 承接）全部通过。与设计一致，无偏离。
+- **E2**：按计划在 E1 运行一段时间后开始（PR 绑定、轮询、验收只用模拟平台）。
