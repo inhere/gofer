@@ -67,7 +67,11 @@ func planSection(lang i18n.Lang, p client.Plan) Section {
 		facts = append(facts, briefText(lang, "brief.field.tags", "tags", strings.Join(p.Tags, ", ")))
 	}
 	if p.Paused {
-		facts = append(facts, briefText(lang, "brief.field.paused"))
+		if p.PausedUntil > 0 || p.PausedReason != "" {
+			facts = append(facts, watchFact(lang, p))
+		} else {
+			facts = append(facts, briefText(lang, "brief.field.paused"))
+		}
 	}
 	if p.BlockedTodo != "" {
 		facts = append(facts, briefText(lang, "brief.field.blocked", "todo", p.BlockedTodo))

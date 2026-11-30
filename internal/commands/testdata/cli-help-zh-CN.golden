@@ -660,8 +660,10 @@ plan pause	desc	Hold a plan's automatic chain advance (running items are not can
 plan pause	help	
 plan pause	examples	
 plan pause	flag config	path to the gofer config file
+plan pause	flag reason	观察原因
 plan pause	flag server	server address (overrides config server.addr)
 plan pause	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+plan pause	flag until	观察到该日期（YYYY-MM-DD，服务端时区 09:00）或 N 天后（Nd，如 3d）；到期会在「等我」出卡
 plan resume	desc	Release a plan's pause and block, then advance the chain
 plan resume	help	
 plan resume	examples	
