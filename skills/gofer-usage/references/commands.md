@@ -66,7 +66,7 @@ gofer plan create --title "…" [--desc …] [--project p] [--tags …] [--super
 gofer plan list / show <id> / archive <id> / set-status <id> <status>
 gofer plan set <id> [--supervisor-session-id <sid> | --clear-supervisor-session] [--tags …]
 gofer plan add-todo <plan> "…" [派发字段] / set-todo <todo> [--status …] [--note …] [--append-note …] [派发字段]
-gofer plan run / pause / resume <plan>
+gofer plan run / pause [--until <YYYY-MM-DD|Nd>] [--reason <文本>] / resume <plan>   # pause 带参数 = 观察期，到期出「等我」卡
 gofer plan dispatch <todo>
 gofer plan import <plan> (-f plan.md | --from-job <id>) [--assign <agent>] [--dry-run]
 gofer plan attach <plan> <job-id>

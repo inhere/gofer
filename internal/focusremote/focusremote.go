@@ -125,7 +125,7 @@ func plans(cli Client, projectKey string, planLimit int) []tracker.FocusPlan {
 	out := make([]tracker.FocusPlan, len(plans))
 	var wg sync.WaitGroup
 	for i, p := range plans {
-		out[i] = tracker.FocusPlan{ID: p.PlanID, Title: p.Title}
+		out[i] = tracker.FocusPlan{ID: p.PlanID, Title: p.Title, Paused: p.Paused, PausedUntil: p.PausedUntil, PausedReason: p.PausedReason}
 		if p.TodoCounts != nil {
 			out[i].Done = p.TodoCounts.Done + p.TodoCounts.Skipped
 			out[i].Total = p.TodoCounts.Total

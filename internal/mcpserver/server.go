@@ -518,6 +518,10 @@ type planView struct {
 	Counts      jobstore.PlanCounts `json:"counts"`
 	Jobs        []jobView           `json:"jobs"`
 	Todos       []todoView          `json:"todos"`
+
+	// PausedReason / PausedUntil: the watch note of a paused plan (unix seconds).
+	PausedReason string `json:"paused_reason,omitempty"`
+	PausedUntil  int64  `json:"paused_until,omitempty"`
 }
 
 // todoView is the snake_case projection returned by todo tools and inlined in
@@ -670,6 +674,8 @@ func planHeaderView(p jobstore.Plan) planView {
 		Notify:              p.Notify,
 		CompleteOn:          p.CompleteOn,
 		Paused:              p.Paused,
+		PausedReason:        p.PausedReason,
+		PausedUntil:         p.PausedUntil,
 		BlockedTodo:         p.BlockedTodo,
 		Tags:                p.Tags,
 		CreatedAt:           p.CreatedAt,

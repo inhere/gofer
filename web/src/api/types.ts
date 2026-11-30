@@ -2982,6 +2982,11 @@ export interface Plan {
   // 哪个条目上（此时 status=blocked，二者由服务端保持同步）。两者 omitempty。
   paused?: boolean
   blocked_todo?: string
+  // 观察期（`plan pause --until/--reason`）：挂起的原因与再看的日子（Unix 秒）。两者 omitempty，
+  // 只有 reason / until 的挂起才是「观察中」；resume / run 由服务端清掉。判定与文案在
+  // utils/planWatch.ts。
+  paused_reason?: string
+  paused_until?: number
   // LEAD-02 C2：本 plan 自己的 leader 回合开关（'off' 是缺省，恒发）。它只管"这个 plan 要不要
   // leader"，轮次真会不会跑还要看服务端总开关 leader.enabled（见 leader_round.active）。
   leader?: 'on' | 'off'

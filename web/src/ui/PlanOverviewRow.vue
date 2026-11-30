@@ -8,6 +8,7 @@ import { t } from '../i18n'
 import type { Plan } from '../api/types'
 import { formatRelative } from '../utils/format'
 import { planDriverBadge } from '../utils/planDriver'
+import { planWatchChip } from '../utils/planWatch'
 import { planProgressModel } from './progress'
 import ProgressBar from './ProgressBar.vue'
 
@@ -40,6 +41,8 @@ const blockers = computed(() => {
 })
 
 const activity = computed(() => formatRelative(props.plan.updated_at || props.plan.created_at))
+// 观察期徽标（utils/planWatch.ts）：观察中写「观察中」，到期那条用醒目色，完整一句话在 title。
+const watchChip = computed(() => planWatchChip(props.plan, Math.floor(Date.now() / 1000)))
 
 function open(): void {
   void router.push(`/plans/${encodeURIComponent(props.plan.plan_id)}`)
@@ -64,7 +67,14 @@ function open(): void {
       <span class="prow-id mono" :title="plan.plan_id" lang="en">{{ plan.plan_id }}</span>
       <span class="prow-tags">
         <span v-if="plan.project" class="prow-chip" lang="en">{{ plan.project }}</span>
-        <span v-if="plan.paused" class="prow-chip prow-chip--paused">{{ t('plans.overview.paused') }}</span>
+        <span v-if="plan.paused && !watchChip" class="prow-chip prow-chip--paused">{{ t('plans.overview.paused') }}</span>
+        <span
+          v-if="watchChip"
+          class="prow-chip"
+          :class="watchChip.due ? 'prow-chip--watch-due' : 'prow-chip--watch'"
+          :title="watchChip.title"
+          data-test="plan-watch-chip"
+        >{{ watchChip.label }}</span>
         <span v-if="plan.leader === 'on'" class="prow-chip prow-chip--leader">{{ t('plans.overview.leaderOn') }}</span>
         <span v-if="plan.driver" class="prow-chip prow-chip--driver" data-test="plan-driver-badge">{{ planDriverBadge(plan.driver) }}</span>
         <span class="prow-chip prow-chip--complete-on">{{ t(plan.complete_on === 'merge' ? 'plans.overview.completeOnMerge' : 'plans.overview.completeOnJob') }}</span>
@@ -158,6 +168,16 @@ function open(): void {
 .prow-chip--paused {
   color: var(--time);
   border-color: var(--time);
+}
+/* 观察中（挂了原因 / 期限的挂起）：到期那条换成告警色，它正等人决定。 */
+.prow-chip--watch {
+  color: var(--time);
+  border-color: var(--time);
+}
+.prow-chip--watch-due {
+  color: var(--fail);
+  border-color: var(--fail);
+  font-weight: 600;
 }
 .prow-chip--leader {
   color: var(--run);

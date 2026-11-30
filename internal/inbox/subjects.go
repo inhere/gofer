@@ -57,7 +57,7 @@ type WaitingInput struct {
 // finished jobs (the inbox's second column). Every input is a store fact, so the answer
 // does not change when the server restarts.
 func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fyi []today.Card, err error) {
-	var failed, stranded, paused, seatSched, limited, flows, teams []today.Card
+	var failed, stranded, paused, seatSched, limited, watchDue, flows, teams []today.Card
 	if in.Store != nil {
 		if failed, fyi, err = TerminalCards(in.Store, in.Lang, in.Allow); err != nil {
 			return nil, nil, err
@@ -85,6 +85,10 @@ func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fy
 			return nil, nil, err
 		}
 		limited = append(limited, dropped...)
+		// A plan whose watch period ended waits for a person too.
+		if watchDue, err = PlanWatchDueCards(in.Store, in.Lang, in.Allow); err != nil {
+			return nil, nil, err
+		}
 	}
 	if in.Stage != nil {
 		// A stage flow waiting for a person's approval or look.
@@ -97,9 +101,10 @@ func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fy
 			return nil, nil, err
 		}
 	}
-	cards := make([]today.Card, 0, util.CapSum(len(queue), len(failed), len(stranded), len(paused), len(seatSched), len(limited), len(flows), len(teams), len(in.Extra)))
+	cards := make([]today.Card, 0, util.CapSum(len(queue), len(failed), len(stranded), len(paused), len(seatSched), len(limited), len(watchDue), len(flows), len(teams), len(in.Extra)))
 	cards = append(append(append(append(append(cards, queue...), failed...), stranded...), paused...), seatSched...)
 	cards = append(cards, limited...)
+	cards = append(cards, watchDue...)
 	cards = append(cards, flows...)
 	cards = append(cards, teams...)
 	cards = append(cards, in.Extra...)

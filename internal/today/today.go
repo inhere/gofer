@@ -77,6 +77,14 @@ const (
 	// threads rows). Like KindThreadLimited it files under the attention class and takes no
 	// advice; it goes away when the thread dispatches again.
 	KindThreadDropped = "thread.dropped"
+	// KindPlanWatchDue is the card of a plan whose watch period ended: still paused, its
+	// deadline passed, not done or archived (inbox.PlanWatchDueCards builds it outside this
+	// package from the plans rows). Actions: resume (POST /v1/plans/{refs.plan_id}/resume),
+	// extend_watch (POST /v1/plans/{refs.plan_id}/pause {"days": N}, N = the action's value,
+	// default 3; the reason is kept) and finish (PATCH /v1/plans/{refs.plan_id}
+	// {"status":"done"}). Never resumes by itself. Not a queue card: advice cannot be written
+	// for it. It goes away once the plan is resumed, its deadline moves out or it ends.
+	KindPlanWatchDue = "plan.watch_due"
 	// KindStage is the card of a stage flow that waits for a person (inbox.StageCards builds it
 	// outside this package from work_stages): Subtype review (the review step needs an approval,
 	// the 「待你批准」 class), needs_human (the step's gate cannot be judged here) or

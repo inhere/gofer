@@ -136,3 +136,19 @@ func TestHasOpenWork(t *testing.T) {
 	assert.False(t, HasOpenWork(none, ""))
 	assert.Eq(t, "", none.opts.Project) // no key: no request
 }
+
+// TestFocusRemoteCarriesWatchNote: a paused plan's watch deadline and reason reach the
+// focus input, so the line can show them instead of the next todo.
+func TestFocusRemoteCarriesWatchNote(t *testing.T) {
+	f := &fakeFocusClient{
+		projects: []client.ProjectMeta{{Key: "proj"}},
+		plans:    []client.Plan{{PlanID: "p-w", Title: "w", UpdatedAt: 1, Paused: true, PausedUntil: 99, PausedReason: "look"}},
+		full:     map[string]client.Plan{"p-w": {Todos: []client.Todo{{Title: "t", Sort: 1}}}},
+	}
+	got, err := Remote(f, "proj", 3, true)(context.Background())
+	assert.NoErr(t, err)
+	assert.Eq(t, 1, len(got.Plans))
+	assert.True(t, got.Plans[0].Paused)
+	assert.Eq(t, int64(99), got.Plans[0].PausedUntil)
+	assert.Eq(t, "look", got.Plans[0].PausedReason)
+}

@@ -576,6 +576,8 @@ func NewPlanCmd() *gcli.Command {
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
+					c.StrOpt(&planPauseOpts.until, "until", "", "", cliText("cli.plan.flag.pause_until"))
+					c.StrOpt(&planPauseOpts.reason, "reason", "", "", cliText("cli.plan.flag.pause_reason"))
 					c.AddArg("plan-id", "plan id", true)
 				},
 				Func: runPlanPause,
@@ -969,6 +971,9 @@ func printPlanTable(c *gcli.Command, plans []client.Plan) {
 	for _, p := range plans {
 		c.Printf("%-30s %-10s %-14s %-24s %s\n",
 			p.PlanID, p.Status, formatCompletionShort(p), truncate(p.Title, 24), formatStarted(p.CreatedAt))
+		if note := planWatchNote(p); note != "" {
+			c.Println("    " + note)
+		}
 	}
 }
 
@@ -1101,7 +1106,15 @@ func planAction(c *gcli.Command, action string) error {
 	case "run":
 		p, err = cli.RunPlan(planID)
 	case "pause":
-		p, err = cli.PausePlan(planID)
+		until, perr := parseWatchUntil(planPauseOpts.until, time.Now(), watchLocation())
+		if perr != nil {
+			return perr
+		}
+		if until == 0 && planPauseOpts.reason == "" {
+			p, err = cli.PausePlan(planID)
+		} else {
+			p, err = cli.WatchPlan(planID, planPauseOpts.reason, until)
+		}
 	default:
 		p, err = cli.ResumePlan(planID)
 	}
@@ -1109,6 +1122,9 @@ func planAction(c *gcli.Command, action string) error {
 		return err
 	}
 	c.Printf("plan %s %s: status=%s paused=%v\n", p.PlanID, action, p.Status, p.Paused)
+	if note := planWatchNote(p); note != "" {
+		c.Println("  " + note)
+	}
 	if p.BlockedTodo != "" {
 		c.Printf("  blocked on %s — release it with `plan set-todo %s --status ready|skipped`\n", p.BlockedTodo, p.BlockedTodo)
 	}
@@ -1309,6 +1325,9 @@ func printPlan(c *gcli.Command, p client.Plan) {
 	// do about it.
 	if p.Paused {
 		c.Printf("paused:      true (the chain will not advance; `plan resume %s` to continue)\n", p.PlanID)
+		if note := planWatchNote(p); note != "" {
+			c.Printf("watch:       %s\n", note)
+		}
 	}
 	if p.BlockedTodo != "" {
 		c.Printf("blocked on:  %s (release with `plan set-todo %s --status ready|skipped`)\n", p.BlockedTodo, p.BlockedTodo)

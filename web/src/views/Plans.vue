@@ -13,7 +13,8 @@ import PlanOverviewRow from '../ui/PlanOverviewRow.vue'
 import ProjectFilter from '../ui/ProjectFilter.vue'
 import { useListReturn } from '../ui/useListReturn'
 import { chipItems, type ChipValue } from '../ui/filterChips'
-import { planStatusOptions } from '../utils/statusText'
+import { planStatusOptions, PLAN_STATUS_VALUES } from '../utils/statusText'
+import { onlyWatching } from '../utils/planWatch'
 import { COL } from '../utils/uiText'
 import { createLiveTopic } from '../utils/useLiveTopic'
 import { useWhoami } from '../store/whoami'
@@ -35,11 +36,20 @@ const error = ref('')
 // 都能复原同一页；q 是输入框的即时值，回车/失焦才写回 URL。
 // 默认看「进行中 + 受阻」：计划一受阻就从默认列表里消失，正是最需要人看到的时候。
 const DEFAULT_PLAN_STATUSES: PlanStatus[] = ['open', 'blocked']
-const statusFilter = computed<PlanStatus[]>(() => {
+// 「观察中」是列表自己的第四个筛选项（服务端的状态筛选没有它）：选中时请求仍只发真正的状态，
+// 本页结果再按 paused + reason / until 过滤（utils/planWatch.onlyWatching）。
+const WATCHING = 'watching'
+const statusFilter = computed<string[]>(() => {
   const raw = typeof route.query.status === 'string' ? route.query.status : ''
   if (raw === 'all') return []
-  return raw ? raw.split(',').filter((s): s is PlanStatus => ['open', 'done', 'archived', 'blocked'].includes(s)) : [...DEFAULT_PLAN_STATUSES]
+  if (!raw) return [...DEFAULT_PLAN_STATUSES]
+  return raw.split(',').filter((s) => s === WATCHING || PLAN_STATUS_VALUES.includes(s as PlanStatus))
 })
+const watchingOnly = computed(() => statusFilter.value.includes(WATCHING))
+// 发给服务端的状态（去掉前端的「观察中」）：只选了「观察中」时为空 = 不限状态。
+const serverStatuses = computed<PlanStatus[]>(
+  () => statusFilter.value.filter((s): s is PlanStatus => s !== WATCHING),
+)
 const isDefaultStatusFilter = computed(
   () => statusFilter.value.length === DEFAULT_PLAN_STATUSES.length && DEFAULT_PLAN_STATUSES.every((s) => statusFilter.value.includes(s)),
 )
@@ -111,7 +121,10 @@ const createError = ref('')
 
 const statusOptions: Array<{ value: PlanStatus | ''; label: string }> = planStatusOptions()
 // 状态 chip（设计稿 §7）：多选累积，一个不选 = 全部。计数不在列表接口里，不显示徽标。
-const statusChipItems = computed(() => chipItems(statusOptions))
+// 末尾固定一个「观察中」（前端过滤，见上面 statusFilter）。
+const statusChipItems = computed(() =>
+  chipItems([...statusOptions, { value: WATCHING, label: t('plans.list.watching') }]),
+)
 
 // 「筛选」抽屉：关键字与 tag（项目与状态已经在列表头）。
 const filtersOpen = ref(false)
@@ -125,7 +138,7 @@ const hasFilters = computed(() => Boolean(projectFilter.value || tagFilter.value
 
 // FilterChips 的多选结果直接换算成 URL 上的 status=open,blocked（空 = all）。
 function onStatusChips(value: ChipValue): void {
-  const list = (Array.isArray(value) ? value : value ? [value] : []).filter(Boolean) as PlanStatus[]
+  const list = (Array.isArray(value) ? value : value ? [value] : []).filter(Boolean)
   setFilter('status', list.length ? list.join(',') : 'all')
 }
 
@@ -149,14 +162,16 @@ async function fetchPlans(): Promise<void> {
   loading.value = true
   try {
     const resp = await listPlans({
-      statuses: statusFilter.value,
+      statuses: serverStatuses.value,
       project: projectFilter.value || undefined,
       tags: tagFilter.value.split(',').map((tag) => tag.trim()).filter(Boolean),
       q: qFilter.value || undefined,
       limit: PAGE_SIZE,
       offset: offset.value,
     })
-    plans.value = resp.plans ?? []
+    // 勾了「观察中」就只留观察中的计划（同一次请求的结果，不另外拉一批）。
+    const rows = resp.plans ?? []
+    plans.value = watchingOnly.value ? onlyWatching(rows) : rows
     total.value = resp.total ?? plans.value.length
     error.value = ''
   } catch (e) {

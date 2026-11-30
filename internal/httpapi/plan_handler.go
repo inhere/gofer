@@ -39,6 +39,10 @@ type planView struct {
 	// `blocked`).
 	Paused      bool   `json:"paused,omitempty"`
 	BlockedTodo string `json:"blocked_todo,omitempty"`
+	// PausedReason and PausedUntil are the watch note of a paused plan: why it is held and
+	// when to look at it again (unix seconds). Omitted when unset / not paused.
+	PausedReason string `json:"paused_reason,omitempty"`
+	PausedUntil  int64  `json:"paused_until,omitempty"`
 	// Leader is the plan's own leader-round switch (LEAD-02): on|off, always present
 	// (the default `off` is the fact the plan page's toggle renders).
 	Leader string `json:"leader"`
@@ -106,6 +110,8 @@ func toPlanView(p jobstore.Plan) planView {
 		SupervisorSessionID: p.SupervisorSessionID,
 		Paused:              p.Paused,
 		BlockedTodo:         p.BlockedTodo,
+		PausedReason:        p.PausedReason,
+		PausedUntil:         p.PausedUntil,
 		Leader:              effectivePlanLeader(p.Leader),
 		Notify:              effectivePlanNotify(p.Notify),
 		CompleteOn:          effectivePlanCompleteOn(p.CompleteOn),
@@ -915,7 +921,11 @@ func (s *Server) handlePausePlan(c *rux.Context) {
 	if !s.mayManagePlanOf(c, c.Param("id")) {
 		return
 	}
-	p, err := s.jobs.PausePlan(c.Param("id"))
+	req, ok := readPlanWatchBody(c)
+	if !ok {
+		return
+	}
+	p, err := s.jobs.WatchPlan(c.Param("id"), req.Reason, req.Until)
 	if err != nil {
 		writeError(c, planActionStatus(err), "pause plan failed", err.Error())
 		return
@@ -940,6 +950,9 @@ func (s *Server) handleResumePlan(c *rux.Context) {
 // planActionStatus maps the plan actions' errors: an unknown plan is a 404, anything
 // else the service refused is the caller's to fix (400).
 func planActionStatus(err error) int {
+	if errors.Is(err, job.ErrBadWatch) {
+		return http.StatusBadRequest
+	}
 	if errors.Is(err, job.ErrInvalidRequest) {
 		return http.StatusNotFound
 	}

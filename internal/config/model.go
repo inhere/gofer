@@ -794,6 +794,9 @@ func DefaultInboxRules() []InboxRule {
 			// thread.dropped: the scheduler gave up a batch it could not send after repeated
 			// failures (trigger removed / disabled, owner revoked).
 			"thread.limited", "thread.dropped",
+			// plan.watch_due: a paused plan's watch period ended; a person decides to resume,
+			// watch longer or end it.
+			"plan.watch_due",
 			// caller.token_expiring: a stored caller's token expires within 7 days (or has).
 			// server.health: a server self-check item (storage / disk / sweep / notification) kept
 			// failing past server.health.fail_threshold; only a person can put it right.
