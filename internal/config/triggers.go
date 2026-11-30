@@ -31,6 +31,10 @@ type TriggerConfig struct {
 	// IM holds the message filter of the IM providers (dingtalk / feishu); it must be empty
 	// for the other providers.
 	IM TriggerIMConfig `yaml:"im,omitempty"`
+	// Thread, when set, routes the trigger's events into external threads (one thread per
+	// rendered key, batched and dispatched one at a time) instead of one job per event. Nil
+	// keeps the one-job-per-event behavior.
+	Thread *TriggerThreadConfig `yaml:"thread,omitempty"`
 }
 
 // Provider names accepted by server.triggers[].provider.
@@ -179,6 +183,10 @@ func (t TriggerConfig) Clone() TriggerConfig {
 	}
 	if len(t.GitHub.Conditions) == 0 {
 		out.GitHub.Conditions = nil
+	}
+	if t.Thread != nil {
+		th := *t.Thread
+		out.Thread = &th
 	}
 	out.IM.AllowConversations = append([]string(nil), t.IM.AllowConversations...)
 	out.IM.AllowSenders = append([]string(nil), t.IM.AllowSenders...)
@@ -350,6 +358,9 @@ func validateTriggers(cfg *Config) error {
 			return fmt.Errorf("%s.input.message is not supported yet: map the message through input.vars (e.g. input.vars.text: body.message)", where)
 		}
 		if err := validateTriggerOwnerCeiling(cfg, t, owner, where); err != nil {
+			return err
+		}
+		if err := validateTriggerThread(t, where); err != nil {
 			return err
 		}
 	}
