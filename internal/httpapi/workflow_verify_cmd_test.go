@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/inhere/gofer/internal/stage"
 )
 
 // verifyCmdGit makes dir a git repository with one commit (the built-in verify template
@@ -82,5 +84,123 @@ func TestSubmitVerifyTemplateDefaultsToProjectVerifyCmd(t *testing.T) {
 	}
 	if code, body = post("bare", map[string]string{"commit": "HEAD", "cmd": "echo hi"}); code != http.StatusOK {
 		t.Fatalf("own cmd still runs: %d %s", code, body)
+	}
+}
+
+// verifyCmdGitRun runs git in dir without the surrounding checkout's GIT_* environment.
+func verifyCmdGitRun(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+	cmd.Dir = dir
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "GIT_") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// A workspace project (outer repository, untracked nested repository): the built-in verify
+// template checks the commit out in the nested repository, which the flow records or the
+// commit's location tells; a repo that leaves the project root is refused.
+func TestSubmitVerifyTemplateChecksOutNestedRepo(t *testing.T) {
+	projectDir := t.TempDir()
+	verifyCmdGit(t, projectDir)
+	inner := filepath.Join(projectDir, "inner", "proj")
+	if err := os.MkdirAll(inner, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inner, "inner-only.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	verifyCmdGitRun(t, inner, "init", "-q", "-b", "main")
+	verifyCmdGitRun(t, inner, "add", "-A")
+	verifyCmdGitRun(t, inner, "commit", "-q", "-m", "inner")
+	innerSHA := verifyCmdGitRun(t, inner, "rev-parse", "HEAD")
+	t.Setenv("GOFER_CONFIG_DIR", t.TempDir())
+	yamlText := templateFixtureYAML(t, projectDir, t.TempDir()) + `    stage:
+      verify_cmd: test -f inner-only.txt
+`
+	s, _, _ := newConfigWriteTestServer(t, yamlText, fixedDetector{})
+
+	post := func(vars map[string]string) (int, string) {
+		resp := do(t, s, http.MethodPost, "/v1/workflows", adminToken,
+			map[string]any{"template": "verify", "project": "seed", "vars": vars})
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return resp.StatusCode, string(b)
+	}
+	exported := func(body string) string {
+		var wf runsWorkflowSummary
+		if err := json.Unmarshal([]byte(body), &wf); err != nil {
+			t.Fatal(err)
+		}
+		waitWorkflowStatusToken(t, s, wf.ID, "done", adminToken)
+		resp := do(t, s, http.MethodGet, "/v1/workflows/"+wf.ID+"/export", adminToken, nil)
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return string(b)
+	}
+
+	// No flow and no repo given: the nested repository that holds the commit is the one.
+	code, body := post(map[string]string{"commit": innerSHA})
+	if code != http.StatusOK {
+		t.Fatalf("commit of a nested repository: %d %s", code, body)
+	}
+	if out := exported(body); !strings.Contains(out, "inner/proj") || !strings.Contains(out, "inner-only.txt") {
+		t.Fatalf("the run was not made in the nested repository: %s", out)
+	}
+
+	// An explicit repo is used as given.
+	if code, body = post(map[string]string{"commit": innerSHA, "repo": "inner/proj"}); code != http.StatusOK {
+		t.Fatalf("explicit repo: %d %s", code, body)
+	}
+
+	// A flow of the project that recorded a repository decides it.
+	svc := s.stages()
+	if _, err := svc.Start(stage.StartInput{Issue: "gofer-1", Template: stage.TemplateSmall, ProjectKey: "seed", Title: "t", By: "human:a", Repo: "inner/proj"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, body = post(map[string]string{"commit": innerSHA}); code != http.StatusOK || !strings.Contains(exported(body), "inner/proj") {
+		t.Fatalf("flow repo: %d %s", code, body)
+	}
+
+	// Leaving the project root is refused.
+	for _, repo := range []string{"../x", "/etc", "inner/../../x"} {
+		if code, body = post(map[string]string{"commit": "HEAD", "repo": repo}); code != http.StatusBadRequest {
+			t.Fatalf("repo %q: %d %s", repo, code, body)
+		}
+	}
+}
+
+// A single-repository project is untouched: no repo is added to the run.
+func TestSubmitVerifyTemplateSingleRepoUnchanged(t *testing.T) {
+	projectDir := t.TempDir()
+	verifyCmdGit(t, projectDir)
+	t.Setenv("GOFER_CONFIG_DIR", t.TempDir())
+	yamlText := templateFixtureYAML(t, projectDir, t.TempDir()) + `    stage:
+      verify_cmd: make check
+`
+	s, _, _ := newConfigWriteTestServer(t, yamlText, fixedDetector{})
+	resp := do(t, s, http.MethodPost, "/v1/workflows", adminToken,
+		map[string]any{"template": "verify", "project": "seed", "vars": map[string]string{"commit": "HEAD"}})
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	var wf runsWorkflowSummary
+	if err := json.Unmarshal(b, &wf); err != nil {
+		t.Fatal(err)
+	}
+	resp = do(t, s, http.MethodGet, "/v1/workflows/"+wf.ID+"/export", adminToken, nil)
+	out, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if strings.Contains(string(out), `"cwd"`) && !strings.Contains(string(out), `"cwd": ""`) {
+		t.Fatalf("a single-repository run gained a cwd: %s", out)
 	}
 }

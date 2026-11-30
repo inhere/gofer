@@ -416,7 +416,7 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 	if len(short) > 8 {
 		short = short[:8]
 	}
-	var after, undecided, otherCmd int
+	var after, undecided, otherCmd, otherRepo, repoTpl int
 	for _, tpl := range templates {
 		f := jobstore.WorkflowListFilter{Status: jobstore.WorkflowDone, Template: tpl}
 		if in.item.ProjectKey != "" {
@@ -430,6 +430,10 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 			if w.CreatedAt < in.ws.StepEnteredAt {
 				continue
 			}
+			if isRepoTemplateRun(w) {
+				repoTpl++
+				continue // a template kept in the repository is editable by the agent under check
+			}
 			if isBuiltinVerifyRun(w) {
 				if in.verifyCmd == "" {
 					continue // no configured command: no run of the built-in template can match it
@@ -441,6 +445,10 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 				}
 				if !same {
 					otherCmd++
+					continue
+				}
+				if !in.runRepoMatches(w) {
+					otherRepo++
 					continue
 				}
 			}
@@ -465,9 +473,15 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 	if otherCmd > 0 {
 		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template did not run the project's configured check command (the check command of the run is not stage.verify_cmd): run `gofer wf run --template verify` without --var cmd", otherCmd))
 	}
+	if otherRepo > 0 {
+		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template checked out another repository than the flow's code repository (%s): run `gofer wf run --template verify --var repo=%s`", otherRepo, in.codeRepoLabel(), in.codeRel))
+	}
+	if repoTpl > 0 {
+		g = g.fail(fmt.Sprintf("%d finished run(s) of a template kept in the repository (.gofer/workflows) are not counted by the gate (the agent can edit it): put the template in the server's global template directory", repoTpl))
+	}
 	if after > 0 {
 		g = g.fail(fmt.Sprintf("%d finished run(s) of [%s] ran on commits that do not contain %s (where doing finished): run it again on the current HEAD", after, want, short))
-	} else if otherCmd == 0 {
+	} else if otherCmd == 0 && otherRepo == 0 && repoTpl == 0 {
 		g = g.fail(fmt.Sprintf("no finished run of workflow template(s) [%s] started after doing finished: run one on the commit that contains %s (gofer wf run --template <name>)", want, short))
 	}
 	return g.finish()

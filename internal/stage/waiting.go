@@ -158,9 +158,15 @@ func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem)
 			if run.CreatedAt < ws.StepEnteredAt || run.CreatedAt < newest.CreatedAt {
 				continue
 			}
+			if isRepoTemplateRun(run) {
+				continue // the gate does not count a repository template either
+			}
 			if isBuiltinVerifyRun(run) {
 				if same, err := in.runCmdMatches(run); err != nil || !same || in.verifyCmd == "" {
 					continue // not the configured check: the gate does not count it either
+				}
+				if !in.runRepoMatches(run) {
+					continue // another repository than the flow's code: not counted either
 				}
 			}
 			contains, err := s.runContains(in, run.ID, sha)

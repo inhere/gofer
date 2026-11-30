@@ -99,10 +99,11 @@ func BuiltinWorkflowTemplatesIn(lang i18n.Lang) []WorkflowTemplate {
 			Spec: Spec{Title: "verify ${vars.commit}", Vars: map[string]gotemplate.Var{
 				"project": {Required: true, Desc: "project key"},
 				"commit":  {Required: true, Desc: "commit, branch or tag to check"},
-				"cmd":     {Required: true, Desc: "the check command line, e.g. 'go test ./...'; left out, the project's stage.verify_cmd is used"},
+				"cmd":     {Desc: "the check command line, e.g. 'go test ./...'; left out, the project's stage.verify_cmd is used"},
+				"repo":    {Desc: "sub-directory of the project root holding the repository to check out (a nested repository); left out, the flow's code repository, else the project root"},
 				"runner":  runnerVar,
 			}, Steps: []StepSpec{{
-				Name: "check", ProjectKey: "${vars.project}", Agent: "exec", Runner: "${vars.runner}", Ref: "${vars.commit}",
+				Name: "check", ProjectKey: "${vars.project}", Agent: "exec", Runner: "${vars.runner}", Ref: "${vars.commit}", Cwd: "${vars.repo}",
 				// A `run:` script keeps a multi-word check usable from the single `cmd`
 				// variable (bash -eo pipefail -c <script> at submit).
 				Run: "${vars.cmd}",
