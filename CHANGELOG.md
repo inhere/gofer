@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **MCP 提交 job 支持 worktree**：`gofer_run_job` 新增 `worktree` / `worktree_base` / `worktree_name` / `worktree_branch_name`，与 HTTP `POST /v1/jobs` 的字段同名同义，agent 经 MCP 提交的 job 也能在独立的受管 worktree 里跑（命名、校验与 CLI 一致）。
+
 ## [0.222.0] - 2026-11-29
 
 ### 新增

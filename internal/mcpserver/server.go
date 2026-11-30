@@ -101,7 +101,7 @@ func newServer(b Backend, scoped string) *mcp.Server {
 
 	addGoferTool(s, &mcp.Tool{
 		Name:        "gofer_run_job",
-		Description: "Submit an agent/exec job in a project and return its initial state (status, id). Set plan_id to group it under a plan. Set budget {max_tokens (input+output+cache), max_cost_usd, max_turns (model requests)} to cap its spend: the job is killed and fails with failure_class=budget when a limit is crossed (0/omitted = unlimited; the agent must report readable usage). Inside budget, agent_tokens / agent_cost_usd are a SOFT budget the agent enforces on itself (it winds the run up and reports; set them below the hard max_*): only agents with an agent_budget mapping (e.g. suga) take them, any other agent is refused. Set from_session=<session id> to open a NEW agent session that inherits an earlier session's context (cli-agent with from_session_args only; not combinable with a resume). Timeout_sec above the applicable limit is clamped, reported in the result (timeout_sec, requested_timeout_sec, timeout_clamped, timeout_limit_source project|server, timeout_limit_key); set strict_timeout=true to refuse instead. Set hold=true (with hold_reason, optional hold_timeout_sec) for an outward or irreversible step (e.g. git push) your own permissions stop: the job parks in awaiting_approval and runs only after a PERSON approves it in the web console — never approve it yourself; withdraw it with gofer_cancel_job.",
+		Description: "Submit an agent/exec job in a project and return its initial state (status, id). Set plan_id to group it under a plan. Set budget {max_tokens (input+output+cache), max_cost_usd, max_turns (model requests)} to cap its spend: the job is killed and fails with failure_class=budget when a limit is crossed (0/omitted = unlimited; the agent must report readable usage). Inside budget, agent_tokens / agent_cost_usd are a SOFT budget the agent enforces on itself (it winds the run up and reports; set them below the hard max_*): only agents with an agent_budget mapping (e.g. suga) take them, any other agent is refused. Set from_session=<session id> to open a NEW agent session that inherits an earlier session's context (cli-agent with from_session_args only; not combinable with a resume). Timeout_sec above the applicable limit is clamped, reported in the result (timeout_sec, requested_timeout_sec, timeout_clamped, timeout_limit_source project|server, timeout_limit_key); set strict_timeout=true to refuse instead. Set hold=true (with hold_reason, optional hold_timeout_sec) for an outward or irreversible step (e.g. git push) your own permissions stop: the job parks in awaiting_approval and runs only after a PERSON approves it in the web console — never approve it yourself; withdraw it with gofer_cancel_job. Set worktree=true (with worktree_base, worktree_name, worktree_branch_name — the HTTP body's fields) to run the job in a managed git worktree of the project checkout on its own branch instead of the shared checkout.",
 	}, runJobHandler(b, scoped))
 
 	addGoferTool(s, &mcp.Tool{
@@ -883,6 +883,15 @@ type runJobInput struct {
 	Hold           bool   `json:"hold,omitempty"`
 	HoldReason     string `json:"hold_reason,omitempty"`
 	HoldTimeoutSec int    `json:"hold_timeout_sec,omitempty"`
+	// Worktree / WorktreeBase / WorktreeName / WorktreeBranch are the --worktree family
+	// (WT-01), the same names and meaning as the HTTP body: run the job in a managed git
+	// worktree of the project checkout on its own branch. The submit path validates them
+	// (name characters, existing dir / branch, not inside a checkout), so nothing is
+	// checked here.
+	Worktree       bool   `json:"worktree,omitempty"`
+	WorktreeBase   string `json:"worktree_base,omitempty"`
+	WorktreeName   string `json:"worktree_name,omitempty"`
+	WorktreeBranch string `json:"worktree_branch_name,omitempty"`
 }
 
 // xferUploadInput is one staged upload of gofer_run_job (XFER-01 X2).
@@ -985,6 +994,12 @@ func runJobHandler(b Backend, scoped string) mcp.ToolHandlerFor[runJobInput, job
 			HoldReason:     in.HoldReason,
 			Secrets:        in.Secrets,
 			HoldTimeoutSec: in.HoldTimeoutSec,
+
+			// WT-01：受管 worktree（与 HTTP body 的 worktree 字段同名同义）。
+			Worktree:       in.Worktree,
+			WorktreeBase:   in.WorktreeBase,
+			WorktreeName:   in.WorktreeName,
+			WorktreeBranch: in.WorktreeBranch,
 		})
 		if err != nil {
 			return nil, jobView{}, err

@@ -321,6 +321,7 @@ gofer job run -p <project> -a <agent> --worktree --worktree-name <名> --branch 
 - `--worktree-name` 只允许字母、数字、`.`、`_`、`-`；没给时 `{name}` = job id，所以默认布局不变。
 - 同名 worktree 目录或同名分支已存在时**提交失败**（不复用：两个 job 共用一个 worktree 就会抢同一个 index）。
 - `--branch` 覆盖项目的 `worktree.branch` 模板。
+- 其它入口用同名字段：HTTP `POST /v1/jobs` 与 MCP `gofer_run_job` 的 `worktree` / `worktree_base` / `worktree_name` / `worktree_branch_name`，校验与 CLI 是同一套。
 - `links`：worktree 建好后，在执行机上从主 checkout 的同路径建链接（Windows 目录联接、其它平台符号链接），让 job 用上没人提交的依赖目录。源不存在、worktree 里已有同路径、建链接失败都只记一条事件（`job.worktree_links`）并继续执行，不会卡住 job。**实际建成的链接会记在 job 上**（`worktree_links`）；`job worktree rm` / `--cleanup` 按这份记录逐个删链接，再扫一遍 worktree 顶层与已知路径删掉残留的链接 / 联接，最后才删 worktree —— 事后把某条 `links` 从配置里删掉也不会顺着残留链接删掉主 checkout 里的内容。
 - worker 上的 job 由那台 worker 建 worktree 与链接（它执行、它拥有 checkout）。
 
