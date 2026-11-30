@@ -40,6 +40,11 @@ type FocusPlan struct {
 	Done     int // done + skipped todos
 	Total    int
 	NextTodo string // title of the first unfinished todo ("" = unknown / none)
+	// Paused with PausedUntil / PausedReason is a plan in its watch period: the line shows
+	// the watch note instead of the next todo.
+	Paused       bool
+	PausedUntil  int64 // unix seconds, 0 = no deadline
+	PausedReason string
 }
 
 // FocusWorker is one worker runner as the server sees it.
@@ -187,7 +192,9 @@ func RenderFocus(in FocusInput) string {
 			break
 		}
 		text := focusText(lang, "plan", "id", p.ID, "title", truncateRunes(p.Title, 20), "done", p.Done, "total", p.Total)
-		if p.NextTodo != "" {
+		if watch, ok := focusWatchText(lang, p, in.Now); ok {
+			text += watch
+		} else if p.NextTodo != "" {
 			text += focusText(lang, "plan_next", "next", truncateRunes(p.NextTodo, focusTitleRunes))
 		}
 		add(focusDoing, "%s", text)
