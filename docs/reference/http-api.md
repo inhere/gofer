@@ -953,6 +953,27 @@ A seat is a long-lived working position of a caller in a project: sessions come 
 - `DELETE /v1/tracker/repos/{tracker_id}`：从 server 删除一个仓库的镜像（repo 记录、全部 issue / 记忆含墓碑、记忆建议，一个事务）；只允许人凭据且需 `tracker.delete`（默认部署里全体用户类调用方都有；关上 `governance.require_admin_capability` 之外的写法就是只有根管理员），job 凭据一律 403；不存在 404；返回 `{tracker_id, deleted:{repo, issues, memories, suggestions}}`。仓库本地的 `.gofer/tracker` 不受影响，之后从它 `repo sync` 会重建镜像。
 - `repo sync` 的 rev 协议：推送每条记录时带上本机最后见过的 server rev；rev 过期时 server 不写入，在响应 `conflicts` 里回传当前记录，客户端三方合并后在同一次 sync 内重推（最多 3 次请求，未落定的列为 `unresolved`）。
 
+## Plan watch period (`POST /v1/plans/{id}/pause`)
+
+`POST /v1/plans/{id}/pause` holds the plan's automatic chain advance (running items are not cancelled). The body is optional; an empty body is the plain pause. With a body it records a **watch period** (a plan held on purpose, to look at again later):
+
+- `until` — when to look again: unix seconds, a numeric string, or an RFC 3339 time. Absent / `0` / `""` = no deadline. A moment that is not in the future is `400`.
+- `days` — a whole number `1..3650`: `until` counted from the server's clock (for a client that should not trust its own, e.g. the card's extend action). Wins over `until`; out of range is `400`.
+- `reason` — free text (trimmed). Absent keeps the reason an already paused plan carries; an explicit `""` clears it.
+
+Pausing an already paused plan replaces the deadline, which is how a watch is extended. The answer and every plan JSON (`GET /v1/plans`, `GET /v1/plans/{id}`, `PATCH`, `run`, `resume`) carry `paused_reason` (omitted when empty) and `paused_until` (unix seconds, omitted when `0`). `POST /v1/plans/{id}/resume` and `POST /v1/plans/{id}/run` release the pause and clear both fields. The MCP plan view carries the same two fields. Permissions are those of the plan routes (`plan.manage.others` for another caller's plan); no new permission.
+
+**Due card.** A plan that is still paused, has a `paused_until` that has passed and is neither `done` nor `archived` raises a `plan.watch_due` card (key `plan.watch_due:<plan id>`, `refs.plan_id`) in the waiting list / inbox (action column, attention class, project-scoped like the plan). Nothing resumes by itself. Its actions, which a client carries out with the plan routes:
+
+| action id | request |
+|---|---|
+| `resume` | `POST /v1/plans/{refs.plan_id}/resume` |
+| `extend_watch` (`value` = default days `3`, the person may change it) | `POST /v1/plans/{refs.plan_id}/pause` with `{"days": N}` (the reason is kept) |
+| `finish_plan` | `PATCH /v1/plans/{refs.plan_id}` with `{"status":"done"}` |
+| `open` (link, `value` = `/plans/<id>`) | navigate |
+
+The card goes away once the plan is resumed, its deadline moves into the future, or the plan is done / archived. `repo prime`'s focus line shows a watching plan as 「观察中 · 到 <date>（<reason>）」 instead of its next todo, and 「观察期已到，待决定」 once the deadline has passed.
+
 ## Plan driver (`/v1/plans/{id}/driver`, `/v1/plans/{id}/driver/report`)
 
 A plan's own progression engine, off by default. `PUT /v1/plans/{id}/driver` body `{level?, budget?}` turns it on or re-configures it and answers the stored state; `DELETE` turns it off (idempotent: a plan already off answers the same state); `GET` answers the state. The state is `{plan_id, enabled, level?, budget: {max_jobs, max_rework, max_hours}, enabled_at?, updated_at?}`, and a plan with no driver row answers `enabled: false` with an all-unlimited budget. `level` defaults to `record`, which is the only level this version accepts: record works out the action it WOULD take and writes nothing outside its own tables. `assist` / `auto` are a `400` whose detail says a later version provides them, an unknown level and a negative budget are `400` too, and every refusal happens before anything is written. Each budget field is a ceiling for the whole plan since the driver was enabled (`0` = unlimited, not "nothing allowed"): `max_jobs` counts the jobs the plan started (rework and retries included), `max_rework` the rework rounds, `max_hours` the wall-clock hours. At the record level the budget only counts — an action over it is recorded with `would_pause: true` and nothing is paused. `PUT` / `DELETE` need the plan owner or `plan.manage.others`; `GET` is as public as `GET /v1/plans/{id}`. An unknown plan is `404` on every one of these entries. CLI: `gofer plan drive on|off|status|report`; the web console's plan detail has a drive-log tab.

@@ -2189,6 +2189,16 @@ func (c *Client) WatchPlan(planID, reason string, until int64) (Plan, error) {
 	if reason != "" {
 		req["reason"] = reason
 	}
+	return c.postPlanWatch(planID, req, until)
+}
+
+// ExtendPlanWatch keeps a paused plan's reason and moves its deadline days days out
+// (POST /v1/plans/{id}/pause {"days": N}).
+func (c *Client) ExtendPlanWatch(planID string, days int) (Plan, error) {
+	return c.postPlanWatch(planID, map[string]any{"days": days}, 0)
+}
+
+func (c *Client) postPlanWatch(planID string, req map[string]any, until int64) (Plan, error) {
 	if until > 0 {
 		req["until"] = until
 	}

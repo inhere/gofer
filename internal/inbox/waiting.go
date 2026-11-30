@@ -150,6 +150,10 @@ func signalsOf(c today.Card) (subject string, s Signals, ok bool) {
 		// A thread stopped by its daily cap holds events only a person can release or drop:
 		// it files under 「需要你处理」, with the thread as its subject.
 		return "thread:" + c.Refs.ThreadID, Signals{Attention: true}, true
+	case today.KindPlanWatchDue:
+		// A plan whose watch period ended waits for a person to carry on, extend or end it:
+		// it files under 「需要你处理」, with the plan as its subject.
+		return "plan:" + c.Refs.PlanID, Signals{Attention: true}, true
 	case today.KindSeatSchedule:
 		// A seat that cannot take its scheduled text is a position of the person's own that
 		// needs opening: it files under 「需要你处理」, with the seat as its subject.

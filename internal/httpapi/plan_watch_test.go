@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/inhere/gofer/internal/jobstore"
 )
 
 type planWatchView struct {
@@ -44,9 +46,32 @@ func TestPlanPauseWatchRoundTrip(t *testing.T) {
 	}
 	v = planWatchView{}
 	decode(t, r, &v)
-	if v.PausedUntil != rfc.Unix() || v.PausedReason != "" {
-		t.Fatalf("extended plan = %+v, want until=%d and no reason", v, rfc.Unix())
+	if v.PausedUntil != rfc.Unix() || v.PausedReason != "watch the rollout" {
+		t.Fatalf("extended plan = %+v, want until=%d and the reason kept", v, rfc.Unix())
 	}
+
+	// days counts from the server's clock and keeps the reason; an explicit empty reason clears it.
+	before := time.Now()
+	r = do(t, s, http.MethodPost, "/v1/plans/plan-watch-http/pause", testToken, map[string]any{"days": 3})
+	v = planWatchView{}
+	decode(t, r, &v)
+	if d := time.Unix(v.PausedUntil, 0).Sub(before); d < 71*time.Hour || d > 73*time.Hour || v.PausedReason != "watch the rollout" {
+		t.Fatalf("days=3 plan = %+v", v)
+	}
+	r = do(t, s, http.MethodPost, "/v1/plans/plan-watch-http/pause", testToken, map[string]any{"days": 0})
+	if r.StatusCode != http.StatusBadRequest {
+		t.Fatalf("days=0 status=%d, want 400", r.StatusCode)
+	}
+	r.Body.Close()
+	r = do(t, s, http.MethodPost, "/v1/plans/plan-watch-http/pause", testToken, map[string]any{"days": 3, "reason": ""})
+	v = planWatchView{}
+	decode(t, r, &v)
+	if v.PausedReason != "" {
+		t.Fatalf("explicit empty reason kept %q", v.PausedReason)
+	}
+	r = do(t, s, http.MethodPost, "/v1/plans/plan-watch-http/pause", testToken, map[string]any{"until": rfc.Unix()})
+	v = planWatchView{}
+	decode(t, r, &v)
 
 	// The read side carries the same fields.
 	r = do(t, s, http.MethodGet, "/v1/plans/plan-watch-http", testToken, nil)
@@ -81,4 +106,63 @@ func TestPlanPauseWatchRoundTrip(t *testing.T) {
 	if !v.Paused || v.PausedUntil != 0 {
 		t.Fatalf("plain pause = %+v", v)
 	}
+}
+
+// TestInboxPlanWatchDueCardActions: a plan whose watch period ended is a plan.watch_due
+// card in the action column (attention class); a not-yet-due one is not; each of the three
+// card actions — resume, extend (pause with days), end (PATCH status done) — takes it away.
+func TestInboxPlanWatchDueCardActions(t *testing.T) {
+	s := inboxTestServer(t, nil)
+	meta := s.jobs.Meta()
+	now := time.Now().Unix()
+	for _, id := range []string{"w-resume", "w-extend", "w-finish", "w-future"} {
+		if err := meta.InsertPlan(jobstorePlan(id)); err != nil {
+			t.Fatal(err)
+		}
+		until := now - 60
+		if id == "w-future" {
+			until = now + 86400
+		}
+		if err := meta.SetPlanWatch(id, "watch the rollout", until); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	in := getInbox(t, s, "tok-alice", "")
+	for _, id := range []string{"w-resume", "w-extend", "w-finish"} {
+		item, ok := in.find("plan.watch_due:" + id)
+		if !ok || item.Kind != "plan.watch_due" || item.Column != "action" || item.Waiting != "attention" {
+			t.Fatalf("%s: item = %+v ok=%v, want an attention action card", id, item, ok)
+		}
+	}
+	if _, ok := in.find("plan.watch_due:w-future"); ok {
+		t.Fatal("a watch that has not ended must not raise a card")
+	}
+
+	call := func(method, path string, body any) {
+		t.Helper()
+		todayCall(t, s, method, path, "tok-alice", body, http.StatusOK, nil)
+	}
+	call(http.MethodPost, "/v1/plans/w-resume/resume", nil)
+	call(http.MethodPost, "/v1/plans/w-extend/pause", map[string]any{"days": 3})
+	call(http.MethodPatch, "/v1/plans/w-finish", map[string]any{"status": "done"})
+
+	in = getInbox(t, s, "tok-alice", "")
+	for _, id := range []string{"w-resume", "w-extend", "w-finish"} {
+		if _, ok := in.find("plan.watch_due:" + id); ok {
+			t.Fatalf("%s: the card must be gone after its action", id)
+		}
+	}
+	// Nothing resumed by itself: the extended plan is still paused with its reason.
+	p, _, _ := meta.GetPlan("w-extend")
+	if !p.Paused || p.PausedReason != "watch the rollout" || p.PausedUntil <= now+2*86400 {
+		t.Fatalf("extended plan = %+v", p)
+	}
+	if p, _, _ = meta.GetPlan("w-finish"); p.Status != "done" {
+		t.Fatalf("finished plan status = %q", p.Status)
+	}
+}
+
+func jobstorePlan(id string) jobstore.Plan {
+	return jobstore.Plan{PlanID: id, Title: id, Status: jobstore.PlanOpen, ProjectKey: "self", CreatedAt: 1, UpdatedAt: 1}
 }

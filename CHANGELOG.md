@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **计划观察期**：`gofer plan pause <plan> --until <YYYY-MM-DD|Nd> --reason <文本>` 把计划挂起并记下原因与再看的日子（日期按服务端本地时区当天 09:00，`Nd` 为 N 天后，过去的时间报错；不带参数时与以前一样）。`plan show` / `plan ls` / `plan brief` 显示「观察中 · 到 <日期> · <原因>」，会话开场的焦点里该计划不再列「下一步」，改显示观察信息，到期后显示「观察期已到，待决定」。到期且仍在暂停的计划在「等我」出 `plan.watch_due` 卡，可「继续」、「再观察 N 天」（默认 3 天，保留原因）或「结束」，不会自动恢复；`plan resume` / `plan run` 清掉原因和日期。HTTP：`POST /v1/plans/{id}/pause` 可带 `until` / `days` / `reason`，计划 JSON 多 `paused_reason` / `paused_until`。
+
 ## [0.223.0] - 2026-11-30
 
 ### 修复
