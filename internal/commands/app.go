@@ -55,6 +55,11 @@ func NewAppWithBuildInfo(info buildinfo.Info) *gcli.App {
 	// the command's stderr; wire it here so every command has it.
 	configureClientRequestLog()
 
+	// Every command's failure passes through the app-level error hook, which makes it the
+	// one place to explain the caller-ceiling 404 without touching the server's answer or
+	// repeating the hint in each command (project_scope_hint.go).
+	app.On(gcli.EvtAppRunError+".*", projectScopeHintHook)
+
 	// add global config option for all commands
 	app.Flags().StrOpt(&config.InputCfgFile, "config", "c", "${GOFER_CONFIG}", "path to the gofer config file")
 
