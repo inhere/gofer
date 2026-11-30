@@ -36,6 +36,8 @@ export const plans: PageDict = {
     'plans.list.descPlaceholder': '描述(可选)',
     'plans.list.tagsPlaceholder': '标签，用逗号分隔',
     'plans.list.statusFilter': '状态筛选',
+    // 列表自己的筛选项（服务端状态没有这一项）：计划挂起且写了原因或期限
+    'plans.list.watching': '观察中',
     'plans.list.emptyFiltered': '没有匹配的计划',
     'plans.list.empty': '暂无计划',
     'plans.list.prev': '← 上一页',
@@ -468,6 +470,7 @@ export const plans: PageDict = {
     'plans.list.descPlaceholder': 'Description (optional)',
     'plans.list.tagsPlaceholder': 'Tags, comma separated',
     'plans.list.statusFilter': 'Filter by status',
+    'plans.list.watching': 'Watching',
     'plans.list.emptyFiltered': 'No matching plans',
     'plans.list.empty': 'No plans yet',
     'plans.list.prev': '← Previous',
