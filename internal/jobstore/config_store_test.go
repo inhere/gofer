@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -290,7 +291,9 @@ func TestProbeOldSchemaDoesNotMigrate(t *testing.T) {
 			if got := tableSet(t, path); got != tablesBefore {
 				t.Fatalf("Probe changed the table set:\n%s\nvs\n%s", tablesBefore, got)
 			}
-			if tablesBefore != "" && strings.Contains(tablesBefore, "config_entries") {
+			// v0.222.0 is the first release whose schema has the config tables (still no
+			// store id and no data, so the probe result above holds for it too).
+			if preConfigStore(filepath.Base(fx)) && strings.Contains(tablesBefore, "config_entries") {
 				t.Fatal("old fixture unexpectedly has config_entries")
 			}
 			if got := userVersion(t, path); got != uvBefore {
@@ -388,4 +391,14 @@ func TestOpenUpgradeAddsConfigTables(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// preConfigStore reports whether a schema fixture (schema-vX.Y.Z.sql) is from a release
+// before the config tables existed (v0.222.0).
+func preConfigStore(name string) bool {
+	var major, minor, patch int
+	if _, err := fmt.Sscanf(name, "schema-v%d.%d.%d.sql", &major, &minor, &patch); err != nil {
+		return true
+	}
+	return major == 0 && minor < 222
 }
