@@ -132,6 +132,8 @@ type stageStartReq struct {
 	Project   string `json:"project"`
 	Title     string `json:"title"`
 	SessionID string `json:"session_id"`
+	// Repo is the nested git repository (sub-directory of the project root) of the flow's code.
+	Repo string `json:"repo"`
 }
 
 // sessionOf is the session a start binds as current: the body's, else the registered live
@@ -206,7 +208,7 @@ func (s *Server) handleStartStage(c *rux.Context) {
 		return
 	}
 	v, err := svc.Start(stage.StartInput{
-		Issue: body.Issue, WorkItemID: c.Param("id"), Template: body.Template, SessionID: sid, By: s.stageBy(c),
+		Issue: body.Issue, WorkItemID: c.Param("id"), Template: body.Template, SessionID: sid, By: s.stageBy(c), Repo: body.Repo,
 	})
 	if err != nil {
 		writeStageError(c, err, "start stage")
@@ -248,7 +250,7 @@ func (s *Server) handleStartStageByIssue(c *rux.Context) {
 		return
 	}
 	v, err := svc.Start(stage.StartInput{
-		Issue: body.Issue, Template: body.Template, ProjectKey: body.Project, Title: body.Title, SessionID: sid, By: s.stageBy(c),
+		Issue: body.Issue, Template: body.Template, ProjectKey: body.Project, Title: body.Title, SessionID: sid, By: s.stageBy(c), Repo: body.Repo,
 	})
 	if err != nil {
 		writeStageError(c, err, "start stage")

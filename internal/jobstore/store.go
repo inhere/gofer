@@ -1056,6 +1056,7 @@ var schemaStmts = []string{
   approved_step   INTEGER NOT NULL DEFAULT -1,
   review_max      INTEGER NOT NULL DEFAULT 2,
   plan_doc        INTEGER NOT NULL DEFAULT 0,
+  repo            TEXT NOT NULL DEFAULT '',
   created_at      INTEGER NOT NULL DEFAULT 0,
   updated_at      INTEGER NOT NULL DEFAULT 0
 )`,
@@ -1993,6 +1994,9 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if err := s.migrateAgentSessions(); err != nil {
+		return err
+	}
+	if err := s.migrateWorkStages(); err != nil {
 		return err
 	}
 	if err := s.migrateWorkItems(); err != nil {

@@ -76,6 +76,10 @@ type View struct {
 	ReviewMax     int      `json:"review_max"`
 	Approved      bool     `json:"approved,omitempty"`
 	Gate          *Gate    `json:"gate,omitempty"`
+
+	// Repo is the sub-directory (relative to the project root) of the nested git repository
+	// the flow's code lives in; empty when it is the project root itself.
+	Repo string `json:"repo,omitempty"`
 }
 
 // Result is the answer of an action that may advance the flow. Advanced is false when the
@@ -112,7 +116,7 @@ func (s *Service) viewOf(ws jobstore.WorkStage, projectKey string) View {
 		WorkItemID: ws.WorkItemID, ProjectKey: projectKey, Template: ws.Template, Steps: ws.Steps,
 		Step: ws.StepName(), StepIndex: ws.Step, StepEnteredAt: ws.StepEnteredAt, Status: ws.Status,
 		Level: ws.Level, BlockedReason: ws.BlockedReason, DoingDoneSHA: ws.DoingDoneSHA, ReviewMax: ws.ReviewMax,
-		Approved: ws.ApprovedStep == ws.Step,
+		Repo: ws.Repo, Approved: ws.ApprovedStep == ws.Step,
 	}
 }
 
@@ -157,6 +161,11 @@ func (s *Service) Status(id string) (View, error) {
 		return View{}, err
 	}
 	v := s.viewOf(ws, item.ProjectKey)
+	if v.Repo == "" {
+		if in, err := s.evalInputOf(ws, item); err == nil {
+			v.Repo = in.codeRel
+		}
+	}
 	if ws.Open() {
 		g, err := s.evalFor(ws, item)
 		if err != nil {
@@ -219,6 +228,9 @@ type StartInput struct {
 	// SessionID, when set, becomes a current session of the work item.
 	SessionID string
 	By        string
+	// Repo is the sub-directory (relative to the project root) of the independent git
+	// repository the flow's code lives in; empty = decided from the doc links.
+	Repo string
 }
 
 // Start begins a flow. The work item is the explicit one, else the open item already linked
@@ -232,6 +244,14 @@ func (s *Service) Start(in StartInput) (View, error) {
 	tpl, ok := TemplateByName(name)
 	if !ok {
 		return View{}, fmt.Errorf("%w: unknown stage template %q (built-in: %s)", jobstore.ErrWorkInvalid, name, strings.Join(TemplateNames(), ", "))
+	}
+	repo := ""
+	if r := strings.TrimSpace(in.Repo); r != "" {
+		c, ok := cleanRepoDir(r)
+		if !ok {
+			return View{}, fmt.Errorf("%w: --repo %q must be a sub-directory of the project root", jobstore.ErrWorkInvalid, r)
+		}
+		repo = c
 	}
 	issue := strings.TrimSpace(in.Issue)
 	by := strings.TrimSpace(in.By)
@@ -278,7 +298,7 @@ func (s *Service) Start(in StartInput) (View, error) {
 		return View{}, fmt.Errorf("%w: start needs an issue id or a work item id", jobstore.ErrWorkInvalid)
 	}
 	if _, err := s.store.StartWorkStage(jobstore.WorkStage{
-		WorkItemID: item.ID, Template: tpl.Name, Steps: tpl.Steps, ReviewMax: tpl.ReviewMax, PlanDoc: tpl.PlanDoc,
+		WorkItemID: item.ID, Template: tpl.Name, Steps: tpl.Steps, ReviewMax: tpl.ReviewMax, PlanDoc: tpl.PlanDoc, Repo: repo,
 	}, by); err != nil {
 		return View{}, err
 	}
@@ -398,7 +418,7 @@ func (s *Service) advance(id, by, trigger string) (Result, error) {
 		Journal: fmt.Sprintf("stage step: %s > %s (gate passed)", from, ws.Steps[next]), By: by,
 	}
 	if from == StepDoing {
-		sha := s.headSHA(item)
+		sha := s.headSHA(ws, item)
 		tr.DoingDoneSHA = &sha
 	}
 	would, wouldOK := wouldAfter(trigger, ws.Steps[next])
@@ -428,17 +448,14 @@ func gateJournal(g Gate) string {
 	return fmt.Sprintf("%s at %s: %s", kind, g.Step, strings.Join(g.Missing, "; "))
 }
 
-// headSHA is the project root's HEAD, "" when it cannot be read here.
-func (s *Service) headSHA(item jobstore.WorkItem) string {
-	c := s.config()
-	if c == nil || item.ProjectKey == "" {
+// headSHA is the HEAD of the repository the flow's code lives in (the project root unless
+// the flow names a nested repository or its docs sit in one), "" when it cannot be read here.
+func (s *Service) headSHA(ws jobstore.WorkStage, item jobstore.WorkItem) string {
+	in, err := s.evalInputOf(ws, item)
+	if err != nil || in.repo == "" {
 		return ""
 	}
-	p, ok := c.Projects[item.ProjectKey]
-	if !ok {
-		return ""
-	}
-	out, err := s.git(c.ExecPath(p), 1024, "rev-parse", "HEAD")
+	out, err := s.git(in.atCode().repo, 1024, "rev-parse", "HEAD")
 	if err != nil {
 		return ""
 	}

@@ -143,6 +143,7 @@ func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem)
 	if err != nil {
 		return jobstore.Workflow{}, false, err
 	}
+	in = in.atCode()
 	var newest jobstore.Workflow
 	for _, tpl := range in.verifyTemplates {
 		f := jobstore.WorkflowListFilter{Template: strings.TrimSpace(tpl)}
