@@ -1522,6 +1522,9 @@ func (s *Server) buildRouter() *rux.Router {
 		r.GET("/triggers", s.handleTriggerList)
 		r.GET("/triggers/{name}", s.handleTriggerGet)
 		r.GET("/triggers/{name}/deliveries", s.handleTriggerDeliveries)
+		// External threads: read-only views (thread.read; a job credential is refused).
+		r.GET("/threads", s.handleListThreads)
+		r.GET("/threads/{id}", s.handleGetThread)
 		r.POST("/skills/import", s.handleImportSkill)
 		r.GET("/skills/{name}", s.handleGetSkill)
 		r.POST("/skills/{name}/update", s.handleUpdateSkill)

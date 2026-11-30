@@ -34,3 +34,28 @@ func (s *Store) ListQuietThreads(states []string, lastEventBefore int64) ([]Thre
 	}
 	return out, rows.Err()
 }
+
+// ListRecentThreadEvents returns the newest limit events of a thread (any state), oldest
+// first. limit <= 0 means 50 (max 500).
+func (s *Store) ListRecentThreadEvents(threadID string, limit int) ([]ThreadEvent, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	rows, err := s.db.Query(`SELECT `+threadEventCols+` FROM (SELECT `+threadEventCols+` FROM thread_events WHERE thread_id=? ORDER BY seq DESC LIMIT ?) ORDER BY seq`, threadID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("jobstore: list recent thread events: %w", err)
+	}
+	defer rows.Close()
+	var out []ThreadEvent
+	for rows.Next() {
+		e, err := scanThreadEvent(rows)
+		if err != nil {
+			return nil, fmt.Errorf("jobstore: scan thread event: %w", err)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

@@ -294,6 +294,8 @@ const (
 	PermSettingsRead  = "settings.read"
 	PermSettingsWrite = "settings.write"
 	PermTriggerRead   = "trigger.read"
+	// PermThreadRead reads the external threads triggers queue (GET /v1/threads).
+	PermThreadRead = "thread.read"
 	PermAuditRead     = "audit.read"
 	PermConfigWrite   = "config.write"
 	PermProjectWrite  = "project.write"
@@ -494,6 +496,13 @@ var catalog = []Permission{
 	{
 		Name: PermTriggerRead, Risk: RiskMedium, SessionGrantable: false,
 		Scope: ScopeNo, Source: SourceRoot,
+	},
+	{
+		// External threads carry the text of outside messages (IM chat, webhook events), so
+		// reading them is an operator concern like trigger.read: root-only until granted, never
+		// a session's, not seeded.
+		Name: PermThreadRead, Risk: RiskMedium, SessionGrantable: false,
+		Scope: ScopeYes, Source: SourceRoot,
 	},
 	{
 		Name: PermAuditRead, Risk: RiskMedium, SessionGrantable: false,

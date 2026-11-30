@@ -76,6 +76,7 @@ type ThreadFilter struct {
 	Owner      string
 	State      string
 	ProjectKey string
+	Source     string
 	Limit      int
 }
 
@@ -177,6 +178,10 @@ func (s *Store) ListThreads(f ThreadFilter) ([]Thread, error) {
 	if f.ProjectKey != "" {
 		q += ` AND project_key=?`
 		args = append(args, f.ProjectKey)
+	}
+	if f.Source != "" {
+		q += ` AND source=?`
+		args = append(args, f.Source)
 	}
 	limit := f.Limit
 	if limit <= 0 {
