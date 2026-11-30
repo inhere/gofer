@@ -83,6 +83,7 @@ const LEVELS: StageLevel[] = ['record', 'remind']
     </p>
     <p class="stage-hint stage-since" data-test="stage-since">
       {{ t('work.stage.since', { d: fmtAgo(stage.step_entered_at, nowSec ?? Math.floor(Date.now() / 1000)) }) }}
+      <span v-if="stage.repo" class="stage-repo" data-test="stage-repo">{{ t('work.stage.repo', { repo: stage.repo }) }}</span>
     </p>
 
     <div v-if="current && (current.missing.length || current.needsHuman)" class="stage-gate" data-test="stage-gate">
@@ -151,6 +152,7 @@ const LEVELS: StageLevel[] = ['record', 'remind']
 .stage-note--blocked { color: var(--fail); }
 .stage-note--human { color: var(--run); }
 .stage-since { margin: 0 0 var(--s2); }
+.stage-repo { margin-left: var(--s2); padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-sm, 4px); }
 .stage-hint { font-size: var(--fs-xs); color: var(--ink-3); }
 .stage-missing { margin: 0 0 var(--s2); padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
 .stage-level { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s2); font-size: var(--fs-xs); }

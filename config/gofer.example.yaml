@@ -629,6 +629,7 @@ projects:
   #   # verify_cmd：内置 verify 模板必须跑的检查命令（bash 脚本，与模板的 run: 同语义）；
   #   # 内置模板的运行只有命令与它相同才计入门禁，`wf run --template verify` 不给 cmd 时也用它。
   #   # 只用内置 verify 又没配它时，验证步需要人确认。它会执行命令，只能写在配置文件里。
+  #   # 嵌套仓库项目在流程记录的代码仓库（`stage start --repo`）里检出执行。
   #   # stage:
   #   #   enabled: true
   #   #   verify_templates: [verify]

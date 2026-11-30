@@ -35,6 +35,13 @@ beforeEach(() => {
 })
 
 describe('WorkStage', () => {
+  it('shows a repo tag only when the flow recorded a nested repository', async () => {
+    const withRepo = await render(stage({ repo: 'inner/proj' }))
+    expect(withRepo).toContain('data-test="stage-repo"')
+    expect(withRepo).toContain('仓库 inner/proj')
+    expect(await render(stage())).not.toContain('stage-repo')
+  })
+
   it('shows the template, the current step and one cell per step with its state', async () => {
     const html = await render(stage())
     expect(html).toContain('流程 · feature')
