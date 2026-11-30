@@ -47,6 +47,9 @@ const (
 	ScheduleSkipCheckRunning = "check_running"
 	// ScheduleSkipDraining: the check passed but the server was draining for an upgrade.
 	ScheduleSkipDraining = "server_draining"
+	// ScheduleSkipServerStopped: the server stopped while the check was running, so the
+	// check has no verdict: the tick is skipped, not failed, and no counter moves.
+	ScheduleSkipServerStopped = "server_stopped"
 )
 
 // Dispatch submits one run of the schedule: overlap check, then the submit, then the

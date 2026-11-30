@@ -13,6 +13,7 @@
 
 ### 修复
 
+- **定时任务前置检查遇到 server 关机不再静默丢掉一轮**：前置检查还在跑时 server 关机 / 停机，被中止的检查现在记一条 `schedule.run_skipped`（原因 `server_stopped`，控制台显示「server 关机，前置检查被中止」），既不计入连续失败次数，也不计运行次数；下一轮照常按 cron 到点。
 - **自动交付因 worktree 还在用被拒后自动重试**：同一 worktree 里还有别的 job 未结束时，自动交付仍是 `failed` 并写明占用的 job，但不再需要人盯着——占用它的 job 全部结束后自动再交付一次；只重试这一种原因，最多重试 3 次（每次仍被占用才算一次），之后保持失败并说明可以手动 `gofer job deliver`。重试记录只在内存里，server 重启后不重试，失败时仍可手动交付。远程 worker 的交付若被占用，同样报错写明占用的 job，但跨机器不自动重试。
 - **`gofer tool deliver` 也先检查 worktree 是否在用**：在持有 worktree 的机器上（worker）执行的交付，同样要求该 worktree 里除本 job 外没有未结束的 job；被占用时不合并 / 不清理，结果 `failed` 并写明占用的 job。推送（`push` / `pr`）不受影响。
 
