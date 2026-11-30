@@ -295,12 +295,12 @@ const (
 	PermSettingsWrite = "settings.write"
 	PermTriggerRead   = "trigger.read"
 	// PermThreadRead reads the external threads triggers queue (GET /v1/threads).
-	PermThreadRead = "thread.read"
-	PermAuditRead     = "audit.read"
-	PermConfigWrite   = "config.write"
-	PermProjectWrite  = "project.write"
-	PermRulesWrite    = "rules.write"
-	PermSkillsWrite   = "skills.write"
+	PermThreadRead   = "thread.read"
+	PermAuditRead    = "audit.read"
+	PermConfigWrite  = "config.write"
+	PermProjectWrite = "project.write"
+	PermRulesWrite   = "rules.write"
+	PermSkillsWrite  = "skills.write"
 
 	// grants themselves.
 	PermAuthManage = "auth.manage"
