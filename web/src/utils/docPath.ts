@@ -37,6 +37,23 @@ export function normalizeDocBase(base: string | undefined): string | undefined {
   return value
 }
 
+// 计划级文本（计划描述、交接说明）里的 docs/... 路径按哪个目录解析：项目根常常是个工作
+// 空间，仓库在它的子目录里，描述里写的是仓库内路径。①描述里显式写了「仓库 <目录>」/
+// 「repo <目录>」就用它；②所有带 cwd 的待办一致时才用那个 cwd；③都没有回落项目根。
+// 两种来源都要过 normalizeDocBase：取不合法（..、绝对路径、反斜杠等）就当没写。
+const REPO_DIR_RE = /(?:^|[^A-Za-z0-9_-])(?:仓库|repo)\s+([^\s；;，,]+)(?=[\s；;，,]|$)/i
+
+export function planDocBase(description: string | undefined, todos: Array<{ cwd?: string }> | undefined): string | undefined {
+  const named = REPO_DIR_RE.exec(description ?? '')
+  if (named) {
+    const base = normalizeDocBase(named[1])
+    if (base) return base
+  }
+  const cwds = Array.from(new Set((todos ?? []).map((todo) => (todo.cwd ?? '').trim()).filter(Boolean)))
+  if (cwds.length === 1) return normalizeDocBase(cwds[0])
+  return undefined
+}
+
 export function projectRelativeBase(cwd: string, roots: string[]): string | undefined {
   const normalizedCwd = cwd.replace(/\\/g, '/').replace(/\/+$/, '')
   if (!normalizedCwd) return undefined

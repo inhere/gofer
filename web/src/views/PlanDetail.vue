@@ -10,7 +10,7 @@
 //  - WEB-10 看板（PlanBoard）：同一份详情数据派生五列，拖拽落点走 patchTodo（乐观更新 +
 //    失败回滚），链操作走 planRun/planPause/planResume；看板/列表视图选择写在 URL 的 ?view=。
 import { runnerLabel } from '../utils/runnerDisplay'
-import { normalizeDocBase } from '../utils/docPath'
+import { normalizeDocBase, planDocBase } from '../utils/docPath'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import Icon from '../ui/Icon.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -117,6 +117,13 @@ function todoDocContext(todo: Todo): { projectKey: string; base?: string } | und
   const projectKey = todo.project || plan.value?.project
   const base = normalizeDocBase(todo.cwd)
   return projectKey ? { projectKey, base } : undefined
+}
+
+// 计划级文本（计划描述、交接说明）里的 docs/... 路径：项目根常常是个工作空间，描述写的是
+// 仓库内路径，所以 base 依次取描述里的「仓库 <目录>」、待办一致的 cwd、项目根（见 utils/docPath.ts）。
+function planDocContext(): { projectKey: string; base?: string } | undefined {
+  const projectKey = plan.value?.project
+  return projectKey ? { projectKey, base: planDocBase(plan.value?.description, plan.value?.todos) } : undefined
 }
 
 
@@ -1184,7 +1191,7 @@ onUnmounted(() => {
           {{ t('plans.detail.canFinish') }}
         </p>
       </div>
-      <DocLinkText v-if="plan.description" :text="plan.description" :doc-context="plan.project ? { projectKey: plan.project } : undefined" class="head-desc" />
+      <DocLinkText v-if="plan.description" :text="plan.description" :doc-context="planDocContext()" class="head-desc" />
       <dl class="meta mono">
         <div class="meta-row">
           <dt>{{ t('plans.detail.id') }}</dt>
@@ -1914,7 +1921,7 @@ onUnmounted(() => {
               </div>
             </template>
             <template v-else>
-              <MarkdownBlock v-if="handoffSelected" :text="handoffSelected.body" />
+              <MarkdownBlock v-if="handoffSelected" :text="handoffSelected.body" :doc-context="planDocContext()" />
               <p v-else class="empty mono">{{ t('plans.detail.handoffEmpty') }}</p>
             </template>
           </div>
