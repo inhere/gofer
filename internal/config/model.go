@@ -789,6 +789,9 @@ func DefaultInboxRules() []InboxRule {
 			"stage",
 			// team: a team's leader missed its per-turn evaluation three turns in a row.
 			"team",
+			// thread.limited: an external thread reached its daily dispatch cap with events
+			// still pending; a person decides what to do with them.
+			"thread.limited",
 			// caller.token_expiring: a stored caller's token expires within 7 days (or has).
 			// server.health: a server self-check item (storage / disk / sweep / notification) kept
 			// failing past server.health.fail_threshold; only a person can put it right.

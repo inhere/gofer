@@ -405,6 +405,9 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		defer dl.Stop()
 		mailDeliverer = dl
 	}
+	// The external-thread scheduler: dispatches queued thread events to their owner and
+	// resumes pending ones after a restart; stops before the store closes.
+	defer startThreadScheduler(cr).Stop()
 	// Q2: the browser push hub (/v1/ws). Wire every notification source to it, and let a
 	// timer expire due decisions so the bell hears about a deadline nobody read.
 	live := srv.Live()

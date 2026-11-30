@@ -146,6 +146,10 @@ func signalsOf(c today.Card) (subject string, s Signals, ok bool) {
 		// A schedule gofer paused by its failure streak is no job of the person's that
 		// failed: it files under 「需要你处理」, with the schedule as its subject.
 		return "schedule:" + c.Refs.ScheduleID, Signals{Attention: true}, true
+	case today.KindThreadLimited:
+		// A thread stopped by its daily cap holds events only a person can release or drop:
+		// it files under 「需要你处理」, with the thread as its subject.
+		return "thread:" + c.Refs.ThreadID, Signals{Attention: true}, true
 	case today.KindSeatSchedule:
 		// A seat that cannot take its scheduled text is a position of the person's own that
 		// needs opening: it files under 「需要你处理」, with the seat as its subject.

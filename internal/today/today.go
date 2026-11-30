@@ -66,6 +66,12 @@ const (
 	// card: advice cannot be written for it. It goes away once the session is online again,
 	// the next delivery lands, or the schedule is disabled.
 	KindSeatSchedule = "seat_schedule"
+	// KindThreadLimited is the card of an external thread that reached its daily dispatch
+	// limit with events still pending (inbox.ThreadLimitedCards builds it outside this package
+	// from the threads rows). Like KindSchedulePaused it enters the 「等我」 list under the
+	// attention class but is not a queue card: advice cannot be written for it. It goes away
+	// by itself when the thread dispatches again (the next day) or its pending events are gone.
+	KindThreadLimited = "thread.limited"
 	// KindStage is the card of a stage flow that waits for a person (inbox.StageCards builds it
 	// outside this package from work_stages): Subtype review (the review step needs an approval,
 	// the 「待你批准」 class), needs_human (the step's gate cannot be judged here) or
