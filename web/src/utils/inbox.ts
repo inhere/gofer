@@ -102,6 +102,8 @@ export const INBOX_KINDS: readonly string[] = [
   'suggestion',
   'merge',
   'plan_blocked',
+  // 计划观察期到期（internal/inbox/plan_watch.go）：动作 继续 / 再观察 N 天 / 结束 / 打开 plan
+  'plan.watch_due',
   'todo_awaiting_merge',
   'memory',
   'capture',

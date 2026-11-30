@@ -18,6 +18,9 @@ export type TodayCardKind =
   | 'suggestion'
   | 'merge'
   | 'plan_blocked'
+  // 计划观察期到期（internal/inbox/plan_watch.go）：仍挂起、期限已过。动作 resume / extend_watch
+  // （value 是默认天数 3，人可改）/ finish_plan / open（跳 /plans/<id>）。
+  | 'plan.watch_due'
   | 'todo_awaiting_merge'
   | 'memory'
   // 收集箱汇总卡（key capture:box），点「去整理」跳 /work?tab=capture

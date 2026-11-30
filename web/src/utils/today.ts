@@ -11,6 +11,7 @@ import {
   approveJob,
   dismissWorkSuggestion,
   patchWorkItem,
+  planPause,
   planResume,
   rejectJob,
   requestWorkReport,
@@ -18,6 +19,7 @@ import {
   saySession,
   sendSessionMessage,
   setScheduleEnabled,
+  updatePlan,
 } from '../api/client'
 import { stageApprove, stageBack } from '../api/stage'
 import { acceptMergeSuggestion, dismissMergeSuggestion } from '../api/steward'
@@ -144,7 +146,12 @@ export function actionLabel(a: Pick<TodayAction, 'id' | 'label'>): string {
     ? 'today.action.todoDone'
     : a.id === 'todo_skip'
       ? 'today.action.todoSkip'
-      : ACTION_LABEL_KEYS[`${a.id}:${a.label}`]
+      // 观察期到期卡的两个新动作（服务端的动作名随语言变，按 id 对，不按 label）
+      : a.id === 'extend_watch'
+        ? 'today.action.extendWatch'
+        : a.id === 'finish_plan'
+          ? 'today.action.finishPlan'
+          : ACTION_LABEL_KEYS[`${a.id}:${a.label}`]
   return key ? t(key) : a.label
 }
 
@@ -228,6 +235,8 @@ export function cardLink(card: TodayCard): string {
       return '/settings/health'
     case 'decision':
     case 'plan_blocked':
+    // 观察期到期卡：卡片标题与 action open 都回计划详情（value 带 /plans/<id>）
+    case 'plan.watch_due':
     case 'todo_awaiting_merge':
       if (r.plan_id) return `/plans/${encodeURIComponent(r.plan_id)}`
       if (r.job_id) return `/jobs/${encodeURIComponent(r.job_id)}`
@@ -343,6 +352,19 @@ export function runCardAction(card: Pick<TodayCard, 'kind' | 'refs'>, a: TodayAc
       break
     case 'plan_blocked':
       return () => planResume(r.plan_id ?? '')
+    case 'plan.watch_due': {
+      // 观察期到期（internal/inbox/plan_watch.go）：三个动作各自调计划接口。
+      // 「再观察」卡片带 value = 默认天数 3，人可以把它改成别的天数（optional_text），
+      // 不填就用默认值；原因由服务端保留（不带 reason）。
+      const id = r.plan_id ?? ''
+      if (a.id === 'extend_watch') {
+        const typed = Number(text.trim())
+        const days = Number.isFinite(typed) && typed > 0 ? Math.floor(typed) : Number(a.value) || 3
+        return () => planPause(id, { days })
+      }
+      if (a.id === 'finish_plan') return () => updatePlan(id, 'done')
+      return () => planResume(id)
+    }
     case 'schedule.paused':
       // 设计 2026-11-12 §1：卡片上的唯一写操作是「启用」——沿用现有的启用接口
       // （POST /v1/schedules/{id}/enable，服务端同时清零连续失败数与暂停原因）。

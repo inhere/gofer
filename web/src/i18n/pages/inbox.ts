@@ -45,6 +45,8 @@ export const inbox: PageDict = {
     'inbox.kind.suggestion': '建议',
     'inbox.kind.merge': '待合并',
     'inbox.kind.plan_blocked': '计划受阻',
+    // 计划观察期到期（internal/inbox/plan_watch.go）：仍在暂停、期限已过
+    'inbox.kind.plan.watch_due': '观察期已到',
     'inbox.kind.todo_awaiting_merge': '待你收尾',
     'inbox.kind.memory': '记忆整理',
     'inbox.kind.capture': '收集箱',
@@ -119,6 +121,7 @@ export const inbox: PageDict = {
     'inbox.kind.suggestion': 'Suggestion',
     'inbox.kind.merge': 'Merge',
     'inbox.kind.plan_blocked': 'Plan blocked',
+    'inbox.kind.plan.watch_due': 'Watch period ended',
     'inbox.kind.todo_awaiting_merge': 'Awaiting your wrap-up',
     'inbox.kind.memory': 'Memory tidy',
     'inbox.kind.capture': 'Capture box',
