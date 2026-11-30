@@ -184,6 +184,17 @@ describe('从今天页的 token 卡片跳过来', () => {
   })
 })
 
+describe('改动审计行只显示差异', () => {
+  it('差异走 utils/auditDiff.ts，原文可展开，解析不了就显示原文', () => {
+    expect(page).toContain('auditDiff(e.before_masked, e.after_masked)')
+    expect(page).toContain('row.diff.ok')
+    expect(page).toContain('caller-audit-raw-toggle')
+    expect(page).toContain("t('settings.callers.audit.showRaw')")
+    expect(page).toContain("t('settings.callers.audit.noChange')")
+    expect(page).toContain('caller-audit-raw-text')
+  })
+})
+
 describe('token 只在页面上显示一次', () => {
   it('页面不把 token 写进任何浏览器存储', () => {
     expect(page).not.toContain('localStorage')

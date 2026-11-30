@@ -59,7 +59,6 @@ import (
 	"github.com/inhere/gofer/internal/trigger"
 	"github.com/inhere/gofer/internal/tunnel"
 	"github.com/inhere/gofer/internal/updatecheck"
-	"github.com/inhere/gofer/internal/webui"
 	"github.com/inhere/gofer/internal/work"
 	"github.com/inhere/gofer/internal/workbench"
 	"github.com/inhere/gofer/internal/workerenroll"
@@ -255,6 +254,9 @@ type Server struct {
 	// fallback for GET requests. Resolved from serverCfg.IsWebEnabled() in New.
 	webEnabled        bool
 	webDir            string
+	// webPlaceholderOnce makes the「the console is only the placeholder page」WARN a
+	// startup note printed once, however many times the router is rebuilt.
+	webPlaceholderOnce sync.Once
 	residentMessenger interface {
 		Status(runner string) string
 		Snapshot(runner string) messenger.Snapshot
@@ -2064,13 +2066,7 @@ func (s *Server) buildRouter() *rux.Router {
 	// routes method mismatches to NotFound too, see plan/T4 notes).
 	var spa http.Handler
 	if s.webEnabled {
-		var ok bool
-		if s.webDir != "" {
-			spa, ok = webui.HandlerForDir(s.webDir)
-		} else {
-			spa, ok = webui.Handler()
-		}
-		_ = ok
+		spa = s.resolveWebConsole(slog.Default())
 	}
 	r.NotFound(func(c *rux.Context) {
 		if p := c.Req.URL.Path; p == "/v1" || strings.HasPrefix(p, "/v1/") {

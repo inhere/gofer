@@ -24,6 +24,8 @@ import type { CallerAuditEntry, CallerCeilingView, CallerView } from '../../api/
 import { t } from '../../i18n'
 import { useWhoami } from '../../store/whoami'
 import FormSection from '../../ui/FormSection.vue'
+import { auditDiff } from '../../utils/auditDiff'
+import type { AuditDiffLine } from '../../utils/auditDiff'
 import { expiresText, expiresTone, isStale, lastUsedText } from '../../utils/callerExpiry'
 import {
   addBlocker,
@@ -71,6 +73,31 @@ const copied = ref(false)
 
 function msg(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
+}
+
+// ---- 改动审计：只显示差异（原文可展开）----
+// 后端写的 before_masked / after_masked 是整段 `name="…" ceiling_yaml="…"` 文本，整段摆在
+// 列表里看不出改了什么。能解析成对象时逐字段列出「旧 → 新」，解析不了就照旧显示原文。
+const rawOpen = ref<Set<string>>(new Set())
+
+function auditKey(e: CallerAuditEntry): string {
+  return String(e.id ?? `${e.path}-${e.at}`)
+}
+
+// auditRows 一行一份差异：模板里不再各自算一遍。
+const auditRows = computed(() =>
+  audit.value.map((e) => ({ key: auditKey(e), entry: e, diff: auditDiff(e.before_masked, e.after_masked) })),
+)
+
+function auditValueText(line: AuditDiffLine): string {
+  return line.kind === 'removed' ? line.before : line.after
+}
+
+function toggleRaw(key: string): void {
+  const next = new Set(rawOpen.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  rawOpen.value = next
 }
 
 function showWarnings(list?: string[]): void {
@@ -557,11 +584,34 @@ function rowStale(v: CallerView): boolean {
       <!-- 审计 -->
       <FormSection :title="t('settings.callers.audit.title')" :desc="t('settings.callers.audit.desc')">
         <ul class="audit">
-          <li v-for="e in audit" :key="e.id ?? `${e.path}-${e.at}`" class="mono">
-            <span class="at">{{ fmtDateTime(e.at) }}</span>
-            <span class="actor">{{ e.actor }}</span>
-            <span class="path">{{ e.path }}</span>
-            <span class="diff">{{ e.before_masked || '-' }} → {{ e.after_masked || '-' }}</span>
+          <li v-for="row in auditRows" :key="row.key" class="mono">
+            <span class="at">{{ fmtDateTime(row.entry.at) }}</span>
+            <span class="actor">{{ row.entry.actor }}</span>
+            <span class="path">{{ row.entry.path }}</span>
+            <template v-if="row.diff.ok">
+              <span class="diff" data-testid="caller-audit-diff">
+                <span v-if="row.diff.lines.length === 0">{{ t('settings.callers.audit.noChange') }}</span>
+                <template v-else>
+                  <span v-for="line in row.diff.lines" :key="line.field" class="change">
+                    <span class="field">{{ line.field }}</span>
+                    <span v-if="line.kind === 'changed'">{{ line.before }} → {{ line.after }}</span>
+                    <span v-else-if="line.kind === 'added'">
+                      {{ t('settings.callers.audit.added', { value: auditValueText(line) }) }}
+                    </span>
+                    <span v-else>{{ t('settings.callers.audit.removed', { value: auditValueText(line) }) }}</span>
+                  </span>
+                </template>
+              </span>
+              <button class="btn raw-toggle" type="button" data-testid="caller-audit-raw-toggle" @click="toggleRaw(row.key)">
+                {{ rawOpen.has(row.key) ? t('settings.callers.audit.hideRaw') : t('settings.callers.audit.showRaw') }}
+              </button>
+              <span v-if="rawOpen.has(row.key)" class="diff raw" data-testid="caller-audit-raw">
+                {{ row.entry.before_masked || '-' }} → {{ row.entry.after_masked || '-' }}
+              </span>
+            </template>
+            <span v-else class="diff" data-testid="caller-audit-raw-text">
+              {{ row.entry.before_masked || '-' }} → {{ row.entry.after_masked || '-' }}
+            </span>
           </li>
         </ul>
         <p v-if="audit.length === 0" class="msg">{{ t('settings.callers.audit.empty') }}</p>
@@ -739,6 +789,17 @@ function rowStale(v: CallerView): boolean {
 .audit .at,
 .audit .actor {
   color: var(--ink-3);
+}
+.audit .diff .change {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+.audit .diff .change .field {
+  color: var(--ink-3);
+}
+.audit .raw {
+  flex-basis: 100%;
 }
 
 .btn {
