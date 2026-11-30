@@ -349,7 +349,8 @@ onUnmounted(() => {
         <slot />
       </main>
 
-      <!-- 手机底部标签栏：被页面收起时（utils/tabBar.ts）只剩左下角一个小按钮 -->
+      <!-- 手机底部标签栏 -->
+      <!-- 被页面收起时（utils/tabBar.ts）：整条不渲染，只剩左下角一个小按钮 -->
       <nav v-if="hasTabBar(form) && !tabBar.hidden.value" class="tabs" :aria-label="t('shell.nav')">
         <RouterLink
           v-for="item in tabs"
