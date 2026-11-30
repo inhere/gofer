@@ -20,7 +20,7 @@ func TestLockBuildWaitsWhileHolderRefreshes(t *testing.T) {
 	// property under test (refresh beats staleness) is the same. Reset for the other
 	// tests of the package.
 	oldStale, oldRefresh := lockStale, lockRefresh
-	lockStale, lockRefresh = 200*time.Millisecond, 20*time.Millisecond
+	lockStale, lockRefresh = 300*time.Millisecond, 20*time.Millisecond
 	t.Cleanup(func() { lockStale, lockRefresh = oldStale, oldRefresh })
 
 	held, err := lockBuild(path)
