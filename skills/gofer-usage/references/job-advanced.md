@@ -368,6 +368,7 @@ gofer job wait <id>... [--any] [--timeout 30m]             # 等到终态，输�
 | `pr` | 推分支并开 PR / MR：GitHub（含企业版）、GitLab（含自托管）、Gitea / Forgejo，按 remote 地址识别平台 |
 
 - **什么时候**：没开验收的 job 在 done 且有新提交时交付；开了验收的在 Accept 后交付（`gofer job accept <id> --no-deliver` / web 勾「本次不交付」则不交付）。没有新提交、失败或取消的 job 不交付。
+- **worktree 仍有别的 job 在用**：merge（以及带清理的交付）要求同一 worktree 里除本 job 外没有未结束的 job（例如续跑、在同一 worktree 派的 job）；有则不合并，交付结果为 `failed`，原因里写明占用的 job，等它们结束后用 `gofer job deliver <job-id>` 重试。
 - **推送许可**：`push` / `pr`（以及 merge 的 `push_base`）要求项目配置 `delivery.allow_push: true`，job 上不能临时打开；从不 force push。
 - **平台 token**：只在执行交付的机器上读环境变量（GitHub `GITHUB_TOKEN` / `GH_TOKEN`，GitLab `GITLAB_TOKEN`，Gitea `GITEA_TOKEN` / `FORGEJO_TOKEN`，或 `delivery.token_env` 指定的名字）；GitHub / GitLab 没有时尝试已登录的 `gh` / `glab`。没有 token 时只推分支，结果里给出平台「新建 PR」的链接。推送用 git 自己的凭据。
 - **代理**：执行交付的机器只能经代理访问平台时，配 `delivery.proxy`（推送与平台 API 都走它）；不配时推送用 git 自己的 `http.proxy`，平台 API 也跟随 git 对该 remote 的 `http.proxy`，再退到 `HTTPS_PROXY` 等环境变量。

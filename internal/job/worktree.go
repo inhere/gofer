@@ -1047,6 +1047,12 @@ func worktreeRegistered(ctx context.Context, main, path string) bool {
 // source's worktree, so this is also how an auto-resume continuation keeps its checkout
 // from being deleted under it.
 func (s *Service) worktreeUsers(path string) []string {
+	return s.worktreeUsersExcept(path, "")
+}
+
+// worktreeUsersExcept is worktreeUsers without the job except (a delivery does not
+// wait for the job that triggered it).
+func (s *Service) worktreeUsersExcept(path, except string) []string {
 	if s.meta == nil {
 		return nil
 	}
@@ -1058,7 +1064,7 @@ func (s *Service) worktreeUsers(path string) []string {
 	want := util.RealPath(path)
 	var users []string
 	for _, r := range recs {
-		if IsFinished(r.Status) || util.RealPath(r.Path) != want {
+		if IsFinished(r.Status) || r.JobID == except || util.RealPath(r.Path) != want {
 			continue
 		}
 		users = append(users, r.JobID+" ("+r.Status+")")
