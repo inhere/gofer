@@ -3722,7 +3722,8 @@ export interface WorkSessionBrief {
 }
 
 export interface WorkLink {
-  kind: 'issue' | 'plan' | 'todo' | 'job'
+  // 'thread' 是外部线程（ref = 线程 id，详情里单独一节显示）；'pr' 是跟着的 PR（现阶段只显示链接文本）
+  kind: 'issue' | 'plan' | 'todo' | 'job' | 'thread' | 'pr'
   ref: string
   created_at?: number
   // server 新建的 issue，仓库还没拉取（收集箱「转 issue」）
