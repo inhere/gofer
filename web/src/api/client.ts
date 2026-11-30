@@ -7,6 +7,7 @@ import { localizeErrorDetail } from './errorText'
 import { acceptLanguageHeaders } from '../store/locale'
 import { setServerTZOffset } from './time'
 import { permissionDeniedMessage } from '../utils/permissions'
+import { pauseBody, type PauseWatchOptions } from '../utils/planWatch'
 import { streamJob } from './sse'
 import type {
   RefItem,
@@ -1667,8 +1668,12 @@ export function planRun(id: string): Promise<Plan> {
   return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/run`, { method: 'POST' })
 }
 
-export function planPause(id: string): Promise<Plan> {
-  return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/pause`, { method: 'POST' })
+export function planPause(id: string, opts: PauseWatchOptions = {}): Promise<Plan> {
+  const body = pauseBody(opts)
+  return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/pause`, {
+    method: 'POST',
+    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })
 }
 
 export function planResume(id: string): Promise<Plan> {
