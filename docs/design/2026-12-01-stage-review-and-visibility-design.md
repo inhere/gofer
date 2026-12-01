@@ -67,6 +67,7 @@
 ### 2.4 让流程真的从 design 开始
 
 - SessionStart 已提示「先 stage start」。补一条：`gofer plan create` 时项目开启了流程而该工作没有流程，输出一行提示（`--no-stage-hint` 关闭），不拦。
+- `work link --doc` 在嵌套仓库里执行时，仓库相对路径（`docs/design/x.md`）按当前目录所在仓库补成项目根相对路径；现在必须手写 `inhere-tools/<repo>/docs/...` 这类完整路径，写成仓库相对路径会被当成项目根下的文件，门禁报「未提交」（2026-12-01 开本设计的流程时实际踩到）。`stage done` 也接受位置参数 `<work-id>`（现在只认 `--work`，位置参数报「subcommand not found」）。
 - 本仓库约定（AGENTS.md / 监督会话）：中等以上功能先 `gofer stage start <issue>`（feature 模板），设计稿以 `work link --doc --role design` 挂上；小修用 `--size small`。
 
 ## 分期
