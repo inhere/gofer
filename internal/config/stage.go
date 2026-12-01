@@ -14,14 +14,24 @@ import (
 //	      enabled: false              # default true; false stops the start-a-flow prompts
 //	      verify_templates: [verify]  # workflow templates whose finished run satisfies the verify gate
 //	      verify_cmd: go test ./...   # the check command the built-in verify template must have run
+//	      small_self_verify: false    # default true; lets the agent finish a small flow's verify step itself
 //
 // verify_cmd is optional: when it is empty the code repository's own `.gofer/stage.yaml`
 // (`verify_cmd: <script>`, read from the flow's start commit) declares it; this setting wins.
+//
+// small_self_verify is a server-configuration switch only: the repository's `.gofer/stage.yaml`
+// cannot set it, because the agent under check can edit that file.
 //
 // A flow that was already started is not affected by `enabled`.
 type ProjectStage struct {
 	// Enabled is a pointer so unset (nil) stays distinguishable from an explicit false.
 	Enabled *bool `yaml:"enabled,omitempty"`
+	// SmallSelfVerify lets a `small` flow's verify step be satisfied without a person: a
+	// finished run of one of the verify templates kept in the project's own repository counts,
+	// and the agent may finish the step itself with `gofer stage done --verified "<what it ran,
+	// how it went>"`. A pointer so unset (nil = on) stays distinguishable from an explicit
+	// false, which puts the small flow back on the strict rule a `feature` flow always has.
+	SmallSelfVerify *bool `yaml:"small_self_verify,omitempty"`
 	// VerifyTemplates names the workflow templates whose runs count for the verify gate.
 	// Empty = DefaultStageVerifyTemplates.
 	VerifyTemplates []string `yaml:"verify_templates,omitempty"`
@@ -58,6 +68,21 @@ func (p ProjectConfig) StageVerifyCmd() string {
 		return ""
 	}
 	return strings.TrimSpace(p.Stage.VerifyCmd)
+}
+
+// StageSmallSelfVerify reports whether a `small` flow of the project may finish its verify step
+// on its own (default true).
+func (p ProjectConfig) StageSmallSelfVerify() bool {
+	return p.Stage == nil || p.Stage.SmallSelfVerify == nil || *p.Stage.SmallSelfVerify
+}
+
+// StageSmallSelfVerifyFor is StageSmallSelfVerify of the named project; an unknown key keeps the
+// default (on).
+func (c *Config) StageSmallSelfVerifyFor(projectKey string) bool {
+	if p, ok := c.Projects[projectKey]; ok {
+		return p.StageSmallSelfVerify()
+	}
+	return true
 }
 
 // StageVerifyCmdFor is StageVerifyCmd of the named project ("" for an unknown key).

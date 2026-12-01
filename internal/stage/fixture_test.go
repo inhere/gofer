@@ -166,6 +166,18 @@ func missingHas(g Gate, frags ...string) bool {
 	return false
 }
 
+// strictProject is a project entry whose small flows keep the strict verify rule (the switch that
+// lets the agent finish the verify step itself is off) — the rule a feature flow always has, for
+// the tests that assert it on a small flow. stage may be nil.
+func strictProject(repo string, stage *config.ProjectStage) config.ProjectConfig {
+	off := false
+	if stage == nil {
+		stage = &config.ProjectStage{}
+	}
+	stage.SmallSelfVerify = &off
+	return config.ProjectConfig{HostPath: repo, Stage: stage}
+}
+
 func (f *fix) reviewJob(id, decision string) {
 	f.t.Helper()
 	if err := f.store.UpsertJob(jobstore.JobRecord{ID: id, ProjectKey: "p", Agent: "claude", Runner: "local", Status: "done"}); err != nil {

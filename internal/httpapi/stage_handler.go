@@ -260,7 +260,11 @@ func (s *Server) handleStartStageByIssue(c *rux.Context) {
 	c.JSON(http.StatusCreated, v)
 }
 
-// POST /v1/work-items/{id}/stage/done
+// POST /v1/work-items/{id}/stage/done {verified?}
+//
+// With `verified` (a note on what was run and how it went) the agent finishes a small flow's
+// verify step itself, when the project keeps stage.small_self_verify on; without it the gate is
+// evaluated as before.
 func (s *Server) handleStageDone(c *rux.Context) {
 	svc, ok := s.stageReady(c)
 	if !ok {
@@ -269,10 +273,23 @@ func (s *Server) handleStageDone(c *rux.Context) {
 	if !s.stageJobItem(c, c.Param("id")) {
 		return
 	}
+	var body stageDoneReq
+	if c.Req.ContentLength != 0 {
+		if err := c.BindJSON(&body); err != nil {
+			writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+			return
+		}
+	}
 	if s.leaderFinishRefused(c, svc, c.Param("id")) {
 		return
 	}
-	res, err := svc.Done(c.Param("id"), s.stageBy(c))
+	var res stage.Result
+	var err error
+	if strings.TrimSpace(body.Verified) != "" {
+		res, err = svc.DoneVerified(c.Param("id"), strings.TrimSpace(body.Verified), s.stageBy(c))
+	} else {
+		res, err = svc.Done(c.Param("id"), s.stageBy(c))
+	}
 	if err != nil {
 		writeStageError(c, err, "stage done")
 		return
@@ -282,6 +299,13 @@ func (s *Server) handleStageDone(c *rux.Context) {
 
 type stageReasonReq struct {
 	Reason string `json:"reason"`
+}
+
+// stageDoneReq is the body of `stage done`: only the self verification note is optional.
+type stageDoneReq struct {
+	// Verified is the agent's own report of the verification it ran (what, and how it went):
+	// with it a small flow's verify step passes without a workflow run.
+	Verified string `json:"verified"`
 }
 
 // POST /v1/work-items/{id}/stage/back {reason}

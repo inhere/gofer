@@ -185,6 +185,10 @@ var fieldPlacements = buildPlacements([]placementGroup{
 	}},
 	// The check command the built-in verify workflow template runs for the stage verify gate.
 	{owner: OwnerDBHot, timing: TimingHot, exception: ExceptionEntryExec, paths: []string{"projects.*.stage.verify_cmd"}},
+	// Whether a small flow's verify step may be finished by the agent itself. A plain switch
+	// (it runs nothing), so it is not entry-exec; it is also a server-configuration switch only
+	// — the repository's .gofer/stage.yaml cannot set it, since the agent under check edits it.
+	{owner: OwnerDBHot, timing: TimingHot, paths: []string{"projects.*.stage.small_self_verify"}},
 	// Agent fields that probe the host or switch raw-command handling: file-only today,
 	// so they are high risk once they could be written through a plain config.write.
 	{owner: OwnerDBHot, timing: TimingHot, exception: ExceptionEntryExec, paths: []string{

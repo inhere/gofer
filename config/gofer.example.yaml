@@ -629,11 +629,16 @@ projects:
   #   # verify_cmd：内置 verify 模板必须跑的检查命令（bash 脚本，与模板的 run: 同语义）；
   #   # 内置模板的运行只有命令与它相同才计入门禁，`wf run --template verify` 不给 cmd 时也用它。
   #   # 只用内置 verify 又没配它时，验证步需要人确认。它会执行命令，只能写在配置文件里。
+  #   # small_self_verify：small 流程的验证步可以由 agent 自己完成（默认 true）。开着时仓库内
+  #   # （.gofer/workflows）的验证模板运行也计入，且可以 `gofer stage done --verified "<跑了什么、结果如何>"`
+  #   # 自证完成；关掉后 small 与 feature 同规则（一律需要工作流运行或人批准）。只认服务端配置——
+  #   # 仓库里的 .gofer/stage.yaml 不能设它（agent 能改那个文件）。
   #   # 嵌套仓库项目在流程记录的代码仓库（`stage start --repo`）里检出执行。
   #   # stage:
   #   #   enabled: true
   #   #   verify_templates: [verify]
   #   #   verify_cmd: go test ./...
+  #   #   small_self_verify: true
 
   #   # capture_diff：是否在 job 结果里记录 git diff：auto（默认）/ on / off。
   #   # auto 在 cwd 是 git 工作树时记录；off 彻底关闭。

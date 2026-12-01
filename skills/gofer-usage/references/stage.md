@@ -6,6 +6,7 @@
 gofer stage start <issue> [--size feature|small] [--work <id>] [-p <项目>] [--repo <子目录>]
 gofer stage status [<work-id>]        # 当前步、步骤条、门禁缺项
 gofer stage done [<work-id>]            # 门禁过了进下一步；没过退出码 2，并列出缺什么
+gofer stage done --verified "<跑了什么、结果如何>" [<work-id>] # 自证完成 small 流程的验证步
 gofer stage back [<work-id>] --reason "…" # 退一步（评审打回；review 步会把本轮未解决批注并入理由）
 gofer stage blocked [<work-id>] --reason "…" # 标阻塞（之后再 done 解除）
 gofer stage approve [<work-id>]         # 人的批准（会话里会被拒绝）
@@ -26,8 +27,9 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
   - review：人在 web /「等我」批准，或关联的评审 job（`gofer work link <id> --job <job> --role review`）`result_decision=pass`；
   - plan：`gofer work link <id> --plan <plan>`，plan 至少一条 todo（`feature` 还要 `--doc … --role plan` 已提交）；
   - doing：关联 plan 的 todo 全部 done / skipped；
-  - verify：有一次 `stage.verify_templates`（默认 `verify`）里的工作流运行，完成时间晚于 doing、且其 `base_sha` 等于或晚于 doing 完成时的 HEAD。内置 `verify` 模板的运行还要求实际跑的命令等于项目的检查命令（去首尾空白后逐字相等），否则不计入；`gofer wf run --template verify` 不给 `--var cmd` 时就用它。检查命令由代码仓库自己声明最省事：在仓库根写 `.gofer/stage.yaml`（`verify_cmd: <bash 脚本>`）并提交；服务端配置 `projects.<key>.stage.verify_cmd` 非空时优先（操作员覆盖）。仓库里的文件按**开流程时的提交**读取（`stage start` 记下起点），之后在分支上改它不生效，也不读工作区未提交的内容；开流程前要先提交该文件，`stage status` 会显示命令来源。项目只用内置 `verify` 且查不到检查命令时，验证步是 `needs_human`（人 `gofer stage approve`）；`verify_templates` 里列的全局目录（`<config-dir>/workflows`）模板不受此限。仓库内（项目 `.gofer/workflows`）的模板 agent 可以改，它的运行**不计入**门禁（门禁说明会写明）；确需自定义检查时把模板放到 server 全局模板目录。嵌套仓库项目里内置 `verify` 在流程记录的代码仓库（`stage start --repo`）里检出执行：模板变量 `repo`（相对项目根的子目录，不得越出项目根）没给时取当前流程记录的仓库，没有流程时由提交号所在的嵌套仓库决定，都没有则是项目根；运行检出的仓库与流程的代码仓库不一致时不计入。
+  - verify：有一次 `stage.verify_templates`（默认 `verify`）里的工作流运行，完成时间晚于 doing、且其 `base_sha` 等于或晚于 doing 完成时的 HEAD。内置 `verify` 模板的运行还要求实际跑的命令等于项目的检查命令（去首尾空白后逐字相等），否则不计入；`gofer wf run --template verify` 不给 `--var cmd` 时就用它。检查命令由代码仓库自己声明最省事：在仓库根写 `.gofer/stage.yaml`（`verify_cmd: <bash 脚本>`）并提交；服务端配置 `projects.<key>.stage.verify_cmd` 非空时优先（操作员覆盖）。仓库里的文件按**开流程时的提交**读取（`stage start` 记下起点），之后在分支上改它不生效，也不读工作区未提交的内容；开流程前要先提交该文件，`stage status` 会显示命令来源。项目只用内置 `verify` 且查不到检查命令时，验证步是 `needs_human`（人 `gofer stage approve`）；`verify_templates` 里列的全局目录（`<config-dir>/workflows`）模板不受此限。仓库内（项目 `.gofer/workflows`）的模板 agent 可以改，它的运行**不计入**门禁（门禁说明会写明；`small` 流程开了 `small_self_verify` 时例外，见下面「小流程可以自己验证」）；确需自定义检查时把模板放到 server 全局模板目录。嵌套仓库项目里内置 `verify` 在流程记录的代码仓库（`stage start --repo`）里检出执行：模板变量 `repo`（相对项目根的子目录，不得越出项目根）没给时取当前流程记录的仓库，没有流程时由提交号所在的嵌套仓库决定，都没有则是项目根；运行检出的仓库与流程的代码仓库不一致时不计入。
 - `needs_human` 表示这台 server 判不了（项目不在本机、git 读不了）或只有人能给：在 web 控制台或会话外 `gofer stage approve`。
+- **小流程可以自己验证**（`projects.<key>.stage.small_self_verify`，缺省 `true`；只认服务端配置，仓库里的 `.gofer/stage.yaml` 不能改它）：`small` 流程的 verify 步还有两条路——① 跑一次仓库内（`.gofer/workflows`）的验证模板、模板名在 `verify_templates` 里且运行包含 doing 的提交；② 自己验证完直接 `gofer stage done --verified "<跑了什么、结果如何>"`（去首尾空白后至少 10 个字符）。自证会在工作项日志里记一条 `stage.self_verified: <文本>`，`gofer stage status` 显示「verify：agent 自证 — <文本>」。这个门的缺项不再是 `needs_human`，门禁说明会同时列出两条路。`feature` 流程、开关为假的 `small` 流程带 `--verified` 会报错（退出码非零），仓库内模板的运行也不计入。
 - 项目可用 `projects.<key>.stage.enabled: false` 关掉（关掉后不再提示开流程）。
 - 嵌套仓库：项目根下的子目录是另一个独立 git 仓库（外层不跟踪）时，design / plan 文档在它们所在的最近一层仓库里判「已提交」；流程的代码仓库用 `stage start --repo <子目录>` 指定，不指定则取第一个落在嵌套仓库里的设计 / 计划文档所在仓库，doing 完成提交与 verify 的祖先判断都在该仓库里做；`stage status` 显示 `repo`。
 

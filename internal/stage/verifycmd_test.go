@@ -38,6 +38,7 @@ func TestVerifyGateCommandStillNeedsTheCommit(t *testing.T) {
 
 func TestVerifyGateUnreadableCommandNeedsHuman(t *testing.T) {
 	w := newVerifyWorld(t)
+	w.cfg.Projects["p"] = strictProject(w.repo, &config.ProjectStage{VerifyCmd: testVerifyCmd})
 	w.tick()
 	if err := w.store.InsertWorkflow(jobstore.Workflow{
 		ID: "wf-nocmd", Title: "x", Status: jobstore.WorkflowDone, TotalSteps: 1, SpecJSON: `{"project":"p","steps":[{"project_key":"p"}]}`,
@@ -52,7 +53,7 @@ func TestVerifyGateUnreadableCommandNeedsHuman(t *testing.T) {
 
 func TestVerifyGateWithoutConfiguredCommandNeedsHuman(t *testing.T) {
 	w := newVerifyWorld(t)
-	w.cfg.Projects["p"] = config.ProjectConfig{HostPath: w.repo}
+	w.cfg.Projects["p"] = strictProject(w.repo, nil)
 	w.tick()
 	// Even a run that looks right does not count: nothing says what the project's check is.
 	w.run("wf-1", "verify", jobstore.WorkflowDone, w.c1)
@@ -70,6 +71,7 @@ func TestVerifyGateWithoutConfiguredCommandNeedsHuman(t *testing.T) {
 // agent under check, so a run of it never counts, whatever command it ran.
 func TestVerifyGateRepoTemplateNotCounted(t *testing.T) {
 	w := newVerifyWorld(t)
+	w.cfg.Projects["p"] = strictProject(w.repo, &config.ProjectStage{VerifyCmd: testVerifyCmd})
 	w.tick()
 	w.runAt("wf-own", "verify", jobstore.WorkflowDone, w.c1, testVerifyCmd, "", "project")
 	g := w.gate(w.id)

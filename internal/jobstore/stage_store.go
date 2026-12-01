@@ -186,6 +186,9 @@ type StageTransition struct {
 	Journal string
 	Level   string
 	By      string
+	// SelfVerified, when set, is the `stage` line that records an agent's own verification of
+	// the verify step, written in the same transaction right after Journal.
+	SelfVerified string
 	// Action, when set, is the "would do" line (WorkJournalStageAction) recorded with the
 	// change in the same transaction: what the autonomy level would do about the new step.
 	Action string
@@ -241,6 +244,11 @@ func (s *Store) TransitionWorkStage(t StageTransition) (applied bool, err error)
 	if err := s.stageJournalTx(tx, id, t.Journal, t.By, level, now); err != nil {
 		return false, err
 	}
+	if t.SelfVerified != "" {
+		if err := s.stageJournalTx(tx, id, t.SelfVerified, t.By, WorkLevelMilestone, now); err != nil {
+			return false, err
+		}
+	}
 	if err := s.stageActionTx(tx, id, t.Action, t.By, now); err != nil {
 		return false, err
 	}
@@ -279,6 +287,24 @@ func (s *Store) stageJournalTx(tx *sql.Tx, id, text, by, level string, now int64
 		return fmt.Errorf("jobstore: touch work item: %w", err)
 	}
 	return nil
+}
+
+// LatestWorkJournalLike returns the item's newest journal line of kind whose text starts with
+// prefix; ok=false when it has none. The stage flow reads its own records this way (an agent's
+// self verification of the verify step), without a table of its own.
+func (s *Store) LatestWorkJournalLike(id, kind, prefix string) (WorkJournalEntry, bool, error) {
+	var e WorkJournalEntry
+	err := s.db.QueryRow(`SELECT id, work_item_id, kind, text, by, at, origin_item, level FROM work_journal
+  WHERE work_item_id = ? AND kind = ? AND substr(text, 1, ?) = ? ORDER BY id DESC LIMIT 1`,
+		strings.TrimSpace(id), kind, len(prefix), prefix).
+		Scan(&e.ID, &e.WorkItemID, &e.Kind, &e.Text, &e.By, &e.At, &e.OriginItem, &e.Level)
+	if errors.Is(err, sql.ErrNoRows) {
+		return WorkJournalEntry{}, false, nil
+	}
+	if err != nil {
+		return WorkJournalEntry{}, false, fmt.Errorf("jobstore: latest work journal like %q: %w", prefix, err)
+	}
+	return e, true, nil
 }
 
 // WorkStagesForSession returns the open flows of the work items the session is currently on,

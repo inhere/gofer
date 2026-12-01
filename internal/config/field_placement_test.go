@@ -254,6 +254,7 @@ var sensitiveKeyAssessments = map[string]assessment{
 	"projects.*.verify_timeout_sec":     {verdictOrdinary, "a timeout number; cannot change what runs"},
 	"projects.*.stage.verify_cmd":       {verdictExec, "check command the built-in verify template runs on the server / worker"},
 	"projects.*.stage.verify_templates": {verdictOrdinary, "names of workflow templates, not commands"},
+	"projects.*.stage.small_self_verify": {verdictOrdinary, "a switch, not a command: it only decides whether an agent may finish a small flow's verify step itself"},
 	// agents
 	"agents.*.command":                   {verdictOrdinary, "already editable through the write endpoint; moving to the database does not widen exposure"},
 	"agents.*.env":                       {verdictOrdinary, "masked in views; the command it feeds is already editable"},

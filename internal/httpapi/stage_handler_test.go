@@ -26,6 +26,11 @@ type stageViewBody struct {
 		Missing    []string `json:"missing"`
 		NeedsHuman bool     `json:"needs_human"`
 	} `json:"gate"`
+	SelfVerified *struct {
+		By   string `json:"by"`
+		Text string `json:"text"`
+		At   int64  `json:"at"`
+	} `json:"self_verified"`
 }
 
 type stageResultBody struct {
@@ -142,6 +147,41 @@ func TestStageFlowOverHTTP(t *testing.T) {
 	if n < 5 {
 		t.Fatalf("stage journal lines = %d, want at least 5 (start, steps, back, blocked, approve)", n)
 	}
+}
+
+func TestStageDoneVerifiedOverHTTP(t *testing.T) {
+	s := newTestServer(t, testToken, false)
+	var v stageViewBody
+	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-31", "template": "small", "project": "self"}, http.StatusCreated, &v)
+	base := "/v1/work-items/" + v.WorkItemID + "/stage"
+
+	// doing has nothing to wait for: done lands on verify, which this server cannot judge here
+	// (the project root is no git work tree), so a plain done only says so.
+	var res stageResultBody
+	stageCall(t, s, http.MethodPost, base+"/done", nil, http.StatusOK, &res)
+	if !res.Advanced || res.Stage.Step != "verify" {
+		t.Fatalf("done at doing = %+v", res)
+	}
+
+	// A note too short to say anything is refused.
+	stageCall(t, s, http.MethodPost, base+"/done", map[string]any{"verified": "ok"}, http.StatusBadRequest, nil)
+
+	// The agent's own verification finishes the step, and the flow shows it afterwards.
+	note := "ran go test ./internal/stage on the doing commit, all green"
+	stageCall(t, s, http.MethodPost, base+"/done", map[string]any{"verified": note}, http.StatusOK, &res)
+	if !res.Advanced || res.Stage.Status != "done" || res.Stage.SelfVerified == nil || res.Stage.SelfVerified.Text != note || res.Stage.SelfVerified.At == 0 {
+		t.Fatalf("done --verified = %+v", res)
+	}
+	var got stageViewBody
+	stageCall(t, s, http.MethodGet, base, nil, http.StatusOK, &got)
+	if got.SelfVerified == nil || got.SelfVerified.Text != note {
+		t.Fatalf("the finished flow keeps the note: %+v", got)
+	}
+
+	// A feature flow never takes this route.
+	var fv stageViewBody
+	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-32", "template": "feature", "project": "self"}, http.StatusCreated, &fv)
+	stageCall(t, s, http.MethodPost, "/v1/work-items/"+fv.WorkItemID+"/stage/done", map[string]any{"verified": note}, http.StatusBadRequest, nil)
 }
 
 func TestStageDropAndErrors(t *testing.T) {
