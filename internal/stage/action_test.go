@@ -50,6 +50,9 @@ func (f *fix) withDelivery(k *sink) {
 
 func (f *fix) journalHas(id, kind, frag string) bool {
 	f.t.Helper()
+	// Writes that follow an action run asynchronously (afterStep: reminders, annotation
+	// feedback); wait for them so the journal is complete before it is read.
+	f.svc.Drain()
 	list, err := f.store.ListWorkJournal(id, 500, 0)
 	if err != nil {
 		f.t.Fatal(err)

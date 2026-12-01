@@ -51,6 +51,8 @@ func newFix(t *testing.T) *fix {
 	f.store = s
 	f.cfg = &config.Config{Projects: map[string]config.ProjectConfig{"p": {HostPath: f.repo, Stage: &config.ProjectStage{VerifyCmd: testVerifyCmd}}}}
 	f.svc = New(Deps{Store: s, Config: func() *config.Config { return f.cfg }})
+	// Registered after the store's Close, so it runs first: no asynchronous write outlives the db (G051).
+	t.Cleanup(func() { f.svc.Drain() })
 	f.git("init", "-q", "-b", "main")
 	return f
 }
