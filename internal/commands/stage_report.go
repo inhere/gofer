@@ -10,6 +10,9 @@ import (
 )
 
 func runStageLevel(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
 	level := strings.ToLower(strings.TrimSpace(c.Arg("level").String()))
 	if level != "record" && level != "remind" {
 		return fmt.Errorf("stage level must be record or remind (got %q)", level)

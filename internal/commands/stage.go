@@ -66,6 +66,7 @@ func NewStageCmd() *gcli.Command {
 				Desc: "Show the flow: current step, the steps line and what the current gate is still waiting for",
 				Config: func(c *gcli.Command) {
 					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 				},
 				Func: runStageStatus,
@@ -74,6 +75,7 @@ func NewStageCmd() *gcli.Command {
 				Name: "done", Desc: "Evaluate the current step's gate and move on when it passes (exit code 2 when it does not; the gate's missing items are printed)",
 				Config: func(c *gcli.Command) {
 					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 				},
 				Func: runStageDone,
@@ -82,6 +84,7 @@ func NewStageCmd() *gcli.Command {
 				Name: "back", Desc: "Send the flow one step back (use when a review sends the work back)",
 				Config: func(c *gcli.Command) {
 					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 					c.StrOpt(&stageOpts.reason, "reason", "", "", "why it goes back (required; goes to the journal)")
 				},
@@ -91,6 +94,7 @@ func NewStageCmd() *gcli.Command {
 				Name: "blocked", Desc: "Mark the flow blocked on its current step (a later `stage done` lifts it)",
 				Config: func(c *gcli.Command) {
 					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 					c.StrOpt(&stageOpts.reason, "reason", "", "", "what it is blocked on (required)")
 				},
@@ -100,6 +104,7 @@ func NewStageCmd() *gcli.Command {
 				Name: "approve", Desc: "A person's approval of the current step: passes the review gate and waives a gate this server cannot judge (refused inside a session)",
 				Config: func(c *gcli.Command) {
 					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 				},
 				Func: runStageApprove,
@@ -108,6 +113,7 @@ func NewStageCmd() *gcli.Command {
 				Name: "drop", Desc: "Abandon the flow (the work item itself is untouched)",
 				Config: func(c *gcli.Command) {
 					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 					c.StrOpt(&stageOpts.reason, "reason", "", "", "why it is abandoned (optional)")
 				},
@@ -118,6 +124,7 @@ func NewStageCmd() *gcli.Command {
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("level", "record | remind", true)
+					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 				},
 				Func: runStageLevel,
@@ -342,6 +349,9 @@ func checkStageIssue(issue string) error {
 }
 
 func runStageStatus(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
 	cli, err := stageClient()
 	if err != nil {
 		return err
@@ -362,6 +372,9 @@ func runStageStatus(c *gcli.Command, _ []string) error {
 }
 
 func runStageDone(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
 	cli, err := stageClient()
 	if err != nil {
 		return err
@@ -403,6 +416,9 @@ func runStageBlocked(c *gcli.Command, _ []string) error {
 
 // runStageReason runs `back` / `blocked`, both of which need a reason.
 func runStageReason(c *gcli.Command, verb string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
 	reason := strings.TrimSpace(stageOpts.reason)
 	if reason == "" {
 		return fmt.Errorf("stage %s needs --reason (it goes to the work item's journal)", verb)
@@ -435,6 +451,9 @@ func runStageReason(c *gcli.Command, verb string) error {
 }
 
 func runStageApprove(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
 	cli, err := stageClient()
 	if err != nil {
 		return err
@@ -462,6 +481,9 @@ func runStageApprove(c *gcli.Command, _ []string) error {
 }
 
 func runStageDrop(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
 	cli, err := stageClient()
 	if err != nil {
 		return err

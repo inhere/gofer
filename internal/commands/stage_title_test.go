@@ -3,6 +3,7 @@ package commands
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/inhere/gofer/internal/client"
@@ -39,5 +40,34 @@ func TestStageStartTakesTheTitleFromTheLocalTracker(t *testing.T) {
 	}
 	if got := localIssueTitle("demo-404"); got != "" {
 		t.Fatalf("unknown issue must give no title, got %q", got)
+	}
+}
+
+// TestStageWorkIDPositional: <work-id> is the same as --work; two different ones are refused.
+func TestStageWorkIDPositional(t *testing.T) {
+	isolateConfigEnv(t)
+	config.InputCfgFile = ""
+	t.Cleanup(func() { config.InputCfgFile = "" })
+	jobConnOpts.server, jobConnOpts.token = "", ""
+	server := newPlanTestServer(t)
+
+	id := workIDFrom(t, stageCLIOK(t, server, "start", "demo-2", "--size", "small", "--project", "self"))
+	if out := stageCLIOK(t, server, "status", id); !strings.Contains(out, id) || !strings.Contains(out, "doing ▶") {
+		t.Fatalf("status <work-id>:\n%s", out)
+	}
+	if out := stageCLIOK(t, server, "status", id, "--work", id); !strings.Contains(out, id) {
+		t.Fatalf("same id twice is fine:\n%s", out)
+	}
+	if out, code := stageCLI(t, server, "status", id, "--work", "w-0000000000"); code == 0 || !strings.Contains(out, "given twice") {
+		t.Fatalf("different ids must be refused (exit %d):\n%s", code, out)
+	}
+	if out := stageCLIOK(t, server, "blocked", id, "--reason", "waiting"); !strings.Contains(out, "blocked: waiting") {
+		t.Fatalf("blocked <work-id>:\n%s", out)
+	}
+	if out := stageCLIOK(t, server, "level", "remind", id); !strings.Contains(out, "level remind") {
+		t.Fatalf("level <level> <work-id>:\n%s", out)
+	}
+	if out := stageCLIOK(t, server, "drop", id); !strings.Contains(out, "dropped") {
+		t.Fatalf("drop <work-id>:\n%s", out)
 	}
 }
