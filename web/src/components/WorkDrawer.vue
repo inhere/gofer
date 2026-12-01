@@ -209,6 +209,12 @@ async function setStatus(st: WorkStatus): Promise<void> {
 }
 
 // ---------------- 流程（stage） ----------------
+// 关联的设计 / 计划文档（doc 链接，role 为 design | plan）：流程条把它们做成阅读页链接，
+// 带上 work=<id>，在那里加的批注就挂到本流程的评审轮次。
+const stageDocs = computed(() => (detail.value?.links ?? [])
+  .filter((l) => l.kind === 'doc' && (l.role === 'design' || l.role === 'plan'))
+  .map((l) => ({ role: l.role ?? 'design', path: l.ref })))
+
 // 推进 / 批准：门禁没过不是错误——把缺项写进提示（notice），不当罪错弹窗。
 async function stageAdvance(kind: 'done' | 'approve'): Promise<void> {
   const d = detail.value
@@ -237,7 +243,8 @@ async function stageAdvance(kind: 'done' | 'approve'): Promise<void> {
 
 async function stageBackTo(reason: string): Promise<void> {
   const d = detail.value
-  if (!d || stageBusy.value || !reason.trim()) return
+  // review 步有未解决批注时理由可以留空（服务端会把批注汇总接在理由后）。
+  if (!d || stageBusy.value || (!reason.trim() && !(stage.value?.annotations?.open ?? 0))) return
   stageBusy.value = true
   error.value = ''
   notice.value = ''
@@ -714,6 +721,8 @@ onUnmounted(() => live.stop())
           :stage="stage"
           :busy="stageBusy"
           :now-sec="nowSec"
+          :project-key="stage.project_key || detail.project_key || ''"
+          :docs="stageDocs"
           @approve="stageAdvance('approve')"
           @done="stageAdvance('done')"
           @back="stageBackTo"

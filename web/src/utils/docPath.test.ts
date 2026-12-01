@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docReaderLocation, findDocPaths, isDocPath, normalizeDocBase, parseDocRef, planDocBase, projectRelativeBase, readerDocContext, resolveDocHref } from './docPath'
+import { docReaderHref, docReaderLocation, findDocPaths, isDocPath, normalizeDocBase, parseDocRef, planDocBase, projectRelativeBase, readerDocContext, resolveDocHref } from './docPath'
 
 describe('docPath', () => {
   it('parses paths and optional line or anchor suffixes', () => {
@@ -99,5 +99,30 @@ describe('readerDocContext', () => {
   it('drops an empty or unsafe base and keeps the worktree branch', () => {
     expect(readerDocContext('p', 'docs/a.md', '', 'feat/x')).toEqual({ projectKey: 'p', path: 'docs/a.md', worktreeBranch: 'feat/x' })
     expect(readerDocContext('p', 'docs/a.md', '../x', '')).toEqual({ projectKey: 'p', path: 'docs/a.md' })
+  })
+
+  it('carries the work item of the review context into every link inside the document', () => {
+    const ctx = readerDocContext('p', 'docs/design/a.md', '', '', 'w-1')
+    expect(ctx).toEqual({ projectKey: 'p', path: 'docs/design/a.md', work: 'w-1' })
+    expect(docReaderLocation(ctx, 'docs/plans/b.md')).toEqual({
+      path: '/projects/p/doc',
+      query: { path: 'docs/plans/b.md', work: 'w-1' },
+    })
+    // 没有工作项上下文时不带 work=（直接打开的文档）
+    expect(docReaderLocation(readerDocContext('p', 'docs/a.md', '', ''), 'docs/b.md')).toEqual({
+      path: '/projects/p/doc',
+      query: { path: 'docs/b.md' },
+    })
+  })
+})
+
+describe('docReaderHref', () => {
+  it('builds a clickable reader url with the same query as the route location', () => {
+    expect(docReaderHref({ projectKey: 'proj a', work: 'w-1' }, 'docs/design/x.md')).toBe(
+      '/projects/proj%20a/doc?path=docs%2Fdesign%2Fx.md&work=w-1',
+    )
+    expect(docReaderHref({ projectKey: 'p' }, { path: 'docs/a.md', line: 3 })).toBe('/projects/p/doc?path=docs%2Fa.md&line=3')
+    // 解析不出来的引用只给阅读页本身
+    expect(docReaderHref({ projectKey: 'p' }, 'http://x/a.md')).toBe('/projects/p/doc')
   })
 })

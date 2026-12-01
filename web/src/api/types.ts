@@ -3730,10 +3730,13 @@ export interface WorkSessionBrief {
 }
 
 export interface WorkLink {
-  // 'thread' 是外部线程（ref = 线程 id，详情里单独一节显示）；'pr' 是跟着的 PR（现阶段只显示链接文本）
-  kind: 'issue' | 'plan' | 'todo' | 'job' | 'thread' | 'pr'
+  // 'doc' 是关联的设计 / 计划文档（ref = 路径，role 为 design | plan）；'thread' 是外部线程（ref =
+  // 线程 id，详情里单独一节显示）；'pr' 是跟着的 PR（现阶段只显示链接文本）
+  kind: 'issue' | 'plan' | 'todo' | 'job' | 'thread' | 'pr' | 'doc'
   ref: string
   created_at?: number
+  // 限定 doc 链接（design | plan）与 job 链接（review）；其它为空
+  role?: string
   // server 新建的 issue，仓库还没拉取（收集箱「转 issue」）
   pending_sync?: boolean
 }
@@ -3924,6 +3927,82 @@ export interface StageGate {
   needs_human?: boolean
 }
 
+// AnnotationCount 是一轮评审的批注计数（后端 stage.AnnotationCount）；控制台在 review 步
+// 显示「本轮批注 open/total」，「退回」时也用 open 判断要不要提示理由可不填。
+export interface AnnotationCount {
+  round: number
+  total: number
+  open: number
+}
+
+// 文档批注（docs/reference/http-api.md 搜 annotations；设计 2026-12-01 第 1 部分）。
+// kind：comment = 意见，change = 建议改成（带 replacement），question = 问题。
+export type AnnotationKind = 'comment' | 'change' | 'question'
+export type AnnotationState = 'open' | 'resolved'
+
+// AnnotationLocated 是服务端按原文 + 前后文在文档现在的文本里重新定位的结果；found=false
+// 表示已失位（文档改动后找不到这段原文了，批注本身仍保留）。
+export interface AnnotationLocated {
+  found: boolean
+  line?: number
+}
+
+export interface DocAnnotation {
+  id: string
+  project: string
+  // 项目根相对路径
+  path: string
+  doc_commit?: string
+  quote: string
+  prefix?: string
+  suffix?: string
+  kind: AnnotationKind
+  body?: string
+  replacement?: string
+  author?: string
+  work_item_id?: string
+  review_round?: number
+  state: AnnotationState
+  resolved_by?: string
+  created_at: number
+  updated_at: number
+  resolved_at?: number
+  located?: AnnotationLocated
+}
+
+// AnnotationCreateReq 是 POST /v1/projects/{key}/annotations 的请求体；work_item_id 给出时
+// 批注挂到该工作项当前的评审轮次。
+export interface AnnotationCreateReq {
+  path: string
+  base?: string
+  quote: string
+  prefix?: string
+  suffix?: string
+  kind: AnnotationKind
+  body?: string
+  replacement?: string
+  work_item_id?: string
+}
+
+// ReviewRound 是一次进入 review 步：round 是序号，docs 是当时关联的设计 / 计划文档所在提交
+// （项目根相对路径 -> 提交号）。
+export interface ReviewRound {
+  work_item_id: string
+  round: number
+  entered_at: number
+  docs: Record<string, string>
+  feedback?: string
+}
+
+// DocDiffResult 是一份文档在两个提交之间的行级 diff（统一格式文本）。
+export interface DocDiffResult {
+  path: string
+  from: string
+  to: string
+  diff: string
+  truncated?: boolean
+}
+
 export interface WorkStageView {
   work_item_id: string
   project_key?: string
@@ -3945,6 +4024,8 @@ export interface WorkStageView {
   approved?: boolean
   // 流程结束时没有（列表视图也不带）
   gate?: StageGate
+  // 最新评审轮次的批注计数（本轮一条都没有时没有）：review 步显示「本轮批注 open/total」
+  annotations?: AnnotationCount
 }
 
 // StageActionResult 是可能推进流程的动作（done / approve）的答案：门禁没过时 advanced=false，

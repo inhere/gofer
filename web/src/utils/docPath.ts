@@ -11,6 +11,9 @@ export interface DocContext {
   base?: string
   worktreeBranch?: string
   path?: string
+  // 工作项上下文（阅读页从流程条打开时带 work=<id>）：文档里的链接带上它，批注继续挂
+  // 同一个工作项的评审轮次。
+  work?: string
 }
 
 export function parseDocRef(raw: string): DocRef | null {
@@ -120,16 +123,29 @@ export function docReaderLocation(ctx: DocContext, ref: DocRef | string): RouteL
   if (parsed.line !== undefined) query.line = String(parsed.line)
   if (parsed.anchor) query.anchor = parsed.anchor
   if (ctx.worktreeBranch) query.wtb = ctx.worktreeBranch
+  if (ctx.work) query.work = ctx.work
   return { path: `/projects/${encodeURIComponent(ctx.projectKey)}/doc`, query }
+}
+
+// docReaderHref 是阅读页链接的可点地址（href）：文档里的链接、流程条里的设计 / 计划文档都用
+// 它，带不带 work= 由 ctx 决定。
+export function docReaderHref(ctx: DocContext, ref: DocRef | string): string {
+  const location = docReaderLocation(ctx, ref) as { path: string; query?: Record<string, unknown> }
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(location.query ?? {})) {
+    if (typeof value === 'string') query.set(key, value)
+  }
+  return `${location.path}${query.toString() ? `?${query.toString()}` : ''}`
 }
 
 // 阅读页里渲染文档时的链接上下文。文档里常把路径写成相对仓库根（`docs/plans/x.md`），而
 // 项目根常是工作空间、仓库在子目录里：打开这篇文档时用的 base（「仓库 <目录>」）要一路带给
 // 文档里的链接，服务端先找 base/路径、找不到再找项目根下的路径。
-export function readerDocContext(projectKey: string, docPath: string | undefined, base: string, worktreeBranch: string): DocContext {
+export function readerDocContext(projectKey: string, docPath: string | undefined, base: string, worktreeBranch: string, work = ''): DocContext {
   const ctx: DocContext = { projectKey, path: docPath }
   const b = normalizeDocBase(base)
   if (b) ctx.base = b
   if (worktreeBranch) ctx.worktreeBranch = worktreeBranch
+  if (work) ctx.work = work
   return ctx
 }

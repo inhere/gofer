@@ -120,6 +120,33 @@ describe('WorkStage', () => {
     expect(html).toContain('data-test="stage-back-toggle"')
   })
 
+  it('counts the annotations of the round and links the documents with the work item', async () => {
+    const counted = await render(stage({ annotations: { round: 2, total: 3, open: 1 } }), {
+      projectKey: 'proj a',
+      docs: [{ role: 'design', path: 'docs/design/x.md' }, { role: 'plan', path: 'docs/plans/y.md' }],
+    })
+    expect(counted).toContain('data-test="stage-ann-count"')
+    expect(counted).toContain('本轮批注：1/3 未解决')
+    expect(counted).toContain('data-test="stage-docs"')
+    // 文档链接带着 work=<工作项>，在那里加的批注才挂到本流程的评审轮次
+    expect(counted).toContain('href="/projects/proj%20a/doc?path=docs%2Fdesign%2Fx.md&amp;work=w-1"')
+    expect(counted).toContain('设计稿: docs/design/x.md')
+    expect(counted).toContain('计划: docs/plans/y.md')
+    // 没有批注 / 没有文档链接时这两行都不出现
+    const bare = await render(stage())
+    expect(bare).not.toContain('stage-ann-count')
+    expect(bare).not.toContain('stage-docs')
+  })
+
+  it('lets the reason be empty when the round has open annotations', async () => {
+    // 服务端把批注汇总接在理由后，所以有未解决批注时理由可不填（后端会考虑）
+    const html = await render(stage({ annotations: { round: 1, total: 2, open: 2 } }))
+    expect(html).toContain('data-test="stage-back-toggle"')
+    const source = Object.values(import.meta.glob('./WorkStage.vue', { eager: true, query: '?raw', import: 'default' }))[0] as string
+    expect(source).toContain('work.stage.backReasonOptional')
+    expect(source).toContain('(!backReason.trim() && !backOptional)')
+  })
+
   it('keeps the buttons disabled while a request is in flight', async () => {
     const html = await render(stage(), { busy: true })
     expect(tag(html, 'stage-done')).toContain('disabled')
