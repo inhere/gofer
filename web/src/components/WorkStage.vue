@@ -18,11 +18,16 @@ import {
 } from '../utils/stage'
 import type { StageLevel, WorkStageView } from '../api/types'
 import { verifyCmdLine, verifyCmdVisible } from '../utils/verifyCmdSource'
+import { docReaderHref } from '../utils/docPath'
 
 const props = defineProps<{
   stage: WorkStageView
   busy?: boolean
   nowSec?: number
+  // 项目 key 与关联的设计 / 计划文档：review 步的文档链接带着 work=<id> 打开阅读页，
+  // 那边的批注就挂到本流程的评审轮次（设计 2026-12-01 §1.1）。
+  projectKey?: string
+  docs?: Array<{ role: string; path: string }>
 }>()
 
 const emit = defineEmits<{
@@ -42,18 +47,28 @@ const canDoneNow = computed(() => canDone(props.stage))
 const verifyCmdShown = computed(() => verifyCmdVisible(props.stage))
 const verifyCmd = computed(() => verifyCmdLine(props.stage))
 
-// 退回必须写理由（服务端空理由 400），所以先展开输入框，填了才发。
+// 退回必须写理由（服务端空理由 400），所以先展开输入框，填了才发——但 review 步有未解决批注
+// 时服务端会把批注汇总接在理由后，理由可以留空（批注自己说明问题）。
 const backOpen = ref(false)
 const backReason = ref('')
+// 本轮未解决的批注：有它时退回理由可以不填，占位文字也改口。
+const openAnnotations = computed(() => props.stage.annotations?.open ?? 0)
+const backOptional = computed(() => openAnnotations.value > 0)
 watch(() => props.stage.step_index, () => {
   backOpen.value = false
   backReason.value = ''
 })
 function submitBack(): void {
   const reason = backReason.value.trim()
-  if (!reason) return
+  if (!reason && !backOptional.value) return
   emit('back', reason)
 }
+
+// 关联文档的阅读页地址：带 work=<id>，批注挂到本流程的评审轮次。
+const docLinks = computed(() => (props.docs ?? []).map((d) => ({
+  ...d,
+  href: props.projectKey ? docReaderHref({ projectKey: props.projectKey, work: props.stage.work_item_id }, d.path) : '',
+})))
 
 const LEVELS: StageLevel[] = ['record', 'remind']
 </script>
@@ -97,6 +112,15 @@ const LEVELS: StageLevel[] = ['record', 'remind']
       data-test="stage-verify-cmd"
     >{{ verifyCmd.text }}</p>
 
+    <!-- 本轮的批注数（review 步，来自流程视图的 annotations）与关联文档入口 -->
+    <p v-if="stage.annotations" class="stage-ann" data-test="stage-ann-count">
+      {{ t('work.stage.annCount', { open: stage.annotations.open, total: stage.annotations.total }) }}
+    </p>
+    <p v-if="docLinks.length" class="stage-ann stage-docs" data-test="stage-docs">
+      <span class="stage-hint">{{ t('work.stage.docs') }}</span>
+      <a v-for="d in docLinks" :key="d.path" :href="d.href" class="stage-doc-link">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+    </p>
+
     <div v-if="current && (current.missing.length || current.needsHuman)" class="stage-gate" data-test="stage-gate">
       <p v-if="current.needsHuman" class="stage-note stage-note--human" data-test="stage-needs-human">{{ t('work.stage.needsHuman') }}</p>
       <ul v-if="current.missing.length" class="stage-missing" data-test="stage-missing">
@@ -136,12 +160,12 @@ const LEVELS: StageLevel[] = ['record', 'remind']
         v-model="backReason"
         class="stage-back-input"
         type="text"
-        :placeholder="t('work.stage.backReason')"
+        :placeholder="t(backOptional ? 'work.stage.backReasonOptional' : 'work.stage.backReason')"
         :aria-label="t('work.stage.backReason')"
         data-test="stage-back-reason"
         @keydown.enter="submitBack"
       />
-      <Button variant="primary" size="sm" :disabled="busy || !backReason.trim()" data-test="stage-back-submit" @click="submitBack">
+      <Button variant="primary" size="sm" :disabled="busy || (!backReason.trim() && !backOptional)" data-test="stage-back-submit" @click="submitBack">
         {{ t('work.stage.backSubmit') }}
       </Button>
     </div>
@@ -166,6 +190,9 @@ const LEVELS: StageLevel[] = ['record', 'remind']
 .stage-repo { margin-left: var(--s2); padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-chip); }
 .stage-verify-cmd { margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
 .stage-verify-cmd--none { color: var(--ink-3); }
+.stage-ann { margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
+.stage-docs { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); }
+.stage-doc-link { color: var(--accent); }
 .stage-hint { font-size: var(--fs-xs); color: var(--ink-3); }
 .stage-missing { margin: 0 0 var(--s2); padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
 .stage-level { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s2); font-size: var(--fs-xs); }

@@ -123,6 +123,31 @@ func TestAnnotationRoutesOverHTTP(t *testing.T) {
 	stageCall(t, s, http.MethodDelete, "/v1/projects/self/annotations/"+a.ID, nil, http.StatusNotFound, nil)
 }
 
+// The quote a person selects is the rendered text: inline code, bold and link labels arrive
+// without their markdown markers, and the annotation must still be accepted.
+func TestAnnotationAcceptsAQuoteFromTheRenderedDocument(t *testing.T) {
+	s, repo := annServer(t)
+	doc := "# Design\n\n## Storage\nrun `gofer stage done` **once** and read [the guide](../guide.md) before moving on.\n"
+	annCommit(t, repo, "docs/design/y.md", doc)
+	for _, quote := range []string{
+		"gofer stage done",
+		"once",
+		"read the guide before",
+	} {
+		var a annBody
+		stageCall(t, s, http.MethodPost, "/v1/projects/self/annotations", map[string]any{
+			"path": "docs/design/y.md", "quote": quote, "kind": "comment", "body": "why?", "prefix": "## Storage\nrun ",
+		}, http.StatusCreated, &a)
+		if !a.Located.Found || a.Located.Line != 4 {
+			t.Fatalf("created %q = %+v", quote, a)
+		}
+	}
+	// A quote in neither the source nor its rendered text is still refused.
+	stageCall(t, s, http.MethodPost, "/v1/projects/self/annotations", map[string]any{
+		"path": "docs/design/y.md", "quote": "nothing of the sort", "kind": "comment", "body": "x",
+	}, http.StatusBadRequest, nil)
+}
+
 func TestReviewRoundsAndDocDiffOverHTTP(t *testing.T) {
 	s, repo := annServer(t)
 	st := s.jobs.Meta()
