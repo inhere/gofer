@@ -93,6 +93,7 @@ func resetPlanCreateOpts(t *testing.T) {
 		planCreateOpts.planID, planCreateOpts.title, planCreateOpts.supervisorSessionID, planCreateOpts.tags = "", "", "", ""
 		planCreateOpts.project, planCreateOpts.desc = "", ""
 		planCreateOpts.noSupervisor, planCreateOpts.leader = false, false
+		planCreateOpts.issue, planCreateOpts.work, planCreateOpts.noStageHint = "", "", false
 		planSetOpts.leader, planSetOpts.tags, planSetOpts.untag = "", "", ""
 		planSetOpts.supervisorSessionID, planSetOpts.clearSupervisorSession = "", false
 	}

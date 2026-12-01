@@ -29,8 +29,12 @@
 
 ```bash
 gofer plan create --title "<标题>" [--desc "目标 / 范围 / 验收"] [--project <p>] [--tags x,y] \
-    [--supervisor-session-id <sid> | --no-supervisor] [--complete-on job|merge]
+    [--supervisor-session-id <sid> | --no-supervisor] [--complete-on job|merge] \
+    [--issue <id> | --work <work-id>] [--no-stage-hint]
 gofer plan list / show <id> / archive <id>
+# --issue / --work：该 issue / 工作项有进行中的流程时，建完计划自动 `work link --plan`；流程还在 design / review 会提示（不拦）。
+# 不带这两项时：描述里出现有进行中流程的 issue id，输出一行建议的关联命令；项目开了流程而这项工作没有流程，输出「先 `gofer stage start`」提示，--no-stage-hint 关闭。
+# MCP gofer_create_plan 有同名的 issue / work_item_id / no_stage_hint（需 HTTP 后端），结果的 flow 字段写明关联与提示。
 gofer plan add-todo <plan> "T1 …" [--note "…"] [派发字段...]     # 建出来是 pending（add-todo 没有 --status）
 gofer plan set-todo <todo> --status pending|ready|doing|done|skipped [--note "结论"] [--append-note "追加一行"]
 gofer plan set-status <plan> done
