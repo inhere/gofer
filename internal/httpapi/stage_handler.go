@@ -42,6 +42,7 @@ func (s *Server) stages() *stage.Service {
 		s.stageSvc.svc = stage.New(stage.Deps{
 			Store:   s.jobs.Meta(),
 			Deliver: s.deliverStageRemind,
+			Say:     s.jobs.SaySession,
 			Config: func() *config.Config {
 				if s.projects == nil {
 					return nil

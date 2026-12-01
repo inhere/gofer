@@ -21,6 +21,9 @@ const (
 	WaitNeedsHuman = "needs_human"
 	// WaitVerifyFailed: the newest verify-template run since doing finished failed.
 	WaitVerifyFailed = "verify_failed"
+	// WaitFeedback: a review sent the flow back with annotations and no session (nor review
+	// job) took them, so a person has to pass them on.
+	WaitFeedback = "feedback"
 )
 
 // WaitingFact is one flow that waits for a person.
@@ -71,6 +74,12 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 			continue
 		}
 		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt}
+		if round, ok := s.pendingFeedback(ws); ok {
+			fact.Kind = WaitFeedback
+			fact.Missing = []string{fmt.Sprintf("the review (round %d) sent the flow back with annotations that no session took: give them to the agent (gofer stage status shows the round's annotations)", round)}
+			out = append(out, fact)
+			continue
+		}
 		switch ws.StepName() {
 		case StepReview:
 			if ws.ApprovedStep == ws.Step {

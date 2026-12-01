@@ -119,3 +119,17 @@ func TestStageReviewCardSummaryNamesWhatIsToBeApproved(t *testing.T) {
 		t.Fatalf("a flow with no detail keeps an empty summary: %q", zh[1].Summary)
 	}
 }
+
+func TestFeedbackCardOnlyOpensTheWorkItem(t *testing.T) {
+	src := fakeStageSource{facts: []stage.WaitingFact{
+		{WorkItemID: "w-9", Title: "login", ProjectKey: "p", Step: "design", Kind: stage.WaitFeedback, Missing: []string{"annotations nobody took"}, Since: 100},
+	}}
+	cards, err := StageCards(src, i18n.EN, nil)
+	if err != nil || len(cards) != 1 {
+		t.Fatalf("cards = %+v %v", cards, err)
+	}
+	c := cards[0]
+	if c.Subtype != stage.WaitFeedback || !slices.Equal(actionIDs(c), []string{"open"}) || !strings.Contains(c.Title, "login") || strings.HasPrefix(c.Title, "httpapi.") {
+		t.Fatalf("card = %+v", c)
+	}
+}

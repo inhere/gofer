@@ -985,6 +985,19 @@ var routeDecls = map[string]routeDecl{
 	"POST /v1/callers/{id}/enable":  {user: Require(authz.PermAuthManage), scope: NoProject()},
 	"PUT /v1/callers/{id}/ceiling":  {user: Require(authz.PermAuthManage), scope: NoProject()},
 	"PUT /v1/callers/{id}/limits":   {user: Require(authz.PermAuthManage), scope: NoProject()},
+
+	// Review annotations on a document and the review rounds' document diffs (design
+	// 2026-12-01-stage-review-and-visibility, part 1): reading and writing them follow the
+	// document read and the work item read (Public, inside the project scope); a job credential
+	// reaches only the reads (its writes are default-denied by SEC-01).
+	"GET /v1/projects/{key}/doc-diff":                {user: Public(), scope: PathProject("key")},
+	"GET /v1/projects/{key}/annotations":             {user: Public(), scope: PathProject("key")},
+	"POST /v1/projects/{key}/annotations":            {user: Public(), scope: PathProject("key")},
+	"POST /v1/projects/{key}/annotations/{id}/state": {user: Public(), scope: PathProject("key")},
+	"DELETE /v1/projects/{key}/annotations/{id}":     {user: Public(), scope: PathProject("key")},
+	"GET /v1/work-items/{id}/annotations":            {user: Public(), scope: Resource("work_item")},
+	"GET /v1/work-items/{id}/review-rounds":          {user: Public(), scope: Resource("work_item")},
+	"GET /v1/work-items/{id}/doc-diff":               {user: Public(), scope: Resource("work_item")},
 }
 
 // pendingRoutes is the 待迁移 list of plan T1.4: every route whose user-side declaration,

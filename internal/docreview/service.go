@@ -10,6 +10,9 @@ import (
 	"github.com/inhere/gofer/internal/project"
 )
 
+// ErrUnknownProject is returned when the project key is not registered.
+var ErrUnknownProject = errors.New("unknown project")
+
 // ErrNoRound is returned by the round-based diff when the flow has no such review round.
 var ErrNoRound = errors.New("review round not found")
 
@@ -55,7 +58,7 @@ type CreateInput struct {
 func (s *Service) proj(key string) (config.ProjectConfig, *config.Config, error) {
 	p, err := s.project(key)
 	if err != nil {
-		return config.ProjectConfig{}, nil, err
+		return config.ProjectConfig{}, nil, fmt.Errorf("%w: %v", ErrUnknownProject, err)
 	}
 	return p, s.cfg(), nil
 }
