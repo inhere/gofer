@@ -16,6 +16,10 @@
 - 计划建立时自动关联流程：`gofer plan create --issue <id>` / `--work <工作项>`（HTTP 建计划接口的 `issue` / `work_item_id`，MCP `gofer_create_plan` 同名参数）在该 issue / 工作项有进行中的流程时自动 `work link --plan`；流程还在 design / review 步时提示一行，不拦。
 - 不带这两项建计划时：描述里出现有进行中流程的 issue id 会提示建议的关联命令；项目开了流程而这项工作没有流程会提示先 `gofer stage start`，`--no-stage-hint` 关闭。
 
+### 修复
+
+- 从控制台 / MCP 按 issue 开流程时，工作项标题取得到嵌套仓库里的 issue 标题：server 在 tracker 镜像（只含同步过的仓库）里找不到该 issue 时，改读项目执行根及其下嵌套仓库的 `.gofer/tracker`，都没有才退回 issue id。命令行 `gofer stage start` 的行为不变。
+
 ## [0.225.0] - 2026-12-01
 
 ### 变更
