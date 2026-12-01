@@ -1837,6 +1837,18 @@ type Plan struct {
 	Jobs        []job.JobResult          `json:"jobs,omitempty"`
 	Todos       []Todo                   `json:"todos,omitempty"`
 	Decisions   []Decision               `json:"decisions,omitempty"`
+	// WorkItem is the flow the plan belongs to (the work item linking it), when there is one.
+	WorkItem *PlanWorkItem `json:"work_item,omitempty"`
+}
+
+// PlanWorkItem is the flow a plan belongs to: the work item that links the plan and, when the
+// item carries a stage flow, its steps and the current one.
+type PlanWorkItem struct {
+	ID     string   `json:"id"`
+	Title  string   `json:"title"`
+	Step   string   `json:"step,omitempty"`
+	Steps  []string `json:"steps,omitempty"`
+	Status string   `json:"status"`
 }
 
 // PlanLeaderRound is a plan's leader-round state (LEAD-02): the rounds already spent,

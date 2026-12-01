@@ -1045,6 +1045,7 @@ var schemaStmts = []string{
   created_at   INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (work_item_id, kind, ref)
 )`,
+	`CREATE INDEX IF NOT EXISTS idx_work_links_kind_ref ON work_links(kind, ref)`,
 	// Stage flow (design 2026-11-18 §6, plan 2026-11-26): one flow per work item, with the
 	// template's steps snapshotted at start. A new table, so no migrate() ALTER.
 	`CREATE TABLE IF NOT EXISTS work_stages (
