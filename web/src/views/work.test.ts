@@ -96,6 +96,19 @@ describe('Work page', () => {
     expect(work).not.toContain('sbadge--${col.tone}')
     expect(work).not.toContain('col-cards')
   })
+
+  // 流程视图（设计 2026-12-01 §2.1）：第三个视图、数据从流程列表接口来、卡片点开工作项抽屉。
+  it('has a flow view: flows by step, cards open the work item drawer, empty hint names the command', () => {
+    for (const hook of ['data-test="view-flow"', 'data-test="flow-view"', 'data-test="flow-empty"', "t('work.flow.view')", "t('work.flow.empty')"]) {
+      expect(work).toContain(hook)
+    }
+    expect(work).toContain("import { listWorkStages } from '../api/stage'")
+    expect(work).toContain('flowColumns(flowCards(')
+    // 每张卡点开现有工作项抽屉（同一个 openItem）
+    expect(work).toContain('@click="openItem(card.id)"')
+    // 五列改纵向分组照现有手机断点
+    expect(work).toContain('.flow-board { grid-template-columns: minmax(0, 1fr); }')
+  })
 })
 
 describe('Work drawer', () => {

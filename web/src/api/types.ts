@@ -3013,6 +3013,9 @@ export interface Plan {
   // 推进引擎等级（设计 2026-11-16 §1，R12）：只有 GET /v1/plans 列表带，启用时是 'record'
   // （本版唯一等级），未启用时服务端省略这个字段。列表行据此显示「只记录」徽标。
   driver?: string
+  // 所属流程（设计 2026-12-01 §2.2）：关联了这个计划的工作项及其流程，没有关联时省略。
+  // 列表行只用来显示当前步的小标记，详情页头用 steps 画只读流程条。
+  work_item?: PlanWorkItem
 }
 
 // plan 的 leader 回合状态（MCP-05 阶段 B）：round=已用轮次（起过一个 leader job 才算），
@@ -3946,6 +3949,22 @@ export interface WorkStageView {
 
 // StageActionResult 是可能推进流程的动作（done / approve）的答案：门禁没过时 advanced=false，
 // moved 表示并发调用先推进了这一步、这次没有写任何东西。
+
+// WorkStagesResp 是 GET /v1/work-items/stages 的答案：所有进行中的流程，每项不带 gate。
+export interface WorkStagesResp {
+  stages: WorkStageView[]
+}
+
+// PlanWorkItem 是计划所属的流程（GET /v1/plans 与详情里的可选 work_item）：工作项本身，以及它
+// 有流程时的当前步与整条步骤（status 此时是流程状态）。没有流程时 step / steps 没有。
+export interface PlanWorkItem {
+  id: string
+  title: string
+  status: string
+  step?: string
+  steps?: string[]
+}
+
 export interface StageActionResult {
   advanced: boolean
   gate: StageGate

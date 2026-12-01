@@ -8,7 +8,7 @@ vi.mock('./client', () => ({
   }),
 }))
 
-import { getWorkStage, stageApprove, stageBack, stageDone, stageSetLevel } from './stage'
+import { getWorkStage, listWorkStages, stageApprove, stageBack, stageDone, stageSetLevel } from './stage'
 
 afterEach(() => {
   calls.length = 0
@@ -48,5 +48,16 @@ describe('stage api', () => {
   it('escapes the work item id in the path', async () => {
     await getWorkStage('w/1')
     expect(calls[0].url).toBe('/v1/work-items/w%2F1/stage')
+  })
+
+  it('lists the flows in progress, narrowed by project when asked', async () => {
+    await listWorkStages()
+    await listWorkStages('proj a')
+    expect(calls.map((c) => c.url)).toEqual([
+      '/v1/work-items/stages',
+      '/v1/work-items/stages?project=proj%20a',
+    ])
+    // 只读列表：不带请求体、也不是 POST
+    expect(calls[0].init?.method).toBeUndefined()
   })
 })
