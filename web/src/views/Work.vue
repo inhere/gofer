@@ -36,6 +36,9 @@ import { acceptMergeSuggestion, dismissMergeSuggestion, listMergeSuggestions, ty
 import { mergeSuggestionText } from '../utils/steward'
 import { boardListOpts, captureKindLabel, captureSource, capturedListOpts, excludeCaptured, onlyCaptured } from '../utils/capture'
 import { fmtAgo } from '../api/time'
+import { listWorkStages } from '../api/stage'
+import { flowCards, flowColumns, flowTotal, narrowFlows } from '../utils/flowBoard'
+import { stageStepLabel } from '../utils/stage'
 import { pruneExpanded, toggleExpanded } from '../utils/cardExpand'
 import { resumeConfirmText, resumeFailText } from '../utils/sessionResume'
 import { pageWriteBlock } from '../utils/pageGate'
@@ -57,7 +60,7 @@ import {
   workCounts,
   type WorkLane,
 } from '../utils/workBoard'
-import type { AgentSession, WorkItem, WorkStatus } from '../api/types'
+import type { AgentSession, WorkItem, WorkStageView, WorkStatus } from '../api/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,14 +82,15 @@ const busyIds = ref<Set<string>>(new Set())
 const nowSec = ref(Math.floor(Date.now() / 1000))
 
 const VIEW_KEY = 'gofer.work.view'
-function readView(): 'status' | 'workspace' {
+function readView(): 'status' | 'workspace' | 'flow' {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'workspace' ? 'workspace' : 'status'
+    const saved = localStorage.getItem(VIEW_KEY)
+    return saved === 'workspace' || saved === 'flow' ? saved : 'status'
   } catch {
     return 'status'
   }
 }
-const view = ref<'status' | 'workspace'>(readView())
+const view = ref<'status' | 'workspace' | 'flow'>(readView())
 watch(view, (v) => {
   try {
     localStorage.setItem(VIEW_KEY, v)
@@ -98,6 +102,28 @@ watch(view, (v) => {
 // 项目 chip：值进 URL 的 ?project=（唯一真源，可分享、后退可复原），本页在本地收窄
 // 任务列表 / 收集箱两份数据（一次最多取这么多条，与迁移前同一口径）。
 const { project, setProject, options: projectOptions, loadOptions, loadError } = useProjectFilter('/work')
+
+// 「流程」视图（设计 2026-12-01 §2.1）：所有进行中的流程按当前步分列。列表接口只给流程本身，
+// 不带标题与门禁；标题在本地按工作项 id 从当前列表关联（取不到就用 id）。
+// 流程不跟工作项列表的状态筛选走：它看的是整个项目走到哪一步，只随项目 chip 收窄。
+const stages = ref<WorkStageView[]>([])
+const flowError = ref('')
+
+async function loadFlows(): Promise<void> {
+  try {
+    stages.value = (await listWorkStages(project.value)).stages ?? []
+    flowError.value = ''
+  } catch (e) {
+    flowError.value = t('work.flow.err', { reason: e instanceof Error ? e.message : String(e) })
+  }
+}
+
+const flowCols = computed(() =>
+  flowColumns(flowCards(narrowFlows(stages.value, project.value), titleOf, nowSec.value)),
+)
+const flowCount = computed(() => flowTotal(flowCols.value))
+// 换项目后流程也要过一遍服务端（范围外的流程本来就不会返回）。
+watch(project, () => void loadFlows())
 
 // 状态筛选：值进 URL 的 ?status=（收集箱的旧深链 ?tab=capture 落到 captured 泳道）。
 const lane = computed<WorkLane | ''>(() => laneFromQuery(route.query))
@@ -164,7 +190,7 @@ async function load(opts?: { silent?: boolean }): Promise<void> {
   }
 }
 
-const liveWork = createLiveTopic('work', { initial: false, fetch: () => load({ silent: true }) })
+const liveWork = createLiveTopic('work', { initial: false, fetch: () => { void load({ silent: true }); if (view.value === 'flow') void loadFlows() } })
 // 会话状态 / 名称变化也影响卡片上的会话信息
 const liveSessions = createLiveTopic('sessions', { initial: false, fetch: () => load({ silent: true }) })
 
@@ -383,6 +409,7 @@ function clearFilters(): void {
 
 onMounted(() => {
   void load()
+  void loadFlows()
   void loadOptions()
   liveWork.start()
   liveSessions.start()
@@ -406,6 +433,7 @@ onUnmounted(() => {
         <div class="seg" role="group" :aria-label="t('work.h.view')">
           <button type="button" class="seg-btn" :class="{ on: view === 'status' }" :aria-pressed="view === 'status'" data-test="view-status" @click="view = 'status'">{{ t('work.h.viewStatus') }}</button>
           <button type="button" class="seg-btn" :class="{ on: view === 'workspace' }" :aria-pressed="view === 'workspace'" data-test="view-workspace" @click="view = 'workspace'">{{ t('work.h.viewWorkspace') }}</button>
+          <button type="button" class="seg-btn" :class="{ on: view === 'flow' }" :aria-pressed="view === 'flow'" data-test="view-flow" @click="view = 'flow'">{{ t('work.flow.view') }}</button>
         </div>
         <label class="check"><input v-model="showClosed" type="checkbox" /> {{ t('work.h.showClosed') }}</label>
         <Button size="sm" :disabled="loading" data-test="refresh" @click="load()">{{ loading ? t('work.h.refreshing') : t('act.refresh') }}</Button>
@@ -423,10 +451,13 @@ onUnmounted(() => {
 
     <div class="filter-row">
       <ProjectFilter :model-value="project" :options="projectOptions" :error="loadError" @update:model-value="setProject" />
-      <FilterChips v-model="laneChip" :items="laneChips" :label="t('work.f.status')" />
-      <FilterChips v-model="flagChip" :items="flagChips" :label="t('work.f.flags')" />
-      <input v-model="q" class="search" type="search" :placeholder="t('work.f.search')" :aria-label="t('work.f.search')" data-test="search" />
-      <Button v-if="filtering" variant="ghost" size="sm" data-test="clear-filters" @click="clearFilters">{{ t('work.f.clear') }}</Button>
+      <!-- 流程视图按步分列，状态 / 到期 / 搜索这几个工作项列表的筛选对它不适用（按当前步筛不了）。 -->
+      <template v-if="view !== 'flow'">
+        <FilterChips v-model="laneChip" :items="laneChips" :label="t('work.f.status')" />
+        <FilterChips v-model="flagChip" :items="flagChips" :label="t('work.f.flags')" />
+        <input v-model="q" class="search" type="search" :placeholder="t('work.f.search')" :aria-label="t('work.f.search')" data-test="search" />
+        <Button v-if="filtering" variant="ghost" size="sm" data-test="clear-filters" @click="clearFilters">{{ t('work.f.clear') }}</Button>
+      </template>
     </div>
 
     <section v-if="createOpen" class="create" data-test="create-form">
@@ -496,7 +527,7 @@ onUnmounted(() => {
     </div>
 
     <!-- 按工作区分组（同一套卡片、同样的筛选） -->
-    <div v-else class="work-groups" data-test="workspace-view">
+    <div v-else-if="view === 'workspace'" class="work-groups" data-test="workspace-view">
       <section v-for="g in groups" :key="g.key" class="group">
         <h2 class="group-title" :title="g.key">{{ g.label }} <span class="group-count">{{ g.items.length }}</span></h2>
         <div class="icard-grid">
@@ -522,6 +553,42 @@ onUnmounted(() => {
         </div>
       </section>
       <p v-if="!groups.length" class="empty" data-test="workspace-empty">{{ emptyText }}</p>
+    </div>
+
+    <!-- 流程视图（设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列；卡片点开工作项抽屉。
+         停留过久的卡片标黄（标黄之外写一行「停留较久」，颜色不是唯一信号）。 -->
+    <div v-else class="flow-board" data-test="flow-view">
+      <p v-if="flowError" class="error" data-test="flow-error">{{ flowError }}</p>
+      <p v-else-if="flowCount === 0" class="empty" data-test="flow-empty">{{ t('work.flow.empty') }}</p>
+      <template v-else>
+        <section v-for="col in flowCols" :key="col.step" class="flow-col" :data-test="`flow-col-${col.step}`">
+          <h2 class="flow-col-head">
+            <span>{{ stageStepLabel(col.step) }}</span>
+            <span class="group-count">{{ col.cards.length }}</span>
+          </h2>
+          <button
+            v-for="card in col.cards"
+            :key="card.id"
+            type="button"
+            class="flow-card"
+            :class="{ 'flow-card--late': card.overdue, 'flow-card--blocked': card.status === 'blocked', 'flow-card--active': openId === card.id }"
+            :title="t('work.flow.open')"
+            :data-test="`flow-card-${card.id}`"
+            @click="openItem(card.id)"
+          >
+            <span class="flow-card-title">{{ card.title }}</span>
+            <span class="flow-card-meta">
+              <span v-if="card.projectKey" class="flow-card-proj">{{ card.projectKey }}</span>
+              <span v-if="card.repo" class="flow-card-repo">{{ t('work.stage.repo', { repo: card.repo }) }}</span>
+              <span class="flow-card-age" data-test="flow-card-age">{{ fmtAgo(card.stepEnteredAt, nowSec) }}</span>
+            </span>
+            <span v-if="card.overdue" class="flow-card-stale" data-test="flow-card-stale">{{ t('work.flow.stale') }}</span>
+            <span v-if="card.status === 'blocked'" class="flow-card-blocked" data-test="flow-card-blocked">
+              {{ t('work.stage.blocked', { reason: card.blockedReason || t('work.stage.blockedNoReason') }) }}
+            </span>
+          </button>
+        </section>
+      </template>
     </div>
 
     <WorkDrawer
@@ -602,9 +669,27 @@ onUnmounted(() => {
 .capture-kind[data-kind='note'] { color: var(--ink-3); }
 .capture-text { font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .capture-meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-xs); color: var(--ink-3); }
+/* 流程看板：五列等宽，列里纵向堆卡片（与工作项卡片的卡片样式同一套 token）。 */
+.flow-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s2); align-items: start; }
+.flow-col { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; padding: var(--s2); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.flow-col-head { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s1); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.flow-card { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; font: inherit; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
+.flow-card:hover, .flow-card--active { border-color: var(--accent); border-left-color: var(--accent); }
+.flow-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* 停留过久：告警色（黄色只给「需要人」，这里用 --need），同时卡片上写一行「停留较久」。 */
+.flow-card--late { border-left-color: var(--need); }
+/* 被阻塞：阻断色；原因写在卡片里（只靠颜色不够）。 */
+.flow-card--blocked { border-left-color: var(--fail); }
+.flow-card-title { font-size: var(--fs-sm); font-weight: 600; overflow-wrap: anywhere; }
+.flow-card-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--fs-xs); color: var(--ink-3); }
+.flow-card-repo { padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-chip); }
+.flow-card-age { font-variant-numeric: tabular-nums; }
+.flow-card-stale { font-size: var(--fs-xs); color: var(--need); }
+.flow-card-blocked { font-size: var(--fs-xs); color: var(--fail); overflow-wrap: anywhere; }
 /* 手机：单列（§4.3 冻结断点 760）；chip 行由 FilterChips 自己横向滑动。 */
 @media (max-width: 760px) {
   .work-flat { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+  .flow-board { grid-template-columns: minmax(0, 1fr); }
   .head-actions { width: 100%; }
   .filter-row .search { flex: 1 1 100%; min-height: 40px; }
   .seg-btn { min-height: 40px; }

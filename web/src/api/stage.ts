@@ -2,9 +2,16 @@
 // GET 一个工作项的流程（当前步的门禁实时求值），以及 done / back / approve / level 四个写接口。
 // 开始 / 放弃流程由命令行做（`gofer stage start` / `drop`），控制台只显示与推进已有的流程。
 import { request } from './client'
-import type { StageActionResult, StageLevel, WorkStageView } from './types'
+import type { StageActionResult, StageLevel, WorkStageView, WorkStagesResp } from './types'
 
 const base = (id: string): string => `/v1/work-items/${encodeURIComponent(id)}/stage`
+
+// listWorkStages 是所有进行中的流程（工作项列表里不带标题，由调用方按 id 关联）。
+// 列表不为每行跑门禁，所以每项没有 gate。
+export function listWorkStages(project = ''): Promise<WorkStagesResp> {
+  const qs = project ? `?project=${encodeURIComponent(project)}` : ''
+  return request<WorkStagesResp>(`/v1/work-items/stages${qs}`)
+}
 
 // getWorkStage：工作项没有进行中的流程（或不存在）时 404。
 export function getWorkStage(id: string): Promise<WorkStageView> {

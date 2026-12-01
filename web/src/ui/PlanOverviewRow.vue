@@ -10,6 +10,7 @@ import { formatRelative } from '../utils/format'
 import { planDriverBadge } from '../utils/planDriver'
 import { planWatchChip } from '../utils/planWatch'
 import { planProgressModel } from './progress'
+import { planFlowBadge, planFlowStepName } from '../utils/planFlow'
 import ProgressBar from './ProgressBar.vue'
 
 const props = defineProps<{ plan: Plan }>()
@@ -41,6 +42,8 @@ const blockers = computed(() => {
 })
 
 const activity = computed(() => formatRelative(props.plan.updated_at || props.plan.created_at))
+// 所属流程的当前步（设计 2026-12-01 §2.2）：行上的小标记；没有进行中的流程时不渲染。
+const flowBadge = computed(() => planFlowBadge(props.plan.work_item))
 // 观察期徽标（utils/planWatch.ts）：观察中写「观察中」，到期那条用醒目色，完整一句话在 title。
 const watchChip = computed(() => planWatchChip(props.plan, Math.floor(Date.now() / 1000)))
 
@@ -77,6 +80,7 @@ function open(): void {
         >{{ watchChip.label }}</span>
         <span v-if="plan.leader === 'on'" class="prow-chip prow-chip--leader">{{ t('plans.overview.leaderOn') }}</span>
         <span v-if="plan.driver" class="prow-chip prow-chip--driver" data-test="plan-driver-badge">{{ planDriverBadge(plan.driver) }}</span>
+        <span v-if="flowBadge" class="prow-chip prow-chip--flow" data-test="plan-flow-badge" :title="planFlowStepName(plan.work_item)">{{ flowBadge }}</span>
         <span class="prow-chip prow-chip--complete-on">{{ t(plan.complete_on === 'merge' ? 'plans.overview.completeOnMerge' : 'plans.overview.completeOnJob') }}</span>
         <span v-for="tag in plan.tags ?? []" :key="tag" class="prow-chip">{{ tag }}</span>
       </span>
@@ -187,6 +191,10 @@ function open(): void {
 .prow-chip--driver {
   color: var(--accent);
   border-color: var(--accent);
+}
+/* 所属流程的当前步（设计 2026-12-01 §2.2）：只是位置标记，用中性色，不抢状态与卡点。 */
+.prow-chip--flow {
+  color: var(--ink-2);
 }
 .prow-blockers {
   display: flex;

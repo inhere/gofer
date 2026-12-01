@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { planDriverBadge } from '../utils/planDriver'
+import { planFlowBadge } from '../utils/planFlow'
 
 const source = Object.values(import.meta.glob('./Plans.vue', { eager: true, query: '?raw', import: 'default' }))[0] as string
 const row = Object.values(
@@ -32,5 +33,14 @@ describe('Plans mobile filters', () => {
     expect(row).toContain('v-if="plan.driver"')
     expect(row).toContain('data-test="plan-driver-badge"')
     expect(row).toContain('planDriverBadge(plan.driver)')
+  })
+
+  // 所属流程的当前步（设计 2026-12-01 §2.2）：行上一个小标记，没有关联流程时不渲染。
+  it('marks the current step of the flow a plan belongs to', () => {
+    expect(planFlowBadge({ id: 'w-1', title: 'T', status: 'doing', step: 'review', steps: ['design', 'review'] })).toBe('流程 · 评审')
+    expect(planFlowBadge(undefined)).toBe('')
+    expect(row).toContain('v-if="flowBadge"')
+    expect(row).toContain('data-test="plan-flow-badge"')
+    expect(row).toContain('planFlowBadge(props.plan.work_item)')
   })
 })

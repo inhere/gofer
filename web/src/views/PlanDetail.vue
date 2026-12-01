@@ -13,7 +13,7 @@ import { runnerLabel } from '../utils/runnerDisplay'
 import { normalizeDocBase, planDocBase } from '../utils/docPath'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import Icon from '../ui/Icon.vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import StatusPill from '../ui/StatusPill.vue'
 import { jobStatusTitle } from '../utils/statusText'
 import InteractionCard from '../components/InteractionCard.vue'
@@ -56,6 +56,8 @@ import { handoffEditorDraft, isHistoricalVersion, mergeHandoffs } from '../utils
 import {
   PLAN_VIEW_DEFAULT, rememberPlanView, resolvePlanView, type PlanView,
 } from '../utils/planView'
+import { planFlowHasSteps, planFlowSteps, planFlowStepName, workItemLink } from '../utils/planFlow'
+import { stageStepLabel } from '../utils/stage'
 import { PLAN_CONTROL_HELP, planChainState, planUsageRows } from '../utils/planControls'
 import { pageWriteBlock } from '../utils/pageGate'
 import { clampPage, pageCountOf, pageQueryUpdate, pageWindow, readPageQuery } from '../utils/issuePaging'
@@ -111,6 +113,20 @@ const planTabs = computed<TabItem[]>(() => {
 })
 // 头部进度：与计划总览同一套分段口径（needs_review / failed_jobs 由接口直接给）。
 const progress = computed(() => (plan.value ? planProgressModel(plan.value) : null))
+
+// 所属流程（设计 2026-12-01 §2.2）：计划关联了工作项时，页头显示只读流程条（已过的步打勾、
+// 当前步高亮，doing 旁边标计划进度）；点它打开工作项抽屉。没有 steps 时只给一个工作项链接。
+const flowItem = computed(() => plan.value?.work_item ?? null)
+const flowSteps = computed(() =>
+  planFlowHasSteps(flowItem.value)
+    ? planFlowSteps(flowItem.value!, progress.value ? { done: progress.value.done, total: progress.value.total } : null)
+    : [],
+)
+const flowLink = computed(() => workItemLink(flowItem.value))
+// 点流程条打开所属工作项的抽屉：与「等我」流程卡同一个深链（/work 的 ?id= 打开抽屉）。
+function openFlowWorkItem(): void {
+  if (flowLink.value) void router.push(flowLink.value)
+}
 
 // 待办循环里的变量名是 `t`（Todo），会遮蔽 i18n 的 t()：循环内用这个别名。
 const tr = t
@@ -1182,6 +1198,31 @@ onUnmounted(() => {
       <h1 class="plan-title">{{ plan.title || plan.plan_id }}</h1>
       <!-- 观察期：页头一条「观察中 · 到 <日期> · <原因>」+ 设置 / 修改 / 结束观察。 -->
       <PlanWatch :plan="plan" :write-block="planWriteBlock()" @changed="onWatchChanged" />
+      <!-- 所属流程（设计 2026-12-01 §2.2）：有 steps 时画只读流程条（复用工作项流程的同一套步骤名），
+           只有 id / title 时给一个工作项链接。两者都跳到工作项抽屉（?id= 打开）。 -->
+      <div v-if="flowItem && flowSteps.length" class="plan-flow" data-test="plan-flow">
+        <span class="plan-flow-label">{{ t('plans.flow.title') }}</span>
+        <button type="button" class="plan-flow-link" :title="t('plans.flow.open')" data-test="plan-flow-open" @click="openFlowWorkItem">
+          {{ flowItem.title || flowItem.id }}
+        </button>
+        <ol class="plan-flow-steps" data-test="plan-flow-steps">
+          <li
+            v-for="(r, i) in flowSteps"
+            :key="r.name + i"
+            class="plan-flow-step"
+            :class="`plan-flow-step--${r.state}`"
+            :data-state="r.state"
+          >
+            <span class="plan-flow-mark" aria-hidden="true">{{ r.state === 'passed' ? '✓' : r.state === 'current' ? '▶' : '·' }}</span>
+            <span>{{ stageStepLabel(r.name) }}</span>
+            <span v-if="r.progressText" class="plan-flow-progress" data-test="plan-flow-progress">{{ r.progressText }}</span>
+          </li>
+        </ol>
+      </div>
+      <p v-else-if="flowItem" class="plan-flow plan-flow--plain" data-test="plan-flow-link">
+        <RouterLink class="plan-flow-link" :to="flowLink">{{ t('plans.flow.workItem', { title: flowItem.title || flowItem.id }) }}</RouterLink>
+        <span v-if="planFlowStepName(flowItem)" class="plan-flow-now">{{ planFlowStepName(flowItem) }}</span>
+      </p>
       <!-- 头部进度（设计稿 §7）：大号分段进度条 + 图例，旁边是 job 运行数、失败数与最近活动。 -->
       <div v-if="progress" class="head-progress" data-test="plan-detail-progress">
         <ProgressBar
@@ -1977,6 +2018,74 @@ onUnmounted(() => {
   flex-direction: column;
   gap: var(--s2);
   margin-bottom: var(--s3);
+}
+/* 所属流程（设计 2026-12-01 §2.2）：一行标签 + 工作项链接 + 只读步骤条；窄屏横向滑动。 */
+.plan-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.plan-flow--plain {
+  display: block;
+  font-size: var(--fs-sm);
+}
+.plan-flow-label {
+  letter-spacing: 0.04em;
+}
+.plan-flow-link {
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.plan-flow-link:hover {
+  text-decoration: underline;
+}
+.plan-flow-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.plan-flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.plan-flow-step--passed {
+  color: var(--ink-2);
+}
+.plan-flow-step--current {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.plan-flow-mark {
+  font-variant-numeric: tabular-nums;
+}
+.plan-flow-progress {
+  color: var(--ink-2);
+}
+.plan-flow-now {
+  margin-left: var(--s2);
+  color: var(--accent);
 }
 .head-progress-meta {
   display: flex;

@@ -356,6 +356,12 @@ export const work: PageDict = {
     'work.stage.notice.missing': '门禁还没过：{items}',
     'work.stage.notice.needsHuman': '这一步在这里判不了，需要人确认',
     'work.stage.err.forbidden': '这个操作只能由你本人从控制台做（会话与 job 的凭据不行）',
+    // 流程看板（「工作」页的「流程」视图，设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列
+    'work.flow.view': '流程',
+    'work.flow.empty': '还没有进行中的流程：中等以上功能先 `gofer stage start <issue>`',
+    'work.flow.stale': '在这一步停留较久',
+    'work.flow.open': '打开工作项',
+    'work.flow.err': '取流程失败：{reason}',
   },
   en: {
     'work.h.title': 'Work items',
@@ -695,5 +701,11 @@ export const work: PageDict = {
     'work.stage.notice.missing': 'The gate has not passed yet: {items}',
     'work.stage.notice.needsHuman': 'This step cannot be judged here and needs your confirmation',
     'work.stage.err.forbidden': 'Only you can do this from the console (session and job credentials cannot)',
+    // 流程看板（「工作」页的「流程」视图，设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列
+    'work.flow.view': 'Flow',
+    'work.flow.empty': 'No flow in progress yet: for anything past a trivial fix, start one with `gofer stage start <issue>`',
+    'work.flow.stale': 'Waiting in this step for a while',
+    'work.flow.open': 'Open the work item',
+    'work.flow.err': 'Could not read the flows: {reason}',
   },
 }
