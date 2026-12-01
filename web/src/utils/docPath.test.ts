@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docReaderLocation, findDocPaths, isDocPath, normalizeDocBase, parseDocRef, planDocBase, projectRelativeBase, resolveDocHref } from './docPath'
+import { docReaderLocation, findDocPaths, isDocPath, normalizeDocBase, parseDocRef, planDocBase, projectRelativeBase, readerDocContext, resolveDocHref } from './docPath'
 
 describe('docPath', () => {
   it('parses paths and optional line or anchor suffixes', () => {
@@ -84,5 +84,20 @@ describe('docPath', () => {
       expect(planDocBase(`仓库 ${dir}；设计 docs/a.md`, [{ cwd: 'repo-b' }]), dir).toBe('repo-b')
     }
     expect(planDocBase(`repo ${'../x'} and docs/a.md`, [{ cwd: '../x' }])).toBeUndefined()
+  })
+})
+
+describe('readerDocContext', () => {
+  it('carries the base the document was opened with to the links inside it', () => {
+    const ctx = readerDocContext('p', 'inhere-tools/gofer/docs/design/a.md', 'inhere-tools/gofer', '')
+    expect(ctx).toEqual({ projectKey: 'p', path: 'inhere-tools/gofer/docs/design/a.md', base: 'inhere-tools/gofer' })
+    expect(docReaderLocation(ctx, 'docs/plans/b.md')).toEqual({
+      path: '/projects/p/doc',
+      query: { path: 'docs/plans/b.md', base: 'inhere-tools/gofer' },
+    })
+  })
+  it('drops an empty or unsafe base and keeps the worktree branch', () => {
+    expect(readerDocContext('p', 'docs/a.md', '', 'feat/x')).toEqual({ projectKey: 'p', path: 'docs/a.md', worktreeBranch: 'feat/x' })
+    expect(readerDocContext('p', 'docs/a.md', '../x', '')).toEqual({ projectKey: 'p', path: 'docs/a.md' })
   })
 })

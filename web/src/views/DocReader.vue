@@ -6,6 +6,7 @@ import type { ProjectDoc } from '../api/types'
 import MarkdownBlock from '../components/MarkdownBlock.vue'
 import { t } from '../i18n'
 import { docBackAction } from '../utils/docBack'
+import { readerDocContext } from '../utils/docPath'
 
 interface Heading { id: string; level: number; text: string }
 
@@ -140,7 +141,7 @@ onMounted(() => void load())
         <MarkdownBlock
           v-if="doc"
           :text="doc.content"
-          :doc-context="{ projectKey, path: doc?.path, worktreeBranch: worktreeBranch || undefined }"
+          :doc-context="readerDocContext(projectKey, doc?.path, base, worktreeBranch)"
           :doc-dir="docDir"
         />
       </article>

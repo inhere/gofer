@@ -122,3 +122,14 @@ export function docReaderLocation(ctx: DocContext, ref: DocRef | string): RouteL
   if (ctx.worktreeBranch) query.wtb = ctx.worktreeBranch
   return { path: `/projects/${encodeURIComponent(ctx.projectKey)}/doc`, query }
 }
+
+// 阅读页里渲染文档时的链接上下文。文档里常把路径写成相对仓库根（`docs/plans/x.md`），而
+// 项目根常是工作空间、仓库在子目录里：打开这篇文档时用的 base（「仓库 <目录>」）要一路带给
+// 文档里的链接，服务端先找 base/路径、找不到再找项目根下的路径。
+export function readerDocContext(projectKey: string, docPath: string | undefined, base: string, worktreeBranch: string): DocContext {
+  const ctx: DocContext = { projectKey, path: docPath }
+  const b = normalizeDocBase(base)
+  if (b) ctx.base = b
+  if (worktreeBranch) ctx.worktreeBranch = worktreeBranch
+  return ctx
+}
