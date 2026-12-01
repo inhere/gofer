@@ -686,7 +686,7 @@ onUnmounted(() => {
 .flow-card-age { font-variant-numeric: tabular-nums; }
 .flow-card-stale { font-size: var(--fs-xs); color: var(--need); }
 .flow-card-blocked { font-size: var(--fs-xs); color: var(--fail); overflow-wrap: anywhere; }
-/* 手机：单列（§4.3 冻结断点 760）；chip 行由 FilterChips 自己横向滑动。流程看板也一样收成单列。 */
+/* 手机：单列（§4.3 冻结断点 760）；chip 行由 FilterChips 自己横向滑动。 */
 @media (max-width: 760px) {
   .work-flat { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .flow-board { grid-template-columns: minmax(0, 1fr); }
