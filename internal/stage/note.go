@@ -17,6 +17,24 @@ func BriefOf(v View) stagenote.Brief {
 	return b.Fit()
 }
 
+// BriefOfFlow is BriefOf plus what only the service knows: whether the flow's verify step may be
+// finished by the agent itself (a small flow of a project with stage.small_self_verify on), which
+// the per-turn reminder tells the session about.
+func (s *Service) BriefOfFlow(v View) stagenote.Brief {
+	b := BriefOf(v)
+	b.SelfVerify = v.Step == StepVerify && v.Template == TemplateSmall && s.SmallSelfVerify(v.ProjectKey)
+	return b.Fit()
+}
+
+// SmallSelfVerify reports whether a small flow of the project may finish its verify step itself
+// (projects.<key>.stage.small_self_verify, default on).
+func (s *Service) SmallSelfVerify(projectKey string) bool {
+	if c := s.config(); c != nil {
+		return c.StageSmallSelfVerifyFor(projectKey)
+	}
+	return true
+}
+
 // BriefForSession returns the `stage` object of a session's view: the flow of the work item
 // the session is on, or — with none in progress — an Enabled-only object when the project
 // has the flow on (projectKey "" has no project to opt out of, so it gets nothing). nil when
@@ -27,7 +45,7 @@ func (s *Service) BriefForSession(sid, projectKey string) *stagenote.Brief {
 		return nil
 	}
 	if ok {
-		b := BriefOf(v)
+		b := s.BriefOfFlow(v)
 		return &b
 	}
 	if projectKey != "" && s.Enabled(projectKey) {
@@ -49,7 +67,7 @@ func (s *Service) TurnNote(lang i18n.Lang, sids ...string) string {
 		if err != nil || !ok {
 			continue
 		}
-		return stagenote.Line(lang, BriefOf(v))
+		return stagenote.Line(lang, s.BriefOfFlow(v))
 	}
 	return ""
 }

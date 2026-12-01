@@ -73,6 +73,19 @@ func (c *Client) StageDone(workItemID string) (stage.Result, error) {
 	return out, err
 }
 
+// StageDoneVerified finishes a small flow's verify step with the agent's own note on what it ran
+// and how that went (the server refuses a feature flow, the switch off, another step or a note
+// that says too little).
+func (c *Client) StageDoneVerified(workItemID, verified string) (stage.Result, error) {
+	body, err := jsonBody(map[string]any{"verified": strings.TrimSpace(verified)})
+	if err != nil {
+		return stage.Result{}, err
+	}
+	var out stage.Result
+	err = c.doJSON(http.MethodPost, stagePath(workItemID, "done"), body, &out)
+	return out, err
+}
+
 // StageBack sends the flow one step back; a reason is required.
 func (c *Client) StageBack(workItemID, reason string) (stage.View, error) {
 	return c.stageWithReason(workItemID, "back", reason)

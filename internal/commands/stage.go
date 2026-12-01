@@ -30,6 +30,7 @@ type stageOptions struct {
 	asJSON                      bool
 	size, work, project, reason string
 	repo                        string
+	verified                    string
 }
 
 var stageOpts stageOptions
@@ -77,6 +78,7 @@ func NewStageCmd() *gcli.Command {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
+					c.StrOpt(&stageOpts.verified, "verified", "", "", cliText("cli.stage.flag.verified"))
 				},
 				Func: runStageDone,
 			},
@@ -267,6 +269,9 @@ func printStage(c *gcli.Command, v stage.View) {
 	if v.BlockedReason != "" {
 		c.Printf("blocked: %s\n", v.BlockedReason)
 	}
+	if v.SelfVerified != nil {
+		c.Println(cliText("cli.stage.status.self_verified", "text", v.SelfVerified.Text, "by", v.SelfVerified.By))
+	}
 	if v.Gate != nil {
 		printStageGate(c, *v.Gate)
 	}
@@ -383,7 +388,12 @@ func runStageDone(c *gcli.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	res, err := cli.StageDone(id)
+	var res stage.Result
+	if v := strings.TrimSpace(stageOpts.verified); v != "" {
+		res, err = cli.StageDoneVerified(id, v)
+	} else {
+		res, err = cli.StageDone(id)
+	}
 	if err != nil {
 		return err
 	}

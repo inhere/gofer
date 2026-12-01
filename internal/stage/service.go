@@ -80,6 +80,10 @@ type View struct {
 	// Repo is the sub-directory (relative to the project root) of the nested git repository
 	// the flow's code lives in; empty when it is the project root itself.
 	Repo string `json:"repo,omitempty"`
+	// SelfVerified is the agent's own verification that finished the verify step of a small
+	// flow (whom, what it ran and how it went, when); absent unless the flow was finished that
+	// way.
+	SelfVerified *SelfVerified `json:"self_verified,omitempty"`
 	// VerifyCmdSource says where the project's check command comes from ("config" or
 	// "<repo>/.gofer/stage.yaml@<commit>"); empty when none is declared. Set by Status.
 	VerifyCmdSource string `json:"verify_cmd_source,omitempty"`
@@ -169,6 +173,9 @@ func (s *Service) Status(id string) (View, error) {
 			v.Repo = in.codeRel
 		}
 		v.VerifyCmdSource = in.verifyCmdSource
+	}
+	if sv, err := s.selfVerifiedOf(ws.WorkItemID); err == nil {
+		v.SelfVerified = sv
 	}
 	if ws.Open() {
 		g, err := s.evalFor(ws, item)
@@ -336,7 +343,15 @@ func (s *Service) issueTitle(issue string) string {
 // step (the last step finishes it). A blocked flow is unblocked first. A gate that does not
 // pass leaves the flow where it is and says what is missing. Of several concurrent calls
 // exactly one advances the flow; the others see Moved.
-func (s *Service) Done(id, by string) (Result, error) { return s.advance(id, by, triggerDone) }
+func (s *Service) Done(id, by string) (Result, error) { return s.advance(id, by, triggerDone, "") }
+
+// DoneVerified is Done for a small flow whose project lets the agent finish its verify step
+// itself: the note (what it ran, how it went) stands in place of the verify run the gate would
+// look for, and is recorded in the journal. Everything else — a feature flow, the switch off,
+// another step, a note that says too little — is jobstore.ErrWorkInvalid.
+func (s *Service) DoneVerified(id, verified, by string) (Result, error) {
+	return s.advance(id, by, triggerDone, strings.TrimSpace(verified))
+}
 
 // NextStep is the name of the step `done` would move the flow of work item id to ("" when the
 // flow is finished or already on its last step). It reads the stored flow only, never a gate.
@@ -370,10 +385,10 @@ func (s *Service) Approve(id, by string) (Result, error) {
 	}); err != nil {
 		return Result{}, err
 	}
-	return s.advance(id, by, triggerApprove)
+	return s.advance(id, by, triggerApprove, "")
 }
 
-func (s *Service) advance(id, by, trigger string) (Result, error) {
+func (s *Service) advance(id, by, trigger, verified string) (Result, error) {
 	ws, item, err := s.load(id)
 	if err != nil {
 		return Result{}, err
@@ -398,8 +413,15 @@ func (s *Service) advance(id, by, trigger string) (Result, error) {
 			ws.Status, ws.BlockedReason = jobstore.StageActive, ""
 		}
 	}
-	gate, err := s.evalFor(ws, item)
-	if err != nil {
+	var gate Gate
+	selfVerified := ""
+	if verified != "" {
+		// The agent's own word replaces the run the verify gate looks for (small flows only).
+		if gate, err = s.selfVerifyGate(ws, item, verified); err != nil {
+			return Result{}, err
+		}
+		selfVerified = selfVerifiedLine(verified)
+	} else if gate, err = s.evalFor(ws, item); err != nil {
 		return Result{}, err
 	}
 	if !gate.OK {
@@ -423,6 +445,10 @@ func (s *Service) advance(id, by, trigger string) (Result, error) {
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: next, ToStatus: toStatus,
 		Journal: fmt.Sprintf("stage step: %s > %s (gate passed)", from, ws.Steps[next]), By: by,
 	}
+	if selfVerified != "" {
+		tr.Journal = fmt.Sprintf("stage step: %s > %s (self-verified)", from, ws.Steps[next])
+		tr.SelfVerified = selfVerified
+	}
 	if from == StepDoing {
 		sha := s.headSHA(ws, item)
 		tr.DoingDoneSHA = &sha
@@ -443,6 +469,11 @@ func (s *Service) advance(id, by, trigger string) (Result, error) {
 		return Result{}, err
 	}
 	v := s.viewOf(cur, item.ProjectKey)
+	if selfVerified != "" {
+		if sv, err := s.selfVerifiedOf(ws.WorkItemID); err == nil {
+			v.SelfVerified = sv
+		}
+	}
 	return Result{Advanced: applied, Moved: !applied, Gate: gate, Stage: v, From: from}, nil
 }
 

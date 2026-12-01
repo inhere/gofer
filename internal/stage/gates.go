@@ -74,6 +74,11 @@ type evalInput struct {
 	// configuration, else the code repository's .gofer/stage.yaml as of the flow's start
 	// commit. verifyCmdSource says which ("config" or "<repo>/.gofer/stage.yaml@<commit>").
 	verifyCmd, verifyCmdSource string
+	// selfVerify is true when the flow is a small one of a project that lets the agent finish
+	// the verify step itself (stage.small_self_verify, default on): then a finished run of a
+	// template kept in the project's own repository counts too, and nothing on that step needs
+	// a person.
+	selfVerify bool
 }
 
 func (in evalInput) linksOf(kind, role string) []jobstore.WorkLink {
@@ -103,8 +108,10 @@ func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (ev
 		return evalInput{}, err
 	}
 	in := evalInput{ws: ws, item: item, links: links, verifyTemplates: slices.Clone(config.DefaultStageVerifyTemplates), repo: s.repoOf(item)}
+	in.selfVerify = ws.Template == TemplateSmall
 	if c := s.config(); c != nil {
 		in.verifyTemplates = c.StageVerifyTemplatesFor(item.ProjectKey)
+		in.selfVerify = in.selfVerify && c.StageSmallSelfVerifyFor(item.ProjectKey)
 	}
 	in.codeRepo, in.codeRel = in.resolveCodeRepo()
 	in.verifyCmd, in.verifyCmdSource = s.flowVerifyCmd(item.ProjectKey, &ws, in.repo, in.codeRepo, in.codeRel)
@@ -433,10 +440,13 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 				continue
 			}
 			if isRepoTemplateRun(w) {
-				repoTpl++
-				continue // a template kept in the repository is editable by the agent under check
-			}
-			if isBuiltinVerifyRun(w) {
+				if !in.selfVerify {
+					repoTpl++
+					continue // a template kept in the repository is editable by the agent under check
+				}
+				// A small flow with the switch on counts it: the step is small enough for the agent
+				// to judge its own verification (see selfverify.go).
+			} else if isBuiltinVerifyRun(w) {
 				if in.verifyCmd == "" {
 					continue // no configured command: no run of the built-in template can match it
 				}
@@ -454,18 +464,21 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 					continue
 				}
 			}
-			after++
 			contains, err := s.runContains(in, w.ID, in.ws.DoingDoneSHA)
 			if err != nil {
 				undecided++
 				continue
 			}
+			after++
 			if contains {
 				return g.finish()
 			}
 		}
 	}
 	want := strings.Join(templates, ", ")
+	if in.selfVerify {
+		return g.selfVerifyUnmet(in, want, short, verifyCounts{undecided, otherCmd, otherRepo, after}).finish()
+	}
 	if in.verifyCmd == "" && onlyBuiltinVerify(templates) {
 		return g.human(noVerifyCmdMessage(in.ws)).finish()
 	}

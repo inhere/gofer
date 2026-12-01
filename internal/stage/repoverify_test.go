@@ -97,6 +97,7 @@ func TestRepoDeclaredVerifyCmdIgnoresUncommittedFile(t *testing.T) {
 
 	// With no committed file at all, an untracked one declares nothing.
 	w2 := newRepoCmdWorld(t, "")
+	w2.cfg.Projects["p"] = strictProject(w2.repo, nil)
 	if err := os.MkdirAll(filepath.Join(w2.repo, ".gofer"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +142,7 @@ func TestRepoVerifyCmdOldFlowWithoutStartSHA(t *testing.T) {
 		t.Fatalf("a flow without a start commit read the repository file: %q", cmd)
 	}
 	f.stageAt(id, StepVerify)
+	f.cfg.Projects["p"] = strictProject(f.repo, nil)
 	ws, _, _ := f.store.GetWorkStage(id)
 	sha := f.git("rev-parse", "HEAD")
 	if ok, err := f.store.TransitionWorkStage(jobstore.StageTransition{WorkItemID: id, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageActive, DoingDoneSHA: &sha, Journal: "test sha"}); err != nil || !ok {

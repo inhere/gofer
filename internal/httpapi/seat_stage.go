@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/internal/seat"
-	"github.com/inhere/gofer/internal/stage"
 	"github.com/inhere/gofer/internal/stagenote"
 )
 
@@ -31,7 +30,7 @@ func (s *Server) seatStageBriefOf(ref string) *stagenote.Brief {
 	if err != nil || !ok {
 		return nil
 	}
-	b := stage.BriefOf(v)
+	b := svc.BriefOfFlow(v)
 	return &b
 }
 

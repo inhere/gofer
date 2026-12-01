@@ -33,8 +33,11 @@ type Brief struct {
 	// Status is active or blocked.
 	Status string `json:"status,omitempty"`
 	// Reason is why the flow is blocked (cut to keep the whole object within MaxBytes).
-	Reason  string `json:"reason,omitempty"`
-	Enabled bool   `json:"enabled,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	// SelfVerify says the step may be finished by the agent itself: the verify step of a small
+	// flow whose project lets it (stage.small_self_verify), so the reminder names both routes.
+	SelfVerify bool `json:"self_verify,omitempty"`
+	Enabled    bool `json:"enabled,omitempty"`
 }
 
 // InFlow reports whether the brief describes a flow in progress.
@@ -85,6 +88,9 @@ func Line(lang i18n.Lang, b Brief) string {
 	body := i18n.T(lang, key,
 		"work", b.WorkItemID, "no", strconv.Itoa(b.StepNo), "total", strconv.Itoa(b.StepTotal),
 		"step", b.Step, "reason", reason)
+	if b.SelfVerify {
+		body += " " + i18n.T(lang, "stage.note.self_verify")
+	}
 	return msgprefix.FormatIn(lang, msgprefix.Stage, "", body)
 }
 

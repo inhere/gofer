@@ -366,6 +366,9 @@ func TestVerifyGateRunStartedBeforeDoingFinishedDoesNotCount(t *testing.T) {
 
 func TestVerifyGateNeedsHuman(t *testing.T) {
 	w := newVerifyWorld(t)
+	// The strict rule a feature flow always has: small_self_verify off, so nothing on the step is
+	// the agent's to judge (the small flow's own route is covered in selfverify_test.go).
+	w.cfg.Projects["p"] = strictProject(w.repo, &config.ProjectStage{VerifyCmd: testVerifyCmd})
 	w.tick()
 
 	// A run whose base commit is unknown to this repository cannot be compared.
