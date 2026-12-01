@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **small 流程的验证步可以由 agent 自己完成**：`small` 流程停在 verify 步时不再非得等人——项目新开关 `projects.<key>.stage.small_self_verify`（缺省 `true`，只认服务端配置，仓库里的 `.gofer/stage.yaml` 改不了它）开着时，仓库内（`.gofer/workflows`）的验证模板运行（模板名在 `verify_templates` 里、且运行包含 doing 完成时的提交）也计入门禁，并且可以 `gofer stage done --verified "<跑了什么、结果如何>"`（去首尾空白后至少 10 个字符）自证完成：工作项日志记一条 `stage.self_verified`，流程视图与 `gofer stage status` 显示「verify：agent 自证 — <文本>」。此时门禁的缺项不再标 `needs_human`，会同时列出「跑验证工作流」与「`--verified` 自证」两条路。`feature` 流程与开关为假的 `small` 流程保持原样（仓库内模板运行不计入，`--verified` 报错）。会话里每轮注入的当前步提醒在 small 流程的验证步上多一句这条新路。
+
 ## [0.225.0] - 2026-12-01
 
 ### 变更
