@@ -957,7 +957,7 @@ func runWorkLink(c *gcli.Command, _ []string) error {
 	type pair struct{ kind, ref, role string }
 	var pairs []pair
 	for _, p := range []pair{{kind: "issue", ref: workOpts.issue}, {kind: "plan", ref: workOpts.plan}, {kind: "todo", ref: workOpts.todo},
-		{kind: "job", ref: workOpts.jobID, role: workOpts.role}, {kind: "doc", ref: workOpts.doc, role: workOpts.role}} {
+		{kind: "job", ref: workOpts.jobID, role: workOpts.role}, {kind: "doc", ref: workDocRef(cli, workOpts.doc), role: workOpts.role}} {
 		if p.ref != "" {
 			pairs = append(pairs, p)
 		}

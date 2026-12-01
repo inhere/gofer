@@ -4,19 +4,22 @@
 
 ```bash
 gofer stage start <issue> [--size feature|small] [--work <id>] [-p <项目>] [--repo <子目录>]
-gofer stage status [--work <id>]      # 当前步、步骤条、门禁缺项
-gofer stage done                      # 门禁过了进下一步；没过退出码 2，并列出缺什么
-gofer stage back --reason "…"         # 退一步（评审打回）
-gofer stage blocked --reason "…"      # 标阻塞（之后再 done 解除）
-gofer stage approve                   # 人的批准（会话里会被拒绝）
-gofer stage drop [--reason "…"]       # 放弃流程（工作项本身不动）
+gofer stage status [<work-id>]        # 当前步、步骤条、门禁缺项
+gofer stage done [<work-id>]            # 门禁过了进下一步；没过退出码 2，并列出缺什么
+gofer stage back [<work-id>] --reason "…" # 退一步（评审打回）
+gofer stage blocked [<work-id>] --reason "…" # 标阻塞（之后再 done 解除）
+gofer stage approve [<work-id>]         # 人的批准（会话里会被拒绝）
+gofer stage drop [<work-id>] [--reason "…"] # 放弃流程（工作项本身不动）
 gofer stage ls [-p <项目>]            # 本项目进行中的流程
-gofer stage level record|remind       # 放权等级（只认人；会话里会被拒绝）
+gofer stage level record|remind [<work-id>] # 放权等级（只认人；会话里会被拒绝）
 gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际下一步的一致率
 ```
 
 - 模板：`feature` = design → review → plan → doing → verify → done（默认）；`small` = doing → verify → done。
-- 不带 `--work` 时作用于当前会话工作项的流程；没有进行中的流程会提示用 `--work`。
+- 不带 `<work-id>`（位置参数，与 `--work` 等价，两者给得不一致会报错）时作用于当前会话工作项的流程；没有进行中的流程会提示用 `--work`。
+- `start` 会把本地 tracker 里该 issue 的标题作为工作项标题（server 端读不到嵌套仓库的 tracker）；本地 tracker 没有该 issue 时标题用 issue id。
+- `gofer work link --doc` 在嵌套仓库目录里给仓库相对路径时，会自动补成相对项目根的路径；已是项目根相对路径的原样发送。
+- `gofer plan show` 在计划属于某个工作项时多一行 `flow:`，显示该工作项的步骤条。
 - 在有 tracker 的仓库里，`start` 先查 issue id，tracker 里没有就拒绝（防止敲错 id 开出一个找不到的流程）。
 - 门禁只看存储事实和 git，不看模型正文。典型缺项与补法：
   - design：`gofer work link <id> --doc docs/design/xxx.md --role design`，且该文件已提交、前 20 行含 issue id；

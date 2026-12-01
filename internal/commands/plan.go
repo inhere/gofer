@@ -1349,6 +1349,9 @@ func printPlan(c *gcli.Command, p client.Plan) {
 	if p.Owner != "" {
 		c.Printf("owner:       %s\n", p.Owner)
 	}
+	if line := planFlowLine(p.WorkItem); line != "" {
+		c.Printf("flow:        %s\n", line)
+	}
 	if s := formatCompletion(p); s != "" {
 		c.Printf("progress:    %s\n", s)
 	}

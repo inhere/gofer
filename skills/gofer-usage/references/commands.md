@@ -165,7 +165,7 @@ gofer team rm <team>                                        # 归档：名字与
 
 ```bash
 gofer stage start <issue> [--size feature|small] [--work <id>] [--repo <子目录>]
-gofer stage status | done | back --reason "…" | blocked --reason "…" | approve | drop | ls
+gofer stage status | done | back --reason "…" | blocked --reason "…" | approve | drop | ls   # status 等可带位置参数 <work-id>
 ```
 
 一项实现类工作先开流程：当前步、步骤条、门禁缺项、退出码见 [stage.md](stage.md)。

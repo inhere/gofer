@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -38,6 +39,9 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 		if utf8.RuneCountInString(summary) > stageSummaryRunes {
 			summary = string([]rune(summary)[:stageSummaryRunes]) + "…"
 		}
+		if f.Kind == stage.WaitReview && f.Review != nil {
+			summary = reviewSummary(lang, f.Review)
+		}
 		c := today.Card{
 			Key:          KindStage + ":" + f.WorkItemID,
 			Kind:         KindStage,
@@ -63,4 +67,24 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 		cards = append(cards, c)
 	}
 	return cards, nil
+}
+
+// reviewSummary names what a review card asks the person to approve: the documents, the review
+// round and the linked issues; a part that is not known is left out.
+func reviewSummary(lang i18n.Lang, d *stage.ReviewDetail) string {
+	var parts []string
+	if len(d.Docs) > 0 {
+		parts = append(parts, i18n.T(lang, "httpapi.inbox_stage_review_docs", "docs", strings.Join(d.Docs, ", ")))
+	}
+	if d.Round > 0 {
+		parts = append(parts, i18n.T(lang, "httpapi.inbox_stage_review_round", "round", strconv.Itoa(d.Round)))
+	}
+	if len(d.Issues) > 0 {
+		parts = append(parts, i18n.T(lang, "httpapi.inbox_stage_review_issues", "issues", strings.Join(d.Issues, ", ")))
+	}
+	summary := strings.Join(parts, "; ")
+	if utf8.RuneCountInString(summary) > stageSummaryRunes {
+		summary = string([]rune(summary)[:stageSummaryRunes]) + "…"
+	}
+	return summary
 }

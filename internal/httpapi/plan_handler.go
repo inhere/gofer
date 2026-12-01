@@ -80,6 +80,8 @@ type planListItem struct {
 	// Driver 是这个 plan 的推进引擎等级（record / assist / auto），未启用时为空并省略；
 	// 列表行的「只记录」徽标读它（设计 2026-11-16 §1，R12），不用逐个拉详情。
 	Driver string `json:"driver,omitempty"`
+	// WorkItem is the flow the plan belongs to (the work item that links it); omitted when none does.
+	WorkItem *planWorkItemView `json:"work_item,omitempty"`
 }
 
 // effectivePlanLeader normalises the column for the wire: anything that is not `on`
@@ -461,6 +463,11 @@ func (s *Server) handleListPlans(c *rux.Context) {
 	for _, d := range drivers {
 		driverLevel[d.PlanID] = d.Level
 	}
+	flows, err := s.jobs.Meta().PlanFlows(ids)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "plan flows failed", err.Error())
+		return
+	}
 	for _, p := range list {
 		jc, tc := jobstore.RollupPlanCounts(jobCounts[p.PlanID]), todoCounts[p.PlanID]
 		out = append(out, planListItem{
@@ -472,6 +479,9 @@ func (s *Server) handleListPlans(c *rux.Context) {
 			Completion:  jobstore.RollupPlanCompletion(jc, tc),
 			Driver:      driverLevel[p.PlanID],
 		})
+		if f, ok := flows[p.PlanID]; ok {
+			out[len(out)-1].WorkItem = toPlanWorkItemView(f)
+		}
 	}
 	c.JSON(http.StatusOK, map[string]any{
 		"plans":  out,
@@ -574,6 +584,8 @@ type planDetail struct {
 	// only while the plan itself is opted in (`"leader": "on"`), and it no longer shares
 	// the `leader` key with the switch above.
 	LeaderRound *planLeaderRoundView `json:"leader_round,omitempty"`
+	// WorkItem is the flow the plan belongs to (the work item that links it); omitted when none does.
+	WorkItem *planWorkItemView `json:"work_item,omitempty"`
 }
 
 // planLeaderRoundView is the leader-round state of one plan (MCP-05 阶段 B). Round counts
@@ -674,6 +686,7 @@ func (s *Server) handleGetPlan(c *rux.Context) {
 		Todos:       todoViews,
 		Decisions:   decisionViews,
 		LeaderRound: leaderRound,
+		WorkItem:    s.planWorkItemOf(id),
 	})
 }
 

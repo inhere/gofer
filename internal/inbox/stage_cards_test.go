@@ -3,6 +3,7 @@ package inbox
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/inhere/gofer/internal/config"
@@ -90,5 +91,31 @@ func TestStageKindIsInboxActionAndNotAdvisable(t *testing.T) {
 	}
 	if today.CanAdvise(today.KindStage) {
 		t.Fatal("advice cannot be written for a stage card")
+	}
+}
+
+func TestStageReviewCardSummaryNamesWhatIsToBeApproved(t *testing.T) {
+	src := fakeStageSource{facts: []stage.WaitingFact{
+		{WorkItemID: "w-1", Title: "login", Step: "review", Kind: stage.WaitReview, Since: 100,
+			Review: &stage.ReviewDetail{Docs: []string{"design: docs/d.md", "plan: docs/p.md"}, Round: 2, Issues: []string{"demo-7"}}},
+		{WorkItemID: "w-2", Title: "export", Step: "review", Kind: stage.WaitReview, Since: 100},
+	}}
+	zh, err := StageCards(src, i18n.ZhCN, nil)
+	if err != nil || len(zh) != 2 {
+		t.Fatalf("cards = %+v %v", zh, err)
+	}
+	for _, want := range []string{"design: docs/d.md", "plan: docs/p.md", "第 2 轮", "demo-7"} {
+		if !strings.Contains(zh[0].Summary, want) {
+			t.Fatalf("zh summary %q lacks %q", zh[0].Summary, want)
+		}
+	}
+	en, _ := StageCards(src, i18n.EN, nil)
+	for _, want := range []string{"docs/d.md", "Review round 2", "Issues: demo-7"} {
+		if !strings.Contains(en[0].Summary, want) {
+			t.Fatalf("en summary %q lacks %q", en[0].Summary, want)
+		}
+	}
+	if zh[1].Summary != "" {
+		t.Fatalf("a flow with no detail keeps an empty summary: %q", zh[1].Summary)
 	}
 }

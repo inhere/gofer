@@ -13,16 +13,21 @@
 
 ### 变更
 
+- **`gofer work link --doc` 在嵌套仓库里补全路径**：当前目录在项目根下的某个嵌套 git 仓库里、给的是仓库相对路径（该文件在仓库里存在、在项目根下不存在）时，自动补成相对项目根的路径再关联；已经是项目根相对路径的、不在嵌套仓库里的、文件不存在的都原样发送。
+- **`gofer stage done|back|blocked|approve|drop|status|level` 接受位置参数 `<work-id>`**：与 `--work` 等价，两者都给且不一致时报错（`level` 写成 `stage level <level> [<work-id>]`）。
 - **流程条显示检查命令的来源**：工作项详情页的流程条在流程走到或已经过验证步时多一行小字，说明内置 `verify` 模板会跑的检查命令来自哪里——「检查命令：server 配置」，或者「检查命令：<仓库子目录>/.gofer/stage.yaml@<提交>」（代码仓库自己声明）；项目没有声明检查命令时显示「未声明检查命令」（灰字），此时验证门禁只能等人确认。只改控制台显示，服务端字段与门禁判定不变。
 
 ### 新增
 
+- **计划 JSON 带所属流程**：`GET /v1/plans/{id}` 与计划列表多一个可选字段 `work_item`（`id`、`title`、`step`、`steps`、`status`），来自关联了该计划的工作项及其流程，没有关联时省略；`gofer plan show` 多一行「flow：<工作项> <步骤条>」。
 - **检查命令可由代码仓库自己声明**：内置 `verify` 工作流模板的检查命令（也是验证门禁认的命令）不必再写进 server 配置，在代码仓库根写 `.gofer/stage.yaml`（`verify_cmd: <bash 脚本>`）并提交即可；server 配置 `projects.<key>.stage.verify_cmd` 非空时仍优先。仓库里的文件按开流程时的提交读取（`stage start` 现在记录流程代码仓库的起点提交），之后在分支上改它、或只改工作区都不影响门禁认的命令；代码仓库里没有且是嵌套仓库时，回落项目根仓库当前提交上的文件；没有流程时 `wf run --template verify` 不带 `cmd` 读代码仓库当前提交上的文件。旧流程没有起点提交，只认 server 配置，门禁说明提示重开流程。`gofer stage status` 与流程 JSON（`verify_cmd_source`）显示命令来源。
 - **MCP 可以设置计划观察期**：新增工具 `gofer_plan_pause`（`plan_id`，可选 `until` 取 `YYYY-MM-DD` 或 `Nd`，可选 `reason`），与 `gofer plan pause --until --reason` 同义，返回计划头（含 `paused_reason` / `paused_until`）；日期写法错误或已过去时报错，不写入。
 - **观察期也作用于会话重注入**：`GET /v1/sessions/{sid}/focus` 给出的计划带 `watch`（`reason` / `until` / `due`），处于观察期的计划不再给 `next`——与开场焦点同一口径，压缩 / 恢复后的语句不会把被观察挂住的工作再交回给会话；`gofer repo prime` 的重注入段显示「观察中 · 到 <日期> · <原因>」，观察期已到显示「观察期已到，待决定」。
 
 ### 修复
 
+- **`gofer stage start` 的工作项标题取 issue 标题**：嵌套仓库里的 issue server 端读不到，之前标题退回成 issue id；现在 CLI 在本地 tracker 读到标题后随请求带上，本地 tracker 里没有该 issue 时仍用 issue id。
+- **「等我」里待批准的流程卡写明要批什么**：摘要列出本步关联的设计 / 计划文档路径、第 N 轮评审与关联的 issue（之前摘要为空）。
 - **文档阅读页里的文档路径也按仓库目录打开**：从计划页按「仓库 <目录>」打开的文档，正文里写成相对仓库根的路径（如 `docs/plans/x.md`）点开仍按项目根找，报找不到；现在沿用打开这篇文档时的仓库目录，先找仓库里的、没有再找项目根下的。
 - **worker 上的作业一开始就在等目录锁时，主机行不再一直显示「排队」**：作业刚派到 worker 就遇到目录已被占用时，`job.waiting_dir` 事件在 worker 登记作业对应关系之前发出而被丢掉，主机上的行停在 queued，看不出在等谁；现在这类事件照常送达，行显示 waiting_dir 和占用者。
 - **带 `ref` 的作业 cwd 指向仅存在于该提交的子目录时不再误报「提交不在远端」**：cwd 在项目当前检出里还不存在（只在 `ref` 那个提交里有）时，先前取提交、建临时检出都在这个不存在的目录里跑 git，报出与真实原因无关的错误；现在从最近的已有上级目录起步。cwd 越出项目根或用绝对路径仍在提交时被拒绝。

@@ -64,7 +64,7 @@ gofer work note <id> "备注"
 gofer work park <id> [--until 2d] [--note "到货后继续"]
 gofer work park --captured [--until 2d] [--note ..]   # 回滚辅助：把收集箱（captured）里的全部条目转为 parked，各写一条「从收集箱归档」日志；与 <id> 二选一
 gofer work remind <id> <时间> | --clear
-gofer work link <id> --issue X | --plan X | --todo X | --job X | --session <sid> | --acp <job-id> [--rm]
+gofer work link <id> --issue X | --plan X | --todo X | --job X | --doc <路径> | --session <sid> | --acp <job-id> [--rm]   # --doc 在嵌套仓库目录里写仓库相对路径会自动补成项目根相对路径
 gofer work to-todo <id> [--plan <plan-id> | --new-plan "标题"]   # 转成 plan todo 并回链；只能转一次
 gofer work merge <id> <src...>             # 多张并入一张（源项 dropped，列表默认隐藏）
 gofer work split <id> "新标题" [--session <sid>]... [--keep]      # --keep = 一个会话做了两件事
