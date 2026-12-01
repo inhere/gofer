@@ -423,6 +423,8 @@ type Server struct {
 	proto protocolHolder
 	// stageSvc is the stage flow service, built on first use (stage_handler.go).
 	stageSvc stageHolder
+	// annotationSvc is the review annotation service, built on first use (annotation_handler.go).
+	annotationSvc annotationHolder
 	// waitNotices is the 「等我」 notice scanner, built on first use (waiting_notice.go).
 	waitNotices waitNoticeHolder
 	// waitingPush remembers the set the last 「等我」 scan judged, so the `waiting` push topic
@@ -1496,6 +1498,11 @@ func (s *Server) buildRouter() *rux.Router {
 		r.GET("/projects/{key}/repos", s.handleListRepos)
 		r.GET("/projects/{key}/file", s.handleGetProjectFile)
 		r.GET("/projects/{key}/doc", s.handleGetProjectDoc)
+		r.GET("/projects/{key}/doc-diff", s.handleProjectDocDiff)
+		r.GET("/projects/{key}/annotations", s.handleListAnnotations)
+		r.POST("/projects/{key}/annotations", s.handleCreateAnnotation)
+		r.POST("/projects/{key}/annotations/{id}/state", s.handleAnnotationState)
+		r.DELETE("/projects/{key}/annotations/{id}", s.handleDeleteAnnotation)
 		// SUP-01 P5: 任务书模板（只读）——项目 .gofer/templates 优先，随后全局
 		// <config-dir>/templates。提交面不需要新端点：template/vars 就在 JobRequest 里。
 		r.GET("/projects/{key}/templates", s.handleListProjectTemplates)
@@ -1998,6 +2005,9 @@ func (s *Server) buildRouter() *rux.Router {
 		r.POST("/work-items/{id}/stage/level", s.handleStageLevel)
 		r.GET("/work-items/{id}/stage/report", s.handleStageReport)
 		r.GET("/work-items/stages/report", s.handleStagesReport)
+		r.GET("/work-items/{id}/annotations", s.handleItemAnnotations)
+		r.GET("/work-items/{id}/review-rounds", s.handleReviewRounds)
+		r.GET("/work-items/{id}/doc-diff", s.handleItemDocDiff)
 
 		r.POST("/decisions", s.handleAskDecision)
 		r.GET("/decisions", s.handleListDecisions)

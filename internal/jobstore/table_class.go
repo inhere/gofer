@@ -54,6 +54,7 @@ var (
 		"work_stages", "work_suggestions", "work_summaries", "workbench_layouts",
 		"workbench_thread_prefs", "worker_enrollments", "workflow_events", "workflows",
 		"xfers",
+		"doc_annotations", "stage_review_rounds",
 	}
 
 	// userDataSeedFilter narrows a user data table whose fresh database already holds rows

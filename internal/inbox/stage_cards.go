@@ -58,6 +58,8 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 		switch f.Kind {
 		case stage.WaitVerifyFailed:
 			c.Actions = []today.Action{back, open}
+		case stage.WaitFeedback:
+			c.Actions = []today.Action{open}
 		default:
 			c.Actions = []today.Action{
 				{ID: "stage_approve", Label: i18n.T(lang, "today.action.approve"), Style: "primary"},

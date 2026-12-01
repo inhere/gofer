@@ -283,7 +283,12 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `DELETE` | `/v1/projects/{key}` | `Require` | `project.write` | — | `PathProject(key)` | 写 |
 | `GET` | `/v1/projects/{key}` | `Public` | — | — | `PathProject(key)` | 读 |
 | `PUT` | `/v1/projects/{key}` | `Require` | `project.write` | — | `PathProject(key)` | 写 |
+| `GET` | `/v1/projects/{key}/annotations` | `Public` | — | — | `PathProject(key)` | 读 |
+| `POST` | `/v1/projects/{key}/annotations` | `Public` | — | — | `PathProject(key)` | 写 |
+| `DELETE` | `/v1/projects/{key}/annotations/{id}` | `Public` | — | — | `PathProject(key)` | 写 |
+| `POST` | `/v1/projects/{key}/annotations/{id}/state` | `Public` | — | — | `PathProject(key)` | 写 |
 | `GET` | `/v1/projects/{key}/doc` | `Public` | — | — | `PathProject(key)` | 读 |
+| `GET` | `/v1/projects/{key}/doc-diff` | `Public` | — | — | `PathProject(key)` | 读 |
 | `GET` | `/v1/projects/{key}/file` | `Public` | — | — | `PathProject(key)` | 读 |
 | `GET` | `/v1/projects/{key}/git` | `Public` | — | — | `PathProject(key)` | 读 |
 | `GET` | `/v1/projects/{key}/repos` | `Public` | — | — | `PathProject(key)` | 读 |
@@ -486,8 +491,10 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `DELETE` | `/v1/work-items/{id}` | `Public` | — | — | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}` | `Public` | — | `job` | `Resource(work_item)` | 读 |
 | `PATCH` | `/v1/work-items/{id}` | `Public` | — | `job` | `Resource(work_item)` | 写 |
+| `GET` | `/v1/work-items/{id}/annotations` | `Public` | — | — | `Resource(work_item)` | 读 |
 | `POST` | `/v1/work-items/{id}/dispatch` | `InHandler(deny)` | `session.reply.others`、`job.read.others`、`plan.manage.others` | — | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}/dispatch-targets` | `InHandler(filter)` | `session.read.others` | — | `Resource(work_item)` | 读 |
+| `GET` | `/v1/work-items/{id}/doc-diff` | `Public` | — | — | `Resource(work_item)` | 读 |
 | `GET` | `/v1/work-items/{id}/journal` | `Public` | — | `job` | `Resource(work_item)` | 读 |
 | `POST` | `/v1/work-items/{id}/journal` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `DELETE` | `/v1/work-items/{id}/links` | `Public` | — | — | `Resource(work_item)` | 写 |
@@ -498,6 +505,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/work-items/{id}/report` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/report-request` | `InHandler(deny)` | `session.reply.others` | `job` | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}/requests` | `Public` | — | `job` | `Resource(work_item)` | 读 |
+| `GET` | `/v1/work-items/{id}/review-rounds` | `Public` | — | — | `Resource(work_item)` | 读 |
 | `GET` | `/v1/work-items/{id}/sessions` | `Public` | — | `job` | `Resource(work_item)` | 读 |
 | `POST` | `/v1/work-items/{id}/sessions` | `Public` | — | — | `Resource(work_item)` | 写 |
 | `DELETE` | `/v1/work-items/{id}/sessions/{sid}` | `Public` | — | — | `Resource(work_item)` | 写 |

@@ -1,11 +1,11 @@
 package stage
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/project"
 )
 
 // A project root may hold independent git repositories the root repository does not track
@@ -17,14 +17,7 @@ import (
 // doc's path inside it. The search starts at the doc's directory and climbs to the project
 // root, which is the fallback (and the answer when no nested repository exists).
 func repoOfDoc(root, rel string) (dir, relIn string) {
-	parts := strings.Split(rel, "/")
-	for n := len(parts) - 1; n >= 1; n-- {
-		d := filepath.Join(root, filepath.FromSlash(strings.Join(parts[:n], "/")))
-		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
-			return d, strings.Join(parts[n:], "/")
-		}
-	}
-	return root, rel
+	return project.RepoOfDoc(root, rel)
 }
 
 // docRepoOf is repoOfDoc of a raw doc link ref; ok=false when the ref is not a valid

@@ -267,6 +267,9 @@ func printStage(c *gcli.Command, v stage.View) {
 	if v.BlockedReason != "" {
 		c.Printf("blocked: %s\n", v.BlockedReason)
 	}
+	if a := v.Annotations; a != nil {
+		c.Printf("review annotations (round %d): %d total, %d unresolved\n", a.Round, a.Total, a.Open)
+	}
 	if v.Gate != nil {
 		printStageGate(c, *v.Gate)
 	}

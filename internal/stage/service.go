@@ -31,6 +31,9 @@ type Deps struct {
 	// Deliver hands the `remind` level's "continue" turn to a session; nil = the level
 	// only records.
 	Deliver DeliverFunc
+	// Say speaks to a running review job (its next turn); nil = a review job is never spoken
+	// to, and annotation feedback with no session waits for a person.
+	Say func(jobID, text string) error
 	// Sync runs the reminder inline instead of in its own goroutine (tests).
 	Sync bool
 	// Now is the clock of the report's observation window (default time.Now).
@@ -43,6 +46,7 @@ type Service struct {
 	cfg     func() *config.Config
 	git     GitRunner
 	deliver DeliverFunc
+	say     func(jobID, text string) error
 	sync    bool
 	nowFn   func() time.Time
 	gates   gateCache
@@ -52,7 +56,7 @@ type Service struct {
 
 // New builds the service; Deps.Store is required.
 func New(d Deps) *Service {
-	s := &Service{store: d.Store, cfg: d.Config, git: d.Git, deliver: d.Deliver, sync: d.Sync, nowFn: d.Now}
+	s := &Service{store: d.Store, cfg: d.Config, git: d.Git, deliver: d.Deliver, say: d.Say, sync: d.Sync, nowFn: d.Now}
 	if s.git == nil {
 		s.git = project.GitRO
 	}
@@ -76,6 +80,8 @@ type View struct {
 	ReviewMax     int      `json:"review_max"`
 	Approved      bool     `json:"approved,omitempty"`
 	Gate          *Gate    `json:"gate,omitempty"`
+	// Annotations counts the review annotations of the newest review round (nil = none).
+	Annotations *AnnotationCount `json:"annotations,omitempty"`
 
 	// Repo is the sub-directory (relative to the project root) of the nested git repository
 	// the flow's code lives in; empty when it is the project root itself.
@@ -170,6 +176,7 @@ func (s *Service) Status(id string) (View, error) {
 		}
 		v.VerifyCmdSource = in.verifyCmdSource
 	}
+	v.Annotations = s.annotationCount(ws.WorkItemID)
 	if ws.Open() {
 		g, err := s.evalFor(ws, item)
 		if err != nil {
@@ -438,6 +445,9 @@ func (s *Service) advance(id, by, trigger string) (Result, error) {
 	if applied && tr.Action != "" {
 		s.afterStep(item, ws.Level, would)
 	}
+	if applied && ws.Steps[next] == StepReview {
+		s.recordReviewRound(ws, item)
+	}
 	cur, _, err := s.store.GetWorkStage(ws.WorkItemID)
 	if err != nil {
 		return Result{}, err
@@ -475,7 +485,7 @@ func (s *Service) headSHA(ws jobstore.WorkStage, item jobstore.WorkItem) string 
 // Back sends the flow to the previous step; the reason is required and goes to the journal.
 func (s *Service) Back(id, reason, by string) (View, error) {
 	reason = strings.TrimSpace(reason)
-	if reason == "" {
+	if reason == "" && !s.hasOpenAnnotations(id) {
 		return View{}, fmt.Errorf("%w: back needs a reason", jobstore.ErrWorkInvalid)
 	}
 	ws, item, err := s.load(id)
@@ -484,6 +494,15 @@ func (s *Service) Back(id, reason, by string) (View, error) {
 	}
 	if !ws.Open() {
 		return View{}, jobstore.ErrStageClosed
+	}
+	feedback, round := "", 0
+	if ws.StepName() == StepReview {
+		if feedback, round = s.reviewFeedback(ws, item); feedback != "" {
+			reason = strings.TrimSpace(reason + "\n\n" + feedback)
+		}
+	}
+	if reason == "" {
+		return View{}, fmt.Errorf("%w: back needs a reason", jobstore.ErrWorkInvalid)
 	}
 	if ws.Step == 0 {
 		return View{}, fmt.Errorf("%w: the flow is at its first step (%s), there is nothing to go back to", jobstore.ErrWorkInvalid, ws.StepName())
@@ -505,6 +524,13 @@ func (s *Service) Back(id, reason, by string) (View, error) {
 	}
 	if wouldOK {
 		s.afterStep(item, ws.Level, would)
+	}
+	if feedback != "" {
+		toStep := ws.Steps[ws.Step-1]
+		s.async(func() { s.sendFeedback(item, round, toStep, feedback) })
+	}
+	if ws.Steps[ws.Step-1] == StepReview {
+		s.recordReviewRound(ws, item)
 	}
 	return s.Status(item.ID)
 }
