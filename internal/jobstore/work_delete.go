@@ -53,6 +53,8 @@ func (s *Store) DeleteWorkItem(id, actor string) error {
 		`DELETE FROM work_item_sessions WHERE work_item_id=?`,
 		`DELETE FROM work_links WHERE work_item_id=?`,
 		`DELETE FROM work_stages WHERE work_item_id=?`,
+		`DELETE FROM stage_review_rounds WHERE work_item_id=?`,
+		`UPDATE doc_annotations SET work_item_id='' WHERE work_item_id=?`,
 		`DELETE FROM work_journal WHERE work_item_id=?`,
 		`DELETE FROM work_field_sources WHERE work_item_id=?`,
 		`DELETE FROM work_requests WHERE work_item_id=?`,
