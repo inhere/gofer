@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/inhere/gofer/internal/jobstore"
@@ -156,5 +157,28 @@ func TestWaitingVerifyFailedRunOnlyCardsTheFlowItRanOn(t *testing.T) {
 	}
 	if len(cards) != 1 || cards[0] != w.id {
 		t.Fatalf("verify_failed cards = %v, want only %s (facts %+v)", cards, w.id, facts)
+	}
+}
+
+func TestWaitingReviewFactNamesWhatIsToBeApproved(t *testing.T) {
+	f := newFix(t)
+	id := f.item(TemplateFeature)
+	f.link(id, jobstore.WorkLinkDoc, "docs/design/a-design.md", StepDesign)
+	f.link(id, jobstore.WorkLinkIssue, "demo-7", "")
+	f.stageAt(id, StepReview)
+	f.tick()
+	f.reviewJob("job-r1", "")
+	f.link(id, jobstore.WorkLinkJob, "job-r1", jobstore.WorkJobRoleReview)
+	f.tick()
+	f.reviewJob("job-r2", "")
+	f.link(id, jobstore.WorkLinkJob, "job-r2", jobstore.WorkJobRoleReview)
+
+	facts, err := f.svc.Waiting(nil)
+	if err != nil || len(facts) != 1 || facts[0].Review == nil {
+		t.Fatalf("facts = %+v %v", facts, err)
+	}
+	r := facts[0].Review
+	if len(r.Docs) != 1 || r.Docs[0] != "design: docs/design/a-design.md" || !slices.Contains(r.Issues, "demo-7") || r.Round != 2 {
+		t.Fatalf("review detail = %+v", r)
 	}
 }

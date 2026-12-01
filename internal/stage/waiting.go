@@ -33,6 +33,8 @@ type WaitingFact struct {
 	Missing    []string `json:"missing,omitempty"`
 	// Since is when the wait began: entering the step, or the failed run.
 	Since int64 `json:"since"`
+	// Review is what a review card asks the person to approve (WaitReview only).
+	Review *ReviewDetail `json:"review,omitempty"`
 }
 
 // gateCacheTTL keeps a gate evaluation for card derivation: the 「等我」 list is read by every
@@ -75,6 +77,7 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 				continue
 			}
 			fact.Kind = WaitReview
+			fact.Review = s.reviewDetail(ws)
 			out = append(out, fact)
 			continue
 		case StepDone, "":
