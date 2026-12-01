@@ -15,7 +15,7 @@ func TestVerifyGateCountsOnlyTheConfiguredCommand(t *testing.T) {
 	// the project's check: it does not pass, and the message says why.
 	w.runCmd("wf-cheap", "verify", jobstore.WorkflowDone, w.c1, "git rev-parse --short HEAD")
 	g := w.gate(w.id)
-	if g.OK || g.NeedsHuman || !missingHas(g, "did not run", "stage.verify_cmd") {
+	if g.OK || g.NeedsHuman || !missingHas(g, "did not run", "from config") {
 		t.Fatalf("a run of another command must not pass: %+v", g)
 	}
 

@@ -15,6 +15,9 @@ import (
 //	      verify_templates: [verify]  # workflow templates whose finished run satisfies the verify gate
 //	      verify_cmd: go test ./...   # the check command the built-in verify template must have run
 //
+// verify_cmd is optional: when it is empty the code repository's own `.gofer/stage.yaml`
+// (`verify_cmd: <script>`, read from the flow's start commit) declares it; this setting wins.
+//
 // A flow that was already started is not affected by `enabled`.
 type ProjectStage struct {
 	// Enabled is a pointer so unset (nil) stays distinguishable from an explicit false.

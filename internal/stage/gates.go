@@ -70,8 +70,10 @@ type evalInput struct {
 	// flow names a nested repository or its docs sit in one); codeRel is its sub-directory
 	// relative to repo, "" for the root.
 	codeRepo, codeRel string
-	// verifyCmd is the project's stage.verify_cmd ("" = not configured).
-	verifyCmd string
+	// verifyCmd is the project's check command ("" = none): stage.verify_cmd of the server
+	// configuration, else the code repository's .gofer/stage.yaml as of the flow's start
+	// commit. verifyCmdSource says which ("config" or "<repo>/.gofer/stage.yaml@<commit>").
+	verifyCmd, verifyCmdSource string
 }
 
 func (in evalInput) linksOf(kind, role string) []jobstore.WorkLink {
@@ -103,9 +105,9 @@ func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (ev
 	in := evalInput{ws: ws, item: item, links: links, verifyTemplates: slices.Clone(config.DefaultStageVerifyTemplates), repo: s.repoOf(item)}
 	if c := s.config(); c != nil {
 		in.verifyTemplates = c.StageVerifyTemplatesFor(item.ProjectKey)
-		in.verifyCmd = c.StageVerifyCmdFor(item.ProjectKey)
 	}
 	in.codeRepo, in.codeRel = in.resolveCodeRepo()
+	in.verifyCmd, in.verifyCmdSource = s.flowVerifyCmd(item.ProjectKey, &ws, in.repo, in.codeRepo, in.codeRel)
 	return in, nil
 }
 
@@ -465,13 +467,13 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 	}
 	want := strings.Join(templates, ", ")
 	if in.verifyCmd == "" && onlyBuiltinVerify(templates) {
-		return g.human("this project has no check command configured (projects.<key>.stage.verify_cmd), so this step needs a person to confirm: gofer stage approve").finish()
+		return g.human(noVerifyCmdMessage(in.ws)).finish()
 	}
 	if undecided > 0 {
 		return g.human(fmt.Sprintf("%d finished run(s) of workflow template(s) [%s] could not be matched to commit %s (no recorded base commit, or git cannot compare it here): a person has to confirm", undecided, want, short)).finish()
 	}
 	if otherCmd > 0 {
-		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template did not run the project's configured check command (the check command of the run is not stage.verify_cmd): run `gofer wf run --template verify` without --var cmd", otherCmd))
+		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template did not run the project's check command (from %s): run `gofer wf run --template verify` without --var cmd", otherCmd, in.verifyCmdSource))
 	}
 	if otherRepo > 0 {
 		g = g.fail(fmt.Sprintf("%d finished run(s) of the built-in verify template checked out another repository than the flow's code repository (%s): run `gofer wf run --template verify --var repo=%s`", otherRepo, in.codeRepoLabel(), in.codeRel))

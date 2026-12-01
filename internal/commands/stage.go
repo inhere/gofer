@@ -253,6 +253,9 @@ func printStage(c *gcli.Command, v stage.View) {
 	if v.Repo != "" {
 		c.Printf("  repo %s\n", v.Repo)
 	}
+	if v.VerifyCmdSource != "" {
+		c.Printf("  verify_cmd from %s\n", v.VerifyCmdSource)
+	}
 	c.Printf("  %s\n", stageStepsLine(v))
 	if v.BlockedReason != "" {
 		c.Printf("blocked: %s\n", v.BlockedReason)
