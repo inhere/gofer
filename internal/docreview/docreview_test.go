@@ -45,6 +45,51 @@ func TestLocateReportsAStaleAnnotationAndToleratesCRLF(t *testing.T) {
 	}
 }
 
+func TestLocateMatchesTheRenderedTextOfInlineMarkup(t *testing.T) {
+	content := "# D\n\nUse the `gofer stage done` command, **always** after a review, see [the guide](../x.md) for _details_.\n"
+	cases := []struct {
+		name  string
+		quote string
+		line  int
+	}{
+		// The reader selects the rendered text: inline code and emphasis arrive without markers.
+		{"inline code", "gofer stage done", 3},
+		{"bold", "always", 3},
+		{"italic", "details.", 3},
+		// A link's rendered text is its label only, and the quote may span a paragraph break.
+		{"link text", "a review, see the guide for", 3},
+		{"across markup", "command, always after", 3},
+		// Whitespace is collapsed on both sides.
+		{"collapsed spaces", "review, see\n\nthe guide", 3},
+		{"verbatim still wins", "**always**", 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			l := Locate(content, jobstore.DocAnnotation{Quote: tc.quote})
+			if !l.Found || l.Line != tc.line {
+				t.Fatalf("locate %q = %+v, want line %d", tc.quote, l, tc.line)
+			}
+		})
+	}
+	// Text that is in neither the source nor the rendered body stays not found.
+	if l := Locate(content, jobstore.DocAnnotation{Quote: "never written here"}); l.Found {
+		t.Fatalf("absent quote located: %+v", l)
+	}
+}
+
+func TestLocateUsesTheContextOfARenderedQuote(t *testing.T) {
+	// The same words appear twice; the context picked in the rendered text still tells the
+	// occurrences apart once the markup is removed.
+	content := "# D\n\n## One\nthe `store` keeps rows\n\n## Two\nthe **store** keeps rows\n"
+	a := jobstore.DocAnnotation{Quote: "the store keeps rows", Prefix: "## Two\n"}
+	if l := Locate(content, a); !l.Found || l.Line != 7 {
+		t.Fatalf("with rendered context: %+v, want line 7", l)
+	}
+	if title := Section(content, a); title != "Two" {
+		t.Fatalf("section = %q", title)
+	}
+}
+
 func TestSectionIsTheNearestHeadingAndIgnoresFences(t *testing.T) {
 	a := jobstore.DocAnnotation{Quote: "and more"}
 	if got := Section(docText, a); got != "2.1 Storage" {

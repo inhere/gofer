@@ -43,5 +43,5 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 - 人在文档阅读页对设计 / 计划文档的一段文字加批注（意见 `comment`、建议改成 `change`、问题 `question`）。从工作项上下文里打开文档时，批注挂到该工作项当前评审轮次；直接打开的文档，批注只挂文档。
 - 每次进入 review 步记为一轮，并记下该轮关联的设计 / 计划文档所在提交。`gofer stage status` 在有批注时多一行 `review annotations (round N): M total, K unresolved`。
 - review 步退回（`gofer stage back`，web 上的「退回」）时，本轮未解决批注会汇总成「评审意见（第 N 轮，M 条）」（位置、所在章节、原文、意见 / 建议）接在退回理由后；控制台 / HTTP 在有未解决批注时理由可以留空（`gofer stage back` 仍要求 `--reason`）。汇总同时送给工作项的 current 会话（会话离线而坐在 seat 上则进补发队列）；没有会话时若关联过评审 job 且它还能接话就送给它；都没有则日志记一笔，并在人的「等我」里出现一张说明卡（回到 design 步、再次进入 review 后消失）。
-- 收到汇总后按条修改并提交，再 `gofer stage done`；改完的批注由人在阅读页标「已解决」。批注按原文加前后文定位，文档改动后找不到原文的标为失位（仍保留原文）。
+- 收到汇总后按条修改并提交，再 `gofer stage done`；改完的批注由人在阅读页标「已解决」。批注按原文加前后文定位，文档改动后找不到原文的标为失位（仍保留原文）。人在阅读页选中的是渲染后的文字（行内代码、加粗、链接文字不带标记），建批注时原样匹配不到会按同一套规范化（去行内标记、链接只留文字、空白合一）再找一次。
 - agent 读取批注与差异：HTTP `GET /v1/work-items/<id>/annotations?round=N`、`GET /v1/work-items/<id>/review-rounds`、`GET /v1/work-items/<id>/doc-diff`（两轮之间的文档行级 diff），字段见 `docs/reference/http-api.md`。没有 `gofer doc annotate` 这类命令：批注由人在 web 上做。
