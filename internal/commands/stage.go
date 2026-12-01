@@ -303,7 +303,7 @@ func runStageStart(c *gcli.Command, _ []string) error {
 		if project == "" {
 			project = currentProjectKey(cli)
 		}
-		v, err = cli.StageStartByIssue(issue, tpl, project, "", sid, strings.TrimSpace(stageOpts.repo))
+		v, err = cli.StageStartByIssue(issue, tpl, project, localIssueTitle(issue), sid, strings.TrimSpace(stageOpts.repo))
 	}
 	if err != nil {
 		return err
