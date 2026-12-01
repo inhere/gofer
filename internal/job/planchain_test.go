@@ -231,9 +231,25 @@ func TestPlanChainAdvancesOnDone(t *testing.T) {
 		t.Fatalf("plan status after run = %q, want open", p.Status)
 	}
 	// The root is the only thing run starts: B and C wait for their dependency.
-	waitTodoStatus(t, s, "todo-a", jobstore.TodoDoing, 5*time.Second)
-	if got := todoStatus(t, s, "todo-b"); got != jobstore.TodoPending {
-		t.Fatalf("todo-b status = %q while todo-a runs, want pending", got)
+	// todo-a's job is quick: under load it may already be done when we first look, so
+	// "doing" is a transient state to accept, not to wait for; B must stay pending only
+	// while A has not finished (the event order below checks the rest).
+	aStatus := ""
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if aStatus = todoStatus(t, s, "todo-a"); aStatus == jobstore.TodoDoing || aStatus == jobstore.TodoDone {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	switch aStatus {
+	case jobstore.TodoDoing:
+		if got := todoStatus(t, s, "todo-b"); got != jobstore.TodoPending && todoStatus(t, s, "todo-a") == jobstore.TodoDoing {
+			t.Fatalf("todo-b status = %q while todo-a runs, want pending", got)
+		}
+	case jobstore.TodoDone:
+	default:
+		t.Fatalf("todo todo-a status = %q, want doing or done", aStatus)
 	}
 
 	if got := waitPlanStatus(t, s, "plan-chain-run", jobstore.PlanDone, 30*time.Second); got.Status != jobstore.PlanDone {
