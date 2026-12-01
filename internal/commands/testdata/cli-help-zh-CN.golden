@@ -568,7 +568,9 @@ plan create	examples
 plan create	flag complete-on	when the plan's todos count as done: job (default, when the job finishes) | merge (a worktree todo waits until its delivery lands; `worktree merge` then completes it)
 plan create	flag config	path to the gofer config file
 plan create	flag desc	plan description
+plan create	flag issue	tracker issue the plan is for: when it has a flow in progress, the plan is linked to that flow (like `work link --plan`)
 plan create	flag leader	opt this plan into leader rounds (the global leader switch must also be on)
+plan create	flag no-stage-hint	do not print the hint to start a flow first
 plan create	flag no-supervisor	do not bind the current agent session as the plan's supervisor (主 Agent)
 plan create	flag notify	notify the plan's supervisor session when a job this plan dispatches ends (needs a bound supervisor session; each notice starts a messenger process)
 plan create	flag plan-id	plan id (optional; server generates when empty)
@@ -578,6 +580,7 @@ plan create	flag supervisor-session-id	bind the authenticated terminal session t
 plan create	flag tags	comma-separated plan tags
 plan create	flag title	plan title
 plan create	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+plan create	flag work	work item the plan belongs to: the plan is linked to it (like `work link --plan`)
 plan decisions	desc	List decisions, optionally filtered by state/plan
 plan decisions	help	
 plan decisions	examples	

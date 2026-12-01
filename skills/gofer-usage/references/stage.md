@@ -18,7 +18,8 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 
 - 模板：`feature` = design → review → plan → doing → verify → done（默认）；`small` = doing → verify → done。
 - 不带 `<work-id>`（位置参数，与 `--work` 等价，两者给得不一致会报错）时作用于当前会话工作项的流程；没有进行中的流程会提示用 `--work`。
-- `start` 会把本地 tracker 里该 issue 的标题作为工作项标题（server 端读不到嵌套仓库的 tracker）；本地 tracker 没有该 issue 时标题用 issue id。
+- `start` 会把 tracker 里该 issue 的标题作为工作项标题：命令行在本地 tracker 里读（并发上去），server 在镜像里找不到时读项目执行根及其下嵌套仓库的 tracker；都读不到时标题用 issue id。
+- `gofer plan create --issue <id>`（或 `--work <工作项>`）会在建完计划后自动做 `work link --plan`；流程还在 design / review 步时只提示不拦。不带这两项时，描述里出现有进行中流程的 issue id 会提示建议的关联命令，项目开了流程而这项工作没有流程会提示先 `gofer stage start`（`--no-stage-hint` 关闭）。
 - `gofer work link --doc` 在嵌套仓库目录里给仓库相对路径时，会自动补成相对项目根的路径；已是项目根相对路径的原样发送。
 - `gofer plan show` 在计划属于某个工作项时多一行 `flow:`，显示该工作项的步骤条。
 - 在有 tracker 的仓库里，`start` 先查 issue id，tracker 里没有就拒绝（防止敲错 id 开出一个找不到的流程）。

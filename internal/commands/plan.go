@@ -47,6 +47,10 @@ var planCreateOpts = struct {
 	// completeOn is when the plan's todos count as done: job (default) | merge.
 	completeOn string
 	tags       string
+	// issue / work name the flow the plan belongs to; noStageHint silences the "no flow yet" hint.
+	issue       string
+	work        string
+	noStageHint bool
 }{}
 
 var planSetOpts = struct {
@@ -415,6 +419,9 @@ func NewPlanCmd() *gcli.Command {
 					c.BoolOpt(&planCreateOpts.notify, "notify", "", false, "notify the plan's supervisor session when a job this plan dispatches ends (needs a bound supervisor session; each notice starts a messenger process)")
 					c.StrOpt(&planCreateOpts.completeOn, "complete-on", "", "", "when the plan's todos count as done: job (default, when the job finishes) | merge (a worktree todo waits until its delivery lands; `worktree merge` then completes it)")
 					c.StrOpt(&planCreateOpts.tags, "tags", "", "", "comma-separated plan tags")
+					c.StrOpt(&planCreateOpts.issue, "issue", "", "", "tracker issue the plan is for: when it has a flow in progress, the plan is linked to that flow (like `work link --plan`)")
+					c.StrOpt(&planCreateOpts.work, "work", "", "", "work item the plan belongs to: the plan is linked to it (like `work link --plan`)")
+					c.BoolOpt(&planCreateOpts.noStageHint, "no-stage-hint", "", false, "do not print the hint to start a flow first")
 				},
 				Func: runPlanCreate,
 			},
@@ -721,6 +728,7 @@ func runPlanCreate(c *gcli.Command, _ []string) error {
 	tags := splitCSV(planCreateOpts.tags)
 	var p client.Plan
 	var bind client.SupervisorAutoBind
+	cli = cli.WithPlanFlow(client.PlanFlowOpts{Issue: strings.TrimSpace(planCreateOpts.issue), WorkItemID: strings.TrimSpace(planCreateOpts.work), NoStageHint: planCreateOpts.noStageHint})
 	switch {
 	case planCreateOpts.supervisorSessionID != "" || planCreateOpts.noSupervisor:
 		p, err = cli.CreatePlanWithSupervisorSession(planCreateOpts.planID, planCreateOpts.title, planCreateOpts.desc, planCreateOpts.project, leader, planCreateOpts.supervisorSessionID, tags)
@@ -761,8 +769,18 @@ func runPlanCreate(c *gcli.Command, _ []string) error {
 	if p.Notify == jobstore.PlanNotifyOn && p.SupervisorSessionID == "" {
 		c.Println(cliText("cli.plan.create.notify_without_supervisor"))
 	}
-	// F2: a plan created from a session that has no flow in progress gets one hint.
-	stageRemind(c, cli, planCreateOpts.project)
+	// Flow hints come from the server (link made / suggested / start a flow first); only
+	// without any, F2's session hint: a plan created from a session that has no flow in
+	// progress gets one hint.
+	if p.Flow != nil && len(p.Flow.Hints) > 0 {
+		for _, h := range p.Flow.Hints {
+			c.Println("hint: " + h)
+		}
+		return nil
+	}
+	if !planCreateOpts.noStageHint {
+		stageRemind(c, cli, planCreateOpts.project)
+	}
 	return nil
 }
 

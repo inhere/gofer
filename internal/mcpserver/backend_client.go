@@ -215,6 +215,13 @@ func (b *clientBackend) GetArtifacts(id string) ([]artifactView, error) {
 
 // --- plan grouping (client 转发中央 serve) -----------------------------------
 
+// WithPlanFlow returns a backend whose plan creates carry the flow arguments.
+func (b *clientBackend) WithPlanFlow(issue, workItemID string, noStageHint bool) Backend {
+	cp := *b
+	cp.cli = b.cli.WithPlanFlow(client.PlanFlowOpts{Issue: issue, WorkItemID: workItemID, NoStageHint: noStageHint})
+	return &cp
+}
+
 func (b *clientBackend) CreatePlan(title, description string, tags ...[]string) (planView, error) {
 	return b.CreatePlanWithSupervisorSession(title, description, "", tags...)
 }
@@ -439,6 +446,7 @@ func clientPlanToView(p client.Plan) planView {
 		UpdatedAt:           p.UpdatedAt,
 		Tags:                p.Tags,
 		Jobs:                make([]jobView, 0, len(p.Jobs)),
+		Flow:                p.Flow,
 	}
 	if p.Counts != nil {
 		pv.Counts = *p.Counts

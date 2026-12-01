@@ -62,7 +62,7 @@
 ## plan
 
 ```bash
-gofer plan create --title "…" [--desc …] [--project p] [--tags …] [--supervisor-session-id <sid> | --no-supervisor]
+gofer plan create --title "…" [--desc …] [--project p] [--tags …] [--supervisor-session-id <sid> | --no-supervisor] [--issue <id> | --work <work-id>] [--no-stage-hint]
 gofer plan list / show <id> / archive <id> / set-status <id> <status>
 gofer plan set <id> [--supervisor-session-id <sid> | --clear-supervisor-session] [--tags …]
 gofer plan add-todo <plan> "…" [派发字段] / set-todo <todo> [--status …] [--note …] [--append-note …] [派发字段]

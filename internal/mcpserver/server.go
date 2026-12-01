@@ -25,6 +25,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/inhere/gofer/internal/agent"
+	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/project"
@@ -195,7 +196,7 @@ func newServer(b Backend, scoped string) *mcp.Server {
 	if scoped == "" {
 		addGoferTool(s, &mcp.Tool{
 			Name:        "gofer_create_plan",
-			Description: "Create a lightweight plan grouping header and return it. Use plan_id from the result to attach jobs or submit jobs with plan_id set. Without supervisor_session_id the plan is bound to the calling agent's own terminal session when gofer knows it (supervisor_note says so); pass no_supervisor=true to skip.",
+			Description: "Create a lightweight plan grouping header and return it. Use plan_id from the result to attach jobs or submit jobs with plan_id set. Pass issue or work_item_id to link the plan to the flow of that issue / work item (the result's flow says what was linked and any hint). Without supervisor_session_id the plan is bound to the calling agent's own terminal session when gofer knows it (supervisor_note says so); pass no_supervisor=true to skip.",
 		}, createPlanHandler(b))
 
 		addGoferTool(s, &mcp.Tool{
@@ -509,6 +510,9 @@ type planView struct {
 	// SupervisorNote (gofer_create_plan only) says whether the plan was bound to the
 	// calling agent's own session, or why not.
 	SupervisorNote string `json:"supervisor_note,omitempty"`
+	// Flow (gofer_create_plan only) is what the create did about the plan's flow: the work
+	// item it was linked to and the hints to act on.
+	Flow *client.PlanFlowLink `json:"flow,omitempty"`
 	// Paused holds the chain advance (PLAN-03); BlockedTodo is the item a failed chain
 	// job parked the plan on.
 	Paused      bool                `json:"paused,omitempty"`
@@ -1031,12 +1035,30 @@ type createPlanToolInput struct {
 	Notify string `json:"notify,omitempty"`
 	// CompleteOn picks when the plan's todos count as done: job (default) | merge.
 	CompleteOn string `json:"complete_on,omitempty"`
+	// Issue / WorkItemID name the flow the plan belongs to: the plan is linked to that work
+	// item when it has a flow in progress (like `work link --plan`). NoStageHint silences the
+	// "no flow yet" hint. They need an HTTP-backed server.
+	Issue       string `json:"issue,omitempty"`
+	WorkItemID  string `json:"work_item_id,omitempty"`
+	NoStageHint bool   `json:"no_stage_hint,omitempty"`
+}
+
+// planFlowBackend is a Backend whose plan creates can carry flow arguments (the HTTP-backed one).
+type planFlowBackend interface {
+	WithPlanFlow(issue, workItemID string, noStageHint bool) Backend
 }
 
 func createPlanHandler(b Backend) mcp.ToolHandlerFor[createPlanToolInput, planView] {
 	return func(_ context.Context, _ *mcp.CallToolRequest, in createPlanToolInput) (*mcp.CallToolResult, planView, error) {
 		var pv planView
 		var err error
+		if strings.TrimSpace(in.Issue) != "" || strings.TrimSpace(in.WorkItemID) != "" || in.NoStageHint {
+			fb, ok := b.(planFlowBackend)
+			if !ok {
+				return nil, planView{}, fmt.Errorf("issue / work_item_id / no_stage_hint need an HTTP-backed Gofer server; local MCP has no flow service")
+			}
+			b = fb.WithPlanFlow(strings.TrimSpace(in.Issue), strings.TrimSpace(in.WorkItemID), in.NoStageHint)
+		}
 		if in.SupervisorSessionID != "" || in.NoSupervisor {
 			pv, err = b.CreatePlanWithSupervisorSession(in.Title, in.Description, in.SupervisorSessionID, in.Tags)
 		} else {

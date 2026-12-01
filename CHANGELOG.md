@@ -14,10 +14,16 @@
 ### 新增
 
 - **文档评审批注与评审轮次差异（后端）**：设计 / 计划文档可以按「原文 + 前后文」加批注（意见 / 建议改成 / 问题），批注可挂在工作项当前评审轮次上，可标记已解决 / 重开 / 删除；文档改动后找不到原文的批注标为失位。每次进入 review 步记为一轮并记下关联文档所在提交，可取两轮（或两个提交）之间文档的行级 diff（只读、限大小）。review 步退回时，本轮未解决批注自动汇总成「评审意见（第 N 轮，M 条）」写进退回理由，并送给工作项的 current 会话；没有会话时送给还能接话的评审 job；都没有就在「等我」里出现一张说明卡。`gofer stage status` 多一行本轮批注数。接口见 `docs/reference/http-api.md`。
+- 计划建立时自动关联流程：`gofer plan create --issue <id>` / `--work <工作项>`（HTTP 建计划接口的 `issue` / `work_item_id`，MCP `gofer_create_plan` 同名参数）在该 issue / 工作项有进行中的流程时自动 `work link --plan`；流程还在 design / review 步时提示一行，不拦。
+- 不带这两项建计划时：描述里出现有进行中流程的 issue id 会提示建议的关联命令；项目开了流程而这项工作没有流程会提示先 `gofer stage start`，`--no-stage-hint` 关闭。
 
 ### 变更
 
 - **small 流程的验证步可以由 agent 自己完成**：`small` 流程停在 verify 步时不再非得等人——项目新开关 `projects.<key>.stage.small_self_verify`（缺省 `true`，只认服务端配置，仓库里的 `.gofer/stage.yaml` 改不了它）开着时，仓库内（`.gofer/workflows`）的验证模板运行（模板名在 `verify_templates` 里、且运行包含 doing 完成时的提交）也计入门禁，并且可以 `gofer stage done --verified "<跑了什么、结果如何>"`（去首尾空白后至少 10 个字符）自证完成：工作项日志记一条 `stage.self_verified`，流程视图与 `gofer stage status` 显示「verify：agent 自证 — <文本>」。此时门禁的缺项不再标 `needs_human`，会同时列出「跑验证工作流」与「`--verified` 自证」两条路。`feature` 流程与开关为假的 `small` 流程保持原样（仓库内模板运行不计入，`--verified` 报错）。会话里每轮注入的当前步提醒在 small 流程的验证步上多一句这条新路。
+
+### 修复
+
+- 从控制台 / MCP 按 issue 开流程时，工作项标题取得到嵌套仓库里的 issue 标题：server 在 tracker 镜像（只含同步过的仓库）里找不到该 issue 时，改读项目执行根及其下嵌套仓库的 `.gofer/tracker`，都没有才退回 issue id。命令行 `gofer stage start` 的行为不变。
 
 ## [0.225.0] - 2026-12-01
 

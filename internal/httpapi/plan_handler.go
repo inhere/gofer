@@ -16,6 +16,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/stage"
 )
 
 var planIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
@@ -60,6 +61,9 @@ type planView struct {
 	Warnings  []string `json:"warnings,omitempty"`
 	CreatedAt int64    `json:"created_at"`
 	UpdatedAt int64    `json:"updated_at"`
+	// Flow is what a create did about the plan's flow (linked work item, current step, hints);
+	// only the create response carries it.
+	Flow *stage.PlanLink `json:"flow,omitempty"`
 }
 
 // planListItem 是 list 响应项：header + 进度汇总（列表进度条数据源，P4/T10）。
@@ -278,6 +282,12 @@ type createPlanReq struct {
 	// CompleteOn picks when the plan's todos count as done: job (default) | merge.
 	CompleteOn string   `json:"complete_on,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
+	// Issue / WorkItemID name the flow the plan belongs to: the plan is linked to the work item
+	// (`work link --plan`) when it has a flow in progress. NoStageHint silences the "no flow
+	// yet" hint.
+	Issue       string `json:"issue,omitempty"`
+	WorkItemID  string `json:"work_item_id,omitempty"`
+	NoStageHint bool   `json:"no_stage_hint,omitempty"`
 }
 
 // updatePlanReq is the PATCH /v1/plans/{id} body (P6): move a plan along its lifecycle
@@ -385,11 +395,35 @@ func (s *Server) handleCreatePlan(c *rux.Context) {
 		writeError(c, http.StatusConflict, "plan already exists", "plan already exists")
 		return
 	}
+	if strings.TrimSpace(body.Issue) != "" || strings.TrimSpace(body.WorkItemID) != "" {
+		// Linking the plan is a work-item write: the same readiness and caller rules as `work link`.
+		if !s.workReady(c) || !workNotAWorker(c) {
+			return
+		}
+	}
+	if wid := strings.TrimSpace(body.WorkItemID); wid != "" {
+		if _, ok, _ := s.jobs.Meta().GetWorkItem(wid); !ok {
+			writeError(c, http.StatusNotFound, "work item not found", wid)
+			return
+		}
+		if !s.requireResourceScope(c, "work_item", wid) {
+			return
+		}
+	}
+	if issue := strings.TrimSpace(body.Issue); issue != "" {
+		// An item already linked to the issue may belong to a project outside the caller's scope.
+		if linked, err := s.work.Store().WorkItemsLinkedToIssue(issue); err == nil && len(linked) > 0 {
+			if !s.requireResourceScope(c, "work_item", linked[0].ID) {
+				return
+			}
+		}
+	}
 	if err := s.jobs.Meta().InsertPlan(p); err != nil {
 		writeError(c, http.StatusInternalServerError, "create plan failed", err.Error())
 		return
 	}
 	view := toPlanView(p)
+	view.Flow = s.linkNewPlan(c, planID, body, p.ProjectKey)
 	// gofer-3db4: notify on with nobody to tell is the one combination whose promise
 	// cannot be kept — the create says it instead of failing silently at each dispatch.
 	if p.NotifyOn() && p.SupervisorSessionID == "" {

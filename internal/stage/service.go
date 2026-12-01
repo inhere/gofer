@@ -300,7 +300,7 @@ func (s *Service) Start(in StartInput) (View, error) {
 		}
 		title := strings.TrimSpace(in.Title)
 		if title == "" {
-			title = s.issueTitle(issue)
+			title = s.issueTitle(issue, in.ProjectKey)
 		}
 		it, err := s.store.CreateWorkItem(jobstore.WorkItemInput{
 			Title: title, ProjectKey: strings.TrimSpace(in.ProjectKey), Source: jobstore.WorkOriginHuman, By: by,
@@ -330,8 +330,9 @@ func (s *Service) Start(in StartInput) (View, error) {
 	return s.Status(item.ID)
 }
 
-// issueTitle is the tracker mirror's title of the issue, else the issue id.
-func (s *Service) issueTitle(issue string) string {
+// issueTitle is the tracker mirror's title of the issue, else the one in the trackers on disk
+// under the project's root (nested repositories included), else the issue id.
+func (s *Service) issueTitle(issue, projectKey string) string {
 	recs, err := s.store.FindTrackerIssues(issue)
 	if err == nil {
 		for _, r := range recs {
@@ -342,6 +343,9 @@ func (s *Service) issueTitle(issue string) string {
 				return issue + " " + strings.TrimSpace(b.Title)
 			}
 		}
+	}
+	if t := s.diskIssueTitle(strings.TrimSpace(projectKey), issue); t != "" {
+		return issue + " " + t
 	}
 	return issue
 }

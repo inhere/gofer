@@ -115,6 +115,8 @@ type Client struct {
 	sessionID     string
 	sessionSource string
 	http          *http.Client
+	// planFlow rides every plan create of this client (see WithPlanFlow).
+	planFlow PlanFlowOpts
 }
 
 // BaseURL exposes the normalized endpoint for narrow extension APIs such as
@@ -1839,6 +1841,8 @@ type Plan struct {
 	Decisions   []Decision               `json:"decisions,omitempty"`
 	// WorkItem is the flow the plan belongs to (the work item linking it), when there is one.
 	WorkItem *PlanWorkItem `json:"work_item,omitempty"`
+	// Flow is what a create did about the plan's flow (only the create response has it).
+	Flow *PlanFlowLink `json:"flow,omitempty"`
 }
 
 // PlanWorkItem is the flow a plan belongs to: the work item that links the plan and, when the
@@ -1989,6 +1993,7 @@ func (c *Client) CreatePlanWithSupervisorSession(planID, title, description, pro
 	if len(tags) > 0 && len(tags[0]) > 0 {
 		payload["tags"] = tags[0]
 	}
+	c.planFlow.addTo(payload)
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return Plan{}, fmt.Errorf("encode create plan: %w", err)
