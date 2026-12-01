@@ -257,6 +257,7 @@ func newServer(b Backend, scoped string) *mcp.Server {
 		Name:        "gofer_plan_handoff",
 		Description: "Read or write a plan's versioned Markdown handoff note. action=get reads the latest or version; action=set appends a version using expected_version.",
 	}, planHandoffHandler(b))
+	registerPlanPauseTool(s, b)
 
 	// JOB-09 wakeups: end the run and be woken when the condition arrives. An agent
 	// running inside a job passes ITS OWN id (job_id = the value of GOFER_JOB_ID) to

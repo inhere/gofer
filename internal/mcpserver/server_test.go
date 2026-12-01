@@ -165,6 +165,7 @@ func TestListToolsAllPresent(t *testing.T) {
 		"gofer_dispatch_todo": false,
 		// PLAN-03: start a plan's dependency chain.
 		"gofer_plan_run":     false,
+		"gofer_plan_pause":   false,
 		"gofer_plan_handoff": false,
 		// Decision channel (Part C §C3).
 		"gofer_ask_human": false,

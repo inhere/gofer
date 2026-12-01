@@ -355,6 +355,24 @@ func (b *clientBackend) RunPlan(planID string) (planView, error) {
 	return clientPlanToView(p), nil
 }
 
+// PausePlan holds a plan's chain advance through the central server
+// (POST /v1/plans/{id}/pause, PLAN-03), optionally with a watch period — the MCP twin of
+// `plan pause --until/--reason`. An empty reason and no deadline send the plain pause.
+func (b *clientBackend) PausePlan(planID, reason string, until int64) (planView, error) {
+	if reason == "" && until <= 0 {
+		p, err := b.cli.PausePlan(planID)
+		if err != nil {
+			return planView{}, err
+		}
+		return clientPlanToView(p), nil
+	}
+	p, err := b.cli.WatchPlan(planID, reason, until)
+	if err != nil {
+		return planView{}, err
+	}
+	return clientPlanToView(p), nil
+}
+
 func (b *clientBackend) DispatchTodo(todoID string) (todoDispatchView, error) {
 	d, err := b.cli.DispatchTodo(todoID)
 	if err != nil {

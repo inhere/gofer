@@ -13,6 +13,7 @@
 
 ### 新增
 
+- **MCP 可以设置计划观察期**：新增工具 `gofer_plan_pause`（`plan_id`，可选 `until` 取 `YYYY-MM-DD` 或 `Nd`，可选 `reason`），与 `gofer plan pause --until --reason` 同义，返回计划头（含 `paused_reason` / `paused_until`）；日期写法错误或已过去时报错，不写入。
 - **检查命令可由代码仓库自己声明**：内置 `verify` 工作流模板的检查命令（也是验证门禁认的命令）不必再写进 server 配置，在代码仓库根写 `.gofer/stage.yaml`（`verify_cmd: <bash 脚本>`）并提交即可；server 配置 `projects.<key>.stage.verify_cmd` 非空时仍优先。仓库里的文件按开流程时的提交读取（`stage start` 现在记录流程代码仓库的起点提交），之后在分支上改它、或只改工作区都不影响门禁认的命令；代码仓库里没有且是嵌套仓库时，回落项目根仓库当前提交上的文件；没有流程时 `wf run --template verify` 不带 `cmd` 读代码仓库当前提交上的文件。旧流程没有起点提交，只认 server 配置，门禁说明提示重开流程。`gofer stage status` 与流程 JSON（`verify_cmd_source`）显示命令来源。
 - **观察期也作用于会话重注入**：`GET /v1/sessions/{sid}/focus` 给出的计划带 `watch`（`reason` / `until` / `due`），处于观察期的计划不再给 `next`——与开场焦点同一口径，压缩 / 恢复后的语句不会把被观察挂住的工作再交回给会话；`gofer repo prime` 的重注入段显示「观察中 · 到 <日期> · <原因>」，观察期已到显示「观察期已到，待决定」。
 
