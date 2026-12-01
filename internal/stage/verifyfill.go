@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/project"
 )
 
@@ -58,14 +59,7 @@ func (s *Service) VerifyRepoFor(projectKey, commit string) string {
 	if root == "" {
 		return ""
 	}
-	if open, err := s.store.ListOpenWorkStages(projectKey); err == nil && len(open) > 0 {
-		pick := open[0]
-		for _, ws := range open {
-			if ws.StepName() == StepVerify {
-				pick = ws
-				break
-			}
-		}
+	if pick, hasOpen := s.pickOpenFlow(projectKey); hasOpen {
 		if item, ok, err := s.store.GetWorkItem(pick.WorkItemID); err == nil && ok {
 			if in, err := s.evalInputOf(pick, item); err == nil {
 				return in.codeRel
@@ -121,4 +115,33 @@ func nestedRepos(root, rel string, depth int) []string {
 		}
 	}
 	return out
+}
+
+// pickOpenFlow is the project's flow in progress: the one at its verify step first, else the
+// first listed (the most recently changed one); ok=false when it has none.
+func (s *Service) pickOpenFlow(projectKey string) (jobstore.WorkStage, bool) {
+	open, err := s.store.ListOpenWorkStages(projectKey)
+	if err != nil || len(open) == 0 {
+		return jobstore.WorkStage{}, false
+	}
+	for _, ws := range open {
+		if ws.StepName() == StepVerify {
+			return ws, true
+		}
+	}
+	return open[0], true
+}
+
+// currentFlow is pickOpenFlow with its work item; ok=false when the project has no flow in
+// progress or the item cannot be read.
+func (s *Service) currentFlow(projectKey string) (jobstore.WorkStage, jobstore.WorkItem, bool) {
+	pick, ok := s.pickOpenFlow(projectKey)
+	if !ok {
+		return jobstore.WorkStage{}, jobstore.WorkItem{}, false
+	}
+	item, found, err := s.store.GetWorkItem(pick.WorkItemID)
+	if err != nil || !found {
+		return jobstore.WorkStage{}, jobstore.WorkItem{}, false
+	}
+	return pick, item, true
 }

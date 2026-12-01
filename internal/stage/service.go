@@ -80,6 +80,9 @@ type View struct {
 	// Repo is the sub-directory (relative to the project root) of the nested git repository
 	// the flow's code lives in; empty when it is the project root itself.
 	Repo string `json:"repo,omitempty"`
+	// VerifyCmdSource says where the project's check command comes from ("config" or
+	// "<repo>/.gofer/stage.yaml@<commit>"); empty when none is declared. Set by Status.
+	VerifyCmdSource string `json:"verify_cmd_source,omitempty"`
 }
 
 // Result is the answer of an action that may advance the flow. Advanced is false when the
@@ -161,10 +164,11 @@ func (s *Service) Status(id string) (View, error) {
 		return View{}, err
 	}
 	v := s.viewOf(ws, item.ProjectKey)
-	if v.Repo == "" {
-		if in, err := s.evalInputOf(ws, item); err == nil {
+	if in, err := s.evalInputOf(ws, item); err == nil {
+		if v.Repo == "" {
 			v.Repo = in.codeRel
 		}
+		v.VerifyCmdSource = in.verifyCmdSource
 	}
 	if ws.Open() {
 		g, err := s.evalFor(ws, item)
@@ -297,9 +301,11 @@ func (s *Service) Start(in StartInput) (View, error) {
 	default:
 		return View{}, fmt.Errorf("%w: start needs an issue id or a work item id", jobstore.ErrWorkInvalid)
 	}
-	if _, err := s.store.StartWorkStage(jobstore.WorkStage{
+	startWS := jobstore.WorkStage{
 		WorkItemID: item.ID, Template: tpl.Name, Steps: tpl.Steps, ReviewMax: tpl.ReviewMax, PlanDoc: tpl.PlanDoc, Repo: repo,
-	}, by); err != nil {
+	}
+	startWS.StartSHA = s.headSHA(startWS, item)
+	if _, err := s.store.StartWorkStage(startWS, by); err != nil {
 		return View{}, err
 	}
 	if sid := strings.TrimSpace(in.SessionID); sid != "" {

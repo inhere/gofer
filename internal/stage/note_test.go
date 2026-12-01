@@ -15,16 +15,17 @@ import (
 // test if it is called).
 func TestBriefForSessionOnAFlowNeverRunsGit(t *testing.T) {
 	f := newFix(t)
-	f.svc.git = func(string, int, ...string) (string, error) {
-		t.Error("the per-turn brief must not run git")
-		return "", nil
-	}
 	if _, err := f.store.UpsertAgentSession(jobstore.AgentSession{SessionID: "s-1", Agent: "claude", ProjectKey: "p", Cwd: f.repo}); err != nil {
 		t.Fatal(err)
 	}
 	v, err := f.svc.Start(StartInput{Issue: "gofer-7", Template: TemplateFeature, ProjectKey: "p", SessionID: "s-1", By: "session:s-1"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Starting the flow reads the code repository's HEAD; the per-turn calls after it must not.
+	f.svc.git = func(string, int, ...string) (string, error) {
+		t.Error("the per-turn brief must not run git")
+		return "", nil
 	}
 	b := f.svc.BriefForSession("s-1", "p")
 	if b == nil || b.WorkItemID != v.WorkItemID || b.Step != StepDesign || b.StepNo != 1 || b.StepTotal != 6 || b.Status != jobstore.StageActive || b.Enabled {
