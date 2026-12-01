@@ -84,7 +84,8 @@ const nowSec = ref(Math.floor(Date.now() / 1000))
 const VIEW_KEY = 'gofer.work.view'
 function readView(): 'status' | 'workspace' | 'flow' {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'workspace' ? 'workspace' : localStorage.getItem(VIEW_KEY) === 'flow' ? 'flow' : 'status'
+    const saved = localStorage.getItem(VIEW_KEY)
+    return saved === 'workspace' || saved === 'flow' ? saved : 'status'
   } catch {
     return 'status'
   }
