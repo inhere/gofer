@@ -640,12 +640,12 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 			// (typically a worker) has never seen it, and fail with the reason when the
 			// remote does not have it either (D3: only pushed commits can be checked out
 			// remotely).
-			if ferr := fetchCommit(wtCtx, s.notifyLang(req.ProjectKey), workDir, req.Ref); ferr != nil {
+			if ferr := fetchCommit(wtCtx, s.notifyLang(req.ProjectKey), existingAncestor(workDir), req.Ref); ferr != nil {
 				wtCancel()
 				dropDir()
 				return JobResult{}, ferr
 			}
-			wt, err = prepareTempWorktree(wtCtx, workDir, jobID, req.Ref, wtOpts)
+			wt, err = prepareTempWorktree(wtCtx, existingAncestor(workDir), jobID, req.Ref, wtOpts)
 			if err == nil {
 				s.stampCheckoutOwner(wtCtx, wt.Path)
 			}
