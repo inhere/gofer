@@ -523,7 +523,7 @@ func (cl *Client) observeJobEvent(localID, eventType string, detail map[string]a
 	if eventType == job.EventJobTurnStarted || eventType == job.EventJobTurnEnded || eventType == job.EventJobAwaitingInput {
 		return
 	}
-	remoteID := cl.remoteJobID(localID)
+	remoteID := cl.remoteJobIDForEvent(localID)
 	if remoteID == "" {
 		return
 	}
