@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gookit/rux/v2"
@@ -10,6 +11,7 @@ import (
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/mail"
+	"github.com/inhere/gofer/internal/tracker"
 )
 
 // The session focus (设计 2026-10-22 D2): what this session was doing before its
@@ -41,6 +43,19 @@ type sessionFocusPlan struct {
 	// failed chain job parked the plan on ("" = not blocked).
 	Next    string `json:"next,omitempty"`
 	Blocked string `json:"blocked,omitempty"`
+	// Watch is the plan's watch period (plan pause --until/--reason): a watched plan
+	// reports what it waits for instead of a next item, so a resumed agent does not
+	// pick up work the watch is supposed to hold. Omitted for a plain plan / plain pause.
+	Watch *sessionFocusWatch `json:"watch,omitempty"`
+}
+
+// sessionFocusWatch is a plan's watch period as the session focus reports it.
+type sessionFocusWatch struct {
+	// Reason is why the plan is held ("" = none given), Until when to look at it again
+	// (unix seconds, 0 = no deadline), Due whether that moment has passed.
+	Reason string `json:"reason,omitempty"`
+	Until  int64  `json:"until,omitempty"`
+	Due    bool   `json:"due"`
 }
 
 // sessionFocusMail is one letter addressed to the session that it has not
@@ -119,13 +134,20 @@ func (s *Server) sessionFocusPlans(sid string) []sessionFocusPlan {
 	if err != nil {
 		return nil
 	}
+	now := time.Now()
 	out := make([]sessionFocusPlan, 0, len(plans))
 	for _, p := range plans {
 		item := sessionFocusPlan{PlanID: p.PlanID, Title: p.Title, Status: p.Status, Blocked: p.BlockedTodo}
+		// The same watch judgment the opening focus makes (internal/tracker): a watched
+		// plan reports its watch period, never a next item.
+		watch, watching := tracker.PlanWatchIn(p.Paused, p.PausedUntil, p.PausedReason, now)
+		if watching {
+			item.Watch = &sessionFocusWatch{Reason: watch.Reason, Until: watch.Until, Due: watch.Due}
+		}
 		if todos, err := s.jobs.Meta().ListTodosByPlan(p.PlanID); err == nil {
 			item.Total = len(todos)
 			for _, t := range todos {
-				if t.Done {
+				if t.Done || watching {
 					continue
 				}
 				if item.Next == "" {

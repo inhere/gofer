@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/inhere/gofer/internal/jobstore"
 )
@@ -74,5 +75,63 @@ func TestSessionFocusOtherSessionDenied(t *testing.T) {
 	resp := do(t, s, http.MethodGet, "/v1/sessions/sess-a/focus", "tok-bob", nil)
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403 for another caller's session", resp.StatusCode)
+	}
+}
+
+// TestSessionFocusPlanWatch: a plan in its watch period reports the watch period and no
+// next item (the opening focus's口径), an expired one is marked due, and a plain plan
+// keeps listing the item to pick up.
+func TestSessionFocusPlanWatch(t *testing.T) {
+	s := topicServer(t)
+	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-a", CallerID: "alice"})
+	meta := s.jobs.Meta()
+	day := 24 * time.Hour
+	for _, plan := range []jobstore.Plan{
+		{PlanID: "p-watching", Title: "观察中", Status: jobstore.PlanOpen, SupervisorSessionID: "sess-a"},
+		{PlanID: "p-due", Title: "到期", Status: jobstore.PlanOpen, SupervisorSessionID: "sess-a"},
+		{PlanID: "p-plain", Title: "普通", Status: jobstore.PlanOpen, SupervisorSessionID: "sess-a"},
+	} {
+		if err := meta.InsertPlan(plan); err != nil {
+			t.Fatal(err)
+		}
+		if err := meta.InsertTodo(jobstore.PlanTodo{TodoID: "t-" + plan.PlanID, PlanID: plan.PlanID, Title: "写测试 " + plan.PlanID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	until := time.Now().Add(3 * day).Unix()
+	if err := meta.SetPlanWatch("p-watching", "看线上", until); err != nil {
+		t.Fatal(err)
+	}
+	if err := meta.SetPlanWatch("p-due", "看线上", time.Now().Add(-day).Unix()); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := do(t, s, http.MethodGet, "/v1/sessions/sess-a/focus", "tok-alice", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var view sessionFocusView
+	decode(t, resp, &view)
+	byID := make(map[string]sessionFocusPlan, len(view.Plans))
+	for _, p := range view.Plans {
+		byID[p.PlanID] = p
+	}
+
+	watched := byID["p-watching"]
+	if watched.Watch == nil || watched.Watch.Reason != "看线上" || watched.Watch.Until != until || watched.Watch.Due {
+		t.Fatalf("watching plan = %+v, want the watch note and no deadline passed", watched)
+	}
+	if watched.Next != "" {
+		t.Fatalf("watching plan lists a next item (%q): a watch must not hand out work", watched.Next)
+	}
+
+	due := byID["p-due"]
+	if due.Watch == nil || !due.Watch.Due || due.Next != "" {
+		t.Fatalf("due plan = %+v, want watch due and no next item", due)
+	}
+
+	plain := byID["p-plain"]
+	if plain.Watch != nil || plain.Next != "写测试 p-plain" {
+		t.Fatalf("plain plan = %+v, want the next item and no watch", plain)
 	}
 }
