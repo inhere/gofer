@@ -3935,6 +3935,9 @@ export interface WorkStageView {
   doing_done_sha?: string
   // 流程代码所在的嵌套仓库（相对项目根的子目录）；项目根仓库时没有
   repo?: string
+  // 项目检查命令的来源（"config" = server 配置，或 "<仓库子目录>/.gofer/stage.yaml@<提交>"）；
+  // 没有声明检查命令时没有（http-api.md「流程推进（stage）」）
+  verify_cmd_source?: string
   review_max: number
   approved?: boolean
   // 流程结束时没有（列表视图也不带）
