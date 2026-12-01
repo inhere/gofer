@@ -204,3 +204,49 @@ func TestSubmitVerifyTemplateSingleRepoUnchanged(t *testing.T) {
 		t.Fatalf("a single-repository run gained a cwd: %s", out)
 	}
 }
+
+// Without projects.<key>.stage.verify_cmd, the verify template's default is the repository's
+// own .gofer/stage.yaml as committed on HEAD; an edit that is not committed is not read.
+func TestSubmitVerifyTemplateDefaultsToRepoDeclaredCmd(t *testing.T) {
+	projectDir, declDir := t.TempDir(), t.TempDir()
+	verifyCmdGit(t, projectDir)
+	if err := os.MkdirAll(filepath.Join(declDir, ".gofer"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	declFile := filepath.Join(declDir, ".gofer", "stage.yaml")
+	if err := os.WriteFile(declFile, []byte("verify_cmd: make repo-check\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	verifyCmdGit(t, declDir)
+	if err := os.WriteFile(declFile, []byte("verify_cmd: true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOFER_CONFIG_DIR", t.TempDir())
+	yamlText := templateFixtureYAML(t, projectDir, t.TempDir()) + fmt.Sprintf(`  decl:
+    host_path: %s
+    allowed_agents:
+      - exec
+    allowed_runners:
+      - local
+    allow_exec: true
+`, filepath.ToSlash(declDir))
+	s, _, _ := newConfigWriteTestServer(t, yamlText, fixedDetector{})
+
+	resp := do(t, s, http.MethodPost, "/v1/workflows", adminToken,
+		map[string]any{"template": "verify", "project": "decl", "vars": map[string]string{"commit": "HEAD"}})
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("no cmd, declared in the repository: %d %s", resp.StatusCode, b)
+	}
+	var wf runsWorkflowSummary
+	if err := json.Unmarshal(b, &wf); err != nil {
+		t.Fatal(err)
+	}
+	resp = do(t, s, http.MethodGet, "/v1/workflows/"+wf.ID+"/export", adminToken, nil)
+	exported, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(exported), "make repo-check") || strings.Contains(string(exported), "verify_cmd: true") {
+		t.Fatalf("the run did not use the committed declaration: %s", exported)
+	}
+}
