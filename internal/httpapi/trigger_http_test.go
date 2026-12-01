@@ -409,6 +409,9 @@ func TestTriggerReadRoutes(t *testing.T) {
 	}
 
 	// A job credential may read the whole GET surface — except this one.
+	// Let the seeded job run its tail first: finish() revokes the job's credential after
+	// the row turns terminal, which would revoke a credential seeded before it (gofer-6l5p).
+	s.jobs.Wait(seeded.JobID)
 	jobTok := seedJobToken(t, s, seeded.JobID, jobstore.JobCredentialMember, "")
 	for _, p := range paths {
 		r := do(t, s, http.MethodGet, p, jobTok, nil)

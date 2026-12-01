@@ -313,6 +313,8 @@ func TestThreadReadRoutesPermissionAndFilters(t *testing.T) {
 	_, raw := invokeTrigger(t, s, "push", body, signedHeaders(triggerTestSecret, triggerHTTPNow, body, map[string]string{"X-Delivery": "job-seed"}))
 	var seeded triggerInvokeResponse
 	decodeBytes(t, raw, &seeded)
+	// finish() revokes the job credential after the row turns terminal; seed after it.
+	s.jobs.Wait(seeded.JobID)
 	jobTok := seedJobToken(t, s, seeded.JobID, jobstore.JobCredentialMember, "")
 	for _, p := range paths {
 		rsp := do(t, s, http.MethodGet, p, jobTok, nil)
