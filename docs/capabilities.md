@@ -2,7 +2,7 @@
 
 > 一句话定位：把 codex / claude 等 agent 与普通命令桥接成可追踪、可验收的异步任务（job）的控制平面，提供 CLI / HTTP / MCP / Web 四种入口；自身不内置模型。
 >
-> **适用版本：截至 v0.224.0**（CHANGELOG 最新已发布版本，2026-12-01）。
+> **适用版本：截至 v0.225.0**（CHANGELOG 最新已发布版本，2026-12-01）。
 
 ## 维护说明
 
@@ -77,7 +77,7 @@
 
 | 子项 | 说明 | 主要入口 | 稳定程度 | 文档 |
 |---|---|---|---|---|
-| plan 与 todo | 计划与待办；todo 指派即派发；`--after` 依赖链，`plan run` 一次开工，前一项完成后自动出 job；观察期（v0.224.0）：`plan pause --until --reason` 挂起并记原因与再看日期，到期在「等我」出 `plan.watch_due` 卡（继续 / 再观察 N 天 / 结束），不自动恢复 | CLI `plan create` / `list` / `show` / `add-todo` / `set-todo` / `set-status` / `run` / `pause` / `resume` / `dispatch`；MCP `gofer_create_plan` / `gofer_add_todo` / `gofer_update_todo` / `gofer_plan_run` / `gofer_dispatch_todo`；Web「计划」 | 稳定 | [../skills/gofer-usage/references/plans-workflows.md](../skills/gofer-usage/references/plans-workflows.md) |
+| plan 与 todo | 计划与待办；todo 指派即派发；`--after` 依赖链，`plan run` 一次开工，前一项完成后自动出 job；观察期（v0.224.0）：`plan pause --until --reason` 挂起并记原因与再看日期，到期在「等我」出 `plan.watch_due` 卡（继续 / 再观察 N 天 / 结束），不自动恢复 | CLI `plan create` / `list` / `show` / `add-todo` / `set-todo` / `set-status` / `run` / `pause` / `resume` / `dispatch`；MCP `gofer_create_plan` / `gofer_add_todo` / `gofer_update_todo` / `gofer_plan_run` / `gofer_dispatch_todo` / `gofer_plan_pause`；Web「计划」（详情页头显示所属流程，v0.225.0） | 稳定 | [../skills/gofer-usage/references/plans-workflows.md](../skills/gofer-usage/references/plans-workflows.md) |
 | 计划完成时机与「待你收尾」 | `complete_on=job`（默认，job 成功即完成对应待办）或 `merge`（`--worktree` 交付的待办等交付真正落地才完成，后续待办此时才派发）；完成时机为合并的计划里，job 已结束而交付未落地时在「等我」与收件箱出「待你收尾」卡（待合并 / 已推送 / 交付失败 / 已丢弃 / 已合并待标记完成），可直接标记完成或跳过；`worktree merge` 成功即完成该待办，丢弃 worktree 时待办保持进行中 | CLI `plan create\|set --complete-on`、`plan show`；HTTP 计划创建与 `PATCH`；MCP `gofer_create_plan` / `gofer_set_plan_complete_on`；Web 计划详情「完成时机」、今天 / 收件箱 | 变化中（v0.214.0） | plans-workflows.md「完成时机：todo 何时算完成」「待你收尾」 |
 | 接着上一项的会话 | 待办派发时在前序项的会话里继续 | CLI `plan add-todo` 派发字段；Web 待办表单开关 | 稳定（随 plan） | [design/2026-10-17-plan-todo-continue-session-design.md](design/2026-10-17-plan-todo-continue-session-design.md) |
 | 方案导入与交接 | 方案末尾的 `gofer-todos` 块转成 todo 链；阶段交接；接手简报 | CLI `plan import` / `plan attach` / `plan handoff` / `plan brief`；MCP `gofer_plan_handoff` / `gofer_plan_brief` | 稳定 | plans-workflows.md「方案规则与 plan import」 |
@@ -130,7 +130,7 @@
 | 记忆体检与整理 | 过时检测与反馈；`gofer repo sync` 时按证据自动归档（过期超过 7 天的 handoff、引用全部失效的 note；rule 不自动归档，可 `memory restore`，`prime.doctor.auto_archive` 可关）；需判断的项集中在记忆页「待整理」（保留 / 改写 / 归档），不提醒 | CLI `memory doctor` / `memory flag` / `memory archive` / `memory restore`；MCP `gofer_memory_findings` / `gofer_memory_flag`；Web `/memory?view=tidy` | 未标注 | [design/2026-10-09-prime-memory-quality-design.md](design/2026-10-09-prime-memory-quality-design.md) |
 | prime 开场注入 | 会话开场注入提交策略、当前重点、ready issue、rule 记忆与记忆索引；`--prime-keywords` 提高相关记忆优先级 | CLI `repo prime [--keywords]`、`init hooks --prime-only` | 稳定 | tracker.md「prime」 |
 | tracker 同步与合并 | 初始化、与 server 镜像同步、状态查看、多 worktree 合并驱动、changelog 合并驱动 | CLI `repo init\|sync\|status\|merge-driver\|changelog-merge` | 稳定 | tracker.md；[runbook/tracker-transfer.md](runbook/tracker-transfer.md) |
-| 工作项流程（stage） | 工作项挂 `feature`（design → review → plan → doing → verify → done）或 `small`（doing → verify → done）流程，每步的门禁只看存储事实与 git（设计 / 计划文档已提交、评审 job 通过或人批准、plan 的 todo 全部完成、verify 工作流在实施后的提交上跑完，内置 `verify` 只认项目的检查命令（服务端 `stage.verify_cmd` 优先，否则仓库里已提交的 `.gofer/stage.yaml`，按开流程时的提交读取，改它绕不过门禁），在流程记录的代码仓库里检出（模板变量 `repo`），仓库内同名模板不计入，没配时验证步等人确认）；嵌套的独立 git 仓库按文档所在仓库判定，代码仓库用 `--repo` 指定；会话里的 agent 用 job 凭据可推进本项目的流程，批准与放弃只认人；终端与 ACP 会话（本机与 worker）每轮注入当前步提醒，SessionStart 与没开流程就建 plan / 派 job 时提示一次先开流程；项目可用 `stage.enabled: false` 关闭；放权等级 record / remind（记「本来会做的动作」，remind 给 agent 步送「继续」，离线进 seat 补发队列），「等我」流程卡（待批准 / 门禁要人确认 / verify 失败 / 卡住），`stage report` 统计规则命中与实际下一步是否一致；Web 工作项详情的流程条与就地批准 / 退回 / 推进 | CLI `stage start [--repo]\|status\|done\|back\|blocked\|approve\|drop\|ls\|level\|report`、`work link --doc --role` / `--job --role review`；HTTP `/v1/work-items/{id}/stage*` | 实验（v0.219.0，放权等级 / 流程卡 / 控制台 v0.220.0，verify_cmd / 嵌套仓库 v0.223.0，verify 按流程仓库检出 v0.224.0） | stage.md |
+| 工作项流程（stage） | 工作项挂 `feature`（design → review → plan → doing → verify → done）或 `small`（doing → verify → done）流程，每步的门禁只看存储事实与 git（设计 / 计划文档已提交、评审 job 通过或人批准、plan 的 todo 全部完成、verify 工作流在实施后的提交上跑完，内置 `verify` 只认项目的检查命令（服务端 `stage.verify_cmd` 优先，否则仓库里已提交的 `.gofer/stage.yaml`，按开流程时的提交读取，改它绕不过门禁），在流程记录的代码仓库里检出（模板变量 `repo`），仓库内同名模板不计入，没配时验证步等人确认）；嵌套的独立 git 仓库按文档所在仓库判定，代码仓库用 `--repo` 指定；会话里的 agent 用 job 凭据可推进本项目的流程，批准与放弃只认人；终端与 ACP 会话（本机与 worker）每轮注入当前步提醒，SessionStart 与没开流程就建 plan / 派 job 时提示一次先开流程；项目可用 `stage.enabled: false` 关闭；放权等级 record / remind（记「本来会做的动作」，remind 给 agent 步送「继续」，离线进 seat 补发队列），「等我」流程卡（待批准 / 门禁要人确认 / verify 失败 / 卡住），`stage report` 统计规则命中与实际下一步是否一致；Web 工作项详情的流程条与就地批准 / 退回 / 推进 | CLI `stage start [--repo]\|status\|done\|back\|blocked\|approve\|drop\|ls\|level\|report`、`work link --doc --role` / `--job --role review`；HTTP `/v1/work-items/{id}/stage*` | 实验（v0.219.0，放权等级 / 流程卡 / 控制台 v0.220.0，verify_cmd / 嵌套仓库 v0.223.0，verify 按流程仓库检出 v0.224.0，仓库声明检查命令 / 流程看板 v0.225.0） | stage.md |
 | 每日摘要 | 工作项摘要事件 `work.digest` 与 `work digest` | CLI `work digest`；事件 `work.digest` | 未标注 | work-items.md |
 | 反向链接 | issue / job / 计划 / 待办 / 信件 / 评论里提到的对象 id 自动记入引用索引，可查「被哪些对象引用」（按调用方可见范围过滤）；job 详情、计划详情与 issue 抽屉显示「被引用」面板 | CLI `tool refs <id>`；HTTP `GET /v1/refs`；MCP `gofer_refs`；Web 详情页 | 实验（v0.204.0 新增） | [commands.md](../skills/gofer-usage/references/commands.md)、[reference/http-api.md](reference/http-api.md) |
 | 每日记忆综合（P1–P3） | 可选 `memory.synthesis` 配置；从工作项日志、当天 job 汇报、plan / todo 结论、memory doctor 与上一份综合取材料，脱敏后按预算裁剪并算稳定指纹；运行记录同日同指纹复用、按 `retain_days` 清理、重启时收尾。显式 `run` 才调用一次只读、无工具的模型，产出「项目动态」摘要与来源引用写进运行记录；每日在 `time`（默认摘要前 15 分钟）为前一日定时运行，受 `daily_limit` / `retry_after` 约束；会话开场引用需 `prime_citation: true`（候选队列暂缓），默认关闭 | 配置 `memory.synthesis`；CLI `memory synthesis ls` / `show` / `run`；HTTP `GET /v1/memory-syntheses`、`POST /v1/memory-syntheses/run`（权限 `memory.synthesis.run`） | 实验（v0.204.0 新增，v0.205.0 补齐材料与运行记录；默认关闭） | [memory-synthesis.md](../skills/gofer-usage/references/memory-synthesis.md)、[design/2026-10-28-daily-memory-synthesis-design.md](design/2026-10-28-daily-memory-synthesis-design.md) |
@@ -195,7 +195,7 @@
 | 文档阅读 `/projects/<key>/doc` | 项目内 Markdown 只读阅读页，计划 / 待办 / Issue / 汇报里的文档路径可点开（v0.213.0） | 未标注（较新） |
 | 收件箱 `/inbox` | 「要处理 / 仅知会」两栏、已读与清理 | 变化中 |
 | 信箱 `/mail` | 按对话显示的信件、写信、待指派 | 变化中 |
-| 工作项 `/work` | 工作项与收集箱 | 变化中 |
+| 工作项 `/work` | 工作项与收集箱；「流程」视图按 design / review / plan / doing / verify 分列显示进行中的流程（停留过久标黄，v0.225.0） | 变化中 |
 | Issues / 记忆 `/memory` | tracker 的 issue 与记忆浏览编辑，跨项目搜索；记忆「待整理」视图 | 稳定 |
 | 统计 `/dashboard` | 任务、耗时、用量等统计 | 未标注 |
 | Runners / Agents / 项目 / Tunnels | 执行机（同一 `worker_id` 被顶替时提示）、agent 健康度与探针、项目表单、隧道 | 稳定 |
