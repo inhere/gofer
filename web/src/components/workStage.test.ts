@@ -42,6 +42,23 @@ describe('WorkStage', () => {
     expect(await render(stage())).not.toContain('stage-repo')
   })
 
+  it('shows where the check command comes from once the flow reaches verify', async () => {
+    const atVerify = await render(stage({ step: 'verify', step_index: 4, verify_cmd_source: 'config' }))
+    expect(atVerify).toContain('data-test="stage-verify-cmd"')
+    expect(atVerify).toContain('检查命令：server 配置')
+
+    const declared = await render(stage({ step: 'verify', step_index: 4, verify_cmd_source: '.gofer/stage.yaml@b3968697' }))
+    expect(declared).toContain('检查命令：.gofer/stage.yaml@b3968697')
+
+    // 过了 verify 也显示；没有声明检查命令时是灰字提示
+    const past = await render(stage({ step: 'done', step_index: 5, status: 'done' }))
+    expect(past).toContain('未声明检查命令')
+    expect(past).toContain('stage-verify-cmd--none')
+
+    // 还没到 verify 的步骤不显示
+    expect(await render(stage({ verify_cmd_source: 'config' }))).not.toContain('data-test="stage-verify-cmd"')
+  })
+
   it('shows the template, the current step and one cell per step with its state', async () => {
     const html = await render(stage())
     expect(html).toContain('流程 · feature')

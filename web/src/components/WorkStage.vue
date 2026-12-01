@@ -17,6 +17,7 @@ import {
   stageStepRows,
 } from '../utils/stage'
 import type { StageLevel, WorkStageView } from '../api/types'
+import { verifyCmdLine, verifyCmdVisible } from '../utils/verifyCmdSource'
 
 const props = defineProps<{
   stage: WorkStageView
@@ -37,6 +38,9 @@ const finished = computed(() => stageFinished(props.stage))
 const canApproveNow = computed(() => canApprove(props.stage))
 const canBackNow = computed(() => canBack(props.stage))
 const canDoneNow = computed(() => canDone(props.stage))
+// 检查命令只在流程处于或经过 verify 步时才有意义（来源见流程视图的 verify_cmd_source）。
+const verifyCmdShown = computed(() => verifyCmdVisible(props.stage))
+const verifyCmd = computed(() => verifyCmdLine(props.stage))
 
 // 退回必须写理由（服务端空理由 400），所以先展开输入框，填了才发。
 const backOpen = ref(false)
@@ -85,6 +89,13 @@ const LEVELS: StageLevel[] = ['record', 'remind']
       {{ t('work.stage.since', { d: fmtAgo(stage.step_entered_at, nowSec ?? Math.floor(Date.now() / 1000)) }) }}
       <span v-if="stage.repo" class="stage-repo" data-test="stage-repo">{{ t('work.stage.repo', { repo: stage.repo }) }}</span>
     </p>
+
+    <p
+      v-if="verifyCmdShown"
+      class="stage-verify-cmd"
+      :class="{ 'stage-verify-cmd--none': verifyCmd.muted }"
+      data-test="stage-verify-cmd"
+    >{{ verifyCmd.text }}</p>
 
     <div v-if="current && (current.missing.length || current.needsHuman)" class="stage-gate" data-test="stage-gate">
       <p v-if="current.needsHuman" class="stage-note stage-note--human" data-test="stage-needs-human">{{ t('work.stage.needsHuman') }}</p>
@@ -153,6 +164,8 @@ const LEVELS: StageLevel[] = ['record', 'remind']
 .stage-note--human { color: var(--run); }
 .stage-since { margin: 0 0 var(--s2); }
 .stage-repo { margin-left: var(--s2); padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-chip); }
+.stage-verify-cmd { margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
+.stage-verify-cmd--none { color: var(--ink-3); }
 .stage-hint { font-size: var(--fs-xs); color: var(--ink-3); }
 .stage-missing { margin: 0 0 var(--s2); padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
 .stage-level { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s2); font-size: var(--fs-xs); }
