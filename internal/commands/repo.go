@@ -323,8 +323,12 @@ func primeRefocusSection(s *tracker.Store, configPath, session, source string, b
 	}
 	r := brief.Refocus{Topic: focus.Topic}
 	for _, p := range focus.Plans {
-		r.Plans = append(r.Plans, brief.RefocusPlan{PlanID: p.PlanID, Title: p.Title, Status: p.Status,
-			Progress: p.Progress, Total: p.Total, Next: p.Next, Blocked: p.Blocked})
+		item := brief.RefocusPlan{PlanID: p.PlanID, Title: p.Title, Status: p.Status,
+			Progress: p.Progress, Total: p.Total, Next: p.Next, Blocked: p.Blocked}
+		if w := p.Watch; w != nil {
+			item.Watch = &brief.RefocusWatch{Reason: w.Reason, Until: w.Until, Due: w.Due}
+		}
+		r.Plans = append(r.Plans, item)
 	}
 	for _, j := range focus.Jobs {
 		r.Jobs = append(r.Jobs, brief.RefocusJob{JobID: j.JobID, Title: j.Title, Status: j.Status})

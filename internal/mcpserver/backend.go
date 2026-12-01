@@ -106,6 +106,10 @@ type Backend interface {
 	// block, queues every pending item whose dependencies are satisfied and that has an
 	// assignee, and answers with the plan header as it stands.
 	RunPlan(planID string) (planView, error)
+	// PausePlan holds a plan's chain advance, optionally recording a watch period:
+	// reason says why it is held ("" = none) and until is when to look at it again (unix
+	// seconds, 0 = no deadline). It answers with the plan header.
+	PausePlan(planID, reason string, until int64) (planView, error)
 
 	// JOB-09 wakeups (gofer_wakeup_create|list|disable). CreateWakeup registers an
 	// event subscription or timer on a job; ListWakeups reads a job's registrations;

@@ -3,6 +3,7 @@ package brief
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/inhere/gofer/internal/i18n"
 )
@@ -45,6 +46,30 @@ func TestRenderRefocusResumeWordingAndBlocked(t *testing.T) {
 	}
 	if !strings.Contains(out, "阻塞于 t-9") {
 		t.Fatalf("blocker missing:\n%s", out)
+	}
+}
+
+// TestRenderRefocusPlanWatch: a plan in its watch period says so instead of listing its
+// next item, and an expired watch says the decision is pending.
+func TestRenderRefocusPlanWatch(t *testing.T) {
+	until := time.Date(2026, 12, 5, 12, 0, 0, 0, time.Local).Unix()
+	r := Refocus{Plans: []RefocusPlan{{PlanID: "p-1", Title: "收尾", Status: "open", Progress: 2, Total: 5,
+		Next: "写测试", Watch: &RefocusWatch{Reason: "看线上", Until: until}}}}
+	out := RenderRefocusIn(i18n.Default, r, false, 4000)
+	if !strings.Contains(out, "（2/5，观察中 · 到 2026-12-05 · 看线上）") {
+		t.Fatalf("watch fact missing:\n%s", out)
+	}
+	if strings.Contains(out, "写测试") {
+		t.Fatalf("a watched plan must not hand out its next item:\n%s", out)
+	}
+
+	r.Plans[0].Watch = &RefocusWatch{Reason: "看线上", Until: until, Due: true}
+	out = RenderRefocusIn(i18n.Default, r, false, 4000)
+	if !strings.Contains(out, "（2/5，观察期已到，待决定）") {
+		t.Fatalf("due wording missing:\n%s", out)
+	}
+	if strings.Contains(out, "写测试") || strings.Contains(out, "2026-12-05") {
+		t.Fatalf("an expired watch must not show its next item or deadline:\n%s", out)
 	}
 }
 

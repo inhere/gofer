@@ -604,6 +604,21 @@ func (b *localBackend) RunPlan(planID string) (planView, error) {
 	return planHeaderView(p), nil
 }
 
+// PausePlan holds a plan's chain advance over the in-process service, optionally with a
+// watch period: the MCP twin of `plan pause --until/--reason` / POST /v1/plans/{id}/pause.
+// An empty reason sends nil, so a plain pause (or a re-pause) keeps what the plan carries.
+func (b *localBackend) PausePlan(planID, reason string, until int64) (planView, error) {
+	var note *string
+	if reason != "" {
+		note = &reason
+	}
+	p, err := b.jobs.WatchPlan(planID, note, until)
+	if err != nil {
+		return planView{}, err
+	}
+	return planHeaderView(p), nil
+}
+
 // DispatchTodo is the explicit dispatch over the in-process service (PLAN-02 P2): the
 // MCP twin of `plan dispatch` / POST /v1/todos/{id}/dispatch.
 func (b *localBackend) DispatchTodo(todoID string) (todoDispatchView, error) {

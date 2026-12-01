@@ -116,10 +116,10 @@ gofer plan pause <plan> --until 3d --reason "观察线上表现"   # 观察期�
 - 根节点（没有 `after`）只有 `plan run` 或人工置 ready 才会起，加 todo 不会自己跑。
 - 某项 done（含验收 accept）或 skipped → 依赖全满足、有 assignee、允许自动的后续项置 ready 并立即派发。没人指派的到点项只记事件，补 `--assign` 后再 `plan run`。
 - 链上某项 job 失败 / 超时 / 取消 / 被拒（且没被自动续投接手）→ plan `blocked`，事件 `plan.blocked` 在默认通知集（IM 带链接）。`needs_review` 不算失败：后续等人 accept（继续）或 reject（停链）。
-- **观察期**：一期做完要观察一段时间再继续时，用 `gofer plan pause <plan> --until <YYYY-MM-DD|Nd> --reason <文本>`（日期按服务端本地时区当天 09:00，`Nd` 是 N 天后的同一时刻，过去的时间报错；两个参数都可省）。`plan show` / `plan ls` / `plan brief` 显示「观察中 · 到 <日期> · <原因>」，会话开场的焦点里这个 plan 也改成「观察中 …」而不再列下一步。到期后仍在暂停的 plan 在「等我」出一张 `plan.watch_due` 卡，三个动作：继续（等同 `plan resume`）、再观察 N 天（默认 3，保留原因）、结束（plan 置 done）；到期不会自动恢复。`plan resume` / `plan run` 会清掉原因和日期。
+- **观察期**：一期做完要观察一段时间再继续时，用 `gofer plan pause <plan> --until <YYYY-MM-DD|Nd> --reason <文本>`（日期按服务端本地时区当天 09:00，`Nd` 是 N 天后的同一时刻，过去的时间报错；两个参数都可省）。`plan show` / `plan ls` / `plan brief` 显示「观察中 · 到 <日期> · <原因>」，会话开场的焦点与压缩 / 恢复后的重注入里这个 plan 也改成「观察中 …」而不再列下一步（`GET /v1/sessions/{sid}/focus` 的 `watch` 字段）。到期后仍在暂停的 plan 在「等我」出一张 `plan.watch_due` 卡，三个动作：继续（等同 `plan resume`）、再观察 N 天（默认 3，保留原因）、结束（plan 置 done）；到期不会自动恢复。`plan resume` / `plan run` 会清掉原因和日期。MCP 用 `gofer_plan_pause` 带 `until` / `reason` 设置观察期，参数含义与 CLI 相同。
 - 没有任何 `after` 的平铺清单，失败不会 block。`plan run` 不理会 `--no-auto`（那是给自动推进用的）。
 - 链末放一条 `--assign exec --cmd '<构建/测试命令>'` 的复核项，「改完自动验证」也在链上。
-- 可订阅事件：`plan.todo_dispatched`、`plan.todo_dispatch_failed`、`job.continued`（todo 的 job 接着前序项的会话继续，挂在新 job 上，带 `pred_todo` / `pred_job` / `chain`——已连续接续的次数）、`job.continue_fallback`（todo 设了 `continue_from` 但本次派发没能接续前序会话，改开新会话，带 `todo_id` / `reason`）、`plan.todo_advanced`、`plan.todo_unassigned`、`plan.blocked`、`plan.completed`、`plan.advance_paused`。MCP 对应 `gofer_add_todo` / `gofer_update_todo`（`after` / `auto` / `cmd`）与 `gofer_plan_run`。
+- 可订阅事件：`plan.todo_dispatched`、`plan.todo_dispatch_failed`、`job.continued`（todo 的 job 接着前序项的会话继续，挂在新 job 上，带 `pred_todo` / `pred_job` / `chain`——已连续接续的次数）、`job.continue_fallback`（todo 设了 `continue_from` 但本次派发没能接续前序会话，改开新会话，带 `todo_id` / `reason`）、`plan.todo_advanced`、`plan.todo_unassigned`、`plan.blocked`、`plan.completed`、`plan.advance_paused`。MCP 对应 `gofer_add_todo` / `gofer_update_todo`（`after` / `auto` / `cmd`）、`gofer_plan_run` 与 `gofer_plan_pause`（`plan_id` / `until` / `reason`，设置观察期）。
 
 ### 接着上一项的会话做
 

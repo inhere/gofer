@@ -90,6 +90,7 @@ func TestRefocusClaimsWithoutStore(t *testing.T) {
 }
 
 func TestPrimeRefocusSectionRendersSessionFocus(t *testing.T) {
+	until := time.Date(2026, 12, 5, 9, 0, 0, 0, time.Local).Unix()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/sessions/sess-a/focus" {
 			w.WriteHeader(http.StatusNotFound)
@@ -98,7 +99,11 @@ func TestPrimeRefocusSectionRendersSessionFocus(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"session_id": "sess-a", "caller": "alice", "topic": "gofer 开发",
-			"plans": []map[string]any{{"plan_id": "p-1", "title": "会话收尾", "status": "open", "progress": 1, "total": 2, "next": "写文档"}},
+			"plans": []map[string]any{
+				{"plan_id": "p-1", "title": "会话收尾", "status": "open", "progress": 1, "total": 2, "next": "写文档"},
+				{"plan_id": "p-2", "title": "观察", "status": "open", "progress": 1, "total": 2,
+					"watch": map[string]any{"reason": "看线上", "until": until}},
+			},
 			"mail":  []map[string]any{{"id": 7, "from": "bob", "subject": "先看这个"}},
 		})
 	}))
@@ -112,6 +117,8 @@ func TestPrimeRefocusSectionRendersSessionFocus(t *testing.T) {
 		"主题：gofer 开发",
 		"→ gofer issue brief g-1",
 		"→ gofer plan brief p-1",
+		"→ gofer plan brief p-2",
+		"观察中 · 到 2026-12-05 · 看线上",
 		"→ gofer session mail read 7",
 	} {
 		if !strings.Contains(section, want) {

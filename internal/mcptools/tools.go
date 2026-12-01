@@ -161,6 +161,7 @@ var registry = []Tool{
 	{Name: "gofer_update_todo", Class: Write, Idempotent: true},
 	{Name: "gofer_dispatch_todo", Class: Write},
 	{Name: "gofer_plan_run", Class: Write},
+	{Name: "gofer_plan_pause", Class: Write, Idempotent: true},
 	{Name: "gofer_plan_handoff", Class: Write},
 
 	// Comment / wakeup writes.

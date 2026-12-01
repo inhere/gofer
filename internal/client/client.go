@@ -2992,6 +2992,16 @@ type SessionFocusPlan struct {
 	Total    int    `json:"total"`
 	Next     string `json:"next,omitempty"`
 	Blocked  string `json:"blocked,omitempty"`
+	// Watch is the plan's watch period; set for a plan paused with a deadline or a
+	// reason, whose Next is then empty (the watch holds the work).
+	Watch *SessionFocusWatch `json:"watch,omitempty"`
+}
+
+// SessionFocusWatch is a plan's watch period as the session focus reports it.
+type SessionFocusWatch struct {
+	Reason string `json:"reason,omitempty"`
+	Until  int64  `json:"until,omitempty"`
+	Due    bool   `json:"due"`
 }
 
 // SessionFocusMail is one letter the session has been given but not answered.

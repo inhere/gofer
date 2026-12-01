@@ -36,6 +36,16 @@ type RefocusPlan struct {
 	Total    int
 	Next     string
 	Blocked  string
+	// Watch is the plan's watch period (plan pause --until/--reason): a watched plan has
+	// no Next, and the line says what it waits for instead.
+	Watch *RefocusWatch
+}
+
+// RefocusWatch is a plan's watch period as the server reported it.
+type RefocusWatch struct {
+	Reason string
+	Until  int64 // unix seconds, 0 = no deadline
+	Due    bool  // the deadline has passed, the plan waits for a decision
 }
 
 // RefocusJob is a job the session was waiting on.
@@ -186,7 +196,9 @@ func planProgress(lang i18n.Lang, p RefocusPlan) string {
 	if p.Total > 0 {
 		parts = append(parts, fmt.Sprintf("%d/%d", p.Progress, p.Total))
 	}
-	if p.Status == "blocked" && p.Blocked != "" {
+	if watch := refocusWatchFact(lang, p.Watch); watch != "" {
+		parts = append(parts, watch)
+	} else if p.Status == "blocked" && p.Blocked != "" {
 		parts = append(parts, briefText(lang, "brief.refocus.blocked", "value", p.Blocked))
 	} else if p.Next != "" {
 		parts = append(parts, briefText(lang, "brief.refocus.next", "value", p.Next))
