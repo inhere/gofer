@@ -82,6 +82,7 @@ func NewAppWithBuildInfo(info buildinfo.Info) *gcli.App {
 
 	// Quickstart hint after the command list, so a new user has a path in.
 	app.HelpConfig.AfterCmdText = "\n<comment>Quickstart:</>\n" +
+		"  gofer init skill           # install the gofer-usage skill first: your agent learns how to set up and use gofer\n" +
 		"  gofer init                 # scaffold config (server or worker node)\n" +
 		"  gofer serve                # start the control-plane server\n" +
 		"  gofer job run -- <cmd>     # submit a command as an async job\n" +

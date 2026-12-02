@@ -13,9 +13,9 @@ func runInitTarget(t *testing.T, target, agent string) (string, error) {
 	t.Helper()
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 	c.Arg("target").WithValue(target)
-	initOpts.config, initOpts.global, initOpts.force, initOpts.agent = "", true, false, agent
+	initOpts.config, initOpts.project, initOpts.force, initOpts.agent = "", false, false, agent
 	t.Cleanup(func() {
-		initOpts.config, initOpts.global, initOpts.force, initOpts.agent = "", false, false, "claude"
+		initOpts.config, initOpts.project, initOpts.force, initOpts.agent = "", false, false, "claude"
 	})
 	var err error
 	out := captureOutput(t, func() { err = runInit(c, buildinfo.Info{}) })

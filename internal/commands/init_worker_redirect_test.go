@@ -15,7 +15,6 @@ func TestInitWorkerWizardRedirect(t *testing.T) {
 	initOpts.server = "http://server.example"
 	initOpts.adminToken = "admin-token"
 	initOpts.id = "builder-1"
-	initOpts.projects = []string{"app"}
 	initOpts.yes = true
 
 	err := runInit(c, buildinfo.Info{})
@@ -23,7 +22,7 @@ func TestInitWorkerWizardRedirect(t *testing.T) {
 		t.Fatal("init worker wizard flags must fail")
 	}
 	assertCodedExit(t, err)
-	want := "gofer worker init --server http://server.example --admin-token admin-token --id builder-1 --project app --yes"
+	want := "gofer worker init --server http://server.example --admin-token admin-token --id builder-1 --yes"
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("redirect error = %q, want command %q", err, want)
 	}

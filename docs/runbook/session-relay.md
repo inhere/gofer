@@ -6,11 +6,12 @@
 
 ```bash
 # 需要 gofer ≥ 0.36（含 `gofer hook` / `gofer session` / `gofer init hooks`）
-gofer init hooks                      # Claude Code: 合并写 ./.claude/settings.json
-gofer init hooks --agent codex        # Codex:       合并写 ./.codex/hooks.json
-gofer init hooks --agent omp         # omp:         写扩展 ./.omp/extensions/gofer-relay.ts
-gofer init hooks --agent jcode --global # jcode:    写 ~/.jcode/config.toml 的 [hooks]（jcode 无项目级）
-gofer init hooks --agent all --global # 写到 ~/.claude、~/.codex、~/.omp/agent/extensions、~/.jcode，对所有项目生效
+gofer init hooks                      # Claude Code: 合并写 ~/.claude/settings.json（默认用户级）
+gofer init hooks --agent codex        # Codex:       合并写 ~/.codex/hooks.json
+gofer init hooks --agent omp         # omp:         写扩展 ~/.omp/agent/extensions/gofer-relay.ts
+gofer init hooks --agent jcode       # jcode:       写 ~/.jcode/config.toml 的 [hooks]（jcode 无项目级，不能用 -p）
+gofer init hooks --agent all         # 写到 ~/.claude、~/.codex、~/.omp/agent/extensions、~/.jcode，对所有项目生效
+gofer init hooks -p                  # 只写当前目录的项目级 hook（不碰用户级）
 gofer init hooks --remove             # 卸载（只删 gofer 自己的条目）
 ```
 
@@ -261,7 +262,7 @@ Codex 真机四步已在 2026-10-05 实测通过（见 §7）。
 
 ### 7.3 全局安装
 
-`gofer init hooks --agent all --global`：写 `~/.claude/settings.json`、`~/.codex/hooks.json`、`~/.omp/agent/extensions/gofer-relay.ts`、`~/.jcode/config.toml`。已有项目级安装与全局并存会让同一事件触发两次（claude 对相同命令去重；codex/omp 未验证，按重复处理）：全局装完 gofer 会扫描当前目录和 config 里登记的项目，列出这些项目并给出清理命令 `gofer init hooks --remove --agent <名> -o <项目目录>`（`--remove` 只删 gofer 自己的条目）。codex 全局 hook 同样要在主机交互模式批准一次（按内容哈希）；不在 gofer 项目列表里的工作区，会话以「无项目」登记，中继/传话可用，唤醒（resume）需要项目；job 内跑的 agent 因 `GOFER_JOB_ID` 直接放行。
+`gofer init hooks --agent all`（默认就是用户级）：写 `~/.claude/settings.json`、`~/.codex/hooks.json`、`~/.omp/agent/extensions/gofer-relay.ts`、`~/.jcode/config.toml`；同一命令加 `-p` 则只写当前目录的项目级。已有项目级安装与全局并存会让同一事件触发两次（claude 对相同命令去重；codex/omp 未验证，按重复处理）：全局装完 gofer 会扫描当前目录和 config 里登记的项目，列出这些项目并给出清理命令 `gofer init hooks --remove --agent <名> -o <项目目录>`（`--remove` 只删 gofer 自己的条目）。codex 全局 hook 同样要在主机交互模式批准一次（按内容哈希）；不在 gofer 项目列表里的工作区，会话以「无项目」登记，中继/传话可用，唤醒（resume）需要项目；job 内跑的 agent 因 `GOFER_JOB_ID` 直接放行。
 
 ## 8. 2026-10-05 真机补测（L 批）
 

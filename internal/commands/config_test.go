@@ -165,11 +165,11 @@ func TestInitWorkerTarget(t *testing.T) {
 	}
 }
 
-// TestInitGlobalWorkerWritesToConfigDir is a regression for `gofer init -g worker`
-// ignoring --global and writing ./worker.yaml in the CWD. With --global the worker
-// target must land at the user-global <config-dir>/worker.yaml — the very path
-// `gofer worker` auto-discovers (h-aii-xu64).
-func TestInitGlobalWorkerWritesToConfigDir(t *testing.T) {
+// TestInitWorkerDefaultsToConfigDir is a regression for `gofer init worker` writing
+// ./worker.yaml in the CWD instead of the user-global <config-dir>/worker.yaml — the
+// very path `gofer worker` auto-discovers (h-aii-xu64). The user-global config dir is
+// the default; only -p/--project targets the CWD.
+func TestInitWorkerDefaultsToConfigDir(t *testing.T) {
 	cfgDir := t.TempDir()
 	t.Setenv(config.EnvConfigDir, cfgDir) // ConfigDir() → cfgDir; UserWorkerConfigPath → cfgDir/worker.yaml
 
@@ -187,13 +187,13 @@ func TestInitGlobalWorkerWritesToConfigDir(t *testing.T) {
 
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 	c.Arg("target").WithValue("worker")
-	initOpts.global = true
+	initOpts.project = false
 	initOpts.config = ""
 	initOpts.force = false
-	t.Cleanup(func() { initOpts.global = false; initOpts.config = ""; initOpts.force = false })
+	t.Cleanup(func() { initOpts.project = false; initOpts.config = ""; initOpts.force = false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
-		t.Fatalf("init -g worker: %v", err)
+		t.Fatalf("init worker: %v", err)
 	}
 
 	want, err := config.UserWorkerConfigPath()
@@ -202,20 +202,59 @@ func TestInitGlobalWorkerWritesToConfigDir(t *testing.T) {
 	}
 	got, err := os.ReadFile(want)
 	if err != nil {
-		t.Fatalf("global worker.yaml not written at %s (--global ignored?): %v", want, err)
+		t.Fatalf("global worker.yaml not written at %s (the default must be the config dir): %v", want, err)
 	}
 	if string(got) != configtmpl.WorkerExampleYAML {
 		t.Fatal("global worker.yaml content != embedded worker template")
 	}
 	if _, err := os.Stat(DefaultWorkerConfigPath); err == nil {
-		t.Errorf("init -g worker also wrote CWD ./%s; --global must target the config dir only", DefaultWorkerConfigPath)
+		t.Errorf("init worker also wrote CWD ./%s; without -p it must target the config dir only", DefaultWorkerConfigPath)
 	}
 }
 
-// TestInitDefaultPath verifies init defaults to ./.gofer.yaml when no --config.
-func TestInitDefaultPath(t *testing.T) {
+// TestInitProjectWorkerWritesCwd: `init worker -p` writes ./worker.yaml in the CWD
+// and leaves the user-global config dir alone.
+func TestInitProjectWorkerWritesCwd(t *testing.T) {
+	cfgDir := t.TempDir()
+	t.Setenv(config.EnvConfigDir, cfgDir)
+
+	cwd, _ := os.Getwd()
+	workDir := t.TempDir()
+	t.Cleanup(func() { _ = os.Chdir(cwd) })
+	if err := os.Chdir(workDir); err != nil {
+		t.Fatalf("chdir: %v", err)
+	}
+
+	c := bindCmd(NewInitCmd(buildinfo.Info{}))
+	c.Arg("target").WithValue("worker")
+	initOpts.project = true
+	initOpts.config = ""
+	initOpts.force = false
+	t.Cleanup(func() { initOpts.project = false; initOpts.config = ""; initOpts.force = false })
+
+	if err := runInit(c, buildinfo.Info{}); err != nil {
+		t.Fatalf("init worker -p: %v", err)
+	}
+
+	got, err := os.ReadFile(filepath.Join(workDir, DefaultWorkerConfigPath))
+	if err != nil {
+		t.Fatalf("-p did not write ./%s: %v", DefaultWorkerConfigPath, err)
+	}
+	if string(got) != configtmpl.WorkerExampleYAML {
+		t.Fatal("project worker.yaml content != embedded worker template")
+	}
+	if gpath, perr := config.UserWorkerConfigPath(); perr == nil {
+		if _, statErr := os.Stat(gpath); statErr == nil {
+			t.Errorf("-p also wrote the global worker.yaml %s", gpath)
+		}
+	}
+}
+
+// TestInitProjectServerPath verifies `init server -p` writes ./.gofer.yaml in the CWD.
+func TestInitProjectServerPath(t *testing.T) {
 	dir := t.TempDir()
 	setTestHome(t, t.TempDir()) // the F-g workspace must not land in the real home
+	t.Setenv(config.EnvConfigDir, t.TempDir())
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("getwd: %v", err)
@@ -226,17 +265,19 @@ func TestInitDefaultPath(t *testing.T) {
 	}
 
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
+	initOpts.project = true
 	initOpts.config = ""
 	initOpts.force = false
+	t.Cleanup(func() { initOpts.project = false; initOpts.config = ""; initOpts.force = false })
 	if err := runInit(c, buildinfo.Info{}); err != nil {
-		t.Fatalf("init default: %v", err)
+		t.Fatalf("init server -p: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, DefaultInitConfigPath)); err != nil {
-		t.Fatalf("default config not written: %v", err)
+		t.Fatalf("project config not written: %v", err)
 	}
 }
 
-// TestInitServerGlobalPath verifies `init server --global -f` writes to the
+// TestInitServerGlobalPath verifies `init server -f` (no -p) writes to the
 // user-global config path (config.UserConfigPath()), creating the dir. GOFER_CONFIG_DIR
 // redirects the global dir to a temp dir so the test never touches the real home.
 func TestInitServerGlobalPath(t *testing.T) {
@@ -251,12 +292,12 @@ func TestInitServerGlobalPath(t *testing.T) {
 
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 	initOpts.config = ""
-	initOpts.global = true
+	initOpts.project = false
 	initOpts.force = true
-	t.Cleanup(func() { initOpts.config = ""; initOpts.global = false; initOpts.force = false })
+	t.Cleanup(func() { initOpts.config = ""; initOpts.project = false; initOpts.force = false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
-		t.Fatalf("init server --global: %v", err)
+		t.Fatalf("init server: %v", err)
 	}
 	// The global path == UserConfigPath() and the file was actually written there.
 	if _, err := os.Stat(want); err != nil {
@@ -306,15 +347,16 @@ func assertSkillTree(t *testing.T, parent string) {
 	}
 }
 
-// TestInitSkillWritesEmbeddedTree verifies the DEFAULT `init skill` (no -o) fans
-// out to BOTH convention dirs — <cwd>/.claude/skills/gofer-usage/ AND
+// TestInitSkillProjectWritesEmbeddedTree verifies `init skill -p` (no -o) fans
+// out to BOTH convention dirs of the CWD — <cwd>/.claude/skills/gofer-usage/ AND
 // <cwd>/.agents/skills/gofer-usage/ — each with the full embedded tree.
-func TestInitSkillWritesEmbeddedTree(t *testing.T) {
+func TestInitSkillProjectWritesEmbeddedTree(t *testing.T) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("getwd: %v", err)
 	}
 	work := t.TempDir()
+	setTestHome(t, t.TempDir()) // a project install must not touch the real home
 	// Register the chdir-back AFTER t.TempDir: cleanups run LIFO, so the cwd is
 	// restored BEFORE TempDir's RemoveAll — Windows refuses to delete the
 	// process's working directory.
@@ -327,11 +369,11 @@ func TestInitSkillWritesEmbeddedTree(t *testing.T) {
 	c.Arg("target").WithValue("skill")
 	initOpts.config = ""
 	initOpts.force = false
-	initOpts.global = false
-	t.Cleanup(func() { initOpts.config = ""; initOpts.force = false; initOpts.global = false })
+	initOpts.project = true
+	t.Cleanup(func() { initOpts.config = ""; initOpts.force = false; initOpts.project = false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
-		t.Fatalf("init skill: %v", err)
+		t.Fatalf("init skill -p: %v", err)
 	}
 
 	assertSkillTree(t, filepath.Join(work, ".claude", "skills"))
@@ -339,7 +381,7 @@ func TestInitSkillWritesEmbeddedTree(t *testing.T) {
 }
 
 // TestInitSkillOutputSingleDir verifies `init skill -o <dir>` narrows to a SINGLE
-// explicit dir (<dir>/gofer-usage/) — no fan-out to .claude/.agents.
+// explicit dir (<dir>/gofer-usage/) — no fan-out to .claude/.agents, with or without -p.
 func TestInitSkillOutputSingleDir(t *testing.T) {
 	parent := t.TempDir()
 
@@ -347,8 +389,8 @@ func TestInitSkillOutputSingleDir(t *testing.T) {
 	c.Arg("target").WithValue("skill")
 	initOpts.config = parent
 	initOpts.force = false
-	initOpts.global = false
-	t.Cleanup(func() { initOpts.config = ""; initOpts.force = false; initOpts.global = false })
+	initOpts.project = false
+	t.Cleanup(func() { initOpts.config = ""; initOpts.force = false; initOpts.project = false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
 		t.Fatalf("init skill -o: %v", err)
@@ -360,7 +402,7 @@ func TestInitSkillOutputSingleDir(t *testing.T) {
 	}
 }
 
-// TestInitSkillGlobalTwoDirs verifies `init -g skill` installs to BOTH
+// TestInitSkillGlobalTwoDirs verifies plain `init skill` (no -p) installs to BOTH
 // <home>/.claude/skills and <home>/.agents/skills (HOME redirected to a tmp dir).
 func TestInitSkillGlobalTwoDirs(t *testing.T) {
 	home := t.TempDir()
@@ -370,12 +412,12 @@ func TestInitSkillGlobalTwoDirs(t *testing.T) {
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 	c.Arg("target").WithValue("skill")
 	initOpts.config = ""
-	initOpts.global = true
+	initOpts.project = false
 	initOpts.force = false
-	t.Cleanup(func() { initOpts.config = ""; initOpts.global = false; initOpts.force = false })
+	t.Cleanup(func() { initOpts.config = ""; initOpts.project = false; initOpts.force = false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
-		t.Fatalf("init -g skill: %v", err)
+		t.Fatalf("init skill: %v", err)
 	}
 	assertSkillTree(t, filepath.Join(home, ".claude", "skills"))
 	assertSkillTree(t, filepath.Join(home, ".agents", "skills"))
@@ -391,8 +433,8 @@ func TestInitSkillRefusesExistingAndForce(t *testing.T) {
 	c.Arg("target").WithValue("skill")
 	initOpts.config = parent
 	initOpts.force = false
-	initOpts.global = false
-	t.Cleanup(func() { initOpts.config = ""; initOpts.force = false; initOpts.global = false })
+	initOpts.project = false
+	t.Cleanup(func() { initOpts.config = ""; initOpts.force = false; initOpts.project = false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
 		t.Fatalf("init skill (first): %v", err)

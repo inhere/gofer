@@ -205,7 +205,7 @@
 
 | 子项 | 说明 | 主要入口 | 稳定程度 | 文档 |
 |---|---|---|---|---|
-| init | 生成 server / worker / client 配置；安装 hooks 与 skill | CLI `init [server\|worker\|client]`、`init hooks`、`init skill`；缺失 agent CLI 时给出安装提示 | 稳定 | [guide/en/getting-started.md](guide/en/getting-started.md) |
+| init | 生成 server / worker / client 配置；安装 hooks 与 skill。默认写到用户级全局位置（`<config-dir>/`、`~/`），`-p/--project` 写到当前目录 | CLI `init [server\|worker\|client]`、`init hooks`、`init skill`；缺失 agent CLI 时给出安装提示 | 稳定 | [guide/en/getting-started.md](guide/en/getting-started.md) |
 | doctor | `worker doctor` 自检；`doctor --bundle` 导出脱敏诊断包（版本、运行模式、脱敏配置、日志尾部、worker / agent 状态） | CLI `doctor --bundle [-o] [--lines]` / `doctor --print`；`worker doctor` | 稳定 | [../skills/gofer-usage/references/troubleshooting.md](../skills/gofer-usage/references/troubleshooting.md) |
 | config | 查看、校验、编辑、拆分、lint 配置；运行时扩展设置存数据库 | CLI `config info\|show\|validate\|edit\|split\|lint`、`settings ls\|get\|set\|reset\|export\|import`；Web 配置管理页 | 稳定 | [runbook/config-split-and-lint.md](runbook/config-split-and-lint.md)、[runbook/2026-07-03-web-config-edit-runbook.md](runbook/2026-07-03-web-config-edit-runbook.md) |
 | 配置热重载 | 见「执行机与网络」配置重载；server 也可 `SIGHUP` | CLI `serve reload`、`worker reload` | 稳定 | operations.md |

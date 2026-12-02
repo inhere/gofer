@@ -204,8 +204,8 @@ SessionStart hook 调 `gofer repo prime --hook-json --agent <名>`；也可手�
 只想在会话开场注入全局 / 项目记忆（每台电脑一次）：
 
 ```bash
-gofer init hooks --prime-only --global --agent claude    # 或 codex / all
-gofer init hooks --remove --prime-only --global --agent all
+gofer init hooks --prime-only --agent claude    # 或 codex / all（默认用户级，免 -p）
+gofer init hooks --remove --prime-only --agent all
 ```
 
 写入 SessionStart 的 `gofer repo prime --hook-json` 与执行命令前注入用的 PreToolUse 条目，幂等；`--remove --prime-only` 不会移除会话中继 hooks。CLI 不在 PATH 时也可手动在 `hooks.SessionStart` 加 `gofer repo prime --hook-json --agent claude`。CLI 需要能连 server（`$GOFER_CONFIG_DIR/.env`），`gofer repo prime --agent claude` 可验证。

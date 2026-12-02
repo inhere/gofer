@@ -138,7 +138,7 @@ gofer job run -p <p> -a exec --hold --hold-reason "推送 feat/x 到 origin" --t
 ## 3. 会话交给 web（session relay）
 
 ```bash
-gofer init hooks [--agent claude|codex|omp|all] [--global]   # 一次性安装 hook
+gofer init hooks [--agent claude|codex|omp|all] [-p]   # 一次性安装 hook（默认用户级，-p 只写当前目录）
 gofer session relay on|auto|off      # on = 每次停下都在 web 等回复；auto（缺省）= 键盘空闲或久无人工输入时自动等
 gofer session ls                     # 哪些会话在等回复
 gofer session say <id> "<回复>"      # CLI 代答；"/off" = 关中继并放行

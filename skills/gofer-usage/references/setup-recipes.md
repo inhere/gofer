@@ -74,7 +74,7 @@ runners:
 ② worker 机器：
 
 ```bash
-gofer init worker -g            # 生成 worker.yaml 骨架(全局)
+gofer init worker               # 生成 worker.yaml 骨架(默认写到 <config-dir>/worker.yaml，gofer worker 自动发现)
 # 编辑 worker.yaml: worker_id: builder-1; server_link.urls 指向 server; 加 roots(见配方 3)
 export GOFER_WORKER_TOKEN=<与 server.workers.builder-1 同一 token>
 gofer config validate worker    # 自检

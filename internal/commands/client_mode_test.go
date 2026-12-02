@@ -209,8 +209,8 @@ func TestInitClientWritesEnvTemplate(t *testing.T) {
 
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 	c.Arg("target").WithValue("client")
-	initOpts.config, initOpts.force, initOpts.global = "", false, false
-	t.Cleanup(func() { initOpts.config, initOpts.force, initOpts.global = "", false, false })
+	initOpts.config, initOpts.force, initOpts.project = "", false, false
+	t.Cleanup(func() { initOpts.config, initOpts.force, initOpts.project = "", false, false })
 
 	if err := runInit(c, buildinfo.Info{}); err != nil {
 		t.Fatalf("init client: %v", err)
@@ -254,8 +254,8 @@ func TestInitClientDoesNotOverwrite(t *testing.T) {
 
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 	c.Arg("target").WithValue("client")
-	initOpts.config, initOpts.force, initOpts.global = "", false, false
-	t.Cleanup(func() { initOpts.config, initOpts.force, initOpts.global = "", false, false })
+	initOpts.config, initOpts.force, initOpts.project = "", false, false
+	t.Cleanup(func() { initOpts.config, initOpts.force, initOpts.project = "", false, false })
 
 	err := runInit(c, buildinfo.Info{})
 	if err == nil {

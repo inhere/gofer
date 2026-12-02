@@ -1,11 +1,12 @@
 # gofer 示例配置。
 # 推荐：单机只起一个 server，把这份配置放全局 ~/.config/gofer/config.yaml：
-#   gofer init server --global   # 直接写到全局并打印 GOFER_CONFIG 提示
+#   gofer init server            # 默认直接写到全局 <config-dir>/config.yaml 并打印 GOFER_CONFIG 提示
 # 然后 export GOFER_CONFIG=~/.config/gofer/config.yaml，任意目录下的命令都读这一个文件。
 # 项目专属偏好(result_subdir / default_agent 等)可放项目目录的 .gofer.project.yaml；
 # 准入字段 allowed_agents / allowed_runners 只在本文件里配置。
 #
-# 配置文件查找顺序(也可 `gofer init` 把本模板写到 ./.gofer.yaml，改完跑 `gofer config validate`)：
+# 配置文件查找顺序(也可 `gofer init server` 把本模板写到 <config-dir>/config.yaml；加 -p 写
+# 当前目录的 ./.gofer.yaml，改完跑 `gofer config validate`)：
 #   1. --config <path>
 #   2. 环境变量 GOFER_CONFIG
 #   3. ./.gofer[.local].yaml

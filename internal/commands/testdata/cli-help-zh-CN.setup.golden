@@ -2,12 +2,12 @@ init	desc	Scaffold a starter config, skill or agent hooks from the embedded temp
 init	help	
 init	examples	
 init	flag adopt-store	server: re-attach the database with this config store id after the configuration file was lost (needs --db)
-init	flag agent	hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, needs --global or -o <JCODE_HOME dir>)
+init	flag agent	hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, so -p is refused — use -o <JCODE_HOME dir>)
 init	flag db	server: with --adopt-store, the database file to re-attach
 init	flag force	overwrite an existing config file or skill (hooks: replace an unparsable hook config)
-init	flag global	write to the user-global dir (<config-dir>/config.yaml|worker.yaml|.env for server/worker/client; skill installs to ~/.claude/skills and ~/.agents/skills; hooks to ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)
 init	flag output	output path (config file for server/worker; .env for client; single skills parent dir for skill; project dir for hooks — overrides the default)
 init	flag prime-only	hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)
+init	flag project	write to the current directory (project level): ./.gofer.yaml|worker.yaml|.env, ./.claude/skills + ./.agents/skills, the agents' project configs; without it each target goes to its user-global place (<config-dir>/config.yaml|worker.yaml|.env, ~/.claude/skills and ~/.agents/skills, ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)
 init	flag remove	hooks: remove gofer's hook entries instead of installing them
 init	flag workspace	server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime
 config	desc	Inspect and validate the gofer configuration

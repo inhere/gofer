@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **`gofer init` 默认写用户级全局目录，`-g/--global` 删除、新增 `-p/--project`**：以前不带 `-g` 时各 target 写当前目录（`./.gofer.yaml`、`./worker.yaml`、`./.env`、`./.claude/skills` 与 `./.agents/skills`、当前项目的 agent hook 配置），现在默认就是以前 `--global` 的行为：server / worker / client 写 `<config-dir>` 下的 `config.yaml`、`worker.yaml`、`.env`（也是 `gofer worker` 与 loader 自动发现的位置），skill 装到 `~/.claude/skills` 与 `~/.agents/skills`，hooks 写到各 agent 的用户级配置。要写当前目录（项目级）加 `-p/--project`；`-o/--output` 照旧优先。jcode 只有用户级，默认即可装，带 `-p` 会明确报错并给出 `-o <JCODE_HOME>`。`gofer help` 的 Quickstart 第一行先提示 `gofer init skill`，让用户的 agent 先知道怎么配置和使用 gofer。
+
 ### 修复
 
 - **今天页的流程卡、父 job 回执卡显示中文标签**：卡片类型 pill 缺 `stage`（流程要你处理）与 `job.child_wake_failed`（回执没送到父任务）两种 kind 的中英文案，之前显示原始 key（开发环境还会打 `[i18n] 缺少文案`）；并加了一条测试遍历接口里的全部卡片 kind，核对中英文案都不缺。

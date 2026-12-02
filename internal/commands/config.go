@@ -38,7 +38,7 @@ const configExitErr = 2
 var initOpts = struct {
 	config    string
 	force     bool
-	global    bool
+	project   bool
 	agent     string
 	remove    bool
 	primeOnly bool
@@ -54,7 +54,6 @@ var initOpts = struct {
 	adminToken string
 	id         string
 	roots      gcli.Strings
-	projects   gcli.Strings
 	yes        bool
 	timeout    string
 }{}
@@ -113,12 +112,14 @@ func initTemplate(target string) (tmpl, defaultPath string, ok bool) {
 
 // NewInitCmd builds the top-level `gofer init [target]` command (E3). target is
 // `server` (default), `worker`, `client`, or `skill`. For server/worker it writes
-// the matching embedded starter to its default path (./.gofer.yaml / worker.yaml)
-// or --output <path>; for client it writes the client node's <config-dir>/.env
-// starter (the node holds only the connection env — no config file); for skill it
-// installs the embedded gofer-usage/ tree to BOTH .claude/skills/ and
-// .agents/skills/ (--output narrows to one dir). It refuses to overwrite an
-// existing target unless --force is given (design D6).
+// the matching embedded starter to <config-dir>/config.yaml|worker.yaml (the
+// user-global default), to ./.gofer.yaml / ./worker.yaml with -p/--project, or to
+// --output <path>; for client it writes the client node's <config-dir>/.env starter
+// (the node holds only the connection env — no config file) or ./.env with -p; for
+// skill it installs the embedded gofer-usage/ tree to BOTH .claude/skills/ and
+// .agents/skills/ of the CWD with -p and of the user's home without it (--output
+// narrows to one dir). It refuses to overwrite an existing target unless --force is
+// given (design D6).
 //
 // `gofer init worker` always writes the embedded template. Worker onboarding is
 // intentionally a separate command: `gofer worker init`.
@@ -130,8 +131,8 @@ func NewInitCmd(info buildinfo.Info) *gcli.Command {
 			c.AddArg("target", "what to scaffold: server (default) | worker | client | skill | hooks", false)
 			c.StrOpt(&initOpts.config, "output", "o", "", "output path (config file for server/worker; .env for client; single skills parent dir for skill; project dir for hooks — overrides the default)")
 			c.BoolOpt(&initOpts.force, "force", "f", false, "overwrite an existing config file or skill (hooks: replace an unparsable hook config)")
-			c.BoolOpt(&initOpts.global, "global", "g", false, "write to the user-global dir (<config-dir>/config.yaml|worker.yaml|.env for server/worker/client; skill installs to ~/.claude/skills and ~/.agents/skills; hooks to ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)")
-			c.StrOpt(&initOpts.agent, "agent", "a", "claude", "hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, needs --global or -o <JCODE_HOME dir>)")
+			c.BoolOpt(&initOpts.project, "project", "p", false, "write to the current directory (project level): ./.gofer.yaml|worker.yaml|.env, ./.claude/skills + ./.agents/skills, the agents' project configs; without it each target goes to its user-global place (<config-dir>/config.yaml|worker.yaml|.env, ~/.claude/skills and ~/.agents/skills, ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)")
+			c.StrOpt(&initOpts.agent, "agent", "a", "claude", "hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, so -p is refused — use -o <JCODE_HOME dir>)")
 			c.BoolOpt(&initOpts.remove, "remove", "", false, "hooks: remove gofer's hook entries instead of installing them")
 			c.BoolOpt(&initOpts.primeOnly, "prime-only", "", false, "hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)")
 			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime")
@@ -144,10 +145,9 @@ func NewInitCmd(info buildinfo.Info) *gcli.Command {
 			c.StrOpt(&initOpts.adminToken, "admin-token", "", "", "worker: use `gofer worker init` for onboarding")
 			c.StrOpt(&initOpts.id, "id", "", "", "worker: use `gofer worker init` for onboarding")
 			c.VarOpt(&initOpts.roots, "roots", "", "worker: use `gofer worker init` for onboarding")
-			c.VarOpt(&initOpts.projects, "project", "", "worker: use `gofer worker init` for onboarding")
 			c.BoolOpt(&initOpts.yes, "yes", "y", false, "worker: use `gofer worker init` for onboarding")
 			c.StrOpt(&initOpts.timeout, "timeout", "", "", "worker: use `gofer worker init` for onboarding")
-			for _, name := range []string{"server", "token", "admin-token", "id", "roots", "project", "yes", "timeout"} {
+			for _, name := range []string{"server", "token", "admin-token", "id", "roots", "yes", "timeout"} {
 				c.Opt(name).Hidden = true
 			}
 		},
@@ -200,13 +200,13 @@ func runInit(c *gcli.Command, info buildinfo.Info) error {
 		return errorx.Failf(configExitErr, "unknown init target %q (use: server | worker | client | skill | hooks)", target)
 	}
 
-	// Otherwise --global writes to the user-global config dir for BOTH targets —
-	// config.yaml for server, worker.yaml for worker (the very path `gofer worker`
-	// auto-discovers via UserWorkerConfigPath). Without --global, the CWD default.
+	// Without -p every target lands in the user-global config dir — config.yaml for
+	// server, worker.yaml for worker (the very path `gofer worker` auto-discovers via
+	// UserWorkerConfigPath). With -p it lands on the CWD default instead.
 	path := initOpts.config
 	usedGlobal := false
 	if path == "" {
-		if initOpts.global {
+		if !initOpts.project {
 			gp, err := globalConfigPath(target)
 			if err != nil {
 				return errorx.Failf(configExitErr, "resolve global config path: %v", err)
@@ -258,7 +258,7 @@ func runInit(c *gcli.Command, info buildinfo.Info) error {
 func hasWorkerInitFlags() bool {
 	return strings.TrimSpace(initOpts.server) != "" || strings.TrimSpace(initOpts.token) != "" ||
 		strings.TrimSpace(initOpts.adminToken) != "" || strings.TrimSpace(initOpts.id) != "" ||
-		len(initOpts.roots) > 0 || len(initOpts.projects) > 0 || initOpts.yes ||
+		len(initOpts.roots) > 0 || initOpts.yes ||
 		strings.TrimSpace(initOpts.timeout) != "" || strings.TrimSpace(initOpts.workspace) != ""
 }
 
@@ -276,9 +276,6 @@ func rejectLegacyWorkerInit(c *gcli.Command) error {
 	for _, root := range initOpts.roots {
 		appendArg("--roots", root)
 	}
-	for _, project := range initOpts.projects {
-		appendArg("--project", project)
-	}
 	if initOpts.yes {
 		args = append(args, "--yes")
 	}
@@ -286,9 +283,6 @@ func rejectLegacyWorkerInit(c *gcli.Command) error {
 	appendArg("--workspace", initOpts.workspace)
 	if initOpts.config != "" {
 		appendArg("--output", initOpts.config)
-	}
-	if initOpts.global {
-		args = append(args, "--global")
 	}
 	if initOpts.force {
 		args = append(args, "--force")
@@ -299,24 +293,26 @@ func rejectLegacyWorkerInit(c *gcli.Command) error {
 // runInitClient writes the starter dotenv
 // (GOFER_RUN_MODE=client) — see clientEnvTemplate. Unlike server/worker it is not a
 // config file, and its home is fixed by the loader: the client node's connection env
-// is <config-dir>/.env (config.EnvFileName under config.ConfigDir), which is exactly
-// what `init --global` targets — so the config dir is the DEFAULT here (no -g needed),
-// --global spells the same path out, and --output still overrides.
+// is <config-dir>/.env (config.EnvFileName under config.ConfigDir) — the same place
+// every other target's user-global default lives, so that is the DEFAULT here too and
+// -p writes the project-level ./.env (both are loaded, the latter last); --output
+// still overrides.
 //
 // An existing .env is never overwritten: it holds this node's real server token, so
 // clobbering it would silently disconnect the node. The refusal is a coded error
 // (non-zero exit) and names --force, mirroring init server|worker (design D6).
 func runInitClient(c *gcli.Command) error {
-	// -g/--global needs no branch: the global dir IS the config dir, and for this
-	// target that is already the default (initOpts.global is therefore accepted and
-	// has nothing left to change).
 	path := initOpts.config
 	if path == "" {
-		dir, err := config.ConfigDir()
-		if err != nil {
-			return errorx.Failf(configExitErr, "resolve config dir: %v", err)
+		if initOpts.project {
+			path = config.EnvFileName
+		} else {
+			dir, err := config.ConfigDir()
+			if err != nil {
+				return errorx.Failf(configExitErr, "resolve config dir: %v", err)
+			}
+			path = filepath.Join(dir, config.EnvFileName)
 		}
-		path = filepath.Join(dir, config.EnvFileName)
 	}
 
 	if !initOpts.force {
@@ -339,9 +335,10 @@ func runInitClient(c *gcli.Command) error {
 }
 
 // runInitHooks merges gofer's agent-CLI hook entries (session relay, SESS-01)
-// into the Claude Code / Codex hook config of the current project (or the
-// user's home with --global, or --output <dir>). The merge is idempotent and
-// keeps every foreign entry; --remove takes gofer's entries out again.
+// into the Claude Code / Codex hook config of the user's home (the default, so a
+// hook works in every workspace; the current project with -p, or --output <dir>).
+// The merge is idempotent and keeps every foreign entry; --remove takes gofer's
+// entries out again.
 func runInitHooks(c *gcli.Command) error {
 	var agents []string
 	explicit := true
@@ -364,13 +361,13 @@ func runInitHooks(c *gcli.Command) error {
 	}
 	dir := initOpts.config
 	var err error
-	global := dir == "" && initOpts.global
+	global := dir == "" && !initOpts.project
 	switch {
 	case dir != "":
-	case initOpts.global:
-		dir, err = os.UserHomeDir()
-	default:
+	case initOpts.project:
 		dir, err = os.Getwd()
+	default:
+		dir, err = os.UserHomeDir()
 	}
 	if err != nil {
 		return errorx.Failf(configExitErr, "resolve hooks dir: %v", err)
@@ -380,7 +377,7 @@ func runInitHooks(c *gcli.Command) error {
 		if agent == hookrelay.AgentJcode && !global && (initOpts.config == "" || !explicit) {
 			// jcode reads one user-level config.toml only; a project directory means nothing to it.
 			if explicit {
-				return errorx.Failf(configExitErr, "jcode has no project-level hooks: use --global (~/.jcode/config.toml) or -o <JCODE_HOME dir>")
+				return errorx.Failf(configExitErr, "jcode has no project-level hooks: drop -p (~/.jcode/config.toml) or use -o <JCODE_HOME dir>")
 			}
 			c.Printf("%s\n", cliText("cli.setup.hooks.skip_jcode"))
 			continue
@@ -509,16 +506,17 @@ func dirExists(p string) bool {
 
 // skillConventionDirs are the parallel skill-directory conventions this
 // environment honours: `.claude/skills/<name>/` and `.agents/skills/<name>/`.
-// `gofer init skill` (default / --global) installs into BOTH so either tool
+// `gofer init skill` (default and -p alike) installs into BOTH so either tool
 // picks the skill up; --output narrows to a single explicit dir.
 var skillConventionDirs = []string{".claude", ".agents"}
 
 // runInitSkill installs the embedded gofer-usage/ skill tree under EACH resolved
 // skills parent dir (preserving structure). Landing points: --output <dir> writes
-// the single <dir>/gofer-usage/ (explicit override, no fan-out); --global writes
-// ~/.claude/skills/ AND ~/.agents/skills/; otherwise the CWD's .claude/skills/
-// AND .agents/skills/. It refuses to overwrite an existing skill dir unless
-// --force is given (design D6), checked per target; --force overwrites all.
+// the single <dir>/gofer-usage/ (explicit override, no fan-out); by default
+// ~/.claude/skills/ AND ~/.agents/skills/ (user level, every project); with -p the
+// CWD's .claude/skills/ AND .agents/skills/. It refuses to overwrite an existing
+// skill dir unless --force is given (design D6), checked per target; --force
+// overwrites all.
 func runInitSkill(c *gcli.Command) error {
 	parents, usedGlobal, err := skillDestParents()
 	if err != nil {
@@ -580,15 +578,15 @@ func runInitSkill(c *gcli.Command) error {
 
 // skillDestParents resolves the skills PARENT dir(s) for `gofer init skill` (the
 // gofer-usage/ dir is created underneath each). --output wins and yields a SINGLE
-// dir (explicit override, no fan-out); else --global → <home>/{.claude,.agents}/skills;
-// else the CWD's {.claude,.agents}/skills (project-level). usedGlobal drives the
-// trailing global hint.
+// dir (explicit override, no fan-out); else without -p → <home>/{.claude,.agents}/skills
+// (user level); with -p the CWD's {.claude,.agents}/skills (project level).
+// usedGlobal drives the trailing global hint.
 func skillDestParents() (parents []string, usedGlobal bool, err error) {
 	if initOpts.config != "" {
 		return []string{initOpts.config}, false, nil
 	}
 	root, err := os.Getwd()
-	usedGlobal = initOpts.global
+	usedGlobal = !initOpts.project
 	if usedGlobal {
 		root, err = os.UserHomeDir()
 	}
@@ -859,7 +857,7 @@ func runConfigEdit(c *gcli.Command, _ []string) error {
 		return errorx.Failf(configExitErr, "%v", err)
 	}
 	if path == "" {
-		return errorx.Failf(configExitErr, "no config file found; run `gofer init` (or `gofer init --global`) first")
+		return errorx.Failf(configExitErr, "no config file found; run `gofer init` first")
 	}
 
 	if key := strings.TrimSpace(configOpts.editKey); key != "" {
@@ -1674,7 +1672,7 @@ func validateProjects(c *gcli.Command, reg *project.Registry, keys []string) boo
 	return allOK
 }
 
-// reportProjectLevelDuplicates runs after a --global install: a project that
+// reportProjectLevelDuplicates runs after a user-global (default) install: a project that
 // already carries gofer's hooks of its own (the cwd, plus every project the
 // loaded config knows) would fire the same event twice — once from the user
 // level, once from the project level. gofer never deletes those on its own; it

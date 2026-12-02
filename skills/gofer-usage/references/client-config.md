@@ -5,7 +5,7 @@
 ## 只需要一个 `.env`
 
 ```bash
-gofer init client          # 在 <config-dir>/.env 生成模板(已存在不覆盖); config-dir 默认 ~/.config/gofer, 可用 GOFER_CONFIG_DIR 改
+gofer init client          # 在 <config-dir>/.env 生成模板(已存在不覆盖); config-dir 默认 ~/.config/gofer, 可用 GOFER_CONFIG_DIR 改; 加 -p 则写当前目录的 ./.env
 ```
 
 ```dotenv

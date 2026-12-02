@@ -115,8 +115,8 @@ gofer repo init | sync | status [--changed] | prime [--keywords a,b] | merge-dri
 ## session（别名 sess）与 hook
 
 ```bash
-gofer init hooks [--agent claude|codex|omp|jcode|all] [--global] [-o <dir>] [--remove] [--prime-only] [--force]
-gofer init skill [-a all] [--global] [-o <dir>] [--force]   # -a all 只写已存在的 .claude / .agents，其余跳过并列出；不带 -a 照常创建两处
+gofer init hooks [--agent claude|codex|omp|jcode|all] [-p] [-o <dir>] [--remove] [--prime-only] [--force]
+gofer init skill [-a all] [-p] [-o <dir>] [--force]   # 默认写 ~/.claude/skills 与 ~/.agents/skills；-p 写当前目录的两处；-a all 只写已存在的 .claude / .agents，其余跳过并列出
 gofer session ls | show <id> | relay on|auto|off [--session <id>] | say <id> "…" [--deliver [--takeover]]
 gofer session resume <id> [--input …] [--plan] | release-takeover <id> | watch <job-id> | rm <id> | owner <id> <caller>
 gofer session topic "<一句话主题>" [--scope <子路径>]… [--clear-scope] [--session <id>] | find <关键词|路径> [--path <p>] [-p <project>] [--limit n]
@@ -308,10 +308,10 @@ gofer settings import <file|-> [--yes]            # 默认预览：逐键 新增
 ## init
 
 ```bash
-gofer init [server|worker|client]       # 从内置模板生成配置（默认 server）；client 只生成 <config-dir>/.env
+gofer init [server|worker|client]       # 从内置模板生成配置（默认 server），默认写到用户级全局位置；client 只生成 <config-dir>/.env
 gofer init server --adopt-store <id> --db <库文件>   # 配置文件丢了、库还在：接回并重新生成根管理员 token（见 server-config.md）
-gofer init -g worker                    # 写到用户全局 config 目录
-gofer init [-g] skill [-o <dir>] [--force]   # 装本 skill：默认写 ./.claude/skills 与 ./.agents/skills；-g 写 ~/.claude 与 ~/.agents
+gofer init -p worker                    # -p/--project：写到当前目录（./worker.yaml），而不是全局 config 目录
+gofer init [-p] skill [-o <dir>] [--force]   # 装本 skill：默认写 ~/.claude/skills 与 ~/.agents/skills；-p 写当前目录的两处
 gofer init hooks …                      # 见 session
 gofer worker init --server <addr> --id <id> [--admin-token …] --yes   # worker 接入向导，见 operations.md
 ```
