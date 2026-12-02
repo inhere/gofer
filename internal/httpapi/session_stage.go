@@ -15,3 +15,15 @@ func (s *Server) stageBriefOf(a jobstore.AgentSession) *stagenote.Brief {
 	}
 	return svc.BriefForSession(a.SessionID, a.ProjectKey)
 }
+
+// stageBriefOfTurn is stageBriefOf for the answer a session's HOOK reads (the one it injects
+// in front of the next turn): with no flow in progress it may also carry the one hint a
+// document of the session's repository gives (internal/stage/dochint.go), and that hint is
+// recorded as told — a web page reading the session must not use it up.
+func (s *Server) stageBriefOfTurn(a jobstore.AgentSession) *stagenote.Brief {
+	svc := s.stages()
+	if svc == nil {
+		return nil
+	}
+	return svc.BriefForTurn(a.SessionID, a.ProjectKey, a.Cwd)
+}

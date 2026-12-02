@@ -54,6 +54,30 @@ func (s *Service) BriefForSession(sid, projectKey string) *stagenote.Brief {
 	return nil
 }
 
+// BriefForTurn is BriefForSession for the answer a session's HOOK reads (the one it injects in
+// front of the next turn; cwd is where the session runs). With no flow in progress the object
+// may also carry the one hint a document of the session's repository gives (dochint.go): it
+// names an issue whose flow nobody started, and this session has not been told about it yet.
+// The hint is recorded here, so a web page reading the session does not use it up.
+func (s *Service) BriefForTurn(sid, projectKey, cwd string) *stagenote.Brief {
+	v, ok, err := s.ForSession(sid, false)
+	if err != nil {
+		return nil
+	}
+	if ok {
+		b := s.BriefOfFlow(v)
+		return &b
+	}
+	if projectKey == "" || !s.Enabled(projectKey) {
+		return nil
+	}
+	b := stagenote.Brief{Enabled: true}
+	if b.DocHint = s.docHintFor(sid, projectKey, cwd); b.DocHint != nil {
+		b = b.Fit()
+	}
+	return &b
+}
+
 // TurnNote is the per-turn reminder line of a session that has a flow in progress (ACP
 // sessions take it in front of every turn); "" when it has none. A resident session is known
 // by more than one id (its job id, the agent's own session id): the first that is on a flow
