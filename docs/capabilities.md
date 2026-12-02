@@ -2,7 +2,7 @@
 
 > 一句话定位：把 codex / claude 等 agent 与普通命令桥接成可追踪、可验收的异步任务（job）的控制平面，提供 CLI / HTTP / MCP / Web 四种入口；自身不内置模型。
 >
-> **适用版本：截至 v0.227.0**（CHANGELOG 最新已发布版本，2026-12-02）。
+> **适用版本：截至 v0.228.0**（CHANGELOG 最新已发布版本，2026-12-03）。
 
 ## 维护说明
 
@@ -110,7 +110,7 @@
 | 会话提问 | 终端会话里的 AskUserQuestion 转到 Web 作答；会话间提问 | MCP `gofer_session_ask`；Web 今天 | 未标注 | [design/2026-10-12-session-question-relay-design.md](design/2026-10-12-session-question-relay-design.md) |
 | Web 消息转达与附图 | 在 Web 向会话发消息，输入框可带图片 | HTTP `/v1/attachments*`；Web 工作台 / 会话抽屉 | 未标注 | [design/2026-10-19-workbench-image-attachments-design.md](design/2026-10-19-workbench-image-attachments-design.md) |
 | 传话类会话附图 | 在执行机上直接启动并登记的终端会话（relay）可在 Web 聊天里附图：agent 送达模板配置 `deliver_image_args`（必须含 `{{image}}`）后，附件先放到执行机，再以绝对路径加到送达命令；内置 suga 使用 `--image {{image}}`；会话进程版本过旧（退出码 5）时明确拒绝且不重试 | 配置 `deliver_image_args`；HTTP `/v1/attachments*`；Web 工作台 / 会话抽屉 | 未标注（v0.204.0 新增） | [sessions-relay.md](../skills/gofer-usage/references/sessions-relay.md)、[design/2026-10-19-workbench-image-attachments-design.md](design/2026-10-19-workbench-image-attachments-design.md) |
-| 收件箱与「等我」 | 「要处理」= 唯一的「等我」列表：只由结构化事实按顺序判定（待你批准 / 待你回答 / 待你验收 / 待你收尾 / 计划卡住 / 你本人提交的任务失败 / 投递待确认），不读模型摘要；托管 ACP / suga 会话一轮以 needs-reply 标记结尾且过了宽限期也进「待你回答」（v0.217.0），今天页首屏与顶栏徽标同源；会话等你回复 / 批准时控制台右上角弹「等我」卡（一次一件、+N，作答 / 批准 / 打开 / 稍后，关闭即已读、多端同步，v0.218.0）；「被监督」只算本会话在等的 job（v0.218.0）；agent / 会话 / job 凭据派出的 job 不进收件箱；「仅知会」只有你本人提交的 job 的完成。按调用方汇总两栏与未读数，已读 / 清理 / 恢复状态按调用方记录；`server.inbox` 规则加载时校验，`GET /v1/inbox/rules` 列出生效归栏；Web `/inbox` 双栏（手机页签）、单条 / 整栏已读、清理与恢复，侧栏徽标只算「要处理」 | HTTP `GET /v1/inbox`、`POST /v1/inbox/state`；配置 `server.inbox`；Web `/inbox` | 实验（v0.204.0 后端，v0.206.0 Web，v0.208.0 改为「等我」） | [server-config.md](../skills/gofer-usage/references/server-config.md)、[design/2026-10-28-inbox-triage-design.md](design/2026-10-28-inbox-triage-design.md) |
+| 收件箱与「等我」 | 「要处理」= 唯一的「等我」列表：只由结构化事实按顺序判定（待你批准 / 待你回答 / 待你验收 / 待你收尾 / 计划卡住 / 你本人提交的任务失败 / 投递待确认），不读模型摘要；托管 ACP / suga 会话一轮以 needs-reply 标记结尾且过了宽限期也进「待你回答」（v0.217.0），今天页首屏与顶栏徽标同源；会话等你回复 / 批准时控制台右上角弹「等我」卡（一次一件、+N，作答 / 批准 / 打开 / 稍后，关闭即已读、多端同步，v0.218.0）；「被监督」只算本会话在等的 job（v0.218.0）；agent / 会话 / job 凭据派出的 job 不进收件箱；「仅知会」只有你本人提交的 job 的完成。按调用方汇总两栏与未读数，已读 / 清理 / 恢复状态按调用方记录；`server.inbox` 规则加载时校验，`GET /v1/inbox/rules` 列出生效归栏；Web `/inbox` 双栏（手机页签）、单条 / 整栏已读、清理与恢复，侧栏徽标只算「要处理」；卡片上的写动作带状态指纹（流程、todo、待批 / 待验收 job、计划提问与卡住、观察期、终端授权、job 交互、会话回复、定时任务），卡片过期时拒绝执行并刷新（v0.227.0 / v0.228.0） | HTTP `GET /v1/inbox`、`POST /v1/inbox/state`；配置 `server.inbox`；Web `/inbox` | 实验（v0.204.0 后端，v0.206.0 Web，v0.208.0 改为「等我」） | [server-config.md](../skills/gofer-usage/references/server-config.md)、[design/2026-10-28-inbox-triage-design.md](design/2026-10-28-inbox-triage-design.md) |
 | 今天与待我决策 | 汇总等人的事（审批、提问、验收、待你收尾、等回复、计划卡住、失败的任务、待指派的信）为「等我」卡片列表；会话等回复只在 agent 末行标 `[needs-reply]`、会话没在监督 job 且已等满 5 分钟时进入（v0.213.0） | Web `/today`；HTTP `/v1/today`；MCP `gofer_today_list` / `gofer_today_card` | 稳定 | [../skills/gofer-usage/references/web-console.md](../skills/gofer-usage/references/web-console.md) |
 | 工作项与收集箱 | 显式创建的长期工作项（控制台 / CLI、计划绑定、会话首次 `work report`；不再按会话自动生成，旧自动项可 `work archive-auto` 一键归档）、随手记收集箱与分派、会话汇报进度；模型推断的字段只作折叠参考，不驱动提醒 | CLI `work capture\|ls\|show\|new\|set\|note\|report\|...`；MCP `gofer_work_*`；Web `/work` | 稳定性速览未列（收集箱 / 管家 stability.md 标实验） | [../skills/gofer-usage/references/work-items.md](../skills/gofer-usage/references/work-items.md) |
 | 管家 steward | 整理工作项；主动巡检默认只记录（`steward observations` 查看，`steward.act_proactively` 开启后才执行），人显式触发照常；会话按统一 runner 续接与轮换；默认关闭 | CLI `steward status\|start\|restart\|stop\|ask\|notes\|review\|merges\|observations`；`gofer tool bg-agent ls\|reset` | 变化中 | work-items.md |
@@ -140,7 +140,7 @@
 | 子项 | 说明 | 主要入口 | 稳定程度 | 文档 |
 |---|---|---|---|---|
 | worker 登记与接入 | 管理员登记并发一次性 token，或 worker 自助申请经管理员接受；同一 `worker_id` 两个进程来回互顶时 server 侧记 `worker.replaced` 事件，`worker show` 与 Web 运行节点页显示最近一次被顶替与期间被拦下的次数（v0.214.0）；重启与升级的单次交接只记 `worker.handover`，不再误报（v0.216.0） | CLI `worker add\|remove\|ls\|show\|projects`、`worker init`、`worker join`、`worker doctor`；HTTP `/v1/workers`、`/v1/worker-enroll*`；Web Runners 页「待接受」 | 稳定 | [../skills/gofer-usage/references/worker-config.md](../skills/gofer-usage/references/worker-config.md)、[../skills/gofer-usage/references/setup-recipes.md](../skills/gofer-usage/references/setup-recipes.md) |
-| roots 与项目映射 | worker 的目录根（roots）与 POLICY / LEGACY 两种模式，路径映射 | 配置 `worker.yaml`；CLI `config validate worker` | 稳定 | worker-config.md；[design/worker-roots-config-reference.md](design/worker-roots-config-reference.md) |
+| roots 与项目映射 | worker 的目录根（roots）与 POLICY / LEGACY 两种模式，路径映射；`roots[].to` 可写 `~/…`（v0.228.0），接入向导输入不存在的目录会当场重问 | 配置 `worker.yaml`；CLI `config validate worker` | 稳定 | worker-config.md；[design/worker-roots-config-reference.md](design/worker-roots-config-reference.md) |
 | 容器 worker | 容器内运行 worker | CLI `worker` | 稳定（随 worker） | [runbook/container-worker.md](runbook/container-worker.md) |
 | 配置重载 | worker / server 不重启重读配置 | CLI `worker reload`、`serve reload`；Web 设置「重新读取文件」 | 稳定 | [../skills/gofer-usage/references/operations.md](../skills/gofer-usage/references/operations.md)「重载配置」 |
 | 自升级 | 从控制台或命令升级整个 worker 舰队，任意 OS / 架构；排空不等空闲可接回的会话（v0.216.0） | CLI `worker upgrade <id>`；HTTP `POST /v1/workers/{id}/upgrade`；Web Runners | 稳定 | operations.md「远程升级 worker」；[runbook/release-and-binary-swap.md](runbook/release-and-binary-swap.md) |
@@ -218,7 +218,7 @@
 | 直接调 API | 用同一套地址与 token 调任意 `/v1` 路由 | CLI `tool api` | 稳定 | commands.md「tool」 |
 | 指标与统计 | `/metrics`、`/v1/stats`、Dashboard | HTTP `/metrics`、`/v1/stats` | 稳定 | [guide/stability.md](guide/stability.md) |
 | 证书 | 本地 CA 与 HTTPS 证书（手机 PWA 需要 HTTPS） | CLI `tool cert` | 未标注 | [runbook/https-pwa.md](runbook/https-pwa.md) |
-| server 自检 | 每 60 秒检存储 / 磁盘 / 定时扫描 / 出站通知，连续失败达阈值算故障：`/health` 的 `degraded`、`/v1/stats` 的 `health_failing`、「等我」卡、`serve status` 返回 4 | HTTP `GET /v1/health/checks`；Web 设置 → 自检 | 变化中（v0.215.0） | operations.md |
+| server 自检 | 每 60 秒检存储 / 磁盘 / 定时扫描 / 出站通知，连续失败达阈值算故障：`/health` 的 `degraded`、`/v1/stats` 的 `health_failing`、「等我」卡、`serve status` 返回 4；超过 1 秒的慢请求按阶段记耗时（`today.slow`、`workflow.detail_slow` 等），数据库写锁等待 / 持有过久记 `store.lock_wait_slow` / `store.lock_hold_slow`（v0.228.0） | HTTP `GET /v1/health/checks`；Web 设置 → 自检 | 变化中（v0.215.0） | operations.md |
 
 ## i18n
 
