@@ -280,6 +280,11 @@ type Action struct {
 	Value        string `json:"value,omitempty"`
 	NeedsText    bool   `json:"needs_text,omitempty"`
 	OptionalText bool   `json:"optional_text,omitempty"`
+	// Fingerprint overrides the card's fingerprint for THIS action. A card that stands for
+	// several rows at once (a relay card folds every unread turn of one session, and each
+	// 「已读」 ack names one turn) cannot carry one fingerprint for all of them; such a card
+	// puts the row's own mark on each action instead. Empty = the card's fingerprint.
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 // Advice is the steward's one-line suggestion (T4, advice.go): ActionID (an ActionKey of

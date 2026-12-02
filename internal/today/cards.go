@@ -138,6 +138,8 @@ func (b *builder) interactions() error {
 			Summary: oneLine(it.Prompt, summaryRunes),
 			Refs:    Refs{JobID: it.JobID, InteractionID: it.ID},
 			Subtype: it.Type,
+			// An answered / cancelled interaction removes the card: the status is half the mark.
+			Fingerprint: jobstore.InteractionFingerprint(it),
 		}
 		var tc job.InteractionToolCall
 		hasTool := it.ToolCallJSON != "" && json.Unmarshal([]byte(it.ToolCallJSON), &tc) == nil
@@ -270,7 +272,8 @@ func (b *builder) decisions() error {
 			Key: KindDecision + ":" + d.ID, Kind: KindDecision, Tag: b.tr("tag.interaction"),
 			Title: firstNonEmpty(oneLine(d.Title, titleRunes), oneLine(d.Question, titleRunes)), WaitingSince: d.AskedAt,
 			ActivityAt: d.AskedAt, ExpiresAt: deadline(d.AskedAt, d.TimeoutSec), Summary: oneLine(d.Question, summaryRunes),
-			Refs: Refs{DecisionID: d.ID, PlanID: d.PlanID},
+			Refs:        Refs{DecisionID: d.ID, PlanID: d.PlanID},
+			Fingerprint: jobstore.DecisionFingerprint(*d),
 		}
 		blk := b.blocks()
 		if d.PlanID != "" {
@@ -321,6 +324,14 @@ func turnIDs(turns []*jobstore.PlanDecision) []string {
 	return out
 }
 
+// ackFingerprint is what a relay card's 「已读」 sends back: the session's unread turns as the
+// card saw them (jobstore.RelayFingerprint). The ack endpoints name ONE turn each, so this
+// whole value is what tells the console the card moved on — one 409 refreshes the card — and
+// acking the card's own turns leaves it unchanged (an ack does not enter it).
+func ackFingerprint(turns []*jobstore.PlanDecision) string {
+	return jobstore.RelayFingerprint(turns)
+}
+
 // PermissionSubtypeQuestion is the Card.Subtype of a terminal permission card that carries an
 // AskUserQuestion (an answer is wanted, not an approval).
 const PermissionSubtypeQuestion = "question"
@@ -337,7 +348,8 @@ func (b *builder) permission(d *jobstore.PlanDecision) error {
 		Key: KindPermission + ":" + d.ID, Kind: KindPermission, Tag: b.tr("tag.permission"),
 		WaitingSince: d.AskedAt, ActivityAt: d.AskedAt, ExpiresAt: deadline(d.AskedAt, d.TimeoutSec),
 		Title: oneLine(d.Title, titleRunes), Summary: what,
-		Refs: Refs{SessionID: d.SessionID, DecisionID: d.ID, ThreadID: "r:" + d.SessionID},
+		Refs:        Refs{SessionID: d.SessionID, DecisionID: d.ID, ThreadID: "r:" + d.SessionID},
+		Fingerprint: jobstore.DecisionFingerprint(*d),
 	}
 	if len(det.Questions) > 0 {
 		// gofer-02fu: an AskUserQuestion relayed to the web. One single-choice question
@@ -415,7 +427,10 @@ func (b *builder) relay(sid string, turns []*jobstore.PlanDecision) error {
 		Refs: Refs{SessionID: sid, DecisionID: first.ID, DecisionIDs: turnIDs(turns), ThreadID: "r:" + sid},
 		Actions: []Action{
 			{ID: "reply", Label: b.tr("action.reply"), Style: "primary", NeedsText: true},
-			{ID: "ack", Label: b.tr("action.ack")},
+			// 「已读」 acks every turn the card stands for, one endpoint call each: the card
+			// carries no fingerprint of its own, each ack carries its turn's (a turn that was
+			// answered / released in between refuses that one ack).
+			{ID: "ack", Label: b.tr("action.ack"), Fingerprint: ackFingerprint(turns)},
 		},
 	}
 	if ok {
@@ -458,7 +473,8 @@ func (b *builder) reviews(includeExec bool) error {
 			Key: KindReview + ":" + rec.ID, Kind: KindReview, Tag: b.tr("tag.review"), Title: jobTitle(rec),
 			ProjectKey: rec.ProjectKey, Agent: rec.Agent, WaitingSince: waited, ActivityAt: rec.UpdatedAt,
 			Summary: reviewSummary(rec), Review: reviewFacts(rec),
-			Refs: Refs{JobID: rec.ID, PlanID: rec.PlanID, TodoID: rec.TodoID},
+			Refs:        Refs{JobID: rec.ID, PlanID: rec.PlanID, TodoID: rec.TodoID},
+			Fingerprint: jobstore.JobFingerprint(rec),
 			Actions: []Action{
 				{ID: "accept", Label: b.tr("action.accept"), Style: "ok"},
 				{ID: "rerun", Label: b.tr("action.rerun")},
@@ -509,7 +525,8 @@ func (b *builder) approvals() error {
 			ActivityAt: rec.UpdatedAt, Summary: approvalSummary(hold),
 			Approval: &Approval{Reason: hold.Reason, Origin: hold.Origin, Command: hold.Command,
 				PromptPreview: hold.PromptPreview, TimeoutSec: hold.TimeoutSec},
-			Refs: Refs{JobID: rec.ID, PlanID: rec.PlanID, TodoID: rec.TodoID},
+			Refs:        Refs{JobID: rec.ID, PlanID: rec.PlanID, TodoID: rec.TodoID},
+			Fingerprint: jobstore.JobFingerprint(rec),
 			Actions: []Action{
 				{ID: "approve", Label: b.tr("action.approve"), Style: "ok"},
 				{ID: "reject", Label: b.tr("action.deny"), Style: "bad", OptionalText: true},
@@ -715,6 +732,7 @@ func (b *builder) blockedPlans() error {
 				{ID: "resume", Label: b.tr("action.resume"), Style: "primary"},
 				{ID: "open", Label: b.tr("action.open_plan"), Style: "link"},
 			},
+			Fingerprint: jobstore.PlanFingerprint(p),
 		}
 		summary := ""
 		todos, err := b.planTodos(p.PlanID)

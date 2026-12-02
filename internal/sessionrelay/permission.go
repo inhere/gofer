@@ -308,9 +308,20 @@ func ParseQuestionAnswer(answer string, qs []Question) (string, error) {
 // layer has already checked that the caller is the session's owner; here the
 // prompt must belong to sid, be OPEN, and the answer must be one it offered.
 func (s *Service) AnswerPermission(sid, id, answer, by string) (jobstore.PlanDecision, error) {
+	return s.AnswerPermissionIf(sid, id, answer, by, "")
+}
+
+// AnswerPermissionIf is AnswerPermission with the card's fingerprint: a prompt whose row moved
+// on since the 「等我」 card was read (settled in the terminal, answered in another tab) is
+// refused with jobstore.ErrStaleCard and nothing is written. The condition is a pre-check; the
+// answer itself keeps the store's own state='OPEN' CAS.
+func (s *Service) AnswerPermissionIf(sid, id, answer, by, expect string) (jobstore.PlanDecision, error) {
 	d, ok, err := s.store.GetDecision(id)
 	if err != nil {
 		return jobstore.PlanDecision{}, err
+	}
+	if expect != "" && (!ok || jobstore.DecisionFingerprint(d) != expect) {
+		return jobstore.PlanDecision{}, jobstore.ErrStaleCard
 	}
 	if !ok || d.SessionID != sid || d.Kind != jobstore.DecisionKindPermission {
 		return jobstore.PlanDecision{}, ErrUnknownTurn

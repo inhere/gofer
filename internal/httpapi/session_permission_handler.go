@@ -35,6 +35,8 @@ type resolvePermissionReq struct {
 
 type answerPermissionReq struct {
 	Answer string `json:"answer"`
+	// Expect is the card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // permissionCallerIsOwner gates the two endpoints the HOOK drives (open and resolve) on the
@@ -139,8 +141,11 @@ func (s *Server) handleAnswerSessionPermission(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	d, err := s.relay.AnswerPermission(c.Param("sid"), c.Param("id"), body.Answer, decisionAnswerer(c))
+	d, err := s.relay.AnswerPermissionIf(c.Param("sid"), c.Param("id"), body.Answer, decisionAnswerer(c), body.Expect)
 	if err != nil {
+		if s.staleOr(c, err, "answer permission", "") {
+			return
+		}
 		writeError(c, relayStatus(err), "answer permission failed", err.Error())
 		return
 	}

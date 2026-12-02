@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/jobstore"
 )
 
 // 人工验收 (GATE-01 S3) sentinels. Like the resume/interaction ones they are wrapped
@@ -61,13 +62,40 @@ func reviewRequested(cfg *config.Config, req *JobRequest) bool {
 // chain advances now). by is the authenticated caller; an empty id is recorded as
 // "anonymous". Only a needs_review job may be accepted (ErrJobNotNeedsReview otherwise).
 func (s *Service) AcceptJob(jobID, by, note string) (ReviewOutcome, error) {
-	return s.reviewJob(jobID, by, note, verdictAccepted, false, false)
+	return s.AcceptJobIf(jobID, by, note, "", false)
 }
 
 // AcceptJobWithoutDelivery accepts a job but records that its worktree branch is not
 // to be delivered (GIT-02: 「通过但不交付」), so the terminal hook leaves it alone.
 func (s *Service) AcceptJobWithoutDelivery(jobID, by, note string) (ReviewOutcome, error) {
-	return s.reviewJob(jobID, by, note, verdictAccepted, false, true)
+	return s.AcceptJobIf(jobID, by, note, "", true)
+}
+
+// AcceptJobIf is AcceptJob / AcceptJobWithoutDelivery for a console card: expect, when not
+// empty, is the fingerprint (jobstore.JobFingerprint) the card carried, and a job whose row
+// moved on since is refused with jobstore.ErrStaleCard. The review transition itself is
+// guarded by its own needs_review condition, so this is a PRE-CHECK.
+func (s *Service) AcceptJobIf(jobID, by, note, expect string, skipDelivery bool) (ReviewOutcome, error) {
+	if err := s.checkJobFingerprint(jobID, expect); err != nil {
+		return ReviewOutcome{}, err
+	}
+	return s.reviewJob(jobID, by, note, verdictAccepted, false, skipDelivery)
+}
+
+// checkJobFingerprint returns jobstore.ErrStaleCard when the job row no longer matches expect
+// ("" = no condition; an unknown job is left to the write's own 404).
+func (s *Service) checkJobFingerprint(jobID, expect string) error {
+	if expect == "" {
+		return nil
+	}
+	rec, ok, err := s.meta.GetJob(jobID)
+	if err != nil {
+		return err
+	}
+	if ok && jobstore.JobFingerprint(rec) != expect {
+		return jobstore.ErrStaleCard
+	}
+	return nil
 }
 
 // RejectJob records a human's拒绝 of a needs_review job: needs_review -> the terminal
@@ -83,14 +111,27 @@ func (s *Service) AcceptJobWithoutDelivery(jobID, by, note string) (ReviewOutcom
 // ErrHoldResume). The dispatch is by the job's current state, so one reject endpoint
 // serves both.
 func (s *Service) RejectJob(jobID, by, note string, resume bool) (ReviewOutcome, error) {
+	return s.RejectJobIf(jobID, by, note, resume, "")
+}
+
+// RejectJobIf is RejectJob for a console card: expect, when not empty, is the
+// fingerprint (jobstore.JobFingerprint) the card carried. A held job whose row moved on
+// since is refused with jobstore.ErrStaleCard; a needs_review job (whose decision the review
+// CAS already guards by status alone) is only pre-checked.
+func (s *Service) RejectJobIf(jobID, by, note string, resume bool, expect string) (ReviewOutcome, error) {
 	if snap, ok := s.Get(jobID); ok && snap.Status == StatusAwaitingApproval {
 		if resume {
 			return ReviewOutcome{}, ErrHoldResume
 		}
-		return s.rejectHold(jobID, by, note)
+		return s.rejectHoldIf(jobID, by, note, expect)
 	}
 	if strings.TrimSpace(note) == "" {
 		return ReviewOutcome{}, fmt.Errorf("%w", ErrReviewNoteRequired)
+	}
+	if expect != "" {
+		if err := s.checkJobFingerprint(jobID, expect); err != nil {
+			return ReviewOutcome{}, err
+		}
 	}
 	return s.reviewJob(jobID, by, note, verdictRejected, resume, false)
 }

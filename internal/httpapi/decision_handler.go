@@ -181,6 +181,8 @@ func (s *Server) handleGetDecision(c *rux.Context) {
 
 type answerDecisionReq struct {
 	Answer string `json:"answer"`
+	// Expect is the card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // handleAnswerDecision records the human answer. Error mapping deliberately
@@ -221,8 +223,15 @@ func (s *Server) handleAnswerDecision(c *rux.Context) {
 		s.writePermissionDenied(c, decisionAnswerPerms(prev)...)
 		return
 	}
-	ok, err = s.jobs.Meta().AnswerDecision(id, body.Answer, decisionAnswerer(c))
+	if body.Expect != "" && jobstore.DecisionFingerprint(prev) != body.Expect {
+		s.writeStaleCard(c, "answer decision", jobstore.DecisionFingerprint(prev))
+		return
+	}
+	ok, err = s.jobs.Meta().AnswerDecisionIf(id, body.Answer, decisionAnswerer(c), body.Expect)
 	if err != nil {
+		if s.staleOr(c, err, "answer decision", jobstore.DecisionFingerprint(prev)) {
+			return
+		}
 		writeError(c, http.StatusInternalServerError, "answer decision failed", err.Error())
 		return
 	}

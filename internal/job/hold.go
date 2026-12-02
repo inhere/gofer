@@ -590,6 +590,14 @@ func (s *Service) heldRecord(jobID string) (jobstore.JobRecord, holdRecord, erro
 // validates, or ErrHoldDrift) the job is failed with the reason and the error is
 // returned.
 func (s *Service) ApproveJob(jobID, by, note string) (JobResult, error) {
+	return s.ApproveJobIf(jobID, by, note, "")
+}
+
+// ApproveJobIf is ApproveJob for a console card: expect, when not empty, is the
+// fingerprint (jobstore.JobFingerprint) the card carried, and a held job whose row moved on
+// since the card was read is refused with jobstore.ErrStaleCard instead of being approved.
+// The condition rides the same compare-and-set that moves awaiting_approval -> queued.
+func (s *Service) ApproveJobIf(jobID, by, note, expect string) (JobResult, error) {
 	by = reviewActor(by)
 	permit, err := s.BeginUpgradeWork()
 	if err != nil {
@@ -600,6 +608,9 @@ func (s *Service) ApproveJob(jobID, by, note string) (JobResult, error) {
 	rec, hr, err := s.heldRecord(jobID)
 	if err != nil {
 		return JobResult{}, err
+	}
+	if expect != "" && jobstore.JobFingerprint(rec) != expect {
+		return JobResult{}, jobstore.ErrStaleCard
 	}
 	var req JobRequest
 	if err := json.Unmarshal([]byte(rec.RequestJSON), &req); err != nil {
@@ -612,13 +623,26 @@ func (s *Service) ApproveJob(jobID, by, note string) (JobResult, error) {
 	hr.Decision, hr.DecidedBy, hr.DecidedAt, hr.Note = HoldDecisionApproved, by, now, strings.TrimSpace(note)
 	carry := hr.Carry
 	hr.Carry = nil // consumed by this approval; the digest stays as the audit
+	// The fingerprint's two halves are enforced by one statement: `status = awaiting_approval`
+	// is the CAS's own condition and updated_at rides along, so a row that moved between the
+	// read above and this write is left alone. A plain approval (no expect) keeps the old CAS.
+	expectAt := int64(0)
+	if expect != "" {
+		expectAt = rec.UpdatedAt
+	}
 	won, err := s.meta.DecideHold(jobstore.HoldDecision{
 		ID: jobID, To: StatusQueued, HoldJSON: marshalHold(&hr.HoldState, &hr.holdSecret), At: now,
+		ExpectUpdatedAt: expectAt,
 	})
 	if err != nil {
 		return JobResult{}, err
 	}
 	if !won {
+		// A card that carried a fingerprint gets the stale-card refusal; a plain approval (the
+		// CLI) keeps the "someone else decided" wording.
+		if expect != "" {
+			return JobResult{}, jobstore.ErrStaleCard
+		}
 		return JobResult{}, fmt.Errorf("%w: job %q was decided by someone else", ErrJobNotAwaitingApproval, jobID)
 	}
 	s.signalJob(jobID)
@@ -670,6 +694,12 @@ func (s *Service) failApprovedHold(jobID string, hr holdRecord, cause error) {
 // there is no delivery to explain a rejection of). ReviewOutcome keeps RejectJob's
 // shape; ResumeJobID is always empty.
 func (s *Service) rejectHold(jobID, by, note string) (ReviewOutcome, error) {
+	return s.rejectHoldIf(jobID, by, note, "")
+}
+
+// rejectHoldIf is rejectHold with the card's fingerprint: a held job whose row moved on since
+// the card was read is refused with jobstore.ErrStaleCard and nothing is written.
+func (s *Service) rejectHoldIf(jobID, by, note, expect string) (ReviewOutcome, error) {
 	by = reviewActor(by)
 	note = strings.TrimSpace(note)
 	msg := "hold rejected by " + by
@@ -680,7 +710,7 @@ func (s *Service) rejectHold(jobID, by, note string) (ReviewOutcome, error) {
 	if note != "" {
 		detail["note"] = note
 	}
-	snap, err := s.decideUnrun(jobID, HoldDecisionRejected, by, note, msg, EventJobHoldRejected, detail)
+	snap, err := s.decideUnrunIf(jobID, HoldDecisionRejected, by, note, msg, EventJobHoldRejected, detail, expect)
 	if err != nil {
 		return ReviewOutcome{}, err
 	}
@@ -710,18 +740,35 @@ func (s *Service) cancelHold(jobID string) error {
 // cancelled carrying the decision, the decision's own event, job.terminal{cancelled},
 // then the terminal tail (finishUnrun).
 func (s *Service) decideUnrun(jobID, decision, by, note, errMsg, eventType string, detail map[string]any) (JobResult, error) {
-	_, hr, err := s.heldRecord(jobID)
+	return s.decideUnrunIf(jobID, decision, by, note, errMsg, eventType, detail, "")
+}
+
+// decideUnrunIf is decideUnrun with an optional card fingerprint: a held job whose row no
+// longer matches expect is ErrStaleCard and nothing is written. The status condition is the
+// CAS's own; updated_at rides along for the expect!= case.
+func (s *Service) decideUnrunIf(jobID, decision, by, note, errMsg, eventType string, detail map[string]any, expect string) (JobResult, error) {
+	rec, hr, err := s.heldRecord(jobID)
 	if err != nil {
 		return JobResult{}, err
+	}
+	if expect != "" && jobstore.JobFingerprint(rec) != expect {
+		return JobResult{}, jobstore.ErrStaleCard
 	}
 	now := s.nowFn().Unix()
 	hr.Decision, hr.DecidedBy, hr.DecidedAt, hr.Note = decision, by, now, note
 	hr.Carry = nil
-	snap, won, err := s.endUnrun(jobID, StatusAwaitingApproval, marshalHold(&hr.HoldState, &hr.holdSecret), errMsg, eventType, detail)
+	expectAt := int64(0)
+	if expect != "" {
+		expectAt = rec.UpdatedAt
+	}
+	snap, won, err := s.endUnrunIf(jobID, StatusAwaitingApproval, marshalHold(&hr.HoldState, &hr.holdSecret), errMsg, eventType, detail, expectAt)
 	if err != nil {
 		return JobResult{}, err
 	}
 	if !won {
+		if expect != "" {
+			return JobResult{}, jobstore.ErrStaleCard
+		}
 		return JobResult{}, fmt.Errorf("%w: job %q was decided by someone else", ErrJobNotAwaitingApproval, jobID)
 	}
 	return snap, nil
@@ -734,9 +781,16 @@ func (s *Service) decideUnrun(jobID, decision, by, note, errMsg, eventType strin
 // in <from> — somebody else decided first — and the caller phrases that race in its
 // own vocabulary.
 func (s *Service) endUnrun(jobID, from, holdJSON, errMsg, eventType string, detail map[string]any) (JobResult, bool, error) {
+	return s.endUnrunIf(jobID, from, holdJSON, errMsg, eventType, detail, 0)
+}
+
+// endUnrunIf is endUnrun with an optional update stamp the row must still carry (0 = no
+// condition).
+func (s *Service) endUnrunIf(jobID, from, holdJSON, errMsg, eventType string, detail map[string]any, expectUpdatedAt int64) (JobResult, bool, error) {
 	now := s.nowFn().Unix()
 	won, err := s.meta.DecideHold(jobstore.HoldDecision{
 		ID: jobID, From: from, To: StatusCancelled, HoldJSON: holdJSON, Error: errMsg, At: now,
+		ExpectUpdatedAt: expectUpdatedAt,
 	})
 	if err != nil {
 		return JobResult{}, false, err

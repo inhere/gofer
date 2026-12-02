@@ -1128,6 +1128,11 @@ func (s *Server) handleWaitTurn(c *rux.Context) {
 	})
 }
 
+type ackTurnReq struct {
+	// Expect is the relay card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
+}
+
 // handleAckTurn marks an OPEN relay turn read without answering it.
 func (s *Server) handleAckTurn(c *rux.Context) {
 	if !s.relayReady(c) {
@@ -1137,8 +1142,18 @@ func (s *Server) handleAckTurn(c *rux.Context) {
 		s.denySessionAction(c, authz.PermSessionReplyOthers)
 		return
 	}
-	d, err := s.relay.AckTurn(c.Param("sid"), c.Param("id"), callerFromCtx(c))
+	var body ackTurnReq
+	if c.Req.ContentLength != 0 {
+		if err := c.BindJSON(&body); err != nil {
+			writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+			return
+		}
+	}
+	d, err := s.relay.AckTurnIf(c.Param("sid"), c.Param("id"), callerFromCtx(c), body.Expect)
 	if err != nil {
+		if s.staleOr(c, err, "ack turn", "") {
+			return
+		}
 		writeError(c, relayStatus(err), "ack turn failed", err.Error())
 		return
 	}
@@ -1200,7 +1215,6 @@ type sessionSayReq struct {
 }
 
 // handleSessionSay answers the session's newest OPEN turn
-// (POST /v1/sessions/{sid}/say). 409 when nothing is waiting.
 func (s *Server) handleSessionSay(c *rux.Context) {
 	if !s.relayReady(c) {
 		return

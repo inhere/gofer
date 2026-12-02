@@ -60,6 +60,7 @@ func PlanWatchDueCards(src any, lang i18n.Lang, allow func(string) bool) ([]toda
 			ActivityAt:   p.PausedUntil,
 			WaitingSince: p.PausedUntil,
 			Refs:         today.Refs{PlanID: p.PlanID},
+			Fingerprint:  jobstore.PlanFingerprint(p),
 			Actions: []today.Action{
 				{ID: "resume", Label: i18n.T(lang, "today.action.resume"), Style: "primary", Value: p.PlanID},
 				{ID: "extend_watch", Label: i18n.T(lang, "today.action.extend_watch"), Value: planWatchDefaultDays, OptionalText: true},

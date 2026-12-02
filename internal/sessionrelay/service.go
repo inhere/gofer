@@ -1047,6 +1047,14 @@ func (s *Service) WaitTurn(ctx context.Context, sid, decisionID string, wait tim
 // AckTurn marks one OPEN relay turn as read without answering it. The turn
 // remains OPEN so the hook keeps waiting and Say can answer it later.
 func (s *Service) AckTurn(sid, decisionID, by string) (jobstore.PlanDecision, error) {
+	return s.AckTurnIf(sid, decisionID, by, "")
+}
+
+// AckTurnIf is AckTurn with the card's fingerprint: a turn whose row moved on since the card
+// was read (a newer turn of the same session arrived, or this one was answered elsewhere) is
+// refused with jobstore.ErrStaleCard and nothing is written. The condition is a pre-check;
+// the write itself keeps its own state='OPEN' CAS.
+func (s *Service) AckTurnIf(sid, decisionID, by, expect string) (jobstore.PlanDecision, error) {
 	d, ok, err := s.store.GetDecision(decisionID)
 	if err != nil {
 		return jobstore.PlanDecision{}, err
@@ -1056,6 +1064,11 @@ func (s *Service) AckTurn(sid, decisionID, by string) (jobstore.PlanDecision, er
 	}
 	if d.State != jobstore.DecisionOpen {
 		return jobstore.PlanDecision{}, ErrNoOpenTurn
+	}
+	if expect != "" {
+		if err := s.checkRelayFingerprint(sid, expect); err != nil {
+			return jobstore.PlanDecision{}, err
+		}
 	}
 	ok, err = s.store.AckDecision(decisionID, by)
 	if err != nil {
@@ -1067,6 +1080,24 @@ func (s *Service) AckTurn(sid, decisionID, by string) (jobstore.PlanDecision, er
 	d, _, err = s.store.GetDecision(decisionID)
 	return d, err
 }
+
+// checkRelayFingerprint refuses a stale relay card: the session's unread turns must still be
+// the set the card stood for. relayCardTurns is how many turns the card reads — the same bound
+// the 「等我」 builder lists (today's relay card folds at most that many into one card).
+func (s *Service) checkRelayFingerprint(sid, expect string) error {
+	open, err := s.store.ListOpenSessionTurns(sid, relayCardTurns)
+	if err != nil {
+		return err
+	}
+	if jobstore.RelayFingerprint(open) != expect {
+		return jobstore.ErrStaleCard
+	}
+	return nil
+}
+
+// relayCardTurns is the number of open turns a relay card reads (today builds its card from
+// the sessions' open turns with the same bound).
+const relayCardTurns = 20
 
 func (s *Service) UnackTurn(sid, decisionID string) (jobstore.PlanDecision, error) {
 	d, ok, err := s.store.GetDecision(decisionID)

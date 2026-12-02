@@ -11,6 +11,7 @@ import (
 
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/job"
+	"github.com/inhere/gofer/internal/jobstore"
 )
 
 // createInteractionReq is the POST body for raising a running-job interaction
@@ -36,6 +37,8 @@ const maxInteractionTimeoutSec = 86400
 // validation on its own.
 type answerInteractionReq struct {
 	Answer string `json:"answer"`
+	// Expect is the card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // handleCreateInteraction raises a new interaction on a live job and returns the
@@ -189,6 +192,17 @@ func (s *Server) handleAnswerInteraction(c *rux.Context) {
 		return
 	}
 	caller := callerFromCtx(c)
+	if req.Expect != "" {
+		cur, found := s.jobs.InteractionSnapshot(id, iid)
+		if !found {
+			writeError(c, http.StatusNotFound, "answer interaction failed", "unknown interaction")
+			return
+		}
+		if jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: cur.Status, CreatedAt: cur.CreatedAt}) != req.Expect {
+			s.writeStaleCard(c, "answer interaction", jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: cur.Status, CreatedAt: cur.CreatedAt}))
+			return
+		}
+	}
 
 	it, err := s.jobs.AnswerInteractionByHuman(id, iid, req.Answer, caller)
 	if err != nil {
