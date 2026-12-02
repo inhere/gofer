@@ -1062,13 +1062,16 @@ func (s *Service) AckTurnIf(sid, decisionID, by, expect string) (jobstore.PlanDe
 	if !ok || d.SessionID != sid || d.Kind != jobstore.DecisionKindRelay {
 		return jobstore.PlanDecision{}, ErrUnknownTurn
 	}
-	if d.State != jobstore.DecisionOpen {
-		return jobstore.PlanDecision{}, ErrNoOpenTurn
-	}
+	// The fingerprint is checked BEFORE the state: a card whose turn was answered or expired in
+	// between (its session's open set moved on) is a stale CARD, not a state error the caller
+	// could act on by retrying the same request.
 	if expect != "" {
 		if err := s.checkRelayFingerprint(sid, expect); err != nil {
 			return jobstore.PlanDecision{}, err
 		}
+	}
+	if d.State != jobstore.DecisionOpen {
+		return jobstore.PlanDecision{}, ErrNoOpenTurn
 	}
 	ok, err = s.store.AckDecision(decisionID, by)
 	if err != nil {
