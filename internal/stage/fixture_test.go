@@ -12,14 +12,18 @@ import (
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/testutil/machinelang"
 )
 
 // TestMain drops the git environment of a surrounding checkout: the gates run git in
-// temporary repositories and must never see someone else's GIT_DIR.
+// temporary repositories and must never see someone else's GIT_DIR. It also pins the
+// machine language a config built in code answers with ("auto"): the text these
+// assertions read is English, while the developer's or CI's machine may be zh_CN.
 func TestMain(m *testing.M) {
 	for _, k := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"} {
 		_ = os.Unsetenv(k)
 	}
+	machinelang.PinEn()
 	os.Exit(m.Run())
 }
 
