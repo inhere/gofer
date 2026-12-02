@@ -7,6 +7,7 @@ import (
 
 	job "github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/util"
 )
 
 // GetWorkflow returns a workflow header by id (HTTP detail/cancel paths). The
@@ -41,7 +42,11 @@ func (e *Engine) WorkflowTemplateStats(f jobstore.WorkflowListFilter) (map[strin
 // The name comes from the spec, falling back to the step-job's persisted title (a
 // fan job is titled "<step> · <fan>").
 func (e *Engine) WorkflowSteps(wfID string) ([]Step, error) {
+	// workflow.steps_slow: one WARN with the time of each part when the step list is slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("workflow.steps_slow", "workflow_id", wfID)
 	jobs, err := e.meta.ListWorkflowJobs(wfID)
+	timer.Mark("jobs")
 	if err != nil {
 		return nil, err
 	}
@@ -72,8 +77,10 @@ func (e *Engine) WorkflowSteps(wfID string) ([]Step, error) {
 				row.DurationSec = j.EndedAt - j.StartedAt
 			}
 		}
+		timer.Mark("rows")
 		if j.Status == job.StatusFailed || j.Status == job.StatusTimeout || j.Status == job.StatusCancelled {
 			row.FailureExcerpt = failureExcerpt(j)
+			timer.Mark("excerpts")
 		}
 		out = append(out, row)
 	}
@@ -81,7 +88,9 @@ func (e *Engine) WorkflowSteps(wfID string) ([]Step, error) {
 	// job-derived rows above (the web/CLI chain only saw job steps, hiding the whole
 	// sub-workflow). Surface each such step from the spec + its child workflow so the
 	// chain shows the step and can link into the child's detail.
-	if wf, ok, gerr := e.meta.GetWorkflow(wfID); gerr == nil && ok {
+	wf, ok, gerr := e.meta.GetWorkflow(wfID)
+	timer.Mark("header")
+	if gerr == nil && ok {
 		var spec Spec
 		if json.Unmarshal([]byte(wf.SpecJSON), &spec) == nil {
 			// Z4: surface join=pick and the human's pick on each fan row so the web can
@@ -137,6 +146,7 @@ func (e *Engine) WorkflowSteps(wfID string) ([]Step, error) {
 			}
 		}
 	}
+	timer.Mark("spec")
 	// Merge the appended workflow rows into step order (job rows are already
 	// step-ordered; stable keeps fan/attempt order within a step intact).
 	sort.SliceStable(out, func(a, b int) bool { return out[a].StepIndex < out[b].StepIndex })

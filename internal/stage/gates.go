@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -56,6 +57,10 @@ const (
 )
 
 var shaRe = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+
+// fullShaRe is a complete commit id (sha1 or sha256): the only form whose meaning cannot change
+// later (an abbreviation may become ambiguous), so the only one an answer is kept for.
+var fullShaRe = regexp.MustCompile(`^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$`)
 
 // evalInput is what a gate looks at, read once per evaluation.
 type evalInput struct {
@@ -518,12 +523,27 @@ func (s *Service) runContains(in evalInput, runID, sha string) (bool, error) {
 // descendant of it. Exit status 1 is a plain "no"; anything else (an unknown commit, git
 // missing) is an error, which the caller counts as undecidable.
 func (s *Service) isAncestor(in evalInput, anc, desc string) (bool, error) {
+	// Ancestry between two full commit ids never changes once both exist, so an answer is kept:
+	// every 「等我」 view of a flow at its verify step asks it again for each recent run.
+	key := ancestryKey{dir: in.repo, anc: anc, desc: desc}
+	memoable := fullShaRe.MatchString(anc) && fullShaRe.MatchString(desc)
+	if memoable {
+		if ok, hit := s.ancestry.get(key, time.Time{}, 0); hit {
+			return ok, nil
+		}
+	}
 	_, err := s.gitOut(in, "merge-base", "--is-ancestor", anc, desc)
 	if err == nil {
+		if memoable {
+			s.ancestry.put(key, true, time.Time{})
+		}
 		return true, nil
 	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ee.ExitCode() == 1 {
+		if memoable {
+			s.ancestry.put(key, false, time.Time{})
+		}
 		return false, nil
 	}
 	return false, err

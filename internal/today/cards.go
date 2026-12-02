@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/sessionrelay"
+	"github.com/inhere/gofer/internal/util"
 	"github.com/inhere/gofer/internal/workbench"
 )
 
@@ -39,20 +40,28 @@ func (s *Service) decisionsIn(lang i18n.Lang, includeExec bool) ([]Card, int64, 
 		return nil, 0, errors.New("today: no store")
 	}
 	b := &builder{s: s, lang: s.lang(lang), now: s.d.Now().Unix(), cards: []Card{}, todos: map[string][]jobstore.PlanTodo{}, jobs: map[string]*jobstore.JobRecord{}}
-	steps := []func() error{
-		b.interactions,
-		b.decisions,
-		b.acpReplies,
-		func() error { return b.reviews(includeExec) },
-		b.approvals,
-		b.awaitingMerge,
-		b.selfReports,
-		b.mailHeld,
-		b.mailNotice,
-		b.blockedPlans,
+	steps := []struct {
+		name string
+		run  func() error
+	}{
+		{"interactions", b.interactions},
+		{"decisions", b.decisions},
+		{"acp_replies", b.acpReplies},
+		{"reviews", func() error { return b.reviews(includeExec) }},
+		{"approvals", b.approvals},
+		{"awaiting_merge", b.awaitingMerge},
+		{"self_reports", b.selfReports},
+		{"mail_held", b.mailHeld},
+		{"mail_notice", b.mailNotice},
+		{"blocked_plans", b.blockedPlans},
 	}
+	// today.cards_slow names the card source that took the time (one WARN, only when slow).
+	timer := util.NewPhaseTimer()
+	defer timer.Report("today.cards_slow")
 	for _, step := range steps {
-		if err := step(); err != nil {
+		err := step.run()
+		timer.Mark(step.name)
+		if err != nil {
 			return nil, 0, err
 		}
 	}

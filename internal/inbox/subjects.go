@@ -58,46 +58,66 @@ type WaitingInput struct {
 // does not change when the server restarts.
 func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fyi []today.Card, err error) {
 	var failed, stranded, paused, seatSched, limited, watchDue, flows, teams []today.Card
+	// inbox.sources_slow names the source that took the time (one WARN, only when slow).
+	timer := util.NewPhaseTimer()
+	defer timer.Report("inbox.sources_slow")
 	if in.Store != nil {
-		if failed, fyi, err = TerminalCards(in.Store, in.Lang, in.Allow); err != nil {
+		failed, fyi, err = TerminalCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("terminal")
+		if err != nil {
 			return nil, nil, err
 		}
 		// A child receipt that can no longer reach its resident parent is a call to action
 		// too: only a person can pick the child's result up now.
-		if stranded, err = ChildWakeCards(in.Store, in.Lang, in.Allow); err != nil {
+		stranded, err = ChildWakeCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("child_wake")
+		if err != nil {
 			return nil, nil, err
 		}
 		// A schedule gofer stopped after repeated failures waits for a person too.
-		if paused, err = SchedulePausedCards(in.Store, in.Lang, in.Allow); err != nil {
+		paused, err = SchedulePausedCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("schedule_paused")
+		if err != nil {
 			return nil, nil, err
 		}
 		// A seat schedule whose text had nobody to go to waits for a person to open the seat.
-		if seatSched, err = SeatScheduleCards(in.Store, in.Lang, in.Allow); err != nil {
+		seatSched, err = SeatScheduleCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("seat_schedule")
+		if err != nil {
 			return nil, nil, err
 		}
 		// An external thread stopped by its daily dispatch cap waits for a person too.
-		if limited, err = ThreadLimitedCards(in.Store, in.Lang, in.Allow); err != nil {
+		limited, err = ThreadLimitedCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("thread_limited")
+		if err != nil {
 			return nil, nil, err
 		}
 		// ...and so does one whose batch the scheduler gave up after repeated failures.
 		dropped, err := ThreadDroppedCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("thread_dropped")
 		if err != nil {
 			return nil, nil, err
 		}
 		limited = append(limited, dropped...)
 		// A plan whose watch period ended waits for a person too.
-		if watchDue, err = PlanWatchDueCards(in.Store, in.Lang, in.Allow); err != nil {
+		watchDue, err = PlanWatchDueCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("plan_watch")
+		if err != nil {
 			return nil, nil, err
 		}
 	}
 	if in.Stage != nil {
 		// A stage flow waiting for a person's approval or look.
-		if flows, err = StageCards(in.Stage, in.Lang, in.Allow); err != nil {
+		flows, err = StageCards(in.Stage, in.Lang, in.Allow)
+		timer.Mark("stage")
+		if err != nil {
 			return nil, nil, err
 		}
 	}
 	if in.Team != nil {
-		if teams, err = TeamCards(in.Team, in.Lang, in.Allow); err != nil {
+		teams, err = TeamCards(in.Team, in.Lang, in.Allow)
+		timer.Mark("team")
+		if err != nil {
 			return nil, nil, err
 		}
 	}

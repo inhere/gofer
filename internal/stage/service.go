@@ -60,6 +60,15 @@ type Service struct {
 	docHints docHintCache
 	// docContent caches document texts read at a commit (review rounds, doccontent.go).
 	docContent docContentCache
+	// ancestry remembers commit ancestry answers (immutable once both commits exist), repoCmds the
+	// verify command read at a start commit, verifyRepos the repository VerifyRepoFor settled on;
+	// waitFlight and gateFlight let concurrent readers share one evaluation (memo.go).
+	ancestry    memo[ancestryKey, bool]
+	repoCmds    memo[repoCmdKey, repoCmdVal]
+	verifyRepos memo[verifyRepoKey, string]
+	waitFlight  flight[[]WaitingFact]
+	gateFlight  flight[Gate]
+	hintFlight  flight[[]docHint]
 	// inflight counts the remind turns sent in their own goroutine (Drain waits for them).
 	inflight sync.WaitGroup
 }

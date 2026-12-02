@@ -23,6 +23,7 @@ import (
 	"github.com/inhere/gofer/internal/runner"
 	"github.com/inhere/gofer/internal/sessionrelay"
 	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/util"
 )
 
 type sessionOutboxCursor struct {
@@ -976,6 +977,9 @@ func (s *Server) handleSessionHeartbeat(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid state", "unknown session state "+body.State)
 		return
 	}
+	// session.heartbeat_slow: one WARN with the time of each part when the beat is slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("session.heartbeat_slow", "event_type", body.Event)
 	a, err := s.relay.HeartbeatForOwner(c.Param("sid"), sessionrelay.HeartbeatInput{
 		Event: body.Event, State: body.State, LastMessage: body.LastMessage, Title: body.Title,
 		Injected: body.Injected, IdleSec: body.IdleSec, CallerID: callerFromCtx(c),
@@ -985,15 +989,19 @@ func (s *Server) handleSessionHeartbeat(c *rux.Context) {
 		Cwd: body.Cwd, SubagentID: body.SubagentID, SubagentDelta: body.SubagentDelta,
 		UsageDelta: body.UsageDelta, StopParkSec: body.StopParkSec,
 	})
+	timer.Mark("relay")
 	if err != nil {
 		writeError(c, relayStatus(err), "session heartbeat failed", err.Error())
 		return
 	}
 	v := s.toSessionView(s.requestLang(c), a)
+	timer.Mark("view")
 	v.TeamNote = s.leaderTurnBeat(body.Event, a, !body.Injected)
+	timer.Mark("team_note")
 	// The hook injects this answer as context: the one hint about a document nobody started a
 	// flow for rides here (and only here), so reading the session on the web cannot use it up.
 	v.Stage = s.stageBriefOfTurn(a)
+	timer.Mark("stage_brief")
 	c.JSON(http.StatusOK, v)
 }
 

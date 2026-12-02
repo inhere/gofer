@@ -25,7 +25,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -58,7 +57,7 @@ type Store struct {
 	// (size / -wal) the dashboard reports; SQLite itself has no "current file"
 	// pragma.
 	path    string
-	writeMu sync.Mutex
+	writeMu timedMutex
 	// sessionMessageLogRoot defaults to the db directory; the hub overrides it
 	// with storage.root when db_path was configured separately.
 	sessionMessageLogRoot string
@@ -2141,6 +2140,22 @@ func (s *Store) migrate() error {
 	); err != nil {
 		return fmt.Errorf("jobstore: migrate session_id index: %w", err)
 	}
+	// workflow_id lookup: a workflow's step-jobs (workflow detail, the sweeper, retention) are
+	// found by this column; without an index each lookup scanned the whole jobs table, wide
+	// request / result columns included.
+	if _, err := s.db.Exec(
+		`CREATE INDEX IF NOT EXISTS idx_jobs_workflow_id ON jobs(workflow_id, step_index)`,
+	); err != nil {
+		return fmt.Errorf("jobstore: migrate workflow_id index: %w", err)
+	}
+	// status lookup, newest first: the lists that ask for ONE status (needs_review, held for
+	// approval, failed, done) and ORDER BY started_at read only that status's rows instead of
+	// walking every job through idx_jobs_started; the count-by-status stays a covering scan.
+	if _, err := s.db.Exec(
+		`CREATE INDEX IF NOT EXISTS idx_jobs_status_started ON jobs(status, started_at DESC, id DESC)`,
+	); err != nil {
+		return fmt.Errorf("jobstore: migrate status index: %w", err)
+	}
 	return nil
 }
 
@@ -2268,6 +2283,11 @@ func (s *Store) migrateWorkflows() error {
 	}
 	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_workflows_template ON workflows(template)`); err != nil {
 		return fmt.Errorf("jobstore: migrate workflows template index: %w", err)
+	}
+	// FindChildWorkflow asks for the newest child of (parent workflow, step): a workflow detail
+	// does it once per sub-workflow step.
+	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_workflows_parent ON workflows(parent_workflow_id, parent_step_index)`); err != nil {
+		return fmt.Errorf("jobstore: migrate workflows parent index: %w", err)
 	}
 	return nil
 }
