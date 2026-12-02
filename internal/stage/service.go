@@ -52,6 +52,8 @@ type Service struct {
 	gates    gateCache
 	docScan  docScanCache
 	docHints docHintCache
+	// docContent caches document texts read at a commit (review rounds, doccontent.go).
+	docContent docContentCache
 	// inflight counts the remind turns sent in their own goroutine (Drain waits for them).
 	inflight sync.WaitGroup
 }
