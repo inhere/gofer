@@ -160,6 +160,11 @@ func (s *Service) sweepProjectTempCheckouts(ctx context.Context, projectKey, top
 			if branch, isRepo := checkoutBranch(ctx, path); isRepo && branch != "" {
 				continue
 			}
+			if checkoutInitializing(ctx, top, path) {
+				// `git worktree add` is still filling it in (or it is locked): it is not a
+				// leftover, and it carries no owner stamp yet.
+				continue
+			}
 			if s.foreignCheckout(ctx, top, path) {
 				// Another service (a worker sharing this repository) created it and its
 				// job rows are not in our store: its sweep reclaims it, not ours.
