@@ -142,6 +142,14 @@ describe('waitingNotify · payload', () => {
     expect(waitingTitle(item('plan:p1', 'plan_stuck'))).toBe('plan:p1 的计划卡住了')
   })
 
+  it('titles a self-reported plan todo by its waiting class and links to the inbox', () => {
+    // agent 自报 human / rework 的 todo（todo_self_report）归「计划卡住」类：标题与其它计划类同口径，
+    // 深链去收件箱（卡上有标记完成 / 跳过，不在弹卡里做）。
+    const row: WaitingItem = { key: 'todo:t1', category: 'plan_stuck', kind: 'todo_self_report', waiting_since: 100 }
+    expect(waitingTitle(row)).toBe('todo:t1 的计划卡住了')
+    expect(waitingURL(row)).toBe('/inbox')
+  })
+
   it('tag is the subject key and the body stays empty', () => {
     const n = waitingNotification(item('session:s1', 'answer', '周报'))
     expect(n.tag).toBe('session:s1')

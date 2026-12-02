@@ -72,7 +72,10 @@ async function run(
 }
 
 function businessActions(it: InboxItem): InboxItem['actions'] {
-  return it.kind === 'todo_awaiting_merge' ? it.actions.filter((a) => a.id === 'todo_done' || a.id === 'todo_skip') : []
+  // 计划 todo 的卡（待收尾 / agent 自报需要人）在收件箱里直接给「标记完成 / 跳过」两个动作。
+  return it.kind === 'todo_awaiting_merge' || it.kind === 'todo_self_report'
+    ? it.actions.filter((a) => a.id === 'todo_done' || a.id === 'todo_skip')
+    : []
 }
 
 // kindLabel：团队卡按 subtype（三种）细分一句，否则用「等我」类别文案，再退到 kind 文案。

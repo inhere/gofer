@@ -54,6 +54,7 @@ const {
   isLocalAction,
   isTypingTarget,
   runCardAction,
+  selfReportLabel,
   sendImmediately,
   settleHidden,
   tierOf,
@@ -209,6 +210,23 @@ describe('today helpers', () => {
 
   it('marks awaiting-merge todos done or skipped through the todo API and opens their plan', async () => {
     const c = card({ kind: 'todo_awaiting_merge', refs: { todo_id: 't1', plan_id: 'p1', job_id: 'j1' } })
+    await runCardAction(c, { id: 'todo_done', label: '标记完成' })()
+    await runCardAction(c, { id: 'todo_skip', label: '跳过' })()
+    expect(calls).toEqual(['updateTodoStatus("t1","done")', 'updateTodoStatus("t1","skipped")'])
+    expect(cardLink(c)).toBe('/plans/p1')
+  })
+  it('says what an agent self-reported and closes the todo the same way, opening its plan', async () => {
+    // 计划 todo 的 job 正常结束但 agent 自报 human / rework（internal/today/self_report.go）：
+    // subtype 是结论，卡上的收尾动作与待收尾的 todo 一样。
+    const c = card({
+      kind: 'todo_self_report',
+      key: 'todo_self_report:t1',
+      subtype: 'human',
+      refs: { todo_id: 't1', plan_id: 'p1', job_id: 'j1' },
+    })
+    expect(selfReportLabel(c.subtype)).toBe('需要你决定')
+    expect(selfReportLabel('rework')).toBe('需要返工')
+    expect(selfReportLabel(undefined)).toBe('agent 请你处理')
     await runCardAction(c, { id: 'todo_done', label: '标记完成' })()
     await runCardAction(c, { id: 'todo_skip', label: '跳过' })()
     expect(calls).toEqual(['updateTodoStatus("t1","done")', 'updateTodoStatus("t1","skipped")'])

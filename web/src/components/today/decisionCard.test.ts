@@ -141,6 +141,48 @@ describe('DecisionCard', () => {
     expect(source).toContain(':disabled="!replyText.trim() && !replyAction.optional_text"')
   })
 
+  it('says what an agent self-reported on a plan todo and links its job and plan', async () => {
+    // 计划 todo 的 job 正常结束但 agent 自报 human / rework（internal/today/self_report.go）：
+    // 类型 pill 按结论说清（不是笼统的「计划卡住」），摘要带理由与需要做的事，详情里给 job / plan。
+    const html = await render(DecisionCard, {
+      card: card({
+        kind: 'todo_self_report',
+        key: 'todo_self_report:t1',
+        tag: 'agent 请你处理',
+        urgency: 'normal',
+        expires_at: 0,
+        blocks: { score: 0, items: 0 },
+        title: '数据导出 · 选哪份数据',
+        summary: 'job j1 自报需要人处理：要先定哪份数据 需要：确认数据源',
+        subtype: 'human',
+        refs: { job_id: 'j1', plan_id: 'p1', todo_id: 't1' },
+        actions: [
+          { id: 'todo_done', label: '标记完成', style: 'ok' },
+          { id: 'todo_skip', label: '跳过' },
+          { id: 'open', label: '打开 plan', style: 'link' },
+        ],
+      }),
+      nowSec: NOW,
+      initialInfoOpen: true,
+    })
+    expect(html).toContain('data-test="dc-kind"')
+    expect(html).toContain('需要你决定')
+    expect(html).toContain('agent 请你处理')
+    expect(html).toContain('要先定哪份数据')
+    expect(html).toContain('需要：确认数据源')
+    expect(html).toContain('data-test="dc-self-report-links"')
+    expect(html).toContain('href="/jobs/j1"')
+    expect(html).toContain('href="/plans/p1"')
+    expect(html).toContain('标记完成')
+    expect(html).toContain('跳过')
+
+    const rework = await render(DecisionCard, {
+      card: card({ kind: 'todo_self_report', subtype: 'rework', refs: { job_id: 'j1', plan_id: 'p1', todo_id: 't1' } }),
+      nowSec: NOW,
+    })
+    expect(rework).toContain('需要返工')
+  })
+
   it('详情 carries the steward digest: under the review facts on a review card, after the reasoning elsewhere', async () => {
     const reviewCard = card({
       kind: 'review',

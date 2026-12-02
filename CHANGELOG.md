@@ -20,7 +20,7 @@
 ### 变更
 
 - **small 流程的验证步可以由 agent 自己完成**：`small` 流程停在 verify 步时不再非得等人——项目新开关 `projects.<key>.stage.small_self_verify`（缺省 `true`，只认服务端配置，仓库里的 `.gofer/stage.yaml` 改不了它）开着时，仓库内（`.gofer/workflows`）的验证模板运行（模板名在 `verify_templates` 里、且运行包含 doing 完成时的提交）也计入门禁，并且可以 `gofer stage done --verified "<跑了什么、结果如何>"`（去首尾空白后至少 10 个字符）自证完成：工作项日志记一条 `stage.self_verified`，流程视图与 `gofer stage status` 显示「verify：agent 自证 — <文本>」。此时门禁的缺项不再标 `needs_human`，会同时列出「跑验证工作流」与「`--verified` 自证」两条路。`feature` 流程与开关为假的 `small` 流程保持原样（仓库内模板运行不计入，`--verified` 报错）。会话里每轮注入的当前步提醒在 small 流程的验证步上多一句这条新路。
-- **计划链认 agent 自报的结论**：挂在计划 todo 上的 job 正常结束（`done`）后，todo 按它用 `gofer_submit_result` 交的结论处理：`pass` 或没交，照旧标完成；`fail`，todo 不标完成、计划置为 blocked，原因写「agent 自报失败：<理由>」；`human` / `rework`，todo 不标完成，「等我」里出现一张卡（`todo_self_report`，带结论、理由、需要做的事、job、计划和 todo），人用 `plan set-todo`（完成 / 跳过 / 重新排队）或对它再跑一次后卡消失。job 自身的状态不因自报改变。
+- **计划链认 agent 自报的结论**：挂在计划 todo 上的 job 正常结束（`done`）后，todo 按它用 `gofer_submit_result` 交的结论处理：`pass` 或没交，照旧标完成；`fail`，todo 不标完成、计划置为 blocked，原因写「agent 自报失败：<理由>」；`human` / `rework`，todo 不标完成，「等我」里出现一张卡（`todo_self_report`，带结论、理由、需要做的事、job、计划和 todo），人用 `plan set-todo`（完成 / 跳过 / 重新排队）或对它再跑一次后卡消失。控制台显示这张卡：今天页按结论标「需要你决定」/「需要返工」，摘要带理由与需要做的事，详情里有 job 与计划的入口，收件箱里可直接标记完成 / 跳过。job 自身的状态不因自报改变。
 - **缺结论时补问一次**：挂在计划 todo 上的 job（管家会话除外）正常结束却没交结论时，gofer 续同一会话一轮，只要求提交结论（提示里按该 job 能用的写法给出 `gofer_submit_result` 工具和 / 或 `gofer job result` 命令）；每个原 job 最多一次（事件 `job.result_followup`，重启后不重复）。补问期间 todo 不判定，补问那一轮仍没交就按没报处理。补问这一轮是原 job 的续做，仍挂在同一个 todo 上，它交的结论（含 `fail`）按上一条处理。
 
 ### 修复

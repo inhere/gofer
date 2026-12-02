@@ -105,6 +105,8 @@ export const INBOX_KINDS: readonly string[] = [
   // 计划观察期到期（internal/inbox/plan_watch.go）：动作 继续 / 再观察 N 天 / 结束 / 打开 plan
   'plan.watch_due',
   'todo_awaiting_merge',
+  // 计划 todo 的 job 正常结束后 agent 自报需要人 / 需要返工（internal/today/self_report.go）
+  'todo_self_report',
   'memory',
   'capture',
   'mail_held',

@@ -22,6 +22,10 @@ export type TodayCardKind =
   // （value 是默认天数 3，人可改）/ finish_plan / open（跳 /plans/<id>）。
   | 'plan.watch_due'
   | 'todo_awaiting_merge'
+  // 计划 todo 的 job 正常结束但 agent 自报需要人（human）/ 需要返工（rework，gofer_submit_result）：
+  // 这一项仍停在 doing，等人决定（internal/today/self_report.go）。subtype 是自报的 decision，
+  // summary 带理由与需要做的事；动作 todo_done / todo_skip / open。归「计划卡住」类。
+  | 'todo_self_report'
   | 'memory'
   // 收集箱汇总卡（key capture:box），点「去整理」跳 /work?tab=capture
   | 'capture'

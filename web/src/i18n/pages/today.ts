@@ -46,6 +46,8 @@ export const today: PageDict = {
     // 观察期到期（internal/inbox/plan_watch.go）：计划仍在暂停，期限已过
     'today.kind.plan.watch_due': '观察期已到',
     'today.kind.todo_awaiting_merge': '待你收尾',
+    // 计划 todo 的 job 正常结束但 agent 自报需要人 / 需要返工（internal/today/self_report.go）
+    'today.kind.todo_self_report': 'agent 请你处理',
     'today.kind.memory': '记忆整理',
     'today.kind.capture': '收集箱',
     'today.kind.mail_held': '信件待指派',
@@ -119,6 +121,7 @@ export const today: PageDict = {
     'today.card.origin': '来源',
     'today.card.command': '命令',
     'today.card.task': '任务',
+    'today.card.links': '链接',
     'today.card.send': '发送',
     'today.card.confirm': '确认{label}',
     'today.card.replyPlaceholder': '{label}…（Enter 发送，Esc 取消）',
@@ -128,6 +131,9 @@ export const today: PageDict = {
     'today.awaitingMerge.delivery_failed': '交付失败，待处理',
     'today.awaitingMerge.discarded': '工作树已丢弃，待收尾',
     'today.awaitingMerge.merged_unmarked': '已合并但待办未标记',
+    // agent 自报的结论（todo_self_report 的 subtype）
+    'today.selfReport.human': '需要你决定',
+    'today.selfReport.rework': '需要返工',
 
     // 右栏
 
@@ -282,6 +288,7 @@ export const today: PageDict = {
     'today.kind.plan_blocked': 'Plan blocked',
     'today.kind.plan.watch_due': 'Watch period ended',
     'today.kind.todo_awaiting_merge': 'Awaiting your wrap-up',
+    'today.kind.todo_self_report': 'The agent needs you',
     'today.kind.memory': 'Memory cleanup',
     'today.kind.capture': 'Inbox',
     'today.kind.mail_held': 'Unassigned mail',
@@ -349,6 +356,7 @@ export const today: PageDict = {
     'today.card.origin': 'From',
     'today.card.command': 'Command',
     'today.card.task': 'Task',
+    'today.card.links': 'Links',
     'today.card.send': 'Send',
     'today.card.confirm': 'Confirm {label}',
     'today.card.replyPlaceholder': '{label}… (Enter to send, Esc to cancel)',
@@ -358,6 +366,8 @@ export const today: PageDict = {
     'today.awaitingMerge.delivery_failed': 'Delivery failed, needs handling',
     'today.awaitingMerge.discarded': 'Worktree discarded, needs wrap-up',
     'today.awaitingMerge.merged_unmarked': 'Merged but todo was not marked done',
+    'today.selfReport.human': 'Needs your decision',
+    'today.selfReport.rework': 'Needs rework',
 
 
     'today.status.label': 'Status',
