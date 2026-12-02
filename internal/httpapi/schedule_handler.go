@@ -362,7 +362,14 @@ func (s *Server) setScheduleEnabled(c *rux.Context, enabled int) {
 		s.denyScheduleAction(c, authz.PermJobSubmit)
 		return
 	}
-	if err := s.jobs.Meta().SetScheduleEnabled(id, enabled); err != nil {
+	// The 「等我」 card of a schedule gofer paused by itself carries a fingerprint; a schedule
+	// that moved on since (enabled by hand, re-paused with another reason) is refused instead
+	// of being switched to a state the person did not see. The check rides the write's lock.
+	expect := s.scheduleExpect(c)
+	if err := s.jobs.Meta().SetScheduleEnabledIf(id, enabled, expect); err != nil {
+		if s.staleOr(c, err, "set schedule enabled", jobstore.ScheduleFingerprint(rec)) {
+			return
+		}
 		writeError(c, scheduleStatus(err), "set schedule enabled failed", err.Error())
 		return
 	}
@@ -376,6 +383,26 @@ func (s *Server) setScheduleEnabled(c *rux.Context, enabled int) {
 		return
 	}
 	c.JSON(http.StatusOK, s.scheduleToViewFor(c, rec))
+}
+
+// scheduleExpect reads the optional `expect` of an enable / disable request: a JSON body
+// {"expect": "…"} or the same value as a query parameter (?expect=…), because the CLI's
+// plain call sends neither. Empty = no condition. A body this endpoint cannot read adds no
+// condition rather than failing a call whose contract has always been body-less.
+func (s *Server) scheduleExpect(c *rux.Context) string {
+	if v := strings.TrimSpace(c.Query("expect")); v != "" {
+		return v
+	}
+	if c.Req.ContentLength == 0 {
+		return ""
+	}
+	var body struct {
+		Expect string `json:"expect"`
+	}
+	if err := c.BindJSON(&body); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(body.Expect)
 }
 
 // handleRunSchedule serves POST /v1/schedules/{id}/run-now: a schedule's stored request

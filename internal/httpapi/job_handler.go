@@ -724,6 +724,8 @@ type reviewJobReq struct {
 	Resume bool `json:"resume,omitempty"`
 	// NoDeliver accepts without delivering the worktree branch (GIT-02). Ignored by reject.
 	NoDeliver bool `json:"no_deliver,omitempty"`
+	// Expect is the 「等我」 card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // handleAcceptJob records a human's acceptance of a needs_review job (→done). The
@@ -742,8 +744,17 @@ func (s *Server) handleAcceptJob(c *rux.Context) {
 	if req.NoDeliver {
 		accept = s.jobs.AcceptJobWithoutDelivery
 	}
-	res, err := accept(c.Param("id"), caller, req.Note)
+	var res job.ReviewOutcome
+	var err error
+	if req.Expect == "" {
+		res, err = accept(c.Param("id"), caller, req.Note)
+	} else {
+		res, err = s.jobs.AcceptJobIf(c.Param("id"), caller, req.Note, req.Expect, req.NoDeliver)
+	}
 	if err != nil {
+		if s.staleOr(c, err, "accept", "") {
+			return
+		}
 		writeError(c, reviewStatus(err), "accept failed", err.Error())
 		return
 	}
@@ -770,8 +781,11 @@ func (s *Server) handleRejectJob(c *rux.Context) {
 		s.denyJobAction(c, authz.PermJobSubmit)
 		return
 	}
-	res, err := s.jobs.RejectJob(c.Param("id"), caller, req.Note, req.Resume)
+	res, err := s.jobs.RejectJobIf(c.Param("id"), caller, req.Note, req.Resume, req.Expect)
 	if err != nil {
+		if s.staleOr(c, err, "reject", "") {
+			return
+		}
 		writeError(c, reviewStatus(err), "reject failed", err.Error())
 		return
 	}
@@ -791,8 +805,11 @@ func (s *Server) handleApproveJob(c *rux.Context) {
 	if !ok {
 		return
 	}
-	res, err := s.jobs.ApproveJob(c.Param("id"), caller, req.Note)
+	res, err := s.jobs.ApproveJobIf(c.Param("id"), caller, req.Note, req.Expect)
 	if err != nil {
+		if s.staleOr(c, err, "approve", "") {
+			return
+		}
 		writeError(c, reviewStatus(err), "approve failed", err.Error())
 		return
 	}

@@ -307,6 +307,8 @@ type updatePlanReq struct {
 	Tags                *[]string `json:"tags,omitempty"`
 	Untag               []string  `json:"untag,omitempty"`
 	SupervisorSessionID *string   `json:"supervisor_session_id,omitempty"`
+	// Expect is the card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // planStatusRemovedActive is the retired plan status (F15): `active` duplicated `open`
@@ -764,6 +766,15 @@ func (s *Server) handleUpdatePlan(c *rux.Context) {
 	if !ok {
 		return
 	}
+	// `expect` is a condition, never an update on its own: a body that only carries it is
+	// still 「nothing to update」.
+	if err := s.jobs.Meta().GuardPlanFingerprint(id, body.Expect); err != nil {
+		if s.staleOr(c, err, "update plan", "") {
+			return
+		}
+		writeError(c, http.StatusInternalServerError, "update plan failed", err.Error())
+		return
+	}
 	if status == "" && body.Progress == nil && leader == "" && body.Tags == nil && len(body.Untag) == 0 && body.SupervisorSessionID == nil && body.Notify == nil && completeOn == "" {
 		writeError(c, http.StatusBadRequest, "nothing to update",
 			"give at least one of status / progress / leader / notify / tags / untag")
@@ -972,6 +983,13 @@ func (s *Server) handlePausePlan(c *rux.Context) {
 	if !ok {
 		return
 	}
+	if err := s.jobs.Meta().GuardPlanFingerprint(c.Param("id"), req.Expect); err != nil {
+		if s.staleOr(c, err, "pause plan", "") {
+			return
+		}
+		writeError(c, http.StatusInternalServerError, "pause plan failed", err.Error())
+		return
+	}
 	p, err := s.jobs.WatchPlan(c.Param("id"), req.Reason, req.Until)
 	if err != nil {
 		writeError(c, planActionStatus(err), "pause plan failed", err.Error())
@@ -986,12 +1004,39 @@ func (s *Server) handleResumePlan(c *rux.Context) {
 	if !s.mayAdvancePlan(c, c.Param("id")) {
 		return
 	}
+	expect, ok := s.bindPlanExpect(c)
+	if !ok {
+		return
+	}
+	if err := s.jobs.Meta().GuardPlanFingerprint(c.Param("id"), expect); err != nil {
+		if s.staleOr(c, err, "resume plan", "") {
+			return
+		}
+		writeError(c, http.StatusInternalServerError, "resume plan failed", err.Error())
+		return
+	}
 	p, err := s.jobs.ResumePlan(c.Param("id"), callerFromCtx(c))
 	if err != nil {
 		writeError(c, planActionStatus(err), "resume plan failed", err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, toPlanView(p))
+}
+
+// bindPlanExpect reads the optional `expect` of a plan action's body. An empty body (the CLI's
+// plain call) is no condition. On a malformed body it writes the 400 and returns ok=false.
+func (s *Server) bindPlanExpect(c *rux.Context) (string, bool) {
+	if c.Req.ContentLength == 0 {
+		return "", true
+	}
+	var body struct {
+		Expect string `json:"expect,omitempty"`
+	}
+	if err := c.BindJSON(&body); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+		return "", false
+	}
+	return body.Expect, true
 }
 
 // planActionStatus maps the plan actions' errors: an unknown plan is a 404, anything

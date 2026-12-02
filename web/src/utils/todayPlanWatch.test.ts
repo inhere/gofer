@@ -87,6 +87,24 @@ describe('plan.watch_due card', () => {
     expect(calls).toEqual(['planPause("p 1",{"days":3})', 'planPause("p 1",{"days":5})'])
   })
 
+  it('carries the card fingerprint on all three writes, and none when the card has none', async () => {
+    const card = dueCard({ fingerprint: 'paused|1|1700000000|1700000000' })
+    await runCardAction(card, ACTIONS[0])()
+    await runCardAction(card, ACTIONS[1])()
+    await runCardAction(card, ACTIONS[2])()
+    expect(calls).toEqual([
+      'planResume("p 1","paused|1|1700000000|1700000000")',
+      'planPause("p 1",{"days":3},"paused|1|1700000000|1700000000")',
+      'updatePlan("p 1","done",,,,"paused|1|1700000000|1700000000")',
+    ])
+
+    // 没有指纹（老服务端 / 没有指纹的卡）：调用与旧行为逐字一致
+    calls.length = 0
+    await runCardAction(dueCard(), ACTIONS[0])()
+    await runCardAction(dueCard(), ACTIONS[2])()
+    expect(calls).toEqual(['planResume("p 1")', 'updatePlan("p 1","done")'])
+  })
+
   it('is a known inbox kind (label, family and link) and lands in the action column', () => {
     expect(INBOX_KINDS).toContain('plan.watch_due')
     expect(kindLabelKey('plan.watch_due')).toBe('inbox.kind.plan.watch_due')

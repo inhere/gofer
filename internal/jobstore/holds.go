@@ -1,6 +1,7 @@
 package jobstore
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 )
@@ -29,6 +30,10 @@ type HoldDecision struct {
 	// At stamps updated_at, and ended_at when To is not queued (a decision that ends
 	// the job without running it).
 	At int64
+	// ExpectUpdatedAt, when > 0, adds `AND updated_at = ?` to the CAS: the caller's card
+	// carried this update stamp, and a row that moved on since (another writer, a status
+	// change the card was not about) is left alone and reported as not won.
+	ExpectUpdatedAt int64
 }
 
 // DecideHold applies d as a conditional UPDATE and reports whether this call won the
@@ -46,12 +51,26 @@ func (s *Store) DecideHold(d HoldDecision) (bool, error) {
 		ended = d.At
 	}
 	s.writeMu.Lock()
+	if d.ExpectUpdatedAt > 0 {
+		res, err := s.db.Exec(`UPDATE jobs SET status = ?, hold_json = ?, updated_at = ?,
+  error = CASE WHEN ? <> '' THEN ? ELSE error END,
+  ended_at = COALESCE(?, ended_at)
+  WHERE id = ? AND status = ? AND updated_at = ?`,
+			d.To, d.HoldJSON, d.At, d.Error, d.Error, ended, d.ID, from, d.ExpectUpdatedAt)
+		s.writeMu.Unlock()
+		return s.finishDecideHold(d, res, err)
+	}
 	res, err := s.db.Exec(`UPDATE jobs SET status = ?, hold_json = ?, updated_at = ?,
   error = CASE WHEN ? <> '' THEN ? ELSE error END,
   ended_at = COALESCE(?, ended_at)
   WHERE id = ? AND status = ?`,
 		d.To, d.HoldJSON, d.At, d.Error, d.Error, ended, d.ID, from)
 	s.writeMu.Unlock()
+	return s.finishDecideHold(d, res, err)
+}
+
+// finishDecideHold reports whether the CAS behind DecideHold moved the row.
+func (s *Store) finishDecideHold(d HoldDecision, res sql.Result, err error) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("jobstore: decide hold %q: %w", d.ID, err)
 	}

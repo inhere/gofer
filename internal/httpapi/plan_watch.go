@@ -21,6 +21,8 @@ import (
 type planWatchReq struct {
 	Reason *string
 	Until  int64
+	// Expect is the card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string
 }
 
 // planWatchMaxDays caps the days field.
@@ -42,12 +44,14 @@ func readPlanWatchBody(c *rux.Context) (planWatchReq, bool) {
 		Until  any     `json:"until"`
 		Days   *int    `json:"days"`
 		Reason *string `json:"reason"`
+		Expect string  `json:"expect"`
 	}
 	if err := json.Unmarshal(raw, &body); err != nil {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return out, false
 	}
 	out.Reason = body.Reason
+	out.Expect = body.Expect
 	until, ok := parsePlanWatchUntil(body.Until)
 	if !ok {
 		writeError(c, http.StatusBadRequest, "invalid until", "until must be unix seconds or an RFC 3339 time")

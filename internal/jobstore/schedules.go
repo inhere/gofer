@@ -167,9 +167,16 @@ func (s *Store) DeleteSchedule(id string) error {
 
 func (s *Store) SetScheduleEnabled(id string, enabled int) error {
 	defer s.emit(Change{Kind: ChangeSchedule})
-	now := time.Now().Unix()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	return s.setScheduleEnabledLocked(id, enabled)
+}
+
+// setScheduleEnabledLocked is the write behind SetScheduleEnabled; the caller holds the
+// write lock (the conditional SetScheduleEnabledIf checks the card's fingerprint under the
+// same lock).
+func (s *Store) setScheduleEnabledLocked(id string, enabled int) error {
+	now := time.Now().Unix()
 	// Any manual switch clears the pause bookkeeping: enabling starts a fresh failure
 	// streak (run_count stays, raise max_runs to keep going); disabling by hand is not
 	// an automatic pause.

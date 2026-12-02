@@ -1136,6 +1136,11 @@ func (s *Server) handleWaitTurn(c *rux.Context) {
 	})
 }
 
+type ackTurnReq struct {
+	// Expect is the relay card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
+}
+
 // handleAckTurn marks an OPEN relay turn read without answering it.
 func (s *Server) handleAckTurn(c *rux.Context) {
 	if !s.relayReady(c) {
@@ -1145,8 +1150,18 @@ func (s *Server) handleAckTurn(c *rux.Context) {
 		s.denySessionAction(c, authz.PermSessionReplyOthers)
 		return
 	}
-	d, err := s.relay.AckTurn(c.Param("sid"), c.Param("id"), callerFromCtx(c))
+	var body ackTurnReq
+	if c.Req.ContentLength != 0 {
+		if err := c.BindJSON(&body); err != nil {
+			writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+			return
+		}
+	}
+	d, err := s.relay.AckTurnIf(c.Param("sid"), c.Param("id"), callerFromCtx(c), body.Expect)
 	if err != nil {
+		if s.staleOr(c, err, "ack turn", "") {
+			return
+		}
 		writeError(c, relayStatus(err), "ack turn failed", err.Error())
 		return
 	}
@@ -1205,10 +1220,11 @@ func (s *Server) handleReleaseTurn(c *rux.Context) {
 
 type sessionSayReq struct {
 	Answer string `json:"answer"`
+	// Expect is the relay card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // handleSessionSay answers the session's newest OPEN turn
-// (POST /v1/sessions/{sid}/say). 409 when nothing is waiting.
 func (s *Server) handleSessionSay(c *rux.Context) {
 	if !s.relayReady(c) {
 		return
@@ -1226,7 +1242,11 @@ func (s *Server) handleSessionSay(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	d, err := s.relay.Say(c.Param("sid"), body.Answer, callerFromCtx(c))
+	d, err := s.relay.SayIf(c.Param("sid"), body.Answer, callerFromCtx(c), body.Expect)
+	if errors.Is(err, jobstore.ErrStaleCard) {
+		s.writeStaleCard(c, "say", "")
+		return
+	}
 	if errors.Is(err, sessionrelay.ErrNoOpenTurn) {
 		// gofer-m80j: the turn the person answers was released by a finished sub-agent
 		// and nobody waits any more: send the text through the message ladder instead of

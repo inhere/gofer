@@ -291,6 +291,17 @@ func (s *Store) ListDecisions(state, planID string) ([]*PlanDecision, error) {
 // conditional UPDATE gated on state='OPEN' — a second answer, or a race with
 // expiry, affects 0 rows and reports ok=false (plan D3, 验收3).
 func (s *Store) AnswerDecision(id, answer, answeredBy string) (bool, error) {
+	return s.answerDecision(id, answer, answeredBy, "")
+}
+
+// AnswerDecisionIf is AnswerDecision that only answers while the decision still has the
+// card fingerprint expect ("" = no condition); otherwise nothing is written and the error is
+// ErrStaleCard. The check and the write happen under the same write lock.
+func (s *Store) AnswerDecisionIf(id, answer, answeredBy, expect string) (bool, error) {
+	return s.answerDecision(id, answer, answeredBy, expect)
+}
+
+func (s *Store) answerDecision(id, answer, answeredBy, expect string) (bool, error) {
 	defer s.emit(Change{Kind: ChangeDecision})
 	noted := false
 	defer func() { // after the unlock below (defers run last-in first-out)
@@ -303,6 +314,18 @@ func (s *Store) AnswerDecision(id, answer, answeredBy string) (bool, error) {
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if expect != "" {
+		cur, err := scanDecision(s.db.QueryRow(selectDecisionCols+" WHERE id = ?", id))
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return false, nil
+			}
+			return false, fmt.Errorf("jobstore: read decision %q: %w", id, err)
+		}
+		if DecisionFingerprint(cur) != expect {
+			return false, ErrStaleCard
+		}
+	}
 	const q = `UPDATE plan_decisions
   SET state='ANSWERED', answer=?, answered_at=?, answered_by=?
   WHERE id=? AND state='OPEN'`
@@ -320,12 +343,35 @@ func (s *Store) AnswerDecision(id, answer, answeredBy string) (bool, error) {
 // AckDecision marks an OPEN decision as read without changing its lifecycle.
 // Repeating the operation is idempotent; non-OPEN decisions are not ackable.
 func (s *Store) AckDecision(id, ackedBy string) (bool, error) {
+	return s.ackDecision(id, ackedBy, "")
+}
+
+// AckDecisionIf is AckDecision that only acks while the decision still has the card
+// fingerprint expect ("" = no condition); otherwise nothing is written and the error is
+// ErrStaleCard. The check and the write happen under the same write lock.
+func (s *Store) AckDecisionIf(id, ackedBy, expect string) (bool, error) {
+	return s.ackDecision(id, ackedBy, expect)
+}
+
+func (s *Store) ackDecision(id, ackedBy, expect string) (bool, error) {
 	defer s.emit(Change{Kind: ChangeDecision})
 	if id == "" {
 		return false, errors.New("jobstore: ack decision: empty id")
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if expect != "" {
+		cur, err := scanDecision(s.db.QueryRow(selectDecisionCols+" WHERE id = ?", id))
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return false, nil
+			}
+			return false, fmt.Errorf("jobstore: read decision %q: %w", id, err)
+		}
+		if DecisionFingerprint(cur) != expect {
+			return false, ErrStaleCard
+		}
+	}
 	const q = `UPDATE plan_decisions
   SET acked_at=COALESCE(acked_at,?), acked_by=COALESCE(NULLIF(acked_by,''),?)
   WHERE id=? AND state='OPEN'`

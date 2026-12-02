@@ -311,6 +311,12 @@ function todoStatus(id: string, status: 'done' | 'skipped', fp: string): Promise
   return fp ? updateTodoStatus(id, status, undefined, fp) : updateTodoStatus(id, status)
 }
 
+// fpArg 把卡片指纹作为写接口的最后一个实参：没有指纹时什么也不传，调用与旧行为逐字一致（
+// 命令行 / 老客户端不受影响）。
+function fpArg(fp: string): [string] | [] {
+  return fp ? [fp] : []
+}
+
 // 把一次卡片操作映射为现有写接口调用。返回的函数同步发起第一个请求（keepalive 包装依赖这一点）。
 export function runCardAction(
   card: Pick<TodayCard, 'kind' | 'refs'> & { fingerprint?: string },
@@ -319,31 +325,34 @@ export function runCardAction(
 ): () => Promise<unknown> {
   const r = card.refs
   // 卡片的状态指纹原样带回：状态已变的写接口返回 409 stale_card（动作不执行）。
-  const fp = card.fingerprint ?? ''
+  // 动作自带指纹的（relay 卡的「已读」，一张卡代表多条 turn）优先用动作上的。
+  const fp = a.fingerprint ?? card.fingerprint ?? ''
   switch (card.kind) {
     case 'interaction':
-      return () => answerInteraction(r.job_id ?? '', r.interaction_id ?? '', a.id === 'answer' ? a.value ?? '' : text)
+      return () => answerInteraction(r.job_id ?? '', r.interaction_id ?? '', a.id === 'answer' ? a.value ?? '' : text, ...fpArg(fp))
     case 'decision':
-      return () => answerDecision(r.decision_id ?? '', a.id === 'answer' ? a.value ?? '' : text)
+      return () => answerDecision(r.decision_id ?? '', a.id === 'answer' ? a.value ?? '' : text, ...fpArg(fp))
     case 'permission':
       // 允许 / 总是允许 / 拒绝 带 value；「附原因拒绝」把输入的原因拼成 deny:<原因>
       return () =>
-        answerSessionPermission(r.session_id ?? '', r.decision_id ?? '', a.id === 'answer' ? a.value ?? '' : `deny:${text}`)
+        answerSessionPermission(r.session_id ?? '', r.decision_id ?? '', a.id === 'answer' ? a.value ?? '' : `deny:${text}`, ...fpArg(fp))
     case 'relay':
       // 「已读」确认这张卡代表的所有未读 turn（同会话只出一张卡）；请求同步发起。
       if (a.id === 'ack') {
         const ids = r.decision_ids?.length ? r.decision_ids : [r.decision_id ?? '']
-        return () => Promise.all(ids.map((id) => ackSessionTurn(r.session_id ?? '', id)))
+        return () => Promise.all(ids.map((id) => ackSessionTurn(r.session_id ?? '', id, ...fpArg(fp))))
       }
-      return () => saySession(r.session_id ?? '', text)
+      return () => saySession(r.session_id ?? '', text, ...fpArg(fp))
     case 'review':
-      if (a.id === 'rerun') return () => rejectJob(r.job_id ?? '', text, a.value !== '0')
-      return () => acceptJob(r.job_id ?? '')
+      if (a.id === 'rerun') return () => rejectJob(r.job_id ?? '', text, a.value !== '0', ...fpArg(fp))
+      // acceptJob / updatePlan 的指纹不是最后一个可选参数（中间还有 note / days 等），
+      // 无指纹时走短签名，调用与旧行为逐字一致。
+      return () => (fp ? acceptJob(r.job_id ?? '', undefined, false, fp) : acceptJob(r.job_id ?? ''))
     case 'approval':
       // gofer-9b1b：/v1/today/actions 只记审计，批准 / 拒绝要直接调 job 接口。拒绝理由可空
       // （optional_text），resume 恒 false——待批的拒绝不续投。
-      if (a.id === 'reject') return () => rejectJob(r.job_id ?? '', text.trim(), false)
-      if (a.id === 'approve') return () => approveJob(r.job_id ?? '')
+      if (a.id === 'reject') return () => rejectJob(r.job_id ?? '', text.trim(), false, ...fpArg(fp))
+      if (a.id === 'approve') return () => approveJob(r.job_id ?? '', ...fpArg(fp))
       break
     case 'work': {
       const id = r.work_item_id ?? ''
@@ -384,7 +393,7 @@ export function runCardAction(
       if (a.id === 'todo_skip') return () => todoStatus(r.todo_id ?? '', 'skipped', fp)
       break
     case 'plan_blocked':
-      return () => planResume(r.plan_id ?? '')
+      return () => planResume(r.plan_id ?? '', ...fpArg(fp))
     case 'plan.watch_due': {
       // 观察期到期（internal/inbox/plan_watch.go）：三个动作各自调计划接口。
       // 「再观察」卡片带 value = 默认天数 3，人可以把它改成别的天数（optional_text），
@@ -393,15 +402,16 @@ export function runCardAction(
       if (a.id === 'extend_watch') {
         const typed = Number(text.trim())
         const days = Number.isFinite(typed) && typed > 0 ? Math.floor(typed) : Number(a.value) || 3
-        return () => planPause(id, { days })
+        return () => planPause(id, { days }, ...fpArg(fp))
       }
-      if (a.id === 'finish_plan') return () => updatePlan(id, 'done')
-      return () => planResume(id)
+      if (a.id === 'finish_plan')
+        return () => (fp ? updatePlan(id, 'done', undefined, undefined, undefined, fp) : updatePlan(id, 'done'))
+      return () => planResume(id, ...fpArg(fp))
     }
     case 'schedule.paused':
       // 设计 2026-11-12 §1：卡片上的唯一写操作是「启用」——沿用现有的启用接口
       // （POST /v1/schedules/{id}/enable，服务端同时清零连续失败数与暂停原因）。
-      if (a.id === 'enable') return () => setScheduleEnabled(r.schedule_id ?? '', true)
+      if (a.id === 'enable') return () => setScheduleEnabled(r.schedule_id ?? '', true, ...fpArg(fp))
       break
   }
   return () => Promise.resolve(null)

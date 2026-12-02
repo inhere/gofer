@@ -54,6 +54,7 @@ func SchedulePausedCards(src ScheduleSource, lang i18n.Lang, allow func(string) 
 			ActivityAt:   rec.UpdatedAt,
 			WaitingSince: rec.UpdatedAt,
 			Refs:         today.Refs{ScheduleID: rec.ID},
+			Fingerprint:  jobstore.ScheduleFingerprint(rec),
 			Actions: []today.Action{
 				{ID: "enable", Label: i18n.T(lang, "today.action.enable_schedule"), Style: "primary", Value: rec.ID},
 				{ID: "open", Label: i18n.T(lang, "today.action.details"), Style: "link", Value: "/schedules"},

@@ -575,6 +575,13 @@ func (s *Service) interactionSnapshot(jobID, interactionID string) (Interaction,
 	return Interaction{}, false
 }
 
+// InteractionSnapshot is interactionSnapshot for the entry layer: the current view of one
+// interaction of a job, so a handler can compare a 「等我」 card's fingerprint with the row
+// before writing (jobstore.InteractionFingerprint). ok=false means job or interaction unknown.
+func (s *Service) InteractionSnapshot(jobID, interactionID string) (Interaction, bool) {
+	return s.interactionSnapshot(jobID, interactionID)
+}
+
 // answerInteraction marks a pending interaction answered, records the answer + answered_by,
 // wakes any waiter, and — when no pending interactions remain — flips the job status back to
 // running (never overriding a terminal status). Errors if job/interaction unknown or the

@@ -66,6 +66,15 @@ func TestPlanWatchDueCards(t *testing.T) {
 	if ids["resume"].ID == "" || ids["extend_watch"].Value != "3" || ids["finish_plan"].ID == "" {
 		t.Fatalf("actions = %+v, want resume / extend_watch (default 3) / finish_plan", c.Actions)
 	}
+	// The card carries the plan's mark so a resume / extend / finish taken from a stale card is
+	// refused (409 stale_card) instead of landing on a plan the person never saw.
+	plan, _, err := s.GetPlan("due")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Fingerprint == "" || c.Fingerprint != jobstore.PlanFingerprint(plan) {
+		t.Fatalf("card fingerprint = %q, want %q", c.Fingerprint, jobstore.PlanFingerprint(plan))
+	}
 
 	// The card reaches the 「等我」 list as an attention item of the plan.
 	subjects, _, err := WaitingSubjects(WaitingInput{Store: s, Lang: i18n.ZhCN}, nil)

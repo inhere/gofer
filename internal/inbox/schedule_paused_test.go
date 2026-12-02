@@ -39,6 +39,11 @@ func TestSchedulePausedCards(t *testing.T) {
 	if len(c.Actions) != 2 || c.Actions[0].ID != "enable" || c.Actions[0].Value != "paused" || c.Actions[1].ID != "open" {
 		t.Fatalf("actions = %+v, want enable + open", c.Actions)
 	}
+	// The card carries the schedule's mark so an enable taken from a stale card is refused
+	// (409 stale_card) instead of switching a schedule the person never saw.
+	if c.Fingerprint != jobstore.ScheduleFingerprint(src.list[0]) {
+		t.Fatalf("card fingerprint = %q, want %q", c.Fingerprint, jobstore.ScheduleFingerprint(src.list[0]))
+	}
 	if today.CanAdvise(c.Kind) {
 		t.Fatal("advice must not be writable for a schedule.paused card")
 	}
