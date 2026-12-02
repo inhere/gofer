@@ -115,6 +115,9 @@ func (s *Service) linkTodoOutcome(snap JobResult, resumePending bool) {
 	switch snap.Status {
 	case StatusDone:
 		plan, _, _ := s.meta.GetPlan(todo.PlanID) // a lookup failure reads as the default `job` mode
+		if !resumePending && snap.AutoResumedBy == "" && s.holdTodoForSelfResult(snap, todo) {
+			break
+		}
 		dec := s.todoCompletion(snap, plan, resumePending)
 		if !dec.complete {
 			if dec.note != "" {

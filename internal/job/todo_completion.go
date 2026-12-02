@@ -44,6 +44,10 @@ func (s *Service) todoCompletion(snap JobResult, plan jobstore.Plan, resumePendi
 	if resumePending || snap.AutoResumedBy != "" {
 		return todoCompletionDecision{}
 	}
+	// A job whose agent reported fail / human / rework does not deliver its todo (selfresult_plan.go).
+	if selfResultStopsTodo(snap.ResultDecision) {
+		return todoCompletionDecision{}
+	}
 	if !plan.MergeCompletion() {
 		return todoCompletionDecision{complete: true}
 	}

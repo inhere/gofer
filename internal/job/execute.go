@@ -890,8 +890,11 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	// SUP-01 C: the checklist item this job carries follows its outcome — before the
 	// needs_review return below, so both a delivered-but-unreviewed job and a terminal
 	// one are recorded on the todo. Best-effort: a todo write must never affect a job.
+	// A plan-todo job that ended done without stating its outcome is asked once more
+	// (result_followup.go); its todo is judged when that round ends.
+	resultFollowup := persistErr == nil && !needsReview && guardDecision != "resume" && !dec.AutoResume && dec.Fallback == "" && s.resultFollowupApplies(snap)
 	if persistErr == nil {
-		s.linkTodoOutcome(snap, guardDecision == "resume")
+		s.linkTodoOutcome(snap, guardDecision == "resume" || resultFollowup)
 		s.scheduleOutcome(snap, guardDecision == "resume")
 		// gofer-3nxa.2: the delivery's 「## 可复用经验」 items become memory candidates
 		// (a no-op unless Submit asked for the section). Here, before the needs_review
@@ -953,6 +956,9 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	}
 	if persistErr == nil && guardDecision == "resume" {
 		autoResumed = s.resumeUncommitted(snap)
+	}
+	if resultFollowup && !s.resultFollowup(snap) {
+		s.linkTodoOutcome(snap, false)
 	}
 	if persistErr == nil && dec.AutoResume {
 		autoResumed = s.autoResume(snap, dec.Hit)

@@ -36,6 +36,10 @@ const (
 	// but whose deliverable has not landed: a person merges (or closes) it. The card's
 	// Subtype says why (see AwaitingMerge*).
 	KindTodoAwaitingMerge = "todo_awaiting_merge"
+	// KindTodoSelfReport is a plan todo whose job ended done but whose agent reported
+	// human or rework (gofer_submit_result): the todo is held open until a person decides.
+	// The card's Subtype is the reported decision.
+	KindTodoSelfReport = "todo_self_report"
 	// KindMailHeld is the single summary card for letters nobody could receive (the gofer
 	// mailbox, plan M7): they wait as held until somebody readdresses or cancels them.
 	KindMailHeld = "mail_held"

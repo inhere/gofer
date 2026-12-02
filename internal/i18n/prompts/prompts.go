@@ -39,6 +39,9 @@ const (
 	// NameUncommittedResume is the prompt of a continuation that first has to commit
 	// what the previous run left uncommitted (job: uncommitted.go).
 	NameUncommittedResume = "uncommitted-resume"
+	// NameResultFollowup is the prompt of the one-round continuation that only asks a
+	// finished plan-item job to submit its outcome (job: result_followup.go).
+	NameResultFollowup = "result-followup"
 	// NameTodoContinue is the bridging line a plan item's prompt opens with when it
 	// continues the session of the item before it (job: todo_continue.go).
 	NameTodoContinue = "todo-continue"
