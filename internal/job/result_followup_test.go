@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -24,6 +25,7 @@ import (
 type gatedACPRunner struct {
 	inner   runner.Runner
 	gateAt  int32
+	failAt  int32 // run number that ends with a transient provider error (0 = none)
 	calls   atomic.Int32
 	started chan struct{}
 	release chan struct{}
@@ -32,7 +34,11 @@ type gatedACPRunner struct {
 func (g *gatedACPRunner) Name() string { return g.inner.Name() }
 
 func (g *gatedACPRunner) Run(ctx context.Context, req runner.Request) runner.Result {
-	if g.calls.Add(1) == g.gateAt {
+	n := g.calls.Add(1)
+	if g.failAt != 0 && n == g.failAt {
+		return runner.Result{ExitCode: 1, Err: errors.New("at capacity")}
+	}
+	if n == g.gateAt {
 		close(g.started)
 		select {
 		case <-g.release:
@@ -49,9 +55,12 @@ func newFollowupService(t *testing.T, gateAt int32) (*Service, *gatedACPRunner) 
 	cfg := &config.Config{
 		Storage: config.StorageConfig{Root: root},
 		Projects: map[string]config.ProjectConfig{"self": {
-			HostPath: root, AllowedAgents: []string{"acpbot"}, AllowedRunners: []string{"local"},
+			HostPath: root, AllowedAgents: []string{"acpbot", "acpbot2"}, AllowedRunners: []string{"local"},
 		}},
 		Agents: map[string]config.AgentConfig{"acpbot": {
+			Type: agent.TypeACPAgent, Command: testcmd.Path(t), Args: acptest.CmdArgs(acptest.Options{}),
+			TransientErrorPatterns: []string{"at capacity"},
+		}, "acpbot2": {
 			Type: agent.TypeACPAgent, Command: testcmd.Path(t), Args: acptest.CmdArgs(acptest.Options{}),
 		}},
 	}
@@ -245,4 +254,48 @@ func latestRunOf(s *Service, srcID string) string {
 		return cur.AutoResumedBy
 	}
 	return srcID
+}
+
+// TestResultFollowupRoundFailureSpawnsNothing: a follow-up round that dies of a transient
+// provider error (which would normally be taken over by an automatic continuation) is only
+// recorded: no job is derived from it, the plan is not blocked, and the todo is judged as
+// the original job ended (done).
+func TestResultFollowupRoundFailureSpawnsNothing(t *testing.T) {
+	t.Parallel()
+	s, gate := newFollowupService(t, 0)
+	gate.failAt = 2
+	seedPlanTodo(t, s, "plan-x", "todo-x")
+	if err := s.Meta().InsertTodo(jobstore.PlanTodo{TodoID: "todo-x2", PlanID: "plan-x", Title: "next", After: []string{"todo-x"}}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Submit(JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",
+		Prompt: "work", Session: true, TimeoutSec: 60, IdleTimeoutSec: 30, TodoID: "todo-x", FallbackAgents: []string{"acpbot2"}})
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitSessionStatus(t, s, first.ID, StatusAwaitingInput, 15*time.Second)
+	if err := s.EndSession(first.ID); err != nil {
+		t.Fatalf("EndSession: %v", err)
+	}
+	cont := followupJob(t, s, first.ID)
+	final, ok := s.Wait(cont.ID)
+	if !ok || final.Status != StatusFailed {
+		t.Fatalf("follow-up = %+v, want failed", final)
+	}
+	s.WaitTerminalHooks(10 * time.Second)
+	wait.For(t, 10*time.Second, "todo judged as the original ended", func() (bool, any) {
+		td := getTodo(t, s, "todo-x")
+		return td.Status == jobstore.TodoDone, td.Status
+	})
+	got, _ := s.Get(cont.ID)
+	if got.AutoResumedBy != "" || got.FellBackTo != "" {
+		t.Fatalf("a follow-up round was taken over: %+v", got)
+	}
+	jobs, err := s.meta.ListJobsByTodo("todo-x", 10)
+	if err != nil || len(jobs) != 2 {
+		t.Fatalf("jobs of the todo = %d (err %v), want the original and its follow-up only", len(jobs), err)
+	}
+	if p, _, _ := s.Meta().GetPlan("plan-x"); p.Status == jobstore.PlanBlocked {
+		t.Fatalf("plan blocked by a failed follow-up round")
+	}
 }

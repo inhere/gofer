@@ -736,6 +736,9 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 			guardDecision = "review"
 		}
 	}
+	if isResultFollowupRound(pre) && guardDecision != "" {
+		guardDecision = "warn" // a follow-up round is only recorded: no takeover, no parking
+	}
 	// Delivery check (交付核验): a job that ended normally, whose --verify did not fail
 	// and that is not about to be continued for uncommitted work, is judged against its
 	// requirements BEFORE its outcome becomes observable. A pass changes nothing; a fail
@@ -743,7 +746,7 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	// the other automatic continuations) or parks it in needs_review; a checker error is
 	// fail-open.
 	chk := checkDecision{}
-	if status == StatusDone && guardDecision != "resume" && guardDecision != "review" && !verifyBlocked(pre.Verify) {
+	if status == StatusDone && guardDecision != "resume" && guardDecision != "review" && !verifyBlocked(pre.Verify) && !isResultFollowupRound(pre) {
 		chk = s.deliveryCheck(entry, pre)
 		if chk.action == checkActionResume {
 			status = StatusFailed
@@ -763,6 +766,9 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	dec := failureDecision{}
 	if status == StatusFailed && chk.action != checkActionResume {
 		dec = s.failureDecision(pre)
+		if isResultFollowupRound(pre) {
+			dec.AutoResume, dec.Fallback = false, "" // recorded only: a follow-up round spawns nothing
+		}
 		// Quota reset time / a refused resume's own message go onto the job error, ahead
 		// of the terminal event and the persisted row that carry it.
 		if note := failureErrorNote(pre); note != "" {
@@ -1197,6 +1203,9 @@ func (s *Service) autoResume(snap JobResult, hit string) bool {
 // spent, job.retry_exhausted — the signal that gofer has given up (it is in the
 // notification default set).
 func (s *Service) maybeRetryJob(snap JobResult) {
+	if isResultFollowupRound(snap) {
+		return
+	}
 	if snap.Status != StatusFailed {
 		return // only a plain failure is retried (cancel/timeout are terminal-by-intent)
 	}
