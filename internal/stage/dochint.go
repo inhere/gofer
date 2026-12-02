@@ -140,7 +140,9 @@ func (s *Service) cachedDocHints(dir string) []docHint {
 		return c.found
 	}
 	s.docHints.mu.Unlock()
-	found := s.scanDocHints(dir)
+	// The beats of every session of the repository arrive together when the answer expires: they
+	// share one scan (a git log plus a git show per candidate) instead of each running it.
+	found, _ := s.hintFlight.do(dir, func() ([]docHint, error) { return s.scanDocHints(dir), nil })
 	s.docHints.mu.Lock()
 	if s.docHints.m == nil || len(s.docHints.m) > 256 {
 		s.docHints.m = map[string]cachedDocHints{}

@@ -138,3 +138,41 @@ func TestVerifyRepoForIsKeptBetweenSubmits(t *testing.T) {
 		t.Fatalf("git ran %d times for four submits, want 1", got)
 	}
 }
+
+// TestDocHintScanIsSharedByConcurrentBeats: when a repository's cached hint answer expires, the
+// beats arriving together run one scan between them.
+func TestDocHintScanIsSharedByConcurrentBeats(t *testing.T) {
+	f := newFix(t)
+	f.commit("docs/design/d.md", "# d\n\ngofer-1 design\n")
+	var runs atomic.Int64
+	started, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	f.svc.git = func(dir string, capBytes int, args ...string) (string, error) {
+		if len(args) > 0 && args[0] == "log" {
+			runs.Add(1)
+			once.Do(func() { close(started) })
+			<-release
+		}
+		return project.GitRO(dir, capBytes, args...)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			f.svc.cachedDocHints(f.repo)
+		}()
+	}
+	<-started
+	wait.Until(t, 10*time.Second, "the other beats joined the scan", func() bool {
+		f.svc.hintFlight.mu.Lock()
+		defer f.svc.hintFlight.mu.Unlock()
+		c := f.svc.hintFlight.calls[f.repo]
+		return c != nil && c.shared == 3
+	})
+	close(release)
+	wg.Wait()
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("git log ran %d times for four concurrent beats, want 1", got)
+	}
+}

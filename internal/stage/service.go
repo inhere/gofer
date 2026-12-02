@@ -68,6 +68,7 @@ type Service struct {
 	verifyRepos memo[verifyRepoKey, string]
 	waitFlight  flight[[]WaitingFact]
 	gateFlight  flight[Gate]
+	hintFlight  flight[[]docHint]
 	// inflight counts the remind turns sent in their own goroutine (Drain waits for them).
 	inflight sync.WaitGroup
 }
