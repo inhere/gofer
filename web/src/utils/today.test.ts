@@ -208,6 +208,15 @@ describe('today helpers', () => {
     expect(calls[0]).toMatch(/^patchWorkItem\("w",\{"status":"parked","park_until":\d+\}\)$/)
   })
 
+  it('sends the card fingerprint with todo and flow card actions, none when the card has none', async () => {
+    calls.length = 0
+    const todo = card({ kind: 'todo_self_report', fingerprint: 'doing|j1|9', refs: { todo_id: 't1', plan_id: 'p1', job_id: 'j1' } })
+    await runCardAction(todo, { id: 'todo_done', label: '标记完成' })()
+    await runCardAction(todo, { id: 'todo_skip', label: '跳过' })()
+    // 没有备注参数：记录里 undefined 是空位
+    expect(calls).toEqual(['updateTodoStatus("t1","done",,"doing|j1|9")', 'updateTodoStatus("t1","skipped",,"doing|j1|9")'])
+  })
+
   it('marks awaiting-merge todos done or skipped through the todo API and opens their plan', async () => {
     const c = card({ kind: 'todo_awaiting_merge', refs: { todo_id: 't1', plan_id: 'p1', job_id: 'j1' } })
     await runCardAction(c, { id: 'todo_done', label: '标记完成' })()

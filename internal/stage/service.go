@@ -97,6 +97,9 @@ type View struct {
 	// VerifyCmdSource says where the project's check command comes from ("config" or
 	// "<repo>/.gofer/stage.yaml@<commit>"); empty when none is declared. Set by Status.
 	VerifyCmdSource string `json:"verify_cmd_source,omitempty"`
+
+	// Fingerprint is the opaque state mark a write may send back as `expect` (see fingerprint.go).
+	Fingerprint string `json:"fingerprint"`
 }
 
 // Result is the answer of an action that may advance the flow. Advanced is false when the
@@ -131,7 +134,7 @@ func (s *Service) config() *config.Config {
 func (s *Service) viewOf(ws jobstore.WorkStage, projectKey string) View {
 	return View{
 		WorkItemID: ws.WorkItemID, ProjectKey: projectKey, Template: ws.Template, Steps: ws.Steps,
-		Step: ws.StepName(), StepIndex: ws.Step, StepEnteredAt: ws.StepEnteredAt, Status: ws.Status,
+		Step: ws.StepName(), StepIndex: ws.Step, StepEnteredAt: ws.StepEnteredAt, Fingerprint: Fingerprint(ws), Status: ws.Status,
 		Level: ws.Level, BlockedReason: ws.BlockedReason, DoingDoneSHA: ws.DoingDoneSHA, ReviewMax: ws.ReviewMax,
 		Repo: ws.Repo, Approved: ws.ApprovedStep == ws.Step,
 	}
@@ -358,14 +361,14 @@ func (s *Service) issueTitle(issue, projectKey string) string {
 // step (the last step finishes it). A blocked flow is unblocked first. A gate that does not
 // pass leaves the flow where it is and says what is missing. Of several concurrent calls
 // exactly one advances the flow; the others see Moved.
-func (s *Service) Done(id, by string) (Result, error) { return s.advance(id, by, triggerDone, "") }
+func (s *Service) Done(id, by string) (Result, error) { return s.advance(id, by, triggerDone, "", "") }
 
 // DoneVerified is Done for a small flow whose project lets the agent finish its verify step
 // itself: the note (what it ran, how it went) stands in place of the verify run the gate would
 // look for, and is recorded in the journal. Everything else — a feature flow, the switch off,
 // another step, a note that says too little — is jobstore.ErrWorkInvalid.
 func (s *Service) DoneVerified(id, verified, by string) (Result, error) {
-	return s.advance(id, by, triggerDone, strings.TrimSpace(verified))
+	return s.advance(id, by, triggerDone, strings.TrimSpace(verified), "")
 }
 
 // NextStep is the name of the step `done` would move the flow of work item id to ("" when the
@@ -385,7 +388,11 @@ func (s *Service) NextStep(id string) (string, error) {
 // with it: the review gate is the approval itself, and a gate that cannot be judged here
 // (needs_human) is waived. A gate that is plainly unmet (a doc missing) stays unmet.
 // The entry layer must admit only a person.
-func (s *Service) Approve(id, by string) (Result, error) {
+func (s *Service) Approve(id, by string) (Result, error) { return s.ApproveIf(id, by, "") }
+
+// ApproveIf is Approve that only applies while the flow still has the fingerprint expect
+// (empty = no condition): otherwise nothing is written and the error is a *StaleError.
+func (s *Service) ApproveIf(id, by, expect string) (Result, error) {
 	ws, _, err := s.load(id)
 	if err != nil {
 		return Result{}, err
@@ -393,23 +400,51 @@ func (s *Service) Approve(id, by string) (Result, error) {
 	if !ws.Open() {
 		return Result{}, jobstore.ErrStageClosed
 	}
-	step := ws.Step
-	if _, err := s.store.TransitionWorkStage(jobstore.StageTransition{
-		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageActive,
-		ApprovedStep: &step, Journal: fmt.Sprintf("stage approve: %s approved by %s", ws.StepName(), by), By: by,
-	}); err != nil {
+	rev, err := checkExpect(ws, expect)
+	if err != nil {
 		return Result{}, err
 	}
-	return s.advance(id, by, triggerApprove, "")
+	step := ws.Step
+	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
+		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageActive,
+		ApprovedStep: &step, Journal: fmt.Sprintf("stage approve: %s approved by %s", ws.StepName(), by), By: by,
+		ExpectRev: rev,
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	if !applied && rev != nil {
+		return Result{}, s.staleNow(ws)
+	}
+	return s.advance(id, by, triggerApprove, "", "")
 }
 
-func (s *Service) advance(id, by, trigger, verified string) (Result, error) {
+// DoneIf is Done (or DoneVerified, when verified is not empty) under the condition of
+// ApproveIf.
+func (s *Service) DoneIf(id, verified, by, expect string) (Result, error) {
+	return s.advance(id, by, triggerDone, strings.TrimSpace(verified), expect)
+}
+
+// staleNow is the *StaleError of the flow as it is now (the write found it moved).
+func (s *Service) staleNow(was jobstore.WorkStage) error {
+	cur, ok, err := s.store.GetWorkStage(was.WorkItemID)
+	if err != nil || !ok {
+		return staleOf(was)
+	}
+	return staleOf(cur)
+}
+
+func (s *Service) advance(id, by, trigger, verified, expect string) (Result, error) {
 	ws, item, err := s.load(id)
 	if err != nil {
 		return Result{}, err
 	}
 	if !ws.Open() {
 		return Result{}, jobstore.ErrStageClosed
+	}
+	rev, err := checkExpect(ws, expect)
+	if err != nil {
+		return Result{}, err
 	}
 	from := ws.StepName()
 	if ws.Status == jobstore.StageBlocked {
@@ -419,13 +454,19 @@ func (s *Service) advance(id, by, trigger, verified string) (Result, error) {
 		}
 		applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
 			WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageActive,
-			Statuses: []string{jobstore.StageBlocked}, Journal: text, By: by,
+			Statuses: []string{jobstore.StageBlocked}, Journal: text, By: by, ExpectRev: rev,
 		})
 		if err != nil {
 			return Result{}, err
 		}
 		if applied {
 			ws.Status, ws.BlockedReason = jobstore.StageActive, ""
+			if rev != nil {
+				next := *rev + 1
+				rev = &next
+			}
+		} else if rev != nil {
+			return Result{}, s.staleNow(ws)
 		}
 	}
 	var gate Gate
@@ -459,6 +500,7 @@ func (s *Service) advance(id, by, trigger, verified string) (Result, error) {
 	tr := jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: next, ToStatus: toStatus,
 		Journal: fmt.Sprintf("stage step: %s > %s (gate passed)", from, ws.Steps[next]), By: by,
+		ExpectRev: rev,
 	}
 	if selfVerified != "" {
 		tr.Journal = fmt.Sprintf("stage step: %s > %s (self-verified)", from, ws.Steps[next])
@@ -475,6 +517,9 @@ func (s *Service) advance(id, by, trigger, verified string) (Result, error) {
 	applied, err := s.store.TransitionWorkStage(tr)
 	if err != nil {
 		return Result{}, err
+	}
+	if !applied && rev != nil {
+		return Result{}, s.staleNow(ws)
 	}
 	if applied && tr.Action != "" {
 		s.afterStep(item, ws.Level, would)
@@ -522,7 +567,10 @@ func (s *Service) headSHA(ws jobstore.WorkStage, item jobstore.WorkItem) string 
 }
 
 // Back sends the flow to the previous step; the reason is required and goes to the journal.
-func (s *Service) Back(id, reason, by string) (View, error) {
+func (s *Service) Back(id, reason, by string) (View, error) { return s.BackIf(id, reason, by, "") }
+
+// BackIf is Back under the condition of ApproveIf.
+func (s *Service) BackIf(id, reason, by, expect string) (View, error) {
 	reason = strings.TrimSpace(reason)
 	if reason == "" && !s.hasOpenAnnotations(id) {
 		return View{}, fmt.Errorf("%w: back needs a reason", jobstore.ErrWorkInvalid)
@@ -533,6 +581,10 @@ func (s *Service) Back(id, reason, by string) (View, error) {
 	}
 	if !ws.Open() {
 		return View{}, jobstore.ErrStageClosed
+	}
+	rev, err := checkExpect(ws, expect)
+	if err != nil {
+		return View{}, err
 	}
 	feedback, round := "", 0
 	if ws.StepName() == StepReview {
@@ -549,6 +601,7 @@ func (s *Service) Back(id, reason, by string) (View, error) {
 	tr := jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step - 1, ToStatus: jobstore.StageActive,
 		Journal: fmt.Sprintf("stage back: %s > %s: %s", ws.StepName(), ws.Steps[ws.Step-1], reason), By: by,
+		ExpectRev: rev,
 	}
 	would, wouldOK := wouldAfter(triggerBack, ws.Steps[ws.Step-1])
 	if wouldOK {
@@ -559,6 +612,9 @@ func (s *Service) Back(id, reason, by string) (View, error) {
 		return View{}, err
 	}
 	if !applied {
+		if rev != nil {
+			return View{}, s.staleNow(ws)
+		}
 		return View{}, ErrMoved
 	}
 	if wouldOK {
@@ -601,7 +657,10 @@ func (s *Service) Blocked(id, reason, by string) (View, error) {
 }
 
 // Drop abandons the flow (the work item itself is untouched). The reason is optional.
-func (s *Service) Drop(id, reason, by string) (View, error) {
+func (s *Service) Drop(id, reason, by string) (View, error) { return s.DropIf(id, reason, by, "") }
+
+// DropIf is Drop under the condition of ApproveIf.
+func (s *Service) DropIf(id, reason, by, expect string) (View, error) {
 	ws, item, err := s.load(id)
 	if err != nil {
 		return View{}, err
@@ -609,17 +668,24 @@ func (s *Service) Drop(id, reason, by string) (View, error) {
 	if !ws.Open() {
 		return View{}, jobstore.ErrStageClosed
 	}
+	rev, err := checkExpect(ws, expect)
+	if err != nil {
+		return View{}, err
+	}
 	text := "stage dropped at " + ws.StepName()
 	if r := strings.TrimSpace(reason); r != "" {
 		text += ": " + r
 	}
 	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
-		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageDropped, Journal: text, By: by,
+		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageDropped, Journal: text, By: by, ExpectRev: rev,
 	})
 	if err != nil {
 		return View{}, err
 	}
 	if !applied {
+		if rev != nil {
+			return View{}, s.staleNow(ws)
+		}
 		return View{}, ErrMoved
 	}
 	cur, _, err := s.store.GetWorkStage(ws.WorkItemID)

@@ -70,6 +70,10 @@ type WorkStage struct {
 	// readable then, or a flow of an older binary). The repository's own verify command
 	// (.gofer/stage.yaml) is read from this commit, which the agent under check cannot move.
 	StartSHA string `json:"start_sha,omitempty"`
+	// Rev counts the changes of the flow (every transition and level change adds one). It is
+	// what a card's fingerprint stands on: a card read at one revision no longer applies once
+	// the flow moved on.
+	Rev int64 `json:"rev"`
 }
 
 // StepName is the name of the current step ("" when Step is out of range).
@@ -84,14 +88,14 @@ func (w WorkStage) StepName() string {
 func (w WorkStage) Open() bool { return w.Status == StageActive || w.Status == StageBlocked }
 
 const selectStageCols = `SELECT work_item_id, template, steps_json, step, step_entered_at, level, status, blocked_reason,
-  doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at FROM work_stages`
+  doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at, rev FROM work_stages`
 
 func scanWorkStage(sc rowScanner) (WorkStage, error) {
 	var w WorkStage
 	var stepsJSON string
 	var planDoc int
 	if err := sc.Scan(&w.WorkItemID, &w.Template, &stepsJSON, &w.Step, &w.StepEnteredAt, &w.Level, &w.Status,
-		&w.BlockedReason, &w.DoingDoneSHA, &w.ApprovedStep, &w.ReviewMax, &planDoc, &w.Repo, &w.StartSHA, &w.CreatedAt, &w.UpdatedAt); err != nil {
+		&w.BlockedReason, &w.DoingDoneSHA, &w.ApprovedStep, &w.ReviewMax, &planDoc, &w.Repo, &w.StartSHA, &w.CreatedAt, &w.UpdatedAt, &w.Rev); err != nil {
 		return WorkStage{}, err
 	}
 	w.PlanDoc = planDoc != 0
@@ -151,9 +155,9 @@ func (s *Store) StartWorkStage(in WorkStage, by string) (WorkStage, error) {
 		level = StageLevelRecord
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO work_stages(work_item_id, template, steps_json, step, step_entered_at, level,
-  status, blocked_reason, doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at)
-  VALUES (?,?,?,0,?,?,?, '', '', -1, ?,?,?,?,?,?)`,
-		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), in.Repo, in.StartSHA, now, now); err != nil {
+  status, blocked_reason, doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at, rev)
+  VALUES (?,?,?,0,?,?,?, '', '', -1, ?,?,?,?,?,?,?)`,
+		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), in.Repo, in.StartSHA, now, now, prev.Rev+1); err != nil {
 		return WorkStage{}, fmt.Errorf("jobstore: start work stage: %w", err)
 	}
 	text := fmt.Sprintf("stage start: %s [%s] at %s", in.Template, strings.Join(in.Steps, " > "), in.Steps[0])
@@ -192,6 +196,9 @@ type StageTransition struct {
 	// Action, when set, is the "would do" line (WorkJournalStageAction) recorded with the
 	// change in the same transaction: what the autonomy level would do about the new step.
 	Action string
+	// ExpectRev, when set, makes the change apply only while the flow is still at that
+	// revision (WorkStage.Rev): the check and the write are one statement.
+	ExpectRev *int64
 }
 
 // TransitionWorkStage applies t. applied=false means the flow was no longer at FromStep (or
@@ -206,7 +213,7 @@ func (s *Store) TransitionWorkStage(t StageTransition) (applied bool, err error)
 		statuses = []string{StageActive, StageBlocked}
 	}
 	now := s.unixNow()
-	set := []string{"status = ?", "blocked_reason = ?", "updated_at = ?"}
+	set := []string{"status = ?", "blocked_reason = ?", "updated_at = ?", "rev = rev + 1"}
 	args := []any{t.ToStatus, t.BlockedReason, now}
 	if t.ToStep != t.FromStep {
 		set = append(set, "step = ?", "step_entered_at = ?", "approved_step = -1")
@@ -225,12 +232,17 @@ func (s *Store) TransitionWorkStage(t StageTransition) (applied bool, err error)
 	for _, st := range statuses {
 		args = append(args, st)
 	}
+	revCond := ""
+	if t.ExpectRev != nil {
+		revCond = " AND rev = ?"
+		args = append(args, *t.ExpectRev)
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, fmt.Errorf("jobstore: stage transition: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.Exec(`UPDATE work_stages SET `+strings.Join(set, ", ")+` WHERE work_item_id = ? AND step = ? AND status IN (`+marks+`)`, args...)
+	res, err := tx.Exec(`UPDATE work_stages SET `+strings.Join(set, ", ")+` WHERE work_item_id = ? AND step = ? AND status IN (`+marks+`)`+revCond, args...)
 	if err != nil {
 		return false, fmt.Errorf("jobstore: stage transition: %w", err)
 	}

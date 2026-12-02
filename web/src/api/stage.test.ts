@@ -8,7 +8,7 @@ vi.mock('./client', () => ({
   }),
 }))
 
-import { getWorkStage, listWorkStages, stageApprove, stageBack, stageDone, stageSetLevel } from './stage'
+import { getWorkStage, isStaleCard, listWorkStages, stageApprove, stageBack, stageDone, stageSetLevel } from './stage'
 
 afterEach(() => {
   calls.length = 0
@@ -30,6 +30,26 @@ describe('stage api', () => {
     ])
     // 两个动作都没有请求体（谁在请求由服务端从凭据判断）
     expect(calls[0].init?.body).toBeUndefined()
+  })
+
+  it('sends the card fingerprint as expect with done, approve and back', async () => {
+    await stageDone('w-1', 's1.r4')
+    await stageApprove('w-1', 's1.r4')
+    await stageBack('w-1', '理由', 's1.r4')
+    expect(calls.map((c) => JSON.parse(String(c.init?.body)))).toEqual([
+      { expect: 's1.r4' },
+      { expect: 's1.r4' },
+      { reason: '理由', expect: 's1.r4' },
+    ])
+  })
+
+  it('recognizes a stale card refusal by status 409 and the stale_card code', () => {
+    const err = (status: number, errCode: string) => Object.assign(new Error('stage approve failed'), { status, errCode })
+    expect(isStaleCard(err(409, 'stale_card'))).toBe(true)
+    expect(isStaleCard(err(409, 'something_else'))).toBe(false)
+    expect(isStaleCard(err(400, 'stale_card'))).toBe(false)
+    expect(isStaleCard(null)).toBe(false)
+    expect(isStaleCard(new Error('x'))).toBe(false)
   })
 
   it('sends the typed reason with back', async () => {

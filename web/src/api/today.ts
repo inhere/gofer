@@ -143,6 +143,8 @@ export interface TodayCard {
   doc_links?: Array<{ role: string; path: string }>
   // 来源的结构化事实（interaction 卡的类型；终端权限卡里的 AskUserQuestion 为 question）
   subtype?: string
+  // 卡片的状态指纹（不透明字符串）：动作原样带回（expect），状态已变时服务端 409 stale_card
+  fingerprint?: string
   // 「等我」类别与它的文案（服务端按请求语言生成，只有 TodayResponse.waiting 里的卡带）
   waiting?: WaitingCategory
   waiting_label?: string

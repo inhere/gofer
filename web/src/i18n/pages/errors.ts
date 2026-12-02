@@ -37,6 +37,7 @@ export const errors: PageDict = {
     'err.oneshot_no_session': '该一次性批处理没有 session，无法续接',
     'err.thread_no_agent_session': '该会话没有可续接的 agent session',
     'err.worker_upgrade_too_old': 'worker {worker} 的协议版本是 v{have}，远程升级需要 v{need} 及以上（该 worker 版本过旧，需要手动升级一次）',
+    'err.stale_card': '卡片已过期：当前状态是 {status}。请刷新后重试',
   },
   en: {
     'err.messenger_unavailable': 'Session messaging is not enabled on this server (no job store or messenger configuration)',
@@ -68,5 +69,6 @@ export const errors: PageDict = {
     'err.oneshot_no_session': 'This one-shot batch has no session, so it cannot be continued',
     'err.thread_no_agent_session': 'This session has no agent session to continue',
     'err.worker_upgrade_too_old': 'Worker {worker} speaks protocol v{have}; a remote upgrade needs v{need} or newer (this worker is too old and needs a manual upgrade once)',
+    'err.stale_card': 'The card is out of date: the item is now {status}. Refresh and try again',
   },
 }
