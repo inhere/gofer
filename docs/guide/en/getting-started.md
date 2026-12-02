@@ -32,11 +32,11 @@ gofer --version
 On the machine that has your projects:
 
 ```bash
-gofer init server --global
+gofer init server
 export GOFER_TOKEN=change-me          # Windows: $env:GOFER_TOKEN = "change-me"
 ```
 
-`init server --global` writes `<config-dir>/config.yaml` — `~/.config/gofer/config.yaml`, or `%USERPROFILE%\.config\gofer\config.yaml` on Windows — and prints that path with a hint to set `GOFER_CONFIG`. The generated file reads the bearer token from `GOFER_TOKEN` (`server.token_env`), so the token never sits in the config.
+`init server` writes `<config-dir>/config.yaml` — `~/.config/gofer/config.yaml`, or `%USERPROFILE%\.config\gofer\config.yaml` on Windows — and prints that path with a hint to set `GOFER_CONFIG`. `-p/--project` writes `./.gofer.yaml` in the current directory instead. The generated file reads the bearer token from `GOFER_TOKEN` (`server.token_env`), so the token never sits in the config.
 
 Now register a project. A project is a directory you allow work to run in, plus what is allowed there:
 
@@ -184,8 +184,8 @@ The other direction works too, if `server.worker_enrollment` is enabled: `gofer 
 This is the part people keep using: a Claude Code / Codex / omp session running in your terminal stops and waits for you, and you answer from the browser or your phone.
 
 ```bash
-gofer init hooks --agent all --global   # register sessions + inject memory at session start
-gofer init skill --global               # install the gofer-usage skill for your agents
+gofer init hooks --agent all            # register sessions + inject memory at session start
+gofer init skill                        # install the gofer-usage skill for your agents
 gofer session relay on                  # this session now waits on the web when it stops
 ```
 

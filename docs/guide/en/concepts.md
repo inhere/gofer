@@ -52,7 +52,7 @@ Either entry can send a job to either execution target. `server` / `local` / `<w
 The control plane started by `gofer serve`, and the single source of truth: the project registry and its admission rules, the job store (SQLite plus one result directory per job), scheduling and queues, the web console, the `/v1` HTTP API and the MCP endpoint. **One server per machine**; all your projects are normally registered on it.
 
 ```bash
-gofer init server --global      # writes <config-dir>/config.yaml (default ~/.config/gofer)
+gofer init server               # writes <config-dir>/config.yaml (default ~/.config/gofer)
 gofer config validate
 gofer serve                     # foreground; `gofer serve -d` background, `gofer serve register` managed service
 ```
@@ -171,7 +171,7 @@ A session is **an ongoing conversation**, in three shapes:
 - **terminal session**: after `gofer init hooks`, the Claude Code / Codex / omp you run in your terminal is registered as a session — when it stops, that turn can **wait for a reply in the web console**, and messages, wake-ups and nudges can reach it.
 
 ```bash
-gofer init hooks --agent all --global     # one-time install (session relay + memory injection)
+gofer init hooks --agent all              # one-time install (session relay + memory injection)
 gofer session relay on                    # this session: wait in the web every time it stops
 gofer session ls                          # who is waiting for a reply
 gofer session say <sid> "go with plan B"  # answer from the CLI (same box as in the web console)

@@ -15,7 +15,7 @@
 
 ```bash
 eget install inhere/gofer               # 或从 GitHub Releases 下载归档
-gofer init server --global              # 写出 <config-dir>/config.yaml
+gofer init server                       # 写出 <config-dir>/config.yaml
 export GOFER_TOKEN=change-me            # 生成的配置从这个变量读 token
 gofer serve                             # Web 控制台在 http://<server>:8765/
 ```
@@ -102,7 +102,7 @@ flowchart LR
 在拥有项目目录的那台机器上：
 
 ```bash
-gofer init server --global          # 写出 <config-dir>/config.yaml（默认 ~/.config/gofer）
+gofer init server                   # 写出 <config-dir>/config.yaml（默认 ~/.config/gofer）
 export GOFER_TOKEN=change-me        # 生成的配置从 GOFER_TOKEN 读取 token
 
 gofer project add <project> --host-path /abs/path/to/<project> \
@@ -151,8 +151,8 @@ gofer job run -p <project> -a claude --runner <worker-id> --prompt "…"
 ### 5. 可选：把终端会话交给 Web
 
 ```bash
-gofer init hooks --agent all --global   # 登记 Claude Code / Codex / omp 会话
-gofer init skill --global               # 为 agent 安装 gofer-usage skill
+gofer init hooks --agent all          # 登记 Claude Code / Codex / omp 会话
+gofer init skill                      # 为 agent 安装 gofer-usage skill
 gofer session relay on                  # 本会话之后每次停下都在 Web 等我回复
 ```
 

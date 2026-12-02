@@ -15,7 +15,7 @@ English · [中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [User guide
 
 ```bash
 eget install inhere/gofer               # or take the archive from GitHub Releases
-gofer init server --global              # writes <config-dir>/config.yaml
+gofer init server                       # writes <config-dir>/config.yaml
 export GOFER_TOKEN=change-me            # the generated config reads the token from this variable
 gofer serve                             # web console at http://<server>:8765/
 ```
@@ -102,7 +102,7 @@ Same binary in all three cases; only the embedded frontend differs.
 On the machine that owns your projects:
 
 ```bash
-gofer init server --global          # writes <config-dir>/config.yaml (default ~/.config/gofer)
+gofer init server                   # writes <config-dir>/config.yaml (default ~/.config/gofer)
 export GOFER_TOKEN=change-me        # the generated config reads the token from GOFER_TOKEN
 
 gofer project add <project> --host-path /abs/path/to/<project> \
@@ -151,8 +151,8 @@ Or let the worker ask to be admitted (`server.worker_enrollment`): `gofer worker
 ### 5. Optional: hand your terminal sessions over to the web
 
 ```bash
-gofer init hooks --agent all --global   # register Claude Code / Codex / omp sessions
-gofer init skill --global               # install the gofer-usage skill for agents
+gofer init hooks --agent all          # register Claude Code / Codex / omp sessions
+gofer init skill                      # install the gofer-usage skill for agents
 gofer session relay on                  # this session now waits on the web when it stops
 ```
 

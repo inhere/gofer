@@ -9,7 +9,7 @@
 3. 当前目录的 `./.gofer.local.yaml`，再 `./.gofer.yaml`
 4. `<config-dir>/config.yaml`
 
-`<config-dir>` 默认是 `~/.config/gofer`（Windows 上是 `%USERPROFILE%\.config\gofer`），可用环境变量 `GOFER_CONFIG_DIR` 改。`gofer init server --global` 就是写到这里的 `config.yaml`，也是**推荐的单机形态**：一台机器一个 server、一份全局配置，在任意目录执行 gofer 都读它。
+`<config-dir>` 默认是 `~/.config/gofer`（Windows 上是 `%USERPROFILE%\.config\gofer`），可用环境变量 `GOFER_CONFIG_DIR` 改。`gofer init server` 默认就是写到这里的 `config.yaml`（加 `-p` 则写到当前目录的 `.gofer.yaml`），也是**推荐的单机形态**：一台机器一个 server、一份全局配置，在任意目录执行 gofer 都读它。
 
 项目目录里可以再放一个**瘦配置** `.gofer.project.yaml`，只写这个项目的偏好（默认 agent、结果子目录等）。准入相关的字段（允许的 agent / runner、`allow_exec` 等）只写在全局配置里——否则“这个项目能不能跑”就会有两份互相矛盾的说法。
 

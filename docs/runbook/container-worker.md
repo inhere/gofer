@@ -125,7 +125,7 @@ gofer worker doctor --worker-config <path>            # 默认 <config-dir>/work
    ```
 
 2. `.env` 里 `GOFER_HOOK_RUNNER=w-docker-claude`（§2.2）。
-3. hooks 装好：`gofer init hooks`（Claude Code 写 `./.claude/settings.json`，`--global` 写 `~/.claude`）。hook 命令形如 `gofer hook claude --wait 7140`，**不带** runner —— runner 由 hook 进程读 `.env` 的 `GOFER_HOOK_RUNNER` 决定，所以改完 `.env` 后**新起的会话**才登记新 runner（已在跑的会话登记的是旧值）。
+3. hooks 装好：`gofer init hooks`（默认写用户级 `~/.claude`；加 `-p` 写当前目录的 `./.claude/settings.json`）。hook 命令形如 `gofer hook claude --wait 7140`，**不带** runner —— runner 由 hook 进程读 `.env` 的 `GOFER_HOOK_RUNNER` 决定，所以改完 `.env` 后**新起的会话**才登记新 runner（已在跑的会话登记的是旧值）。
 
 送话：web 会话页 → 抽屉输入框（没有 OPEN turn 时是「送入终端」）→ server 在 `runner=w-docker-claude` 上起内部 exec job，确认 pane 存活 + 前台是 agent CLI 后 `tmux send-keys`。CLI 等价面：
 

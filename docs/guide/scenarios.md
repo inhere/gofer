@@ -95,7 +95,7 @@ gofer plan pause <plan>        # 有事要先停一下
 你在终端里跑 Claude Code / Codex，人可以走开：会话停下来时在 Web 上等你回复，回到终端按 Esc 或直接输入即放行。
 
 ```bash
-gofer init hooks --agent all --global      # 一次性安装：会话登记 + 开场注入
+gofer init hooks --agent all               # 一次性安装：会话登记 + 开场注入
 gofer session relay on                     # 本会话：每次停下都在 Web 等回复（auto = 只在人不在时才等）
 gofer session ls                           # 谁在等回复
 gofer session say <sid> "改 B 方案"          # 也可以在 CLI 代答

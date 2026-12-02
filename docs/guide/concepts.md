@@ -54,7 +54,7 @@ flowchart LR
 `gofer serve` 启动的控制平面，是唯一真源：项目注册表与准入规则、job 存储（SQLite + 每个 job 的结果目录）、调度与队列、Web 控制台、HTTP `/v1` 与 MCP 接口，都在这里。**一台机器只跑一个 server**，你的所有项目通常都登记在它上面。
 
 ```bash
-gofer init server --global      # 写出 <config-dir>/config.yaml（默认 ~/.config/gofer）
+gofer init server               # 写出 <config-dir>/config.yaml（默认 ~/.config/gofer）
 gofer config validate
 gofer serve                     # 前台；或 gofer serve -d 后台，gofer serve register 注册成受管服务
 ```
@@ -171,7 +171,7 @@ session 是**一段持续的对话**，有三种形态：
 - **终端会话**：装了 hook 之后（`gofer init hooks`），你终端里跑的 Claude Code / Codex / omp 会被登记成一个 session——它停下来的那一轮可以**等在 Web 上回复**，也可以在 Web 上传话、唤醒、催办。
 
 ```bash
-gofer init hooks --agent all --global     # 一次性安装（会话中继 + 记忆注入）
+gofer init hooks --agent all              # 一次性安装（会话中继 + 记忆注入）
 gofer session relay on                    # 本会话：每次停下都在 Web 等我回复
 gofer session ls                          # 谁在等回复
 gofer session say <sid> "按 B 方案继续"     # 从 CLI 代答（Web 上是同一个输入框）

@@ -25,23 +25,23 @@
 ## 安装 hooks
 
 ```bash
-gofer init hooks                         # 写 ./.claude/settings.json（默认 --agent claude）
+gofer init hooks                         # 写用户级 ~/.claude/settings.json（默认 --agent claude、默认用户级）
 gofer init hooks --agent codex|omp|jcode|all   # all = 四个里「配置目录已存在」的才写，其余输出「跳过 <agent>：未发现 <dir>」；点名某个 agent 则照常创建目录
-gofer init hooks --agent all --global    # 用户级一次装好，所有工作区生效
+gofer init hooks -p --agent all          # -p/--project：只写当前目录（项目级），不碰用户级
 gofer init hooks --remove [--agent X] [-o <项目目录>]
-gofer init hooks --prime-only --global --agent all   # 只装记忆注入（见 tracker.md）
+gofer init hooks --prime-only --agent all   # 只装记忆注入（见 tracker.md）
 ```
 
 | agent | 配置落点 | web 回复注入 |
 |---|---|---|
-| claude | `.claude/settings.json`（`--global` → `~/.claude`） | 是 |
-| codex | `.codex/hooks.json`（`--global` → `~/.codex`；codex 要在交互模式批准一次，`config.toml` 需开 hooks 功能，项目 `.codex/` 需 trust） | 是 |
-| omp | 扩展 `.omp/extensions/gofer-relay.ts`（`--global` → `~/.omp/agent/extensions/`） | 是（回复作为新一轮消息送回） |
-| jcode | `~/.jcode/config.toml` 的 `[hooks]`（无项目级，须 `--global` 或 `-o <JCODE_HOME>`） | 否，只观察；要传话用 tmux 送话 |
+| claude | `.claude/settings.json`（默认 `~/.claude`，`-p` → 当前目录） | 是 |
+| codex | `.codex/hooks.json`（默认 `~/.codex`，`-p` → 当前目录；codex 要在交互模式批准一次，`config.toml` 需开 hooks 功能，项目 `.codex/` 需 trust） | 是 |
+| omp | 扩展 `.omp/extensions/gofer-relay.ts`（默认 `~/.omp/agent/extensions/`，`-p` → 当前目录） | 是（回复作为新一轮消息送回） |
+| jcode | `~/.jcode/config.toml` 的 `[hooks]`（无项目级，不可用 `-p`；要放别处用 `-o <JCODE_HOME>`） | 否，只观察；要传话用 tmux 送话 |
 | generic（自研） | 由 agent 自己调 `gofer hook generic --agent <key>` | 是 |
 
 - 幂等，只增删 gofer 自己的条目。jcode 每个事件只能配一条命令，已有用户命令时不覆盖并提示；omp 扩展文件带 gofer 标记，同名的非 gofer 文件拒绝覆盖（`--force` 才换）。
-- 全局安装后会扫描当前目录与已登记项目，列出已有的**项目级** gofer hooks（会与用户级重复触发）并给出清理命令。不在项目列表里的目录，会话以「无项目」登记：中继 / 传话照常可用（投递 job 在执行机的默认工作空间 `default` 里跑），但「接管」不行——`--resume` 要在会话自己的目录里重开，无项目时 gofer 会明确告诉你把会话启动在项目目录内。
+- 默认的用户级安装装完会扫描当前目录与已登记项目，列出已有的**项目级** gofer hooks（会与用户级重复触发）并给出清理命令；`-p` 的项目级安装不扫描。不在项目列表里的目录，会话以「无项目」登记：中继 / 传话照常可用（投递 job 在执行机的默认工作空间 `default` 里跑），但「接管」不行——`--resume` 要在会话自己的目录里重开，无项目时 gofer 会明确告诉你把会话启动在项目目录内。
 - 老版本装过的 hooks 重跑一次 `gofer init hooks` 即可获得新条目（子 agent、进行中预览、授权上 web、命令前记忆注入等）。
 
 ## 常用命令
@@ -339,7 +339,7 @@ gofer session screen <sid> [-n 50] [--json]
 - 一个 **seat** 是一个项目里长期的工作位置：名字、用途、章程、目录；坐进去的会话会换（终端会话重启、换机器、`/clear` 出新 id），位置不变。
 - `gofer seat ls` 看自己项目的位置（`-p` 换项目、`--archived`、`--all` 需要 `seat.manage.others`）；所有 seat 子命令都收 `-p/--project`（不给就用当前目录所在项目）；名字跨项目用 `name@project`。
 - `gofer seat add <name> --purpose "审查 PR" --charter "..."`：`--charter` 可写正文，也可写 `@docs/xxx.md` 指向仓库里的文件（每次启动重新读，改文件即生效）；`--charter-template flow` 直接套内置的「设计 → 评审 → 计划 → 实施 → 验证」约定（源文件 `docs/examples/templates/seat-charter-flow.md`）。`--kind acp` 是 gofer 的托管会话 job，`--cwd` 指定目录（可以给相对路径，按当前目录解成绝对路径）。
-- `gofer seat bind <name>`：把当前目录的会话放进去（`--ref` 指定别的会话，`--replace` 从正坐着的会话手里接过）。**位置被占时会 409 并提示加 `--replace`**；成功后若该 agent 没装 relay hook 会提醒——章程是 hook 注入的，没 hook 就注不进去（`gofer init hooks`）。检查同时看**项目级与用户级** settings（`gofer init hooks --global` 装的用户级 hook 同样生效，不会误报）；会话跑在别的机器上、或该 agent 没有 gofer 的 hook 模板时只给温和提示，不下结论；`--kind acp` 的位置由 gofer 会话 job 的开口 prompt 注入，不查也不提示 hook。**job 不能绑进 terminal 位置**：`--ref` 给的是 job id（或 job 的 agent 会话 id）时，报错直接说明「它是 ACP 会话，要用 `--kind acp` 的位置」（`gofer seat add <名字> --kind acp`）。
+- `gofer seat bind <name>`：把当前目录的会话放进去（`--ref` 指定别的会话，`--replace` 从正坐着的会话手里接过）。**位置被占时会 409 并提示加 `--replace`**；成功后若该 agent 没装 relay hook 会提醒——章程是 hook 注入的，没 hook 就注不进去（`gofer init hooks`）。检查同时看**项目级与用户级** settings（默认装的是用户级 hook，同样生效，不会误报）；会话跑在别的机器上、或该 agent 没有 gofer 的 hook 模板时只给温和提示，不下结论；`--kind acp` 的位置由 gofer 会话 job 的开口 prompt 注入，不查也不提示 hook。**job 不能绑进 terminal 位置**：`--ref` 给的是 job id（或 job 的 agent 会话 id）时，报错直接说明「它是 ACP 会话，要用 `--kind acp` 的位置」（`gofer seat add <名字> --kind acp`）。
 - **acp 位置绑上时立刻送一次章程**：绑定那一刻 job 还在跑（`running` / `awaiting`）就马上把它位置的章程 say 进去（带 gofer 系统前缀），不用等下次启动——正在跑的 job 不会重启，否则它永远收不到章程；命令会提示「已向会话送去章程」。同一个 job 重复 bind（含 `--replace` 换走再换回、解绑后再绑）不会重复送。已经结束的 job 不送：它的 restart 会把章程放进开口 prompt。送失败不会让 bind 失败，只提示原因（位置已绑好，下次启动或再 bind 一次会再送）。
 - **章程注入**：坐在某个 seat 上的会话，每次 SessionStart（启动 / 续接 / 压缩）都会收到一节「常驻会话：<名字>（<用途>）」加章程正文（章程只出现这一次）；位置换到新会话后，新会话第一次启动额外收到一次续接告知（含最近的 work report / 计划交接），之后不再重复。续接告知只在来源是**全新会话**（`source=startup`）时说「之前的对话不在上下文里」，`resume` / `compact` 起的中性措辞，不声称上下文丢失。
 - `gofer seat open <name>`：打印回这个位置要敲的命令和**在哪台机器上敲**、在哪一个目录里敲（`--shell sh|ps` 选写法；命令是给人敲的，不含 job 用的 `global_args`）。目录用**会话自己上报的 cwd**，所以坐在容器 worker 上的位置给的是容器内路径（如 `/d/work/...`），不是主机路径；位置空着时用项目的主机路径。位置空着或不能续时给「新开」命令；`acp` 类给工作台线程，会话已结束时提示 `gofer seat open <name> --restart`。
