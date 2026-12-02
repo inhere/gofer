@@ -24,6 +24,7 @@
 ### 修复
 
 - 从控制台 / MCP 按 issue 开流程时，工作项标题取得到嵌套仓库里的 issue 标题：server 在 tracker 镜像（只含同步过的仓库）里找不到该 issue 时，改读项目执行根及其下嵌套仓库的 `.gofer/tracker`，都没有才退回 issue id。命令行 `gofer stage start` 的行为不变。
+- 带 `--worktree` 的 job，`--cwd` 指向父检出里还不存在的子目录时按需在 worktree 里创建并照常执行（与 `--ref` 的临时检出同一口径）：这种子目录通常只是未提交的目录，或只存在于 `--worktree-base` 所指的提交里，以前会被误报成「worktree requires a git checkout」，让人去找根本不缺的 `.git`。
 
 ## [0.225.0] - 2026-12-01
 
