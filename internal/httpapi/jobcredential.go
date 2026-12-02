@@ -178,6 +178,9 @@ var jobRouteWords = map[string]bool{
 	// literal, the others are `*` parameters). The step actions are literals too, so a refused
 	// one still names what it was (approve / drop).
 	"stage": true, "stages": true, "done": true, "back": true, "blocked": true,
+	// Sending a review round's annotations is a write of the same kind (see the allowlist below);
+	// the literal keeps its refusal wording readable.
+	"review-feedback": true,
 }
 
 // jobRouteKey reduces a request to the `<METHOD> <collapsed path>` key the SEC-01 tables
