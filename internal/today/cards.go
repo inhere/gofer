@@ -426,10 +426,10 @@ func (b *builder) relay(sid string, turns []*jobstore.PlanDecision) error {
 		Title: oneLine(first.Title, titleRunes), Summary: oneLine(first.Question, summaryRunes),
 		Refs: Refs{SessionID: sid, DecisionID: first.ID, DecisionIDs: turnIDs(turns), ThreadID: "r:" + sid},
 		Actions: []Action{
-			{ID: "reply", Label: b.tr("action.reply"), Style: "primary", NeedsText: true},
-			// 「已读」 acks every turn the card stands for, one endpoint call each: the card
-			// carries no fingerprint of its own, each ack carries its turn's (a turn that was
-			// answered / released in between refuses that one ack).
+			// 「已读」 and 「回复」 both carry the mark of the set a newer turn (or another tab's
+			// answer) moves past. A card that folds several turns has no single mark of its own,
+			// so each action carries it.
+			{ID: "reply", Label: b.tr("action.reply"), Style: "primary", NeedsText: true, Fingerprint: ackFingerprint(turns)},
 			{ID: "ack", Label: b.tr("action.ack"), Fingerprint: ackFingerprint(turns)},
 		},
 	}

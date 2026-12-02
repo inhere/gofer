@@ -530,7 +530,7 @@ Two stable columns for the Today page: `action` (needs a person: questions, appr
       - 待验收 job `review`：job 状态 + 更新时间；写接口 `POST /v1/jobs/{id}/{accept|reject}`（`reject` 即「附意见重跑」）。
       - 计划问题 `decision`：决策状态 + 已读时刻 + 提问时刻；写接口 `POST /v1/decisions/{id}/answer`（同一把写锁，原子）。
       - 终端工具授权 `permission`：决策状态 + 已读时刻 + 提问时刻；写接口 `POST /v1/sessions/{sid}/permissions/{id}/answer`。
-      - 会话等回复 `relay`：卡片代表的那组未读 turn（id + 提问时刻，按 id 排序）。一张卡折多条 turn 而「已读」每次只点名一条，所以指纹挂在动作上（`actions[].fingerprint`）而不是卡片上，卡片本身没有 `fingerprint`；「已读」先比指纹再判状态，两者不一致返回 `stale_card`。写接口 `POST /v1/sessions/{sid}/turns/{id}/ack`。
+      - 会话等回复 `relay`：卡片代表的那组未读 turn（id + 提问时刻，按 id 排序）。一张卡折多条 turn 而「回复」只答最新的、「已读」每次只点名一条，所以指纹挂在动作上（`actions[].fingerprint`）而不是卡片上，卡片本身没有 `fingerprint`；动作先比指纹再判状态（以及写），两者不一致返回 `stale_card`。写接口 `POST /v1/sessions/{sid}/say`（回复）与 `POST /v1/sessions/{sid}/turns/{id}/ack`（已读）。
       - 计划卡住 `plan_blocked` 与观察期到期 `plan.watch_due`：计划状态 + 是否暂停 + 观察到期时刻 + 更新时间；写接口 `POST /v1/plans/{id}/resume`、`POST /v1/plans/{id}/pause`（「再观察」）、`PATCH /v1/plans/{id}`（「结束 plan」= `{"status":"done"}`）。计划操作是多条语句（解暂停、清阻塞、推进链），所以这里是写前的条件检查。
       - 被 gofer 自己暂停的定时任务 `schedule.paused`：启用位 + 暂停原因 + 更新时间；写接口 `POST /v1/schedules/{id}/enable`（同一把写锁，原子）。
       - 待提问的 job 工具审批 `interaction`：interaction 状态 + 创建时刻；写接口 `POST /v1/jobs/{id}/interactions/{iid}/answer`（写前的条件检查）。

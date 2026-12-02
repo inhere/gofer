@@ -1233,6 +1233,14 @@ func (s *Service) ReleaseTurn(sid, turnID string, idleSec int64) (bool, error) {
 // Say answers the session's newest OPEN turn (the web input box / `gofer
 // session say`). ErrNoOpenTurn when nothing is waiting.
 func (s *Service) Say(sid, answer, by string) (jobstore.PlanDecision, error) {
+	return s.SayIf(sid, answer, by, "")
+}
+
+// SayIf is Say with the relay card's fingerprint: the reply answers the newest open turn, so a
+// card read before another turn arrived (or before this one was answered) no longer says what
+// the person was looking at — it is refused with jobstore.ErrStaleCard and nothing is written.
+// An empty expect is the CLI / bell behaviour, unchanged.
+func (s *Service) SayIf(sid, answer, by, expect string) (jobstore.PlanDecision, error) {
 	if strings.TrimSpace(answer) == "" {
 		return jobstore.PlanDecision{}, fmt.Errorf("%w: empty answer", ErrInvalidInput)
 	}
@@ -1248,6 +1256,15 @@ func (s *Service) Say(sid, answer, by string) (jobstore.PlanDecision, error) {
 	}
 	if len(open) == 0 {
 		return jobstore.PlanDecision{}, ErrNoOpenTurn
+	}
+	// The card's fingerprint describes the session's whole unread set, so a reply taken from a
+	// card that a newer turn (or another tab's answer) moved past is a stale CARD, refused before
+	// anything is written. Checked before the answer so the caller gets stale_card, not the
+	// "nothing waits" state error, when both apply.
+	if expect != "" {
+		if err := s.checkRelayFingerprint(sid, expect); err != nil {
+			return jobstore.PlanDecision{}, err
+		}
 	}
 	id := open[0].ID
 	ok, err := s.store.AnswerDecision(id, answer, by)

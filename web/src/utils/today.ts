@@ -342,7 +342,7 @@ export function runCardAction(
         const ids = r.decision_ids?.length ? r.decision_ids : [r.decision_id ?? '']
         return () => Promise.all(ids.map((id) => ackSessionTurn(r.session_id ?? '', id, ...fpArg(fp))))
       }
-      return () => saySession(r.session_id ?? '', text)
+      return () => saySession(r.session_id ?? '', text, ...fpArg(fp))
     case 'review':
       if (a.id === 'rerun') return () => rejectJob(r.job_id ?? '', text, a.value !== '0', ...fpArg(fp))
       // acceptJob / updatePlan 的指纹不是最后一个可选参数（中间还有 note / days 等），

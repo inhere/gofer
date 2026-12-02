@@ -1004,11 +1004,11 @@ export function setSessionOwner(sid: string, callerId: string): Promise<AgentSes
 
 // 回复会话当前 OPEN turn（POST /v1/sessions/{sid}/say，body {answer}）：
 // 返回作答后的 Decision；无 OPEN turn 时 409（request 抛 Error）。
-export function saySession(sid: string, answer: string): Promise<Decision> {
+export function saySession(sid: string, answer: string, expect = ''): Promise<Decision> {
   return request<Decision>(`/v1/sessions/${encodeURIComponent(sid)}/say`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answer }),
+    body: JSON.stringify(expect ? { answer, expect } : { answer }),
   })
 }
 

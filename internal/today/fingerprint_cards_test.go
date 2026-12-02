@@ -60,12 +60,14 @@ func TestWritingCardsCarryTheirFingerprint(t *testing.T) {
 	if relay.Fingerprint != "" {
 		t.Fatalf("a relay card must not carry one card-wide mark: %q", relay.Fingerprint)
 	}
+	want := jobstore.RelayFingerprint([]*jobstore.PlanDecision{turn})
 	for _, a := range relay.Actions {
-		if a.ID == "ack" {
+		// 「回复」 and 「已读」 both act on the turns the card stands for, so both carry the mark.
+		if a.ID == "ack" || a.ID == "reply" {
 			if a.Fingerprint == "" {
-				t.Fatal("the relay ack has no fingerprint of the turns it acks")
+				t.Fatalf("the relay %s action has no fingerprint of its turns", a.ID)
 			}
-			assert.Eq(t, jobstore.RelayFingerprint([]*jobstore.PlanDecision{turn}), a.Fingerprint)
+			assert.Eq(t, want, a.Fingerprint)
 		}
 	}
 }

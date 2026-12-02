@@ -235,6 +235,15 @@ describe('today helpers', () => {
       { id: 'ack', label: '已读', fingerprint: 'ack-fp' },
     )()
     expect(calls).toEqual(['ackSessionTurn("s","d1","ack-fp")', 'ackSessionTurn("s","d2","ack-fp")'])
+
+    // 同一张卡的「回复」也带同一份指纹（它答的是会话最新的 turn）。
+    calls.length = 0
+    await runCardAction(
+      card({ kind: 'relay', refs: { session_id: 's', decision_id: 'd1', decision_ids: ['d1'] } }),
+      { id: 'reply', label: '回复', fingerprint: 'ack-fp' },
+      '先做这个',
+    )()
+    expect(calls).toEqual(['saySession("s","先做这个","ack-fp")'])
   })
 
   it('sends the card fingerprint with todo and flow card actions, none when the card has none', async () => {

@@ -1212,6 +1212,8 @@ func (s *Server) handleReleaseTurn(c *rux.Context) {
 
 type sessionSayReq struct {
 	Answer string `json:"answer"`
+	// Expect is the relay card's fingerprint (see stale_card.go); empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // handleSessionSay answers the session's newest OPEN turn
@@ -1232,7 +1234,11 @@ func (s *Server) handleSessionSay(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	d, err := s.relay.Say(c.Param("sid"), body.Answer, callerFromCtx(c))
+	d, err := s.relay.SayIf(c.Param("sid"), body.Answer, callerFromCtx(c), body.Expect)
+	if errors.Is(err, jobstore.ErrStaleCard) {
+		s.writeStaleCard(c, "say", "")
+		return
+	}
 	if errors.Is(err, sessionrelay.ErrNoOpenTurn) {
 		// gofer-m80j: the turn the person answers was released by a finished sub-agent
 		// and nobody waits any more: send the text through the message ladder instead of

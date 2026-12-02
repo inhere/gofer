@@ -256,6 +256,47 @@ func TestRelayAckChecksTheCardFingerprint(t *testing.T) {
 	}
 }
 
+// A relay card's reply answers the session's newest open turn, so it takes the same mark: a
+// card a newer turn moved past writes nothing.
+func TestRelaySayChecksTheCardFingerprint(t *testing.T) {
+	s := newTestServer(t, testToken, false)
+	if code := statusOf(t, s, http.MethodPost, "/v1/sessions", testToken,
+		map[string]any{"session_id": "sid-say", "agent": "claude"}); code != http.StatusOK {
+		t.Fatalf("register session = %d", code)
+	}
+	if code := statusOf(t, s, http.MethodPost, "/v1/sessions/sid-say/relay", testToken,
+		map[string]any{"mode": "on"}); code != http.StatusOK {
+		t.Fatalf("relay on = %d", code)
+	}
+	d1, err := s.relay.OpenTurn("sid-say", "first", 0, true)
+	if err != nil {
+		t.Fatalf("open turn: %v", err)
+	}
+	fp := jobstore.RelayFingerprint([]*jobstore.PlanDecision{&d1})
+	if _, err := s.relay.OpenTurn("sid-say", "second", 0, true); err != nil {
+		t.Fatalf("open second turn: %v", err)
+	}
+	mustStale(t, s, testToken, http.MethodPost, "/v1/sessions/sid-say/say",
+		map[string]any{"answer": "look at", "expect": fp})
+	// The card as it is now replies.
+	open, err := s.jobs.Meta().ListOpenSessionTurns("sid-say", 20)
+	if err != nil || len(open) == 0 {
+		t.Fatalf("open turns: %v %v", open, err)
+	}
+	if code := statusOf(t, s, http.MethodPost, "/v1/sessions/sid-say/say", testToken,
+		map[string]any{"answer": "look at", "expect": jobstore.RelayFingerprint(open)}); code != http.StatusOK {
+		t.Fatalf("reply with the current fingerprint = %d", code)
+	}
+	// No expect: unchanged behaviour (a fresh turn, since the reply above answered the last one).
+	if _, err := s.relay.OpenTurn("sid-say", "third", 0, true); err != nil {
+		t.Fatalf("open third turn: %v", err)
+	}
+	if code := statusOf(t, s, http.MethodPost, "/v1/sessions/sid-say/say", testToken,
+		map[string]any{"answer": "one more"}); code != http.StatusOK {
+		t.Fatalf("reply without expect = %d", code)
+	}
+}
+
 // The interaction answer takes the card's fingerprint.
 func TestInteractionAnswerChecksTheCardFingerprint(t *testing.T) {
 	s := newTestServer(t, testToken, false)
