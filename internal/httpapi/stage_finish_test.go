@@ -94,4 +94,3 @@ func TestStageViewReportsAClosedIssue(t *testing.T) {
 		t.Fatal("a closed issue must show up in the flow's view")
 	}
 }
-
