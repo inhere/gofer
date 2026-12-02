@@ -1013,22 +1013,23 @@ export function saySession(sid: string, answer: string): Promise<Decision> {
 }
 
 // 回答终端工具授权请求：allow | always:<i> | deny | deny:<原因>。只有会话本人可答。
-export function answerSessionPermission(sid: string, decisionID: string, answer: string): Promise<Decision> {
+// expect：卡片的状态指纹，带了就随回答一起发（状态已变时服务端 409 stale_card）。
+export function answerSessionPermission(sid: string, decisionID: string, answer: string, expect = ''): Promise<Decision> {
   return request<Decision>(
     `/v1/sessions/${encodeURIComponent(sid)}/permissions/${encodeURIComponent(decisionID)}/answer`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer }),
+      body: JSON.stringify(expect ? { answer, expect } : { answer }),
     },
   )
 }
 
-export function ackSessionTurn(sid: string, decisionID: string): Promise<Decision> {
+export function ackSessionTurn(sid: string, decisionID: string, expect = ''): Promise<Decision> {
   return request<Decision>(`/v1/sessions/${encodeURIComponent(sid)}/turns/${encodeURIComponent(decisionID)}/ack`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify(expect ? { expect } : {}),
   })
 }
 
@@ -1264,11 +1265,11 @@ export function endSessionJob(id: string): Promise<Job> {
 // 人工验收（GATE-01 S3）：accept 接受交付物（needs_review → done，可带备注）；
 // reject 拒绝（needs_review → rejected，reason 必填），resume 时以原因为 prompt 续投
 // 新 job（后端返回 resume_job_id，前端据此跳转）。二者仅人类可调用（服务端按 caller 判定）。
-export function acceptJob(id: string, note?: string, noDeliver = false): Promise<Job> {
+export function acceptJob(id: string, note?: string, noDeliver = false, expect = ''): Promise<Job> {
   return request<Job>(`/v1/jobs/${encodeURIComponent(id)}/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note: note ?? '', ...(noDeliver ? { no_deliver: true } : {}) }),
+    body: JSON.stringify({ note: note ?? '', ...(noDeliver ? { no_deliver: true } : {}), ...(expect ? { expect } : {}) }),
   })
 }
 
@@ -1283,22 +1284,22 @@ export function deliverJob(id: string, mode?: string): Promise<JobDelivery> {
 
 // 拒绝也用于待批 job（gofer-9b1b）：服务端按状态分派——待批时理由可选（空串照样提交，
 // 落成 cancelled，error "hold rejected by <who>"），resume 必须为 false（否则 400）。
-export function rejectJob(id: string, reason: string, resume = false): Promise<Job & { resume_job_id?: string }> {
+export function rejectJob(id: string, reason: string, resume = false, expect = ''): Promise<Job & { resume_job_id?: string }> {
   return request<Job & { resume_job_id?: string }>(`/v1/jobs/${encodeURIComponent(id)}/reject`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note: reason, resume }),
+    body: JSON.stringify({ note: reason, resume, ...(expect ? { expect } : {}) }),
   })
 }
 
 // 批准待批 job（gofer-9b1b）：awaiting_approval → queued，同一 job id 照常执行。仅人类可调用
 // （job 凭据 / worker token 403，开了 governance.require_answer_capability 还要 can_answer）。
 // 409 = 已不在待批（被人处理过 / 已过期 / 已撤回）或请求在等待期间变了；503 = 服务升级排空中。
-export function approveJob(id: string, note?: string): Promise<Job> {
+export function approveJob(id: string, note?: string, expect = ''): Promise<Job> {
   return request<Job>(`/v1/jobs/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note: note ?? '' }),
+    body: JSON.stringify(expect ? { note: note ?? '', expect } : { note: note ?? '' }),
   })
 }
 
@@ -1594,11 +1595,11 @@ export function setPlanHandoff(id: string, body: string, expected_version: numbe
 }
 
 // plan 生命周期（P6）：手动置状态。系统不自动推进（C2）。
-export function updatePlan(id: string, status: PlanStatus, progress?: number, tags?: string[], untag?: string[]): Promise<Plan> {
+export function updatePlan(id: string, status: PlanStatus, progress?: number, tags?: string[], untag?: string[], expect = ''): Promise<Plan> {
   return request<Plan>(`/v1/plans/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status, ...(progress == null ? {} : { progress }), ...(tags ? { tags } : {}), ...(untag?.length ? { untag } : {}) }),
+    body: JSON.stringify({ status, ...(progress == null ? {} : { progress }), ...(tags ? { tags } : {}), ...(untag?.length ? { untag } : {}), ...(expect ? { expect } : {}) }),
   })
 }
 
@@ -1668,16 +1669,20 @@ export function planRun(id: string): Promise<Plan> {
   return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/run`, { method: 'POST' })
 }
 
-export function planPause(id: string, opts: PauseWatchOptions = {}): Promise<Plan> {
+export function planPause(id: string, opts: PauseWatchOptions = {}, expect = ''): Promise<Plan> {
   const body = pauseBody(opts)
+  const payload = expect ? { ...(body ?? {}), expect } : body
   return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/pause`, {
     method: 'POST',
-    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    ...(payload ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}),
   })
 }
 
-export function planResume(id: string): Promise<Plan> {
-  return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/resume`, { method: 'POST' })
+export function planResume(id: string, expect = ''): Promise<Plan> {
+  const init: RequestInit = expect
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expect }) }
+    : { method: 'POST' }
+  return request<Plan>(`/v1/plans/${encodeURIComponent(id)}/resume`, init)
 }
 
 // 建计划（plan_id 缺省服务端生成；owner 由服务端盖 caller）。
@@ -1782,11 +1787,11 @@ export function listOpenDecisions(
 
 // 作答 decision（POST /v1/decisions/{id}/answer，body {answer}）：
 // 返回更新后的 Decision（state=ANSWERED）；已答/已过期返回 409、未知 id 404。
-export function answerDecision(id: string, answer: string): Promise<Decision> {
+export function answerDecision(id: string, answer: string, expect = ''): Promise<Decision> {
   return request<Decision>(`/v1/decisions/${encodeURIComponent(id)}/answer`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answer }),
+    body: JSON.stringify(expect ? { answer, expect } : { answer }),
   })
 }
 
@@ -1815,13 +1820,14 @@ export function answerInteraction(
   id: string,
   iid: string,
   answer: string,
+  expect = '',
 ): Promise<Interaction> {
   return request<Interaction>(
     `/v1/jobs/${encodeURIComponent(id)}/interactions/${encodeURIComponent(iid)}/answer`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer }),
+      body: JSON.stringify(expect ? { answer, expect } : { answer }),
     },
   )
 }
@@ -1896,11 +1902,12 @@ export function deleteSchedule(id: string): Promise<{ status: string }> {
 }
 
 // 启用/停用：走 /enable 或 /disable 子路径（后端 setScheduleEnabled）。
-export function setScheduleEnabled(id: string, enabled: boolean): Promise<Schedule> {
+export function setScheduleEnabled(id: string, enabled: boolean, expect = ''): Promise<Schedule> {
   const verb = enabled ? 'enable' : 'disable'
-  return request<Schedule>(`/v1/schedules/${encodeURIComponent(id)}/${verb}`, {
-    method: 'POST',
-  })
+  const init: RequestInit = expect
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expect }) }
+    : { method: 'POST' }
+  return request<Schedule>(`/v1/schedules/${encodeURIComponent(id)}/${verb}`, init)
 }
 
 // 立即触发一次（不改 next_run_at）：返回提交的 job（channel=cron）。params 是本次

@@ -83,6 +83,8 @@ export interface TodayAction {
   needs_text?: boolean
   // 可选文字（待批卡的「拒绝」理由）：点了展开输入框，但空着也能提交。
   optional_text?: boolean
+  // 动作自带的状态指纹：一张卡代表多行时（relay 卡的「已读」）用它代替卡片的指纹。
+  fingerprint?: string
 }
 
 // approval 卡的「详情」（gofer-9b1b）：理由、来源与批了会跑什么（exec 的 argv / agent 的

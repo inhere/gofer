@@ -208,6 +208,35 @@ describe('today helpers', () => {
     expect(calls[0]).toMatch(/^patchWorkItem\("w",\{"status":"parked","park_until":\d+\}\)$/)
   })
 
+  it('sends the card fingerprint with the remaining writing cards, and the action\'s own when it has one', async () => {
+    calls.length = 0
+    // 每种卡的指纹字段不同（internal/jobstore/card_fingerprint.go），控制台只负责原样带回。
+    const cases: Array<{ kind: TodayCard['kind']; refs: TodayCard['refs']; action: { id: string; value?: string }; want: string }> = [
+      { kind: 'interaction', refs: { job_id: 'j', interaction_id: 'i' }, action: { id: 'answer', value: 'allow' }, want: 'answerInteraction("j","i","allow","fp-1")' },
+      { kind: 'decision', refs: { decision_id: 'd' }, action: { id: 'answer', value: 'A' }, want: 'answerDecision("d","A","fp-1")' },
+      { kind: 'permission', refs: { session_id: 's', decision_id: 'd' }, action: { id: 'answer', value: 'allow' }, want: 'answerSessionPermission("s","d","allow","fp-1")' },
+      { kind: 'approval', refs: { job_id: 'j' }, action: { id: 'approve' }, want: 'approveJob("j","fp-1")' },
+      { kind: 'review', refs: { job_id: 'j' }, action: { id: 'accept' }, want: 'acceptJob("j",,false,"fp-1")' },
+      { kind: 'plan_blocked', refs: { plan_id: 'p' }, action: { id: 'resume' }, want: 'planResume("p","fp-1")' },
+      { kind: 'plan.watch_due', refs: { plan_id: 'p' }, action: { id: 'resume' }, want: 'planResume("p","fp-1")' },
+      { kind: 'schedule.paused', refs: { schedule_id: 'sch' }, action: { id: 'enable' }, want: 'setScheduleEnabled("sch",true,"fp-1")' },
+    ]
+    for (const tc of cases) {
+      await runCardAction(card({ kind: tc.kind, refs: tc.refs, fingerprint: 'fp-1' }), { label: '', ...tc.action })()
+    }
+    expect(calls).toEqual(cases.map((tc) => tc.want))
+
+    // 观察期到期卡的另两个动作（planPause / updatePlan）在 todayPlanWatch.test.ts 里验。
+
+    // relay 卡代表多条 turn：动作自带的指纹优先于卡片的。
+    calls.length = 0
+    await runCardAction(
+      card({ kind: 'relay', refs: { session_id: 's', decision_id: 'd1', decision_ids: ['d1', 'd2'] }, fingerprint: 'card-fp' }),
+      { id: 'ack', label: '已读', fingerprint: 'ack-fp' },
+    )()
+    expect(calls).toEqual(['ackSessionTurn("s","d1","ack-fp")', 'ackSessionTurn("s","d2","ack-fp")'])
+  })
+
   it('sends the card fingerprint with todo and flow card actions, none when the card has none', async () => {
     calls.length = 0
     const todo = card({ kind: 'todo_self_report', fingerprint: 'doing|j1|9', refs: { todo_id: 't1', plan_id: 'p1', job_id: 'j1' } })
