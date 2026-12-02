@@ -3,7 +3,7 @@
 //  - stdout = agent 的最终答复（ndjson agent 也如此，过程事件在 stderr）；
 //  - 自动滚底：有新内容滚到底；
 //  - 用户上滚 -> 暂停自动滚动 + 显示「N 行新」提示，点击/回到底部恢复；
-//  - stdout/stderr 用 tab 切换；stderr 首次出现内容时自动聚焦；
+//  - stdout/stderr 用 tab 切换；stdout 为空而 stderr 有内容时显示 stderr（打开时、整段加载后、实时首行）；
 //  - 基础 ANSI SGR 颜色渲染（先 escape，再包 span）。
 //  - prefers-reduced-motion -> 关闭平滑滚动惯性（即时 scrollTop）。
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -331,11 +331,19 @@ watch(() => props.stderrAppend, (append) => {
   errPrev += delta
   onNewLines('stderr', delta)
 })
+// 日志整段到达（打开已结束 job 时的首次加载、翻页重载）：stdout 为空而 stderr 有内容，
+// 且用户没手动选过页签，就停在 stderr——不让人对着空白的 stdout 以为没有日志。
+function fallBackToStderr(): void {
+  if (userTouchedTabs.value) return
+  activeStream.value = defaultLogStream({ autoStderr: props.autoStderr, stdout: props.stdout, stderr: props.stderr })
+}
 watch(() => props.stdoutReset, () => {
+  fallBackToStderr()
   renderStream('stdout', props.stdout, true)
   outPrev = props.stdoutLines ?? countLogLines(props.stdout)
 })
 watch(() => props.stderrReset, () => {
+  fallBackToStderr()
   renderStream('stderr', props.stderr, true)
   errPrev = props.stderrLines ?? countLogLines(props.stderr)
 })

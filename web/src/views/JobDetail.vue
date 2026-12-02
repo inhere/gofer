@@ -3109,7 +3109,6 @@ onUnmounted(() => {
       :stderr-can-load-earlier="stderrCanLoadEarlier"
       :stdout-loading="logPages.stdout.loading"
       :stderr-loading="logPages.stderr.loading"
-      :auto-stderr="job?.agent === 'exec'"
       @load-earlier="onLoadEarlier"
       @load-all="onLoadAll"
     />
