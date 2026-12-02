@@ -736,7 +736,7 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 			guardDecision = "review"
 		}
 	}
-	if isResultFollowupRound(pre) && guardDecision != "" {
+	if isConfirmOrFollowupRound(pre) && guardDecision != "" {
 		guardDecision = "warn" // a follow-up round is only recorded: no takeover, no parking
 	}
 	// Delivery check (交付核验): a job that ended normally, whose --verify did not fail
@@ -746,7 +746,7 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	// the other automatic continuations) or parks it in needs_review; a checker error is
 	// fail-open.
 	chk := checkDecision{}
-	if status == StatusDone && guardDecision != "resume" && guardDecision != "review" && !verifyBlocked(pre.Verify) && !isResultFollowupRound(pre) {
+	if status == StatusDone && guardDecision != "resume" && guardDecision != "review" && !verifyBlocked(pre.Verify) && !isConfirmOrFollowupRound(pre) {
 		chk = s.deliveryCheck(entry, pre)
 		if chk.action == checkActionResume {
 			status = StatusFailed
@@ -766,7 +766,7 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	dec := failureDecision{}
 	if status == StatusFailed && chk.action != checkActionResume {
 		dec = s.failureDecision(pre)
-		if isResultFollowupRound(pre) {
+		if isConfirmOrFollowupRound(pre) {
 			dec.AutoResume, dec.Fallback = false, "" // recorded only: a follow-up round spawns nothing
 		}
 		// Quota reset time / a refused resume's own message go onto the job error, ahead
@@ -777,6 +777,10 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 			entry.result.Error = appendErrorNote(entry.result.Error, note)
 			entry.mu.Unlock()
 		}
+	}
+	stalledConfirm := status == StatusFailed && chk.action != checkActionResume && s.stalledConfirmApplies(pre, status, dec)
+	if stalledConfirm {
+		dec.AutoResume = false // the confirmation round (stalled_confirm.go) decides what follows
 	}
 	if dec.Class == FailureClassBudget {
 		// Before the terminal event, like job.stalled: the timeline explains the end.
@@ -899,8 +903,9 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	// A plan-todo job that ended done without stating its outcome is asked once more
 	// (result_followup.go); its todo is judged when that round ends.
 	resultFollowup := persistErr == nil && !needsReview && guardDecision != "resume" && !dec.AutoResume && dec.Fallback == "" && s.resultFollowupApplies(snap)
+	confirmHold := persistErr == nil && IsStalledConfirmRound(snap) && (stalledConfirmNoConclusion(snap) || snap.ResultDecision == ResultRework)
 	if persistErr == nil {
-		s.linkTodoOutcome(snap, guardDecision == "resume" || resultFollowup)
+		s.linkTodoOutcome(snap, guardDecision == "resume" || resultFollowup || stalledConfirm || confirmHold)
 		s.scheduleOutcome(snap, guardDecision == "resume")
 		// gofer-3nxa.2: the delivery's 「## 可复用经验」 items become memory candidates
 		// (a no-op unless Submit asked for the section). Here, before the needs_review
@@ -965,6 +970,13 @@ func (s *Service) finish(entry *jobEntry, jobID, status string, exitCode int, er
 	}
 	if resultFollowup && !s.resultFollowup(snap) {
 		s.linkTodoOutcome(snap, false)
+	}
+	if persistErr == nil && stalledConfirm && !s.stalledConfirm(snap) {
+		// No confirmation round could be submitted: the original continuation runs.
+		autoResumed = s.autoResume(snap, dec.Hit)
+	}
+	if persistErr == nil && IsStalledConfirmRound(snap) && !s.stalledConfirmEnded(snap) && snap.ResultDecision == ResultRework {
+		s.linkTodoOutcome(snap, false) // rework could not be continued: the todo is held with its card
 	}
 	if persistErr == nil && dec.AutoResume {
 		autoResumed = s.autoResume(snap, dec.Hit)
@@ -1203,7 +1215,7 @@ func (s *Service) autoResume(snap JobResult, hit string) bool {
 // spent, job.retry_exhausted — the signal that gofer has given up (it is in the
 // notification default set).
 func (s *Service) maybeRetryJob(snap JobResult) {
-	if isResultFollowupRound(snap) {
+	if isConfirmOrFollowupRound(snap) {
 		return
 	}
 	if snap.Status != StatusFailed {

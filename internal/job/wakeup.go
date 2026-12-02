@@ -757,6 +757,7 @@ func contains(hay []string, needle string) bool {
 // wakeupTagList appends extra tags to a source job's tags, so a continuation keeps
 // its provenance AND carries its reason. Capacity through util.CapSum (G041).
 func wakeupTagList(src, extra []string) []string {
+	src = dropStalledConfirmTag(src, extra)
 	if len(extra) == 0 {
 		return src
 	}

@@ -1,0 +1,2 @@
+{{- /* 已提交代码的 stalled job 的确认轮：工具或 CLI (zh-CN)。 */ -}}
+你上一次运行提交了代码，但之后很久没有输出，被中止了。不要修改任何文件，也不要重做工作。现在只说明一次结论：有 `gofer_submit_result` 工具就调用它，没有就运行 `gofer job result --decision pass|rework|fail|human --reason "..."`。decision 取 pass（已提交的工作已完成）、rework（还需要继续做）、fail 或 human 之一，reason 用一句话说明。然后停止。
