@@ -38,6 +38,9 @@ type WaitingFact struct {
 	Since int64 `json:"since"`
 	// Review is what a review card asks the person to approve (WaitReview only).
 	Review *ReviewDetail `json:"review,omitempty"`
+	// Fingerprint is the flow's fingerprint (Fingerprint) when the fact was read: the card
+	// carries it and its actions send it back as `expect`.
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 // gateCacheTTL keeps a gate evaluation for card derivation: the 「等我」 list is read by every
@@ -73,7 +76,7 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 		if !ok || (allow != nil && !allow(item.ProjectKey)) {
 			continue
 		}
-		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt}
+		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt, Fingerprint: Fingerprint(ws)}
 		if round, ok := s.pendingFeedback(ws); ok {
 			fact.Kind = WaitFeedback
 			fact.Missing = []string{fmt.Sprintf("the review (round %d) sent the flow back with annotations that no session took: give them to the agent (gofer stage status shows the round's annotations)", round)}

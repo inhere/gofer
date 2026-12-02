@@ -314,6 +314,11 @@ type Card struct {
 	// DocLinks are the documents the card is about (a flow's design / plan): the console renders
 	// them as reader links carrying the card's work item. Additive; empty changes nothing.
 	DocLinks []DocLink `json:"doc_links,omitempty"`
+	// Fingerprint is the opaque state mark of what the card is about (a flow's step and
+	// revision, a todo's status / job / update time). The console sends it back as `expect`
+	// with the card's action; a write whose fingerprint is no longer current is refused with
+	// 409 stale_card. Additive; empty means the action has no such condition.
+	Fingerprint string `json:"fingerprint,omitempty"`
 	// Subtype is a structured fact of the card's source that the 「等我」 judgement needs and
 	// the kind alone does not carry: an interaction card's type (permission / confirmation /
 	// question / choice), "question" on a terminal permission card that is really an

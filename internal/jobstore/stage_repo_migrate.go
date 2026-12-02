@@ -20,5 +20,11 @@ func (s *Store) migrateWorkStages() error {
 			return fmt.Errorf("jobstore: migrate work_stages add start_sha: %w", e)
 		}
 	}
+	// rev is the flow's change counter, the base of a card's fingerprint.
+	if _, ok := cols["rev"]; !ok {
+		if _, e := s.db.Exec("ALTER TABLE work_stages ADD COLUMN rev INTEGER NOT NULL DEFAULT 0"); e != nil {
+			return fmt.Errorf("jobstore: migrate work_stages add rev: %w", e)
+		}
+	}
 	return nil
 }

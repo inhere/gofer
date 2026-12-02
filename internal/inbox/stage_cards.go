@@ -53,6 +53,7 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 			WaitingSince: f.Since,
 			Refs:         today.Refs{WorkItemID: f.WorkItemID},
 			DocLinks:     stageDocLinks(f.Review),
+			Fingerprint:  f.Fingerprint,
 		}
 		back := today.Action{ID: "stage_back", Label: i18n.T(lang, "today.action.stage_back"), NeedsText: true}
 		open := today.Action{ID: "open", Label: i18n.T(lang, "today.action.open_work"), Style: "link", Value: "/work?id=" + f.WorkItemID}
