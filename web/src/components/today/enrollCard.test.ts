@@ -3,14 +3,13 @@ import { createSSRApp, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { renderToString } from 'vue/server-renderer'
 import type { TodayAction, TodayCard } from '../../api/today'
+import { TODAY_CARD_KINDS } from '../../api/today'
 import DecisionCard from './DecisionCard.vue'
 import DecisionQueue from './DecisionQueue.vue'
 import { actionLink, cardLink, tierOf } from '../../utils/today'
 
 const raw = (g: Record<string, unknown>): string => Object.values(g)[0] as string
 const todayUtilSource = raw(import.meta.glob('../../utils/today.ts', { eager: true, query: 'raw', import: 'default' }))
-const todayApiSource = raw(import.meta.glob('../../api/today.ts', { eager: true, query: 'raw', import: 'default' }))
-
 const NOW = 1_760_000_000
 
 // 服务端 internal/today/enroll.go 造出来的唯一一张汇总卡（持有 worker.manage 才追加）。
@@ -43,7 +42,7 @@ async function render(component: unknown, props: Record<string, unknown>): Promi
 
 describe('Today worker-enroll card', () => {
   it('is a known card kind of the today API', () => {
-    expect(todayApiSource).toContain("| 'worker_enroll'")
+    expect(TODAY_CARD_KINDS).toContain('worker_enroll')
   })
 
   it('groups as 会超时 (urgency now) and both the title and the action open the Runners section', () => {

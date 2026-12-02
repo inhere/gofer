@@ -3,66 +3,71 @@
 // job / work-item / plan），这里只有聚合读、处理审计与「已处理」列表。
 import { request } from './client'
 
-export type TodayCardKind =
-  | 'interaction'
-  | 'decision'
-  | 'relay'
+// 卡片的 kind 清单。运行时值放在这里，类型由它推导：前端要为每个 kind 准备 today.kind.<kind>
+// 文案（i18n 测试遍历这个数组核对），只在类型里写会漏。
+export const TODAY_CARD_KINDS = [
+  'interaction',
+  'decision',
+  'relay',
   // 托管 ACP / suga 会话停在 awaiting_input、该轮带 [needs-reply] 标记且过了宽限期（服务端从存储事实生成）
-  | 'acp_reply'
+  'acp_reply',
   // 终端 agent 的工具授权请求（Claude Code PermissionRequest），只有会话本人能答
-  | 'permission'
-  | 'review'
+  'permission',
+  'review',
   // gofer-9b1b：待批 job（awaiting_approval）——批准它就开跑，拒绝则 cancelled（不执行）
-  | 'approval'
-  | 'work'
-  | 'suggestion'
-  | 'merge'
-  | 'plan_blocked'
+  'approval',
+  'work',
+  'suggestion',
+  'merge',
+  'plan_blocked',
   // 计划观察期到期（internal/inbox/plan_watch.go）：仍挂起、期限已过。动作 resume / extend_watch
   // （value 是默认天数 3，人可改）/ finish_plan / open（跳 /plans/<id>）。
-  | 'plan.watch_due'
-  | 'todo_awaiting_merge'
+  'plan.watch_due',
+  'todo_awaiting_merge',
   // 计划 todo 的 job 正常结束但 agent 自报需要人（human）/ 需要返工（rework，gofer_submit_result）：
   // 这一项仍停在 doing，等人决定（internal/today/self_report.go）。subtype 是自报的 decision，
   // summary 带理由与需要做的事；动作 todo_done / todo_skip / open。归「计划卡住」类。
-  | 'todo_self_report'
-  | 'memory'
+  'todo_self_report',
+  'memory',
   // 收集箱汇总卡（key capture:box），点「去整理」跳 /work?tab=capture
-  | 'capture'
+  'capture',
   // 信箱「信件待指派」汇总卡（key mail_held:box，gofer 信箱 M7）：held 的信件没人接收，
   // 点「去指派」跳 /mail?state=held
-  | 'mail_held'
+  'mail_held',
   // 系统通知汇总卡（key mail_notice:box）：gofer 写给调用方信箱的团队通知（chain_end / member_failed），
   // 已送达但未读；读或确认后消失，点「去查看」跳 /mail
-  | 'mail_notice'
+  'mail_notice',
   // worker 自助注册：有 worker 申请注册等管理员接受（只有持有 worker.manage 的人会收到这张卡），
   // 点「去处理」跳 Runners 页的「待接受」区（/runners#enrollments）。
-  | 'worker_enroll'
+  'worker_enroll',
   // 「等我」第 5 类：你本人提交、已失败 / 超时且没有后续 job 的任务（服务端生成，不是 today 的原生卡）
-  | 'job.failed'
+  'job.failed',
   // 子 job 有结果但回执送不到常驻父 job（父 job 已结束 / 回执过期），卡片指向父 job
   // （服务端生成，不是 today 的原生卡）
-  | 'job.child_wake_failed'
+  'job.child_wake_failed',
   // 设计 2026-11-12 §1（internal/inbox/schedule_paused.go）：定时任务连续失败达阈值后被
   // gofer 自己暂停。动作 enable（立即重新启用）/ open（去定时任务页）。
-  | 'schedule.paused'
+  'schedule.paused',
   // 发往 seat 的定时消息到点时没人能收（internal/inbox/seat_schedule.go）：去打开该 seat。
-  | 'seat_schedule'
+  'seat_schedule',
   // 设计 2026-11-14 §4/§5：调用方 token 快到期 / 已过期（动作 rotate / open）与 server 自检项
   // 故障（动作 open），都属于「需要你处理」。
-  | 'caller.token_expiring'
-  | 'server.health'
+  'caller.token_expiring',
+  'server.health',
   // 流程（stage）的卡（internal/inbox/stage_cards.go）：评审等人批准（归 approval 类）/ 门禁判不了
   // / 验证运行失败（后两种归 attention 类）；动作为 stage_approve / stage_back / open。
-  | 'stage'
+  'stage',
   // 团队的卡（internal/inbox/team_cards.go）：leader 连续缺评估 / 转发被回环防护改送 leader /
   // 成员全部离线而还有信待送；动作为 open（跳 /team?id=），subtype 是三种之一。
-  | 'team'
+  'team',
   // 外部线程（触发 thread:）达到每日派送上限、事件保留待处理（internal/inbox/thread_limited.go）：
   // 打开线程对应的工作项；归「需要你处理」类。
-  | 'thread.limited'
+  'thread.limited',
   // 外部线程的一批事件连续派送失败后被放弃（internal/inbox/thread_dropped.go）：打开所属工作项；归「需要你处理」类。
-  | 'thread.dropped'
+  'thread.dropped',
+] as const
+
+export type TodayCardKind = (typeof TODAY_CARD_KINDS)[number]
 
 // 「等我」七类（互斥、穷尽，按此顺序第一个命中）：待批准 / 待回答 / 待验收 / 计划卡住 / 你提交的任务失败 /
 // 需要你处理（gofer 自己停掉的定时任务、即将到期的 token、自检故障）/ 投递待确认
