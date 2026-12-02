@@ -88,3 +88,4 @@
 
 - 2026-12-01 第 23 批 M1（gofer-71p3）：2.3 计划与流程自动关联（`plan create --issue/--work`、HTTP `issue`/`work_item_id`、MCP 同名参数；无参数时的建议关联 / 先开流程提示，`--no-stage-hint` 关闭）；server 端读不到嵌套仓库 issue 标题的问题已修（镜像里没有时读项目执行根及其下嵌套仓库的 `.gofer/tracker`）。
 - 2026-12-02 第二期与第 1 部分随 v0.226.0 发布：2.3 计划与流程自动关联（`plan create --issue / --work`、无流程提示）、2.4 提示；第 1 部分 1.1 批注（后端 `doc_annotations` 表与接口、阅读页批注 UI、原文宽松匹配）、1.2 退回时汇总未解决批注送回会话 / 评审 job / 「等我」卡、1.3 评审轮次（`stage_review_rounds`）与两轮文档 diff。同批另含 small 流程自证（`stage.small_self_verify`、`stage done --verified`）。待定项「批注挂在 job 汇报上」未做。
+- 2026-12-02 v0.227.0（第 25 批）接线补齐：已提交的设计 / 计划稿开头写 issue id 自动关联到流程、没开流程的设计稿在会话里提示一次；「等我」待批准卡与计划页的文档链接带 `work=`；阅读页「发给 agent」（`POST /v1/work-items/{id}/review-feedback`、`gofer stage feedback`）不移动流程送出本轮未解决批注；修复工作项详情缺 `role` 导致流程条看不到文档。
