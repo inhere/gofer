@@ -34,23 +34,23 @@ var serviceName = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,63}$`)
 // RuntimeDir is recorded separately because an explicit -c puts serve.pid and
 // serve.log beside that config file, which can differ from ConfigDir.
 type Spec struct {
-	SchemaVersion     int          `json:"schema_version"`
-	Backend           Backend      `json:"backend"`
-	Name              string       `json:"name"`
-	Owner             string       `json:"owner"`
-	Exe               string       `json:"exe"`
-	WorkDir           string       `json:"work_dir"`
-	ConfigFile        string       `json:"config_file"`
-	ConfigDir         string       `json:"config_dir"`
-	RuntimeDir        string       `json:"runtime_dir"`
-	RunAs             string       `json:"run_as,omitempty"`
-	Elevated          bool         `json:"elevated,omitempty"`
+	SchemaVersion int     `json:"schema_version"`
+	Backend       Backend `json:"backend"`
+	Name          string  `json:"name"`
+	Owner         string  `json:"owner"`
+	Exe           string  `json:"exe"`
+	WorkDir       string  `json:"work_dir"`
+	ConfigFile    string  `json:"config_file"`
+	ConfigDir     string  `json:"config_dir"`
+	RuntimeDir    string  `json:"runtime_dir"`
+	RunAs         string  `json:"run_as,omitempty"`
+	Elevated      bool    `json:"elevated,omitempty"`
 	// Kind is the process this registration runs. An empty value is a spec
 	// written before workers could be registered and reads as serve.
 	Kind              Kind          `json:"kind,omitempty"`
-	Serve             ServeOptions `json:"serve"`
+	Serve             ServeOptions  `json:"serve"`
 	Worker            WorkerOptions `json:"worker,omitempty"`
-	RegisteredVersion string       `json:"registered_version,omitempty"`
+	RegisteredVersion string        `json:"registered_version,omitempty"`
 }
 
 // ServeOptions is an allowlist of non-secret arguments. In particular there is

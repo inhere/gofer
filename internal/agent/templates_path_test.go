@@ -30,10 +30,10 @@ func TestClaudeACPAdapterPreference(t *testing.T) {
 	}
 
 	cases := []struct {
-		name  string
-		path  []string
-		want  string
-		args  []string
+		name   string
+		path   []string
+		want   string
+		args   []string
 		onPATH bool
 	}{
 		{name: "adapter on PATH wins", path: []string{"npx", claudeAgentACPAdapter},
