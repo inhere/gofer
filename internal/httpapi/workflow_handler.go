@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job/workflow"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/util"
 )
 
 type pickWorkflowRequest struct {
@@ -46,6 +47,9 @@ type workflowDetail struct {
 // to 404 (unknown project) or 400 (anything else) via the same submitStatus
 // sentinels the single-job path uses.
 func (s *Server) handleCreateWorkflow(c *rux.Context) {
+	// workflow.submit_slow: one WARN with the time of each part when the submit is slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("workflow.submit_slow")
 	var payload map[string]json.RawMessage
 	if err := c.BindJSON(&payload); err != nil {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
@@ -95,11 +99,15 @@ func (s *Server) handleCreateWorkflow(c *rux.Context) {
 				}
 			}
 		}
-		if err := s.fillVerifyCmd(name, templateSourceOf(name, projectDir, globalDir), projectKey, vars); err != nil {
+		timer.Mark("parse")
+		err = s.fillVerifyCmd(name, templateSourceOf(name, projectDir, globalDir), projectKey, vars)
+		timer.Mark("verify_fill")
+		if err != nil {
 			writeError(c, http.StatusBadRequest, "workflow template rejected", err.Error())
 			return
 		}
 		spec, err = workflow.ResolveWorkflowTemplateIn(s.textLanguage(projectKey), name, vars, projectDir, globalDir)
+		timer.Mark("resolve")
 		if err != nil {
 			writeError(c, http.StatusBadRequest, "workflow template rejected", err.Error())
 			return
@@ -143,11 +151,13 @@ func (s *Server) handleCreateWorkflow(c *rux.Context) {
 	}
 	var wf jobstore.Workflow
 	var err error
+	timer.Mark("checks")
 	if templateName != "" {
 		wf, err = s.workflow.SubmitWorkflowFromTemplate(spec, callerID, templateName, templateSource)
 	} else {
 		wf, err = s.workflow.SubmitWorkflow(spec, callerID)
 	}
+	timer.Mark("submit")
 	if err != nil {
 		writeError(c, submitStatus(err), "workflow rejected", err.Error())
 		return
@@ -263,7 +273,11 @@ func (s *Server) handleRenderWorkflowTemplate(c *rux.Context) {
 // a 404. InHandler(job.read.others, deny) on the workflow's own caller_id (plan T1.5a).
 func (s *Server) handleGetWorkflow(c *rux.Context) {
 	id := c.Param("id")
+	// workflow.detail_slow: one WARN with the time of each part when the detail is slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("workflow.detail_slow", "workflow_id", id)
 	wf, ok, err := s.workflow.GetWorkflow(id)
+	timer.Mark("header")
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "get workflow failed", err.Error())
 		return
@@ -277,6 +291,7 @@ func (s *Server) handleGetWorkflow(c *rux.Context) {
 		return
 	}
 	steps, err := s.workflow.WorkflowSteps(id)
+	timer.Mark("steps")
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "list workflow steps failed", err.Error())
 		return

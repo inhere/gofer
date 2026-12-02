@@ -16,6 +16,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/sessionrelay"
 	"github.com/inhere/gofer/internal/steward"
+	"github.com/inhere/gofer/internal/util"
 	"github.com/inhere/gofer/internal/work"
 )
 
@@ -400,27 +401,37 @@ func (s *Service) Now() time.Time { return s.d.Now() }
 func (s *Service) Today(q Query) (Response, error) {
 	now := s.d.Now()
 	lang := s.lang(q.Lang)
+	// today.slow: one WARN with the time of each part when the whole build is slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("today.slow")
 	cards, recheckAt, err := s.decisionsIn(lang, q.IncludeExec)
+	timer.Mark("cards")
 	if err != nil {
 		return Response{}, err
 	}
-	if err := s.applyAdvice(cards); err != nil { // T4: fill advice, prune the gone cards'
+	err = s.applyAdvice(cards) // T4: fill advice, prune the gone cards'
+	timer.Mark("advice")
+	if err != nil {
 		return Response{}, err
 	}
 	cards, snoozed, err := s.applySnoozes(cards, q.IncludeExec)
+	timer.Mark("snoozes")
 	if err != nil {
 		return Response{}, err
 	}
 	cards, snoozed = filterScope(cards, snoozed, q.ProjectAllowed)
 	digest, err := s.digest(lang, now, q)
+	timer.Mark("digest")
 	if err != nil {
 		return Response{}, err
 	}
 	status, err := s.status(lang, now)
+	timer.Mark("status")
 	if err != nil {
 		return Response{}, err
 	}
 	running, err := s.running(q)
+	timer.Mark("running")
 	if err != nil {
 		return Response{}, err
 	}

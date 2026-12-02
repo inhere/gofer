@@ -10,6 +10,7 @@ import (
 	"github.com/inhere/gofer/internal/inbox"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/today"
+	"github.com/inhere/gofer/internal/util"
 )
 
 type inboxResponse struct {
@@ -116,6 +117,10 @@ func (s *Server) handleInboxRules(c *rux.Context) {
 // so they cannot disagree. fyi is the person's own finished jobs (the inbox's second column).
 func (s *Server) waitingFor(c *rux.Context, queue []today.Card) (waiting, fyi []today.Card, err error) {
 	in := inbox.WaitingInput{Lang: s.requestLang(c)}
+	// waiting.slow: one WARN with the time of each part when the 「等我」 build is slow (the
+	// per-source split of the subjects part is inbox.sources_slow).
+	timer := util.NewPhaseTimer()
+	defer timer.Report("waiting.slow")
 	if s.jobs != nil && s.jobs.Meta() != nil {
 		in.Store = s.jobs.Meta()
 		if svc := s.stages(); svc != nil {
@@ -130,13 +135,16 @@ func (s *Server) waitingFor(c *rux.Context, queue []today.Card) (waiting, fyi []
 	}
 	// A caller token about to expire waits for a person who can rotate it (auth.manage).
 	expiring, err := s.callerTokenCards(c)
+	timer.Mark("caller_tokens")
 	if err != nil {
 		return nil, nil, err
 	}
 	// A server self-check item that stayed broken waits for a person too (design 2026-11-14
 	// §5); the list is server-wide, so the caller's project scope does not filter it.
 	in.Extra = append(expiring, s.healthCards(in.Lang)...)
+	timer.Mark("health")
 	subjects, fyi, err := inbox.WaitingSubjects(in, queue)
+	timer.Mark("subjects")
 	if err != nil {
 		return nil, nil, err
 	}

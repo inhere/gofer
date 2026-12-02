@@ -495,6 +495,7 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	if err := s.validateSourceSession(req, workDir, remote); err != nil {
 		return JobResult{}, err
 	}
+	tm.mark("source_session")
 	// gofer-3db4: who to tell when this job ends (an explicit --notify-session, else the
 	// source session). Resolved and proven BEFORE any row exists: an unusable target
 	// refuses the submit for a caller who named the flag, and is DROPPED (with a
@@ -503,6 +504,7 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	if err != nil {
 		return JobResult{}, err
 	}
+	tm.mark("notify")
 	// C5 idempotency: authenticate the request context first, then reuse the old job.
 	// The approval re-entry of a held job would find ITSELF here, so it skips the check.
 	if req.RequestID != "" && req.heldJobID == "" {
@@ -527,6 +529,7 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 			lockFallback = &scopeLockFallback{Reason: reason, Scope: cleanScope(req.Scope)}
 		}
 	}
+	tm.mark("scope_lock")
 	if !remote && len(req.LockPaths) > 0 {
 		resolved := make([]string, 0, len(req.LockPaths))
 		for _, rel := range req.LockPaths {
