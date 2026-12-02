@@ -375,6 +375,10 @@ func TestTodoContinueACPOneShot(t *testing.T) {
 	if pred.Status != StatusDone || pred.SessionID == "" {
 		t.Fatalf("predecessor = %s / %q", pred.Status, pred.SessionID)
 	}
+	// The predecessor is a plan-todo job that reported no result, so it is owed one
+	// follow-up round in the same session (result_followup.go): let that round end first.
+	// The continuation then resumes the session from either run of it (both carry it).
+	settleFollowup(t, s, pred.ID)
 	setTodoStatus(t, s, contPred, jobstore.TodoDone)
 
 	d, err := s.DispatchTodo(contSucc, "")
@@ -401,7 +405,7 @@ func TestTodoContinueACPOneShot(t *testing.T) {
 	if final.Status != StatusDone {
 		t.Fatalf("continuation = %s (%s), want done", final.Status, final.Error)
 	}
-	if final.Session || final.ResumedFrom != pred.ID || final.SessionID != pred.SessionID || final.TodoID != contSucc {
+	if final.Session || (final.ResumedFrom != pred.ID && final.ResumedFrom != latestRunOf(s, pred.ID)) || final.SessionID != pred.SessionID || final.TodoID != contSucc {
 		t.Fatalf("continuation = session %v resumed_from %q session_id %q todo %q", final.Session, final.ResumedFrom, final.SessionID, final.TodoID)
 	}
 	req := requestOf(t, final)
