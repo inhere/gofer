@@ -159,3 +159,9 @@
 - 与本设计的偏离（随计划批准）：验收「分支被切换时拒绝」改为「分支 ref 被删除时拒绝、detached HEAD 仍可续跑」（以 §1 为准）；§5「待办派发得到 409」只在 plan 绑定监督会话时成立（`handleDispatchTodo` 映射），未绑定时为派发失败（200、`dispatched=false` 带原因）。
 - 兼容分支：`heldInternals.inherit_worktree` 读取映射到 `WorktreeFrom`，标 `DEPRECATED(v0.214): remove in v0.217`。
 - 另立：gofer-ufhk（Q3）、gofer-7rj5（自动交付合并）、gofer-5x85（`job rerun`）、gofer-juo0（待办接续条件 6）、gofer-fgwc（复查失败收尾的只读 git）。
+
+### 实施记录：已提交的 stalled job 先确认再续
+
+- 判定：job 以 `stalled:` 失败、本该自动续投，且 `base_sha`（开始提交）已记录、`commits` 非空；否则保持自动续投。确认轮由 `job/stalled_confirm.go` 提交（标签 `stalled-confirm`，沿用原 job 的续投次数，每个原 job 一次，不接管、不重试、不做交付核验）。提交不成功时回到原自动续投。
+- 「失败的 job 被确认完成」：原 job 状态仍是 failed，事件 `job.stalled_confirm`（提交确认轮）、`job.stalled_confirmed`（pass）、`job.stalled_unconfirmed`（没结论或确认轮失败）记在原 job 上；todo 由确认轮的结局走计划链（pass 完成，fail / human 按自报规则，rework 从确认轮起自动续投一次）。
+- 没结论时 todo 保持进行中，不阻塞计划；「等我」卡复用 `todo_self_report`，`subtype` 为 `stalled_unconfirmed`。

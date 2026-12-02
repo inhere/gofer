@@ -1,0 +1,1 @@
+你上一次运行提交了代码，但之后很久没有输出，被中止了。不要修改任何文件，也不要重做工作。现在只调用一次 `gofer_submit_result` 工具说明结论：decision 取 pass（已提交的工作已完成）、rework（还需要继续做）、fail 或 human 之一，并附一句话 reason。然后停止。

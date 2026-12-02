@@ -1,0 +1,1 @@
+Your previous run committed code but then produced no output for a long time and was stopped. Do not change any files or redo any work. State the outcome exactly once now: call the `gofer_submit_result` tool, decision is one of pass (the committed work is complete), rework (more work is needed), fail or human, with a one-sentence reason. Then stop.

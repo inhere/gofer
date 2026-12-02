@@ -71,3 +71,51 @@ func TestSelfReportCardAbsent(t *testing.T) {
 		})
 	}
 }
+
+// TestStalledUnconfirmedCard: a todo whose stalled job had committed and whose confirmation
+// round ended without a conclusion (done and silent, or failed) gets a todo_self_report card
+// of subtype stalled_unconfirmed naming the stalled job and its commit count; a round that
+// answered (or that was continued) has none.
+func TestStalledUnconfirmedCard(t *testing.T) {
+	cases := []struct {
+		name string
+		mut  func(*jobstore.JobRecord)
+		want bool
+	}{
+		{"done and silent", nil, true},
+		{"failed", func(r *jobstore.JobRecord) { r.Status = job.StatusFailed }, true},
+		{"answered pass", func(r *jobstore.JobRecord) { r.Source = "answered" }, false},
+		{"continued", func(r *jobstore.JobRecord) { r.AutoResumedBy = "j-next" }, false},
+		{"not a confirm round", func(r *jobstore.JobRecord) { r.TagsJSON = "" }, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, st := newTestService(t)
+			assert.NoErr(t, st.InsertPlan(jobstore.Plan{PlanID: "p-sc", Title: "计划", Status: jobstore.PlanOpen, ProjectKey: "p1"}))
+			assert.NoErr(t, st.InsertTodo(jobstore.PlanTodo{TodoID: "t-sc", PlanID: "p-sc", Title: "后端", Status: jobstore.TodoDoing, JobID: "j-round"}))
+			putJob(t, st, jobstore.JobRecord{ID: "j-stalled", ProjectKey: "p1", Agent: "codex", Status: job.StatusFailed, EndedAt: ago(90),
+				PlanID: "p-sc", TodoID: "t-sc", AutoResumedBy: "j-round", CommitsJSON: `[{"sha":"a1","subject":"x"},{"sha":"b2","subject":"y"}]`})
+			rec := jobstore.JobRecord{ID: "j-round", ProjectKey: "p1", Agent: "codex", Status: job.StatusDone, EndedAt: ago(30),
+				PlanID: "p-sc", TodoID: "t-sc", ResumedFrom: "j-stalled", TagsJSON: `["stalled-confirm"]`}
+			if tc.mut != nil {
+				tc.mut(&rec)
+			}
+			putJob(t, st, rec)
+			if rec.Source == "answered" {
+				_, err := st.SetJobSelfResult("j-round", job.ResultPass, "done", `{"decision":"pass","reason":"done"}`)
+				assert.NoErr(t, err)
+			}
+			cards, err := svc.Decisions(false)
+			assert.NoErr(t, err)
+			c, ok := find(cards, KindTodoSelfReport+":t-sc")
+			assert.Eq(t, tc.want, ok)
+			if tc.want {
+				assert.Eq(t, SubtypeStalledUnconfirmed, c.Subtype)
+				assert.Eq(t, "j-stalled", c.Refs.JobID)
+				assert.Eq(t, "t-sc", c.Refs.TodoID)
+				assert.StrContains(t, c.Summary, "j-stalled")
+				assert.StrContains(t, c.Summary, "2")
+			}
+		})
+	}
+}

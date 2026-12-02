@@ -45,6 +45,11 @@ const (
 	// NameResultFollowupBoth is NameResultFollowup for a job that may also report through
 	// the `gofer job result` CLI (it has no guaranteed gofer MCP tool).
 	NameResultFollowupBoth = "result-followup-both"
+	// NameStalledConfirm is the prompt of the one-round continuation that asks a stalled job
+	// which had already committed whether its work is complete (job: stalled_confirm.go);
+	// NameStalledConfirmBoth is the same for a job that may also report through the CLI.
+	NameStalledConfirm     = "stalled-confirm"
+	NameStalledConfirmBoth = "stalled-confirm-both"
 	// NameTodoContinue is the bridging line a plan item's prompt opens with when it
 	// continues the session of the item before it (job: todo_continue.go).
 	NameTodoContinue = "todo-continue"

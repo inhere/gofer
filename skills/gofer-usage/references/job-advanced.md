@@ -390,7 +390,7 @@ gofer job accept <job-id> --no-deliver                                         #
 
 ## 停滞看门狗、故障转移与重试
 
-- **停滞**：非交互 job 若 N 秒内 stdout / stderr 都没有新输出，判停滞、杀进程、`failed: stalled: no output for Ns`；该错误按瞬时错误处理，自动续投 / 故障转移会接管。N = `--stall-timeout` > agent `stall_timeout_sec` > server `stall_timeout_sec`（默认 900）。exec job 默认不判停滞，交互 job 恒不判；等人作答与 verify 期间不计时。`--no-stall` 关掉。
+- **停滞**：非交互 job 若 N 秒内 stdout / stderr 都没有新输出，判停滞、杀进程、`failed: stalled: no output for Ns`；该错误按瞬时错误处理，自动续投 / 故障转移会接管。已提交的停滞 job（开始之后仓库有新提交）不直接续投，先续同一会话一轮只问结论（事件 `job.stalled_confirm`，每个原 job 一次，不接管、不重试）：`pass` 记 `job.stalled_confirmed`、原 job 仍是 failed、挂的 todo 按完成；`rework` 走一次自动续投（受次数上限）；`fail` / `human` 按自报规则；没结论或这一轮失败则记 `job.stalled_unconfirmed`、todo 保持进行中并在「等我」出一张卡（`subtype: stalled_unconfirmed`）。没有新提交的停滞 job 照旧自动续投。N = `--stall-timeout` > agent `stall_timeout_sec` > server `stall_timeout_sec`（默认 900）。exec job 默认不判停滞，交互 job 恒不判；等人作答与 verify 期间不计时。`--no-stall` 关掉。
 - **故障转移**：agent 因供应商错误（rate limit、at capacity、429、stream disconnected 等）挂掉、自己也续不了时，server 用候选 agent 以原请求重提一个新 job（同一 cwd，prompt 前加「上一次由 X 执行、只做剩余部分」，标题加 `(→omp)`），继承 plan / tags / review / verify 等。候选来源 `--fallback a,b` > 项目 `agent_fallbacks` > agent `fallback_agents`，提交时冻结；`--no-fallback` 关掉。配置见 [server-config.md](server-config.md)「故障转移与健康度」。候选被跳过（项目不允许该 agent、或轮到时重提被拒）不再只剩一行 server 日志：job 上记 `job.fallback_skipped` 事件（`agent` + `reason`），`job show` 的事件里能看到为什么没换成它。
 - **重试**：`--retry <n>[:<退避秒列表>]` 失败后按退避重跑（n 含首次），`--retry-on <退出码>` 限定只在这些退出码时重跑，`--no-retry` 关掉。`gofer job retry ls <id>` 看重试链、`job retry cancel` 取消某次待重试。
 - 故障转移出的 job 继承源 job 的 worktree。worktree 失效时不转移、不重试；若 job 在开跑前复查发现 worktree 已失效，会以失败类 `worktree-gone` 结束，不会被续跑、转移或重试。

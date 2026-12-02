@@ -40,6 +40,9 @@ const (
 	// human or rework (gofer_submit_result): the todo is held open until a person decides.
 	// The card's Subtype is the reported decision.
 	KindTodoSelfReport = "todo_self_report"
+	// SubtypeStalledUnconfirmed is the todo_self_report subtype of a todo whose stalled job had
+	// committed and whose confirmation round gave no answer: "committed, no output, done?".
+	SubtypeStalledUnconfirmed = "stalled_unconfirmed"
 	// KindMailHeld is the single summary card for letters nobody could receive (the gofer
 	// mailbox, plan M7): they wait as held until somebody readdresses or cancels them.
 	KindMailHeld = "mail_held"

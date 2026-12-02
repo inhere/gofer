@@ -279,7 +279,7 @@ func (s *Service) doAdvancePlan(planID, by string, quiet bool) error {
 // It is the emitting entry (planevents.go): the cheap preconditions that need no store
 // round trip beyond the todo lookup run here, the rest in doBlockPlan.
 func (s *Service) maybeBlockPlan(snap JobResult) {
-	if snap.TodoID == "" || followupRoundFailed(snap) {
+	if snap.TodoID == "" || followupRoundFailed(snap) || stalledConfirmNoConclusion(snap) {
 		return
 	}
 	switch snap.Status {
