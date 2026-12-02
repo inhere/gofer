@@ -25,10 +25,11 @@ import (
 const (
 	// docLinkScanLines is how many leading lines of a candidate document must name the issue.
 	docLinkScanLines = 15
-	// docCandidatesMax caps how many tracked documents of one role are read per scan.
+	// docCandidatesMax caps how many candidate documents (those mentioning an issue id) of one
+	// role are read per scan.
 	docCandidatesMax = 50
 	// autoLinkTTL keeps one scan's answer: without it every view of a design-step flow would
-	// run git again (ls-files plus one show per candidate).
+	// run git again (one grep plus one show per candidate).
 	autoLinkTTL = 30 * time.Second
 )
 
@@ -166,19 +167,29 @@ func (s *Service) cachedDocScan(repos []scanRepo, role string, issues []string) 
 	return rel, issue
 }
 
-// scanDocLink reads the tracked documents of role in one repository and returns the most
-// recently committed one whose first docLinkScanLines lines name one of issues — as its
-// project-root-relative path, the issue it named and that commit time. "" when there is none.
+// scanDocLink finds the most recently committed tracked document of role in one repository whose
+// first docLinkScanLines lines name one of issues — as its project-root-relative path, the issue
+// it named and that commit time. "" when there is none.
+//
+// One `git grep` over HEAD picks the candidates (documents that mention an issue id anywhere);
+// only those are read and checked against the header rule. Reading every document of the
+// directory instead cost one git process per file on each scan, which made every 「等我」 view of
+// a design-step flow in a repository with a hundred design docs take tens of seconds.
 func (s *Service) scanDocLink(r scanRepo, role string, issues []string) (string, string, int64) {
 	sub := docDirOfRole(role)
-	out, err := s.git(r.dir, gitOutCap, "ls-files", "-z", "--", sub)
+	args := []string{"grep", "-l", "-I", "-F"}
+	for _, is := range issues {
+		args = append(args, "-e", is)
+	}
+	args = append(args, "HEAD", "--", sub)
+	out, err := s.git(r.dir, gitOutCap, args...)
 	if err != nil {
-		return "", "", 0
+		return "", "", 0 // exit 1 = nothing matched; any other failure is "nothing found" too
 	}
 	best, bestIssue, bestAt := "", "", int64(-1)
 	read := 0
-	for _, p := range strings.Split(out, "\x00") {
-		p = strings.TrimSpace(p)
+	for _, line := range strings.Split(out, "\n") {
+		p := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "HEAD:"))
 		if !strings.HasPrefix(p, sub+"/") || !strings.HasSuffix(p, ".md") {
 			continue
 		}

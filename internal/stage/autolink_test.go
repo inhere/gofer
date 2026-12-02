@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,5 +200,42 @@ func TestMentionsIDWholeWord(t *testing.T) {
 		if got := mentionsID(c.text, "gofer-1"); got != c.want {
 			t.Errorf("mentionsID(%q) = %v, want %v", c.text, got, c.want)
 		}
+	}
+}
+
+// A repository with many design docs: the scan reads only the documents that mention the issue
+// (one grep, then a handful of git calls), not one git process per document — and a matching doc
+// is found however many other docs sort before it.
+func TestAutoLinkScanReadsOnlyDocsThatMentionTheIssue(t *testing.T) {
+	f := newFix(t)
+	for i := 0; i < 80; i++ {
+		p := filepath.Join(f.repo, "docs", "design", fmt.Sprintf("2026-01-%03d-other-design.md", i))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(fmt.Sprintf("# other %d\n> issue: other-%d\n", i, i)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.commit("docs/design/2026-02-01-x-design.md", "# x\n> issue: gofer-1\n\nthe design\n")
+	id := f.item(TemplateFeature)
+
+	calls := 0
+	real := f.svc.git
+	f.svc.git = func(dir string, capBytes int, args ...string) (string, error) {
+		if len(args) > 0 && (args[0] == "show" || args[0] == "grep" || args[0] == "ls-files") {
+			calls++
+		}
+		return real(dir, capBytes, args...)
+	}
+	g := f.gate(id)
+	if !g.OK {
+		t.Fatalf("the matching doc after 80 others must still pass the gate: %+v", g)
+	}
+	if got := f.docLinks(id, jobstore.WorkDocRoleDesign); len(got) != 1 || got[0] != "docs/design/2026-02-01-x-design.md" {
+		t.Fatalf("design links = %v", got)
+	}
+	if calls > 5 {
+		t.Fatalf("the scan ran %d grep/show/ls-files calls for 81 docs, want a handful", calls)
 	}
 }
