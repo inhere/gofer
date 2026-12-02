@@ -11,20 +11,6 @@
 
 ## [未发布]
 
-### 新增
-
-- **流程走完自动收工作项，issue 先关则出卡**：工作项的流程走到 done、它关联的 issue 又都已关闭时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不再需要人手动收尾；issue 后关（tracker 同步 / 服务端改状态）时，下一轮后台刷新同样会收。状态被人或会话自报设过的工作项（`status_source` 不是 `auto`）、以及没有关联 issue 的工作项都不动。反过来，关联 issue 全部已关闭而流程还停在中间（active 或 blocked）时，「等我」出现一张卡（`subtype` 为 `orphan`，写明 issue 与所在步骤），动作为「直接完成」（新增，见下）和「放弃流程」。
-- **`gofer stage finish [<work-id>] [--reason "…"]`**：人直接把流程标为已走完，不判当前步的门禁；日志记下停在哪一步与理由。HTTP 对应 `POST /v1/work-items/{id}/stage/finish`，权限与 `stage approve` 相同（只认人的凭据：会话内与 job 凭据都被拒绝）。工作项详情、`/v1/work-items/{id}/stage` 的视图多一个 `issues_closed`，控制台的流程条据此在 orphan 状态下显示「直接完成 / 放弃流程」。
-- **「等我」卡的动作带状态指纹，状态已变时不再误执行**：流程卡（待批准、门禁要人、verify 失败、批注无人接）与 todo 卡（agent 自报、待收尾）带 `fingerprint`，工作项详情的流程条视图也有；控制台执行动作（批准、退回、标记完成、跳过，以及流程条上的推进 / 批准 / 退回）时把它作为 `expect` 带回。卡片渲染之后流程或 todo 已被别处改动（例如另一个标签页已批准）时，服务端返回 409 `stale_card` 并什么都不写，控制台提示「状态已变，已刷新」并重新拉取。同一视图发出的两次批准只会成功一次。不带 `expect` 的调用（命令行、脚本）行为不变。字段见 `docs/reference/http-api.md`。
-
-### 修复
-
-- **今天页的流程卡、父 job 回执卡显示中文标签**：卡片类型 pill 缺 `stage`（流程要你处理）与 `job.child_wake_failed`（回执没送到父任务）两种 kind 的中英文案，之前显示原始 key（开发环境还会打 `[i18n] 缺少文案`）；并加了一条测试遍历接口里的全部卡片 kind，核对中英文案都不缺。
-
-### 变更
-
-- **`gofer init` 默认写用户级全局目录，`-g/--global` 删除、新增 `-p/--project`**：以前不带 `-g` 时各 target 写当前目录（`./.gofer.yaml`、`./worker.yaml`、`./.env`、`./.claude/skills` 与 `./.agents/skills`、当前项目的 agent hook 配置），现在默认就是以前 `--global` 的行为：server / worker / client 写 `<config-dir>` 下的 `config.yaml`、`worker.yaml`、`.env`（也是 `gofer worker` 与 loader 自动发现的位置），skill 装到 `~/.claude/skills` 与 `~/.agents/skills`，hooks 写到各 agent 的用户级配置。要写当前目录（项目级）加 `-p/--project`；`-o/--output` 照旧优先。jcode 只有用户级，默认即可装，带 `-p` 会明确报错并给出 `-o <JCODE_HOME>`。`gofer help` 的 Quickstart 第一行先提示 `gofer init skill`，让用户的 agent 先知道怎么配置和使用 gofer。
-
 ## [0.227.0] - 2026-12-02
 
 ### 新增
@@ -34,11 +20,19 @@
 - **「等我」待批准卡与计划页的文档链接带上工作项**：流程卡的文档现在是结构化的 `doc_links`（`role` / `path`，原 `docs` 文本保留），今天页 / 收件箱 / 弹出卡把它渲染成带 `work=<工作项>` 的阅读页链接；计划属于某个流程时，计划描述与待办说明里的文档路径也带 `work=<id>`——在那里加的批注直接挂到该流程的本轮评审。
 - **设计 / 计划稿开头写了 issue id 会自动关联**：流程停在设计步（或要计划稿的计划步）而这一步的文档还没关联时，服务端自己在该流程的代码仓库（含项目根下的嵌套仓库）里找**已提交**的 `docs/design/*.md` / `docs/plans/*.md`，前 15 行出现该流程 issue id 的就按角色关联，日志记一条（发言人 `system:stage`）；多个候选取最近提交的那个，已有同角色关联不覆盖，只认已提交文件（工作区草稿不算）。扫描发生在门禁求值时，结果按仓库缓存 30 秒。
 - **没开流程的设计 / 计划稿会在会话里提示一次**：会话所在仓库最近 24 小时（最多 20 个提交）新增或改过的 `docs/design|docs/plans/*.md`，文件头有 issue id 而该 issue 没有进行中的流程时，这个会话下一轮的注入里多一句「<文件> 写的是 <issue>，它还没开流程：`gofer stage start <issue>`」。同一会话、同一 issue 只提示一次（记在服务端，重启后不重复），项目 `stage.enabled: false` 时不提示，只提示不自动开流程。
+- **流程走完自动收工作项，issue 先关则出卡**：工作项的流程走到 done、它关联的 issue 又都已关闭时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不再需要人手动收尾；issue 后关（tracker 同步 / 服务端改状态）时，下一轮后台刷新同样会收。状态被人或会话自报设过的工作项（`status_source` 不是 `auto`）、以及没有关联 issue 的工作项都不动。反过来，关联 issue 全部已关闭而流程还停在中间（active 或 blocked）时，「等我」出现一张卡（`subtype` 为 `orphan`，写明 issue 与所在步骤），动作为「直接完成」（新增，见下）和「放弃流程」。
+- **`gofer stage finish [<work-id>] [--reason "…"]`**：人直接把流程标为已走完，不判当前步的门禁；日志记下停在哪一步与理由。HTTP 对应 `POST /v1/work-items/{id}/stage/finish`，权限与 `stage approve` 相同（只认人的凭据：会话内与 job 凭据都被拒绝）。工作项详情、`/v1/work-items/{id}/stage` 的视图多一个 `issues_closed`，控制台的流程条据此在 orphan 状态下显示「直接完成 / 放弃流程」。
+- **「等我」卡的动作带状态指纹，状态已变时不再误执行**：流程卡（待批准、门禁要人、verify 失败、批注无人接）与 todo 卡（agent 自报、待收尾）带 `fingerprint`，工作项详情的流程条视图也有；控制台执行动作（批准、退回、标记完成、跳过，以及流程条上的推进 / 批准 / 退回）时把它作为 `expect` 带回。卡片渲染之后流程或 todo 已被别处改动（例如另一个标签页已批准）时，服务端返回 409 `stale_card` 并什么都不写，控制台提示「状态已变，已刷新」并重新拉取。同一视图发出的两次批准只会成功一次。不带 `expect` 的调用（命令行、脚本）行为不变。字段见 `docs/reference/http-api.md`。
+
+### 变更
+
+- **`gofer init` 默认写用户级全局目录，`-g/--global` 删除、新增 `-p/--project`**：以前不带 `-g` 时各 target 写当前目录（`./.gofer.yaml`、`./worker.yaml`、`./.env`、`./.claude/skills` 与 `./.agents/skills`、当前项目的 agent hook 配置），现在默认就是以前 `--global` 的行为：server / worker / client 写 `<config-dir>` 下的 `config.yaml`、`worker.yaml`、`.env`（也是 `gofer worker` 与 loader 自动发现的位置），skill 装到 `~/.claude/skills` 与 `~/.agents/skills`，hooks 写到各 agent 的用户级配置。要写当前目录（项目级）加 `-p/--project`；`-o/--output` 照旧优先。jcode 只有用户级，默认即可装，带 `-p` 会明确报错并给出 `-o <JCODE_HOME>`。`gofer help` 的 Quickstart 第一行先提示 `gofer init skill`，让用户的 agent 先知道怎么配置和使用 gofer。
 
 ### 修复
 
 - 对补问轮做人工续投 / 自动续投时，新 job 不再继承「补问」标签：此前它会被当成又一轮补问，失败时不被接管、不重试。
 - 工作项详情的流程条看不到关联的设计 / 计划文档：工作项详情接口返回的关联项缺 `role` 字段，流程条按角色找文档于是一份都找不到；现在带上角色，流程条显示文档链接（带 `work=<id>` 打开阅读页，批注挂到本轮评审）。关联项列表里的文档路径也可以点开阅读页了。
+- **今天页的流程卡、父 job 回执卡显示中文标签**：卡片类型 pill 缺 `stage`（流程要你处理）与 `job.child_wake_failed`（回执没送到父任务）两种 kind 的中英文案，之前显示原始 key（开发环境还会打 `[i18n] 缺少文案`）；并加了一条测试遍历接口里的全部卡片 kind，核对中英文案都不缺。
 
 ## [0.226.0] - 2026-12-02
 
