@@ -42,15 +42,15 @@ type Deps struct {
 
 // Service is the stage flow service.
 type Service struct {
-	store   *jobstore.Store
-	cfg     func() *config.Config
-	git     GitRunner
-	deliver DeliverFunc
-	say     func(jobID, text string) error
-	sync    bool
-	nowFn   func() time.Time
-	gates   gateCache
-	docScan docScanCache
+	store    *jobstore.Store
+	cfg      func() *config.Config
+	git      GitRunner
+	deliver  DeliverFunc
+	say      func(jobID, text string) error
+	sync     bool
+	nowFn    func() time.Time
+	gates    gateCache
+	docScan  docScanCache
 	docHints docHintCache
 	// inflight counts the remind turns sent in their own goroutine (Drain waits for them).
 	inflight sync.WaitGroup
