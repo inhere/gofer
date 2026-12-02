@@ -111,8 +111,13 @@ func TestWaitingVerifyFailedIgnoresOtherCommandRuns(t *testing.T) {
 	}
 }
 
-func TestWaitingVerifyFailedIgnoresRepoTemplateRuns(t *testing.T) {
+// A repository template run never counts for a flow that does not let the agent verify itself
+// (small_self_verify off, the strict rule a feature flow always has), and a run in another
+// repository never counts for any flow: neither is a run the verify step waits on, so neither
+// raises the card (selfverify_test.go and waiting_test.go have the small flow's own route).
+func TestWaitingVerifyFailedIgnoresRepoTemplateRunsWhenStrict(t *testing.T) {
 	w := newVerifyWorld(t)
+	w.cfg.Projects["p"] = strictProject(w.repo, &config.ProjectStage{VerifyCmd: testVerifyCmd})
 	w.tick()
 	w.runAt("wf-failed", "verify", jobstore.WorkflowFailed, w.c1, testVerifyCmd, "", "project")
 	if got := waitingKinds(t, w.fix, nil); got[w.id] == WaitVerifyFailed {

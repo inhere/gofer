@@ -104,7 +104,7 @@ func TestPrimeRefocusSectionRendersSessionFocus(t *testing.T) {
 				{"plan_id": "p-2", "title": "观察", "status": "open", "progress": 1, "total": 2,
 					"watch": map[string]any{"reason": "看线上", "until": until}},
 			},
-			"mail":  []map[string]any{{"id": 7, "from": "bob", "subject": "先看这个"}},
+			"mail": []map[string]any{{"id": 7, "from": "bob", "subject": "先看这个"}},
 		})
 	}))
 	defer srv.Close()

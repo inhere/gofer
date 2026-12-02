@@ -2,6 +2,7 @@ package stage
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/inhere/gofer/internal/jobstore"
@@ -157,6 +158,45 @@ func TestWaitingVerifyFailedRunOnlyCardsTheFlowItRanOn(t *testing.T) {
 	}
 	if len(cards) != 1 || cards[0] != w.id {
 		t.Fatalf("verify_failed cards = %v, want only %s (facts %+v)", cards, w.id, facts)
+	}
+}
+
+// TestWaitingVerifyFailedRunOfARepositoryTemplate: a template kept in the project's own
+// repository is the small flow's own route (selfverify.go), so a failed run of it is the run the
+// verify step waits on and the card appears — the gate counts the same run. A feature flow, and a
+// small flow whose project turned the switch off, do not count it, so nothing failed there.
+func TestWaitingVerifyFailedRunOfARepositoryTemplate(t *testing.T) {
+	w := newVerifyWorld(t) // small, the switch unset (on)
+	w.tick()
+	w.runAt("wf-own", "verify", jobstore.WorkflowFailed, w.c1, "make whatever", "", "project")
+	facts, err := w.svc.Waiting(nil)
+	if err != nil || len(facts) != 1 || facts[0].Kind != WaitVerifyFailed || facts[0].Step != StepVerify || len(facts[0].Missing) != 1 {
+		t.Fatalf("a failed run of a repository template: %+v %v", facts, err)
+	}
+	if !strings.Contains(facts[0].Missing[0], "wf-own") {
+		t.Fatalf("the card must name the run: %+v", facts[0].Missing)
+	}
+
+	// The switch off puts the small flow back on the strict rule: the run is not the step's, so the
+	// card is the gate's needs_human one, never verify_failed.
+	w.cfg.Projects["p"] = strictProject(w.repo, nil)
+	if got := waitingKinds(t, w.fix, nil); got[w.id] == WaitVerifyFailed {
+		t.Fatalf("small_self_verify off: %v", got)
+	}
+
+	// The switch off puts the small flow back on the strict rule: the run is not the step's, so the
+	// card is the gate's needs_human one, never verify_failed.
+	w.cfg.Projects["p"] = strictProject(w.repo, nil)
+	if got := waitingKinds(t, w.fix, nil); got[w.id] == WaitVerifyFailed {
+		t.Fatalf("small_self_verify off: %v", got)
+	}
+
+	// A feature flow never counts it either.
+	fw := newFeatureVerifyWorld(t)
+	fw.tick()
+	fw.runAt("wf-own", "verify", jobstore.WorkflowFailed, fw.c1, testVerifyCmd, "", "project")
+	if got := waitingKinds(t, fw.fix, nil); got[fw.id] == WaitVerifyFailed {
+		t.Fatalf("a feature flow: %v", got)
 	}
 }
 
