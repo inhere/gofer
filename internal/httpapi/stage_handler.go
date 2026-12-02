@@ -18,7 +18,7 @@ import (
 //	GET  /v1/work-items/{id}/stage                         the flow with the current gate evaluated
 //	POST /v1/work-items/{id}/stage                         start a flow on that work item
 //	POST /v1/work-items/stage                              start by issue (the item linked to it, else a new one)
-//	POST /v1/work-items/{id}/stage/{done|back|blocked|approve|drop}
+//	POST /v1/work-items/{id}/stage/{done|back|blocked|approve|finish|drop}
 //
 // The business lives in internal/stage; this file binds requests, applies the caller rules
 // and maps errors to statuses. Work items are a person's record, so every route refuses a
@@ -452,8 +452,8 @@ func (s *Server) handleStageFinish(c *rux.Context) {
 	c.JSON(http.StatusOK, v)
 }
 
-// personOnlyStageAction applies the caller rule of the flow actions a person alone may take an
-// agent cannot approve its own flow nor finish it: the credential must be a person's and the
+// personOnlyStageAction applies the caller rule of the flow actions only a person may take: an
+// agent can neither approve its own flow nor finish it. The credential must be a person's and the
 // request must not name a registered live session (the CLI inside a session sends the user's
 // token plus X-Gofer-Session-Id — that caller is the agent, not the person).
 func (s *Server) personOnlyStageAction(c *rux.Context, verb string) bool {
