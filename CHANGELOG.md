@@ -28,6 +28,7 @@
 
 ### 修复
 
+- 持续会话进入「等待输入」时先交还目录锁、再显示为 `awaiting_input`：以前有极短的空隙，看到会话在等输入就立刻提交的同目录 job 会先排一下队。
 - 从控制台 / MCP 按 issue 开流程时，工作项标题取得到嵌套仓库里的 issue 标题：server 在 tracker 镜像（只含同步过的仓库）里找不到该 issue 时，改读项目执行根及其下嵌套仓库的 `.gofer/tracker`，都没有才退回 issue id。命令行 `gofer stage start` 的行为不变。
 - 带 `--worktree` 的 job，`--cwd` 指向父检出里还不存在的子目录时按需在 worktree 里创建并照常执行（与 `--ref` 的临时检出同一口径）：这种子目录通常只是未提交的目录，或只存在于 `--worktree-base` 所指的提交里，以前会被误报成「worktree requires a git checkout」，让人去找根本不缺的 `.git`。
 - **small 流程的仓库内验证模板运行失败时，「等我」里也会出失败卡**：模板放在项目仓库（`.gofer/workflows`）里的验证工作流失败时，「等我」以前一律不认这条运行，于是开了 `stage.small_self_verify` 的 small 流程停在验证步时什么都看不到；现在与验证门禁同一判定——small 流程且开关开着时，这类运行（提交包含 doing 完成时的提交）失败会在「等我」里出 `verify_failed` 失败卡，`feature` 流程与开关为假时仍不出卡。

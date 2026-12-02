@@ -70,13 +70,16 @@ func (s *Service) configureResidentACP(entry *jobEntry, request *runner.ACPReque
 		entry.mu.Unlock()
 	}
 	request.OnAwaitInput = func() error {
+		// The lock goes back BEFORE the session reads as awaiting_input: whoever sees that
+		// status (a person, a test, a dispatcher) may submit a same-directory job at once,
+		// and it must not queue behind a turn that is already over.
+		if hold := entry.dirHold.Load(); hold != nil {
+			hold.yield()
+		}
 		if err := s.awaitSessionInput(entry); err != nil {
 			return err
 		}
 		s.pauseStall(entry)
-		if hold := entry.dirHold.Load(); hold != nil {
-			hold.yield()
-		}
 		return nil
 	}
 	request.TurnNote = func(prompt string) string {
