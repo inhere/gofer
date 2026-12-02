@@ -38,6 +38,14 @@ describe('work drawer stage wiring', () => {
     expect(drawer).toContain("t('work.stage.err.forbidden')")
   })
 
+  it('finishes or abandons an orphan flow from the flow bar', () => {
+    expect(drawer).toContain('@finish="stageFinishNow"')
+    expect(drawer).toContain('@drop="stageDropFlow"')
+    // 两个动作都带流程条的指纹，过期时提示并重拉（与批准 / 退回同一口径）
+    expect(drawer).toContain("await stageFinish(d.id, reason.trim(), stage.value?.fingerprint ?? '')")
+    expect(drawer).toContain("await stageDrop(d.id, reason.trim(), stage.value?.fingerprint ?? '')")
+  })
+
   it('opens a linked document in the reader with the work item, from the links list', () => {
     // 关联项里的 doc 路径做成阅读页链接，带 work=<id>：在那里加的批注挂到本流程的评审轮次。
     expect(drawer).toContain(`l.kind === 'doc' && docLinkHref(l.ref)`)

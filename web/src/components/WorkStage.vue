@@ -34,6 +34,8 @@ const emit = defineEmits<{
   (e: 'approve'): void
   (e: 'done'): void
   (e: 'back', reason: string): void
+  (e: 'finish', reason: string): void
+  (e: 'drop', reason: string): void
   (e: 'level', level: StageLevel): void
 }>()
 
@@ -43,6 +45,8 @@ const finished = computed(() => stageFinished(props.stage))
 const canApproveNow = computed(() => canApprove(props.stage))
 const canBackNow = computed(() => canBack(props.stage))
 const canDoneNow = computed(() => canDone(props.stage))
+// orphan：关联 issue 全已关闭、流程却还在中间——条上直接给两个出口（直接完成 / 放弃流程）。
+const orphan = computed(() => !!props.stage.issues_closed && !finished.value)
 // 检查命令只在流程处于或经过 verify 步时才有意义（来源见流程视图的 verify_cmd_source）。
 const verifyCmdShown = computed(() => verifyCmdVisible(props.stage))
 const verifyCmd = computed(() => verifyCmdLine(props.stage))
@@ -144,10 +148,23 @@ const LEVELS: StageLevel[] = ['record', 'remind']
       >{{ stageLevelLabel(lv) }}</button>
     </div>
 
+    <!-- 关联 issue 全已关闭、流程却还在中间（orphan）：流程本身才是要收的，两个出口直接给在条上。 -->
+    <p v-if="orphan" class="stage-note stage-note--orphan" data-test="stage-orphan">
+      {{ t('work.stage.orphan') }}
+    </p>
+
     <div v-if="!finished" class="stage-actions">
       <Button v-if="canApproveNow" variant="primary" size="sm" :disabled="busy" data-test="stage-approve" @click="emit('approve')">
         {{ t('work.stage.approve') }}
       </Button>
+      <template v-if="orphan">
+        <Button variant="primary" size="sm" :disabled="busy" data-test="stage-finish" @click="emit('finish', t('work.stage.orphanFinishReason'))">
+          {{ t('work.stage.finish') }}
+        </Button>
+        <Button size="sm" :disabled="busy" data-test="stage-drop" @click="emit('drop', t('work.stage.orphanDropReason'))">
+          {{ t('work.stage.dropFlow') }}
+        </Button>
+      </template>
       <Button size="sm" :disabled="busy || !canBackNow" data-test="stage-back-toggle" @click="backOpen = !backOpen">
         {{ t('work.stage.back') }}
       </Button>
@@ -186,6 +203,7 @@ const LEVELS: StageLevel[] = ['record', 'remind']
 .stage-note { margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--ink-2); }
 .stage-note--blocked { color: var(--fail); }
 .stage-note--human { color: var(--run); }
+.stage-note--orphan { color: var(--fail); }
 .stage-since { margin: 0 0 var(--s2); }
 .stage-repo { margin-left: var(--s2); padding: 0 var(--s1); border: 1px solid var(--line); border-radius: var(--r-chip); }
 .stage-verify-cmd { margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }

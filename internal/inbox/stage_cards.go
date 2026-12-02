@@ -58,6 +58,14 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 		back := today.Action{ID: "stage_back", Label: i18n.T(lang, "today.action.stage_back"), NeedsText: true}
 		open := today.Action{ID: "open", Label: i18n.T(lang, "today.action.open_work"), Style: "link", Value: "/work?id=" + f.WorkItemID}
 		switch f.Kind {
+		case stage.WaitOrphan:
+			// The flow outlived its issue: the two ways out are abandoning it or finishing it on
+			// the spot (POST …/stage/finish), both of them a person's own decision.
+			c.Actions = []today.Action{
+				{ID: "stage_finish", Label: i18n.T(lang, "today.action.stage_finish"), Style: "primary"},
+				{ID: "stage_drop", Label: i18n.T(lang, "today.action.stage_drop")},
+				open,
+			}
 		case stage.WaitVerifyFailed:
 			c.Actions = []today.Action{back, open}
 		case stage.WaitFeedback:

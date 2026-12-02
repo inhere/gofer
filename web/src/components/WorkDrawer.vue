@@ -36,7 +36,7 @@ import {
   workToTodo,
 } from '../api/client'
 import { fmtAgo, fmtDateTime } from '../api/time'
-import { getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageSetLevel } from '../api/stage'
+import { getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
 import WorkStage from './WorkStage.vue'
 import { stageDoneNotice, stageStepLabel } from '../utils/stage'
 import { runnerLabel } from '../utils/runnerDisplay'
@@ -288,6 +288,50 @@ async function setStageLevel(level: StageLevel): Promise<void> {
   } catch (e) {
     // 只有人的凭据能改等级（服务端 403）：提示原因，不改显示
     if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else error.value = errText(e)
+  } finally {
+    stageBusy.value = false
+  }
+}
+
+// orphan 流程的两个出口（关联 issue 已全部关闭）：人直接把流程标为已走完，或放弃它。
+// 两个都只认人的凭据（服务端 403）；直接完成后工作项由服务端按「流程走完 + issue 已关」自动收掉。
+// 动作带流程条的指纹，过期时（别处已处理）不执行，提示并重拉。
+async function stageFinishNow(reason: string): Promise<void> {
+  const d = detail.value
+  if (!d || stageBusy.value) return
+  stageBusy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    stage.value = await stageFinish(d.id, reason.trim(), stage.value?.fingerprint ?? '')
+    notice.value = t('work.stage.notice.finishedNow')
+    emit('changed')
+    await load({ silent: true })
+  } catch (e) {
+    if (isStaleCard(e)) await staleStageRefresh(d.id)
+    else if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else error.value = errText(e)
+  } finally {
+    stageBusy.value = false
+  }
+}
+
+async function stageDropFlow(reason: string): Promise<void> {
+  const d = detail.value
+  if (!d || stageBusy.value) return
+  if (!window.confirm(t('work.stage.confirmDrop'))) return
+  stageBusy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    stage.value = await stageDrop(d.id, reason.trim(), stage.value?.fingerprint ?? '')
+    notice.value = t('work.stage.notice.dropped')
+    emit('changed')
+    await load({ silent: true })
+  } catch (e) {
+    if (isStaleCard(e)) await staleStageRefresh(d.id)
+    else if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
     else error.value = errText(e)
   } finally {
     stageBusy.value = false
@@ -743,6 +787,8 @@ onUnmounted(() => live.stop())
           @approve="stageAdvance('approve')"
           @done="stageAdvance('done')"
           @back="stageBackTo"
+          @finish="stageFinishNow"
+          @drop="stageDropFlow"
           @level="setStageLevel"
         />
 

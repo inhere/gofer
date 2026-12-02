@@ -152,4 +152,22 @@ describe('WorkStage', () => {
     expect(tag(html, 'stage-done')).toContain('disabled')
     expect(html).toContain('处理中…')
   })
+
+  it('offers finishing or abandoning a flow whose issue is closed while it is still running', async () => {
+    const orphan = await render(stage({ issues_closed: true }))
+    expect(orphan).toContain('data-test="stage-orphan"')
+    expect(orphan).toContain('直接完成')
+    expect(orphan).toContain('放弃流程')
+    expect(tag(orphan, 'stage-finish')).not.toContain('disabled')
+    expect(tag(orphan, 'stage-drop')).not.toContain('disabled')
+    // 普通流程（issue 还开着）不出这两个按钮与提示
+    const plain = await render(stage())
+    expect(plain).not.toContain('data-test="stage-orphan"')
+    expect(plain).not.toContain('data-test="stage-finish"')
+    expect(plain).not.toContain('data-test="stage-drop"')
+    // 结束的流程上也不出
+    const closed = await render(stage({ status: 'done', step: 'done', step_index: 5, issues_closed: true }))
+    expect(closed).not.toContain('data-test="stage-orphan"')
+    expect(closed).not.toContain('data-test="stage-drop"')
+  })
 })

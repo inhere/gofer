@@ -144,6 +144,38 @@ func TestStageReviewCardCarriesTheDocumentsAsLinks(t *testing.T) {
 	}
 }
 
+// An orphan flow (its issue is closed, the flow still in the middle) is a card of its own: it
+// offers finishing the flow on the spot or giving it up, and opens the work item.
+func TestOrphanCardOffersFinishAndDrop(t *testing.T) {
+	src := fakeStageSource{facts: []stage.WaitingFact{
+		{WorkItemID: "w-4", Title: "login", ProjectKey: "p", Step: "design", Kind: stage.WaitOrphan,
+			Issues: []string{"demo-1"}, Missing: []string{"its issue(s) demo-1 are closed while the flow is still at design"}, Since: 100},
+	}}
+	zh, err := StageCards(src, i18n.ZhCN, nil)
+	if err != nil || len(zh) != 1 {
+		t.Fatalf("cards = %+v %v", zh, err)
+	}
+	c := zh[0]
+	if c.Subtype != stage.WaitOrphan || !slices.Equal(actionIDs(c), []string{"stage_finish", "stage_drop", "open"}) {
+		t.Fatalf("orphan card = %+v", c)
+	}
+	if c.Actions[0].Style != "primary" || c.Actions[2].Value != "/work?id=w-4" {
+		t.Fatalf("orphan actions = %+v", c.Actions)
+	}
+	if !strings.Contains(c.Summary, "demo-1") {
+		t.Fatalf("the summary must name the closed issue: %q", c.Summary)
+	}
+	// The title says which issue / step the flow is stuck on, in the interface language.
+	if !strings.Contains(c.Title, "login") || !strings.Contains(c.Title, "design") || strings.HasPrefix(c.Title, "httpapi.") {
+		t.Fatalf("title = %q", c.Title)
+	}
+	// It files under 「需要你处理」 and the labels are the interface language's.
+	waiting := Waiting(i18n.EN, zh)
+	if len(waiting) != 1 || waiting[0].Waiting != string(CatAttention) {
+		t.Fatalf("waiting = %+v", waiting)
+	}
+}
+
 func TestFeedbackCardOnlyOpensTheWorkItem(t *testing.T) {
 	src := fakeStageSource{facts: []stage.WaitingFact{
 		{WorkItemID: "w-9", Title: "login", ProjectKey: "p", Step: "design", Kind: stage.WaitFeedback, Missing: []string{"annotations nobody took"}, Since: 100},

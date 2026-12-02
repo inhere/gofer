@@ -21,7 +21,7 @@ import {
   setScheduleEnabled,
   updatePlan,
 } from '../api/client'
-import { stageApprove, stageBack } from '../api/stage'
+import { stageApprove, stageBack, stageDrop, stageFinish } from '../api/stage'
 import { acceptMergeSuggestion, dismissMergeSuggestion } from '../api/steward'
 import { CAPTURE_BOX_LINK } from './capture'
 import { ENROLLMENTS_LINK } from './enrollments'
@@ -138,6 +138,9 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   // 流程（stage）卡：服务端的动作名固定中文，这里只把「附意见退回」换成界面语言（「批准」已有）。
   'stage_approve:批准': 'today.action.approve',
   'stage_back:附意见退回': 'today.action.stageBack',
+  // issue 已关闭、流程还在中间的 orphan 卡：两个出口（直接完成 / 放弃流程）。
+  'stage_finish:直接完成': 'today.action.stageFinish',
+  'stage_drop:放弃流程': 'today.action.stageDrop',
 }
 
 // actionLabel 是动作按钮上显示的文案：已知动作走 i18n（跟界面语言一致），未知的原样显示。
@@ -359,10 +362,13 @@ export function runCardAction(
       if (a.id === 'dismiss') return () => dismissWorkSuggestion(r.work_item_id ?? '', r.field ?? '')
       return () => acceptWorkSuggestion(r.work_item_id ?? '', r.field ?? '')
     case 'stage': {
-      // 流程卡：批准直调批准接口；退回把输入的意见作为理由（服务端要求非空）。
+      // 流程卡：批准直调批准接口；退回把输入的意见作为理由（服务端要求非空）；
+      // orphan 卡（issue 已关闭、流程还在中间）的两个出口是直接完成与放弃流程。
       const id = r.work_item_id ?? ''
       if (a.id === 'stage_approve') return () => stageApprove(id, fp)
       if (a.id === 'stage_back') return () => stageBack(id, text, fp)
+      if (a.id === 'stage_finish') return () => stageFinish(id, text, fp)
+      if (a.id === 'stage_drop') return () => stageDrop(id, text, fp)
       break
     }
     case 'merge':

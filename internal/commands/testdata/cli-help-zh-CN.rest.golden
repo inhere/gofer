@@ -1063,7 +1063,7 @@ settings set	flag config	path to the gofer config file
 settings set	flag file	read the value from this file ('-' reads stdin), for multi-line prompts
 settings set	flag server	server address (overrides config server.addr)
 settings set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / drop / level / report / ls)
+stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / finish / drop / level / report / ls)
 stage	help	
 stage	examples	
 stage approve	desc	A person's approval of the current step: passes the review gate and waives a gate this server cannot judge (refused inside a session)
@@ -1118,6 +1118,15 @@ stage feedback	flag json	print JSON
 stage feedback	flag server	server address (overrides config server.addr)
 stage feedback	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage feedback	flag work	work item id (default: the flow of this session's work item)
+stage finish	desc	人直接把流程标为已走完，不判当前步的门禁（issue 已关闭、流程还停在中间时用它收尾）
+stage finish	help	
+stage finish	examples	
+stage finish	flag config	path to the gofer config file
+stage finish	flag json	print JSON
+stage finish	flag reason	直接完成的原因（可不填，会写进工作项日志）
+stage finish	flag server	server address (overrides config server.addr)
+stage finish	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+stage finish	flag work	work item id (default: the flow of this session's work item)
 stage level	desc	Set how much the flow may do for itself: record (only note what it would do) | remind (also send the session a continue turn when the next step is the agent's); a person's command, refused inside a session
 stage level	help	
 stage level	examples	

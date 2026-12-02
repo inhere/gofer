@@ -142,3 +142,30 @@ func TestWaitingFactCarriesTheFingerprint(t *testing.T) {
 		t.Fatalf("approve with the card's fingerprint: %v", err)
 	}
 }
+
+// Finishing an orphan flow from a card that went stale is refused like the other card actions,
+// and the flow stays where it is.
+func TestFinishIfRefusesAStaleFingerprint(t *testing.T) {
+	f := newFix(t)
+	id, _ := f.inReview()
+	ws, _, _ := f.store.GetWorkStage(id)
+	old := Fingerprint(ws)
+	if _, err := f.svc.Back(id, "again", "human:a"); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Drain()
+	var stale *StaleError
+	if _, err := f.svc.FinishIf(id, "", "human:a", old); !errors.As(err, &stale) {
+		t.Fatalf("FinishIf(stale) = %v, want StaleError", err)
+	}
+	if cur, _, _ := f.store.GetWorkStage(id); cur.Status == jobstore.StageDone {
+		t.Fatal("a stale finish must not end the flow")
+	}
+	cur, _, _ := f.store.GetWorkStage(id)
+	if _, err := f.svc.FinishIf(id, "", "human:a", Fingerprint(cur)); err != nil {
+		t.Fatalf("FinishIf(current) = %v", err)
+	}
+	if cur, _, _ := f.store.GetWorkStage(id); cur.Status != jobstore.StageDone {
+		t.Fatalf("status = %s, want done", cur.Status)
+	}
+}

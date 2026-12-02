@@ -4028,6 +4028,8 @@ export interface WorkStageView {
   gate?: StageGate
   // 最新评审轮次的批注计数（本轮一条都没有时没有）：review 步显示「本轮批注 open/total」
   annotations?: AnnotationCount
+  // 关联 issue 全已关闭、流程却还在中间（orphan）：流程条上给「直接完成 / 放弃流程」两个出口
+  issues_closed?: boolean
 }
 
 // StageActionResult 是可能推进流程的动作（done / approve）的答案：门禁没过时 advanced=false，

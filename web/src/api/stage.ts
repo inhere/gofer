@@ -50,6 +50,26 @@ export function stageApprove(id: string, expect = ''): Promise<StageActionResult
   return request<StageActionResult>(`${base(id)}/approve`, { method: 'POST', ...expectBody(expect) })
 }
 
+// stageFinish 是人在流程中途直接把它标为已走完（不判当前步的门禁），用于 issue 已关闭、
+// 流程却还停在中间的情况（「等我」的 orphan 卡、工作项详情流程条的「直接完成」）。
+// 与服务端 approve 同一口径：只认人的凭据，会话内 403。理由可选。
+export function stageFinish(id: string, reason = '', expect = ''): Promise<WorkStageView> {
+  return request<WorkStageView>(`${base(id)}/finish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(expect ? { reason, expect } : { reason }),
+  })
+}
+
+// stageDrop 放弃流程（工作项本身不动）。理由可选。
+export function stageDrop(id: string, reason = '', expect = ''): Promise<WorkStageView> {
+  return request<WorkStageView>(`${base(id)}/drop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(expect ? { reason, expect } : { reason }),
+  })
+}
+
 // stageSetLevel 改放权等级（record / remind），返回流程视图；只有人的凭据能改。
 export function stageSetLevel(id: string, level: StageLevel): Promise<WorkStageView> {
   return request<WorkStageView>(`${base(id)}/level`, {

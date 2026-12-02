@@ -14,6 +14,14 @@ vi.mock('../api/stage', () => ({
     calls.push(`stageBack(${id},${reason})`)
     return Promise.resolve({})
   },
+  stageFinish: (id: string, reason: string, expect = '') => {
+    calls.push(`stageFinish(${id},${reason},${expect})`)
+    return Promise.resolve({})
+  },
+  stageDrop: (id: string, reason: string, expect = '') => {
+    calls.push(`stageDrop(${id},${reason},${expect})`)
+    return Promise.resolve({})
+  },
 }))
 
 import { actionLabel, cardLink, isLinkAction, runCardAction } from './today'
@@ -66,6 +74,18 @@ describe('stage waiting card', () => {
   it('translates the flow actions to the interface language', () => {
     expect(actionLabel({ id: 'stage_approve', label: '批准' })).toBe('批准')
     expect(actionLabel({ id: 'stage_back', label: '附意见退回' })).toBe('附意见退回')
+  })
+
+  it('finishes or abandons an orphan flow from its card', async () => {
+    // 动作带上卡片的指纹（过期时服务端 409 stale_card）
+    const orphan = card({ kind: 'stage', fingerprint: 's1.r4' })
+    await runCardAction(orphan, act('stage_finish', { label: '直接完成' }))()
+    await runCardAction(orphan, act('stage_drop', { label: '放弃流程' }))()
+    expect(calls).toEqual(['stageFinish(w-1,,s1.r4)', 'stageDrop(w-1,,s1.r4)'])
+    // 两个动作都跟界面语言，不是服务端下发的中文
+    setLocale('en-US')
+    expect(actionLabel({ id: 'stage_finish', label: '直接完成' })).toBe('Finish now')
+    expect(actionLabel({ id: 'stage_drop', label: '放弃流程' })).toBe('Abandon the flow')
   })
 
   it('shows up in the inbox with its own label and opens that work item', () => {
