@@ -38,6 +38,12 @@ describe('work drawer stage wiring', () => {
     expect(drawer).toContain("t('work.stage.err.forbidden')")
   })
 
+  it('opens a linked document in the reader with the work item, from the links list', () => {
+    // 关联项里的 doc 路径做成阅读页链接，带 work=<id>：在那里加的批注挂到本流程的评审轮次。
+    expect(drawer).toContain(`l.kind === 'doc' && docLinkHref(l.ref)`)
+    expect(drawer).toContain('docReaderHref({ projectKey: key, work: detail.value?.id ?? \'\' }, path)')
+  })
+
   it('labels the flow lines of the journal timeline', () => {
     expect(drawer).toContain("stage: 'work.d.kindStage'")
     expect(drawer).toContain("stage_action: 'work.d.kindStageAction'")

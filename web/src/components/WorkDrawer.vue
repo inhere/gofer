@@ -3,6 +3,7 @@
 // （标状态 / 搁置 / 提醒 / 完成·放弃 / 请它汇报 / 合并 / 拆分）。
 // 外壳用 P2 的 ui/Drawer（手机铺满宽 = 两级页面的详情层）；写备注的输入框用统一 Composer。
 // 修改都带 rev 做乐观锁：别人改过会收到 409，面板提示并重新拉取。
+import { docReaderHref } from '../utils/docPath'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { createLiveTopic } from '../utils/useLiveTopic'
 import WorkDispatchDialog from './WorkDispatchDialog.vue'
@@ -214,6 +215,12 @@ async function setStatus(st: WorkStatus): Promise<void> {
 const stageDocs = computed(() => (detail.value?.links ?? [])
   .filter((l) => l.kind === 'doc' && (l.role === 'design' || l.role === 'plan'))
   .map((l) => ({ role: l.role ?? 'design', path: l.ref })))
+
+// 关联项里的文档路径：打开阅读页，带上 work=<id>（在那里加的批注挂到本流程的评审轮次）。
+function docLinkHref(path: string): string {
+  const key = stage.value?.project_key || detail.value?.project_key || ''
+  return key ? docReaderHref({ projectKey: key, work: detail.value?.id ?? '' }, path) : ''
+}
 
 // 推进 / 批准：门禁没过不是错误——把缺项写进提示（notice），不当罪错弹窗。
 async function stageAdvance(kind: 'done' | 'approve'): Promise<void> {
@@ -890,6 +897,7 @@ onUnmounted(() => live.stop())
               <RouterLink v-else-if="l.kind === 'plan'" :to="`/plans/${encodeURIComponent(l.ref)}`">{{ l.ref }}</RouterLink>
               <RouterLink v-else-if="l.kind === 'todo' && todoInfo?.planId" :to="`/plans/${encodeURIComponent(todoInfo.planId)}`" :title="t('work.d.openPlan')">{{ l.ref }}</RouterLink>
               <RouterLink v-else-if="l.kind === 'issue'" :to="`/issues?issue=${encodeURIComponent(l.ref)}`">{{ l.ref }}</RouterLink>
+              <RouterLink v-else-if="l.kind === 'doc' && docLinkHref(l.ref)" :to="docLinkHref(l.ref)" data-test="link-doc">{{ l.ref }}</RouterLink>
               <span v-else>{{ l.ref }}</span>
               <span v-if="isPendingSync(l)" class="icard-chip pending-sync" :title="pendingSyncHint()" data-test="pending-sync">{{ pendingSyncLabel() }}</span>
               <Button variant="ghost" size="sm" :disabled="busy" @click="removeLink(l.kind, l.ref)">{{ t('work.d.remove') }}</Button>

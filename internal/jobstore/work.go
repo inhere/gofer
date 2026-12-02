@@ -971,7 +971,7 @@ func (s *Store) RemoveWorkLink(id, kind, ref, by string) (bool, error) {
 
 // ListWorkLinks returns an item's links.
 func (s *Store) ListWorkLinks(id string) ([]WorkLink, error) {
-	rows, err := s.db.Query(`SELECT work_item_id, kind, ref, created_at,
+	rows, err := s.db.Query(`SELECT work_item_id, kind, ref, created_at, role,
   CASE WHEN kind='issue' AND EXISTS(SELECT 1 FROM tracker_issues t WHERE t.issue_id=work_links.ref AND t.server_created=1) THEN 1 ELSE 0 END
   FROM work_links WHERE work_item_id=? ORDER BY created_at, kind, ref`, strings.TrimSpace(id))
 	if err != nil {
@@ -982,7 +982,7 @@ func (s *Store) ListWorkLinks(id string) ([]WorkLink, error) {
 	for rows.Next() {
 		var l WorkLink
 		var pending int
-		if err := rows.Scan(&l.WorkItemID, &l.Kind, &l.Ref, &l.CreatedAt, &pending); err != nil {
+		if err := rows.Scan(&l.WorkItemID, &l.Kind, &l.Ref, &l.CreatedAt, &l.Role, &pending); err != nil {
 			return nil, err
 		}
 		l.PendingSync = pending != 0

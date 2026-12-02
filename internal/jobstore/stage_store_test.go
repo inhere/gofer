@@ -124,6 +124,16 @@ func TestWorkLinkDocRoleAndMigration(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.Eq(t, 1, len(docs))
 	assert.Eq(t, WorkDocRoleDesign, docs[0].Role)
+	// The plain list (the work item detail the console reads) carries the role too: the
+	// flow strip finds the design / plan documents by it.
+	all, err := s.ListWorkLinks(w.ID)
+	assert.NoErr(t, err)
+	roles := map[string]string{}
+	for _, l := range all {
+		roles[l.Kind+":"+l.Ref] = l.Role
+	}
+	assert.Eq(t, WorkDocRoleDesign, roles[WorkLinkDoc+":docs/design/x.md"])
+	assert.Eq(t, WorkJobRoleReview, roles[WorkLinkJob+":j-1"])
 
 	// The same doc re-linked with another role changes the role.
 	_, err = s.AddWorkLinkRole(w.ID, WorkLinkDoc, "docs/design/x.md", WorkDocRolePlan, "human:a")
