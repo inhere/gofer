@@ -17,6 +17,10 @@ func DecodeWorkerConfig(path string, data []byte) (*WorkerConfig, error) {
 	if err := CheckWorkerID(wc.WorkerID); err != nil {
 		return nil, fmt.Errorf("invalid worker config %s: worker_id: %w", path, err)
 	}
+	// A root's `to` may be written with a leading `~` (gofer-c0vu): expand it in
+	// memory only, so every reader (MapRoot, the doctor, `config validate worker`)
+	// sees the absolute path while worker.yaml keeps the operator's spelling.
+	wc.ExpandRootHomes()
 	// gofer-arsj: worker agents may also start from a built-in template.
 	if err := ApplyAgentExtends(wc.Agents, data); err != nil {
 		return nil, fmt.Errorf("invalid worker config %s: %w", path, err)
