@@ -43,6 +43,9 @@ type WaitingFact struct {
 	Review *ReviewDetail `json:"review,omitempty"`
 	// Issues are the closed issues an orphan card names (WaitOrphan only).
 	Issues []string `json:"issues,omitempty"`
+	// Fingerprint is the flow's fingerprint (Fingerprint) when the fact was read: the card
+	// carries it and its actions send it back as `expect`.
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 // gateCacheTTL keeps a gate evaluation for card derivation: the 「等我」 list is read by every
@@ -75,7 +78,7 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 		if !ok || (allow != nil && !allow(item.ProjectKey)) {
 			continue
 		}
-		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt}
+		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt, Fingerprint: Fingerprint(ws)}
 		// The orphan case comes before everything else: the issues are closed, so nothing the
 		// step still asks for matters — the flow itself is what a person has to end (active or
 		// blocked both: a blocked flow whose issue is gone is just as stranded).

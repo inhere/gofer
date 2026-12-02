@@ -63,7 +63,7 @@ func (s *Store) SetWorkStageLevel(id, level, by string) (WorkStage, error) {
 	}
 	if prev.Level != level {
 		now := s.unixNow()
-		if _, err := tx.Exec(`UPDATE work_stages SET level = ?, updated_at = ? WHERE work_item_id = ?`, level, now, id); err != nil {
+		if _, err := tx.Exec(`UPDATE work_stages SET level = ?, updated_at = ?, rev = rev + 1 WHERE work_item_id = ?`, level, now, id); err != nil {
 			return WorkStage{}, fmt.Errorf("jobstore: set stage level: %w", err)
 		}
 		if err := s.stageJournalTx(tx, id, fmt.Sprintf("stage level: %s > %s", prev.Level, level), by, WorkLevelMilestone, now); err != nil {

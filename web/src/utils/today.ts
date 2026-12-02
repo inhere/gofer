@@ -306,9 +306,20 @@ export function tomorrowNine(now = new Date()): number {
   return Math.floor(d.getTime() / 1000)
 }
 
+// todoStatus：带指纹时一并发给服务端（todo 已变则 409 stale_card），没有就与旧调用一致。
+function todoStatus(id: string, status: 'done' | 'skipped', fp: string): Promise<unknown> {
+  return fp ? updateTodoStatus(id, status, undefined, fp) : updateTodoStatus(id, status)
+}
+
 // 把一次卡片操作映射为现有写接口调用。返回的函数同步发起第一个请求（keepalive 包装依赖这一点）。
-export function runCardAction(card: Pick<TodayCard, 'kind' | 'refs'>, a: TodayAction, text = ''): () => Promise<unknown> {
+export function runCardAction(
+  card: Pick<TodayCard, 'kind' | 'refs'> & { fingerprint?: string },
+  a: TodayAction,
+  text = '',
+): () => Promise<unknown> {
   const r = card.refs
+  // 卡片的状态指纹原样带回：状态已变的写接口返回 409 stale_card（动作不执行）。
+  const fp = card.fingerprint ?? ''
   switch (card.kind) {
     case 'interaction':
       return () => answerInteraction(r.job_id ?? '', r.interaction_id ?? '', a.id === 'answer' ? a.value ?? '' : text)
@@ -354,23 +365,23 @@ export function runCardAction(card: Pick<TodayCard, 'kind' | 'refs'>, a: TodayAc
       // 流程卡：批准直调批准接口；退回把输入的意见作为理由（服务端要求非空）；
       // orphan 卡（issue 已关闭、流程还在中间）的两个出口是直接完成与放弃流程。
       const id = r.work_item_id ?? ''
-      if (a.id === 'stage_approve') return () => stageApprove(id)
-      if (a.id === 'stage_back') return () => stageBack(id, text)
-      if (a.id === 'stage_finish') return () => stageFinish(id, text)
-      if (a.id === 'stage_drop') return () => stageDrop(id, text)
+      if (a.id === 'stage_approve') return () => stageApprove(id, fp)
+      if (a.id === 'stage_back') return () => stageBack(id, text, fp)
+      if (a.id === 'stage_finish') return () => stageFinish(id, text, fp)
+      if (a.id === 'stage_drop') return () => stageDrop(id, text, fp)
       break
     }
     case 'merge':
       if (a.id === 'dismiss') return () => dismissMergeSuggestion(r.merge_id ?? 0)
       return () => acceptMergeSuggestion(r.merge_id ?? 0)
     case 'todo_awaiting_merge':
-      if (a.id === 'todo_done') return () => updateTodoStatus(r.todo_id ?? '', 'done')
-      if (a.id === 'todo_skip') return () => updateTodoStatus(r.todo_id ?? '', 'skipped')
+      if (a.id === 'todo_done') return () => todoStatus(r.todo_id ?? '', 'done', fp)
+      if (a.id === 'todo_skip') return () => todoStatus(r.todo_id ?? '', 'skipped', fp)
       break
     case 'todo_self_report':
       // agent 自报 human / rework 后由人收尾：与待收尾的 todo 同一套（标完成 / 跳过）。
-      if (a.id === 'todo_done') return () => updateTodoStatus(r.todo_id ?? '', 'done')
-      if (a.id === 'todo_skip') return () => updateTodoStatus(r.todo_id ?? '', 'skipped')
+      if (a.id === 'todo_done') return () => todoStatus(r.todo_id ?? '', 'done', fp)
+      if (a.id === 'todo_skip') return () => todoStatus(r.todo_id ?? '', 'skipped', fp)
       break
     case 'plan_blocked':
       return () => planResume(r.plan_id ?? '')

@@ -498,6 +498,11 @@ func (s *Store) UpdateTodoStatus(todoID, status string, note *string) (bool, err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	return s.updateTodoStatusLocked(todoID, status, now, noteVal)
+}
+
+// updateTodoStatusLocked is the write of UpdateTodoStatus; the caller holds writeMu.
+func (s *Store) updateTodoStatusLocked(todoID, status string, now int64, noteVal any) (bool, error) {
 	// Single conditional UPDATE: all timestamp rules live in SQL against the
 	// CURRENT row values, so a concurrent updater can never interleave a read-
 	// modify-write (same reasoning as the SR303-style conditional updates).

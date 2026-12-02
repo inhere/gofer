@@ -32,6 +32,8 @@ export const today: PageDict = {
 
     // 卡片类型 pill（按接口里的 kind 一一对应）
     'today.kind.job.failed': '任务失败',
+    // 子 job 的回执送不到常驻父 job（父 job 已结束 / 回执过期）
+    'today.kind.job.child_wake_failed': '回执没送到父任务',
     'today.kind.interaction': '提问',
     'today.kind.decision': '决策',
     'today.kind.relay': '等回复',
@@ -58,6 +60,8 @@ export const today: PageDict = {
     'today.kind.seat_schedule': 'seat 定时消息待送',
     'today.kind.caller.token_expiring': '调用方 token 到期',
     'today.kind.server.health': 'server 自检故障',
+    // 流程卡（internal/inbox/stage_cards.go）：评审等人批准 / 门禁判不了 / 验证运行失败
+    'today.kind.stage': '流程要你处理',
     // 团队卡（计划 2026-11-26 §2.6）：kind=team，按 subtype 分三种
     'today.kind.team': '团队需要你',
     // 外部线程达每日派送上限（internal/inbox/thread_limited.go）：事件保留待处理
@@ -110,6 +114,7 @@ export const today: PageDict = {
     'today.action.stageBack': '附意见退回',
     'today.action.stageFinish': '直接完成',
     'today.action.stageDrop': '放弃流程',
+    'today.card.stale': '状态已变，已刷新',
     'today.card.info': '详情',
     'today.card.collapse': '收起',
     'today.card.snooze': '稍后',
@@ -278,6 +283,7 @@ export const today: PageDict = {
     'today.filter.worker': 'Worker requests',
 
     'today.kind.job.failed': 'Job failed',
+    'today.kind.job.child_wake_failed': 'Result undeliverable',
     'today.kind.interaction': 'Question',
     'today.kind.decision': 'Decision',
     'today.kind.relay': 'Reply',
@@ -301,6 +307,7 @@ export const today: PageDict = {
     'today.kind.seat_schedule': 'Seat message waiting',
     'today.kind.caller.token_expiring': 'Caller token expiring',
     'today.kind.server.health': 'Server self-check failing',
+    'today.kind.stage': 'Flow needs you',
     'today.kind.team': 'Team needs you',
     'today.kind.thread.limited': 'External thread at its daily limit',
     'today.kind.thread.dropped': 'External thread events given up',
@@ -348,6 +355,7 @@ export const today: PageDict = {
     'today.action.stageBack': 'Send back with a note',
     'today.action.stageFinish': 'Finish now',
     'today.action.stageDrop': 'Abandon the flow',
+    'today.card.stale': 'The state changed, refreshed',
     'today.card.info': 'Details',
     'today.card.collapse': 'Hide',
     'today.card.snooze': 'Later',

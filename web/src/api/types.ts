@@ -4011,6 +4011,8 @@ export interface WorkStageView {
   step: string
   step_index: number
   step_entered_at: number
+  // 流程当前状态的指纹：推进 / 批准 / 退回时原样带回（expect），已变则 409 stale_card
+  fingerprint?: string
   status: StageStatus
   level: StageLevel
   blocked_reason?: string

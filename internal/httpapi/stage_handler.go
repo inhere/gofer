@@ -120,6 +120,16 @@ func (s *Server) stageJobItem(c *rux.Context, workItemID string) bool {
 	return s.stageJobProject(c, it.ProjectKey)
 }
 
+func (s *Server) writeStageError(c *rux.Context, err error, what string) {
+	var stale *stage.StaleError
+	if errors.As(err, &stale) {
+		s.writeErrorKey(c, http.StatusConflict, what+" failed", "stale_card",
+			"fingerprint", stale.Fingerprint, "step", stale.Step, "step_index", stale.StepIndex, "status", stale.Status)
+		return
+	}
+	writeStageError(c, err, what)
+}
+
 func writeStageError(c *rux.Context, err error, what string) {
 	switch {
 	case errors.Is(err, jobstore.ErrStageNotFound), errors.Is(err, jobstore.ErrWorkItemNotFound):
@@ -291,12 +301,12 @@ func (s *Server) handleStageDone(c *rux.Context) {
 	var res stage.Result
 	var err error
 	if strings.TrimSpace(body.Verified) != "" {
-		res, err = svc.DoneVerified(c.Param("id"), strings.TrimSpace(body.Verified), s.stageBy(c))
+		res, err = svc.DoneIf(c.Param("id"), strings.TrimSpace(body.Verified), s.stageBy(c), body.Expect)
 	} else {
-		res, err = svc.Done(c.Param("id"), s.stageBy(c))
+		res, err = svc.DoneIf(c.Param("id"), "", s.stageBy(c), body.Expect)
 	}
 	if err != nil {
-		writeStageError(c, err, "stage done")
+		s.writeStageError(c, err, "stage done")
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -304,6 +314,9 @@ func (s *Server) handleStageDone(c *rux.Context) {
 
 type stageReasonReq struct {
 	Reason string `json:"reason"`
+	// Expect is the fingerprint the caller's view had (a card's, the flow bar's); see
+	// stage.Fingerprint. Empty = no condition.
+	Expect string `json:"expect,omitempty"`
 }
 
 // stageDoneReq is the body of `stage done`: only the self verification note is optional.
@@ -311,6 +324,8 @@ type stageDoneReq struct {
 	// Verified is the agent's own report of the verification it ran (what, and how it went):
 	// with it a small flow's verify step passes without a workflow run.
 	Verified string `json:"verified"`
+	// Expect: see stageReasonReq.
+	Expect string `json:"expect,omitempty"`
 }
 
 // POST /v1/work-items/{id}/stage/back {reason}
@@ -327,9 +342,9 @@ func (s *Server) handleStageBack(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	v, err := svc.Back(c.Param("id"), body.Reason, s.stageBy(c))
+	v, err := svc.BackIf(c.Param("id"), body.Reason, s.stageBy(c), body.Expect)
 	if err != nil {
-		writeStageError(c, err, "stage back")
+		s.writeStageError(c, err, "stage back")
 		return
 	}
 	c.JSON(http.StatusOK, v)
@@ -396,9 +411,9 @@ func (s *Server) handleStageDrop(c *rux.Context) {
 			return
 		}
 	}
-	v, err := svc.Drop(c.Param("id"), body.Reason, s.stageBy(c))
+	v, err := svc.DropIf(c.Param("id"), body.Reason, s.stageBy(c), body.Expect)
 	if err != nil {
-		writeStageError(c, err, "stage drop")
+		s.writeStageError(c, err, "stage drop")
 		return
 	}
 	c.JSON(http.StatusOK, v)
@@ -416,9 +431,16 @@ func (s *Server) handleStageApprove(c *rux.Context) {
 	if !s.personOnlyStageAction(c, "approve") {
 		return
 	}
-	res, err := svc.Approve(c.Param("id"), workBy(c))
+	var body stageReasonReq
+	if c.Req.ContentLength != 0 {
+		if err := c.BindJSON(&body); err != nil {
+			writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+			return
+		}
+	}
+	res, err := svc.ApproveIf(c.Param("id"), workBy(c), body.Expect)
 	if err != nil {
-		writeStageError(c, err, "stage approve")
+		s.writeStageError(c, err, "stage approve")
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -444,9 +466,9 @@ func (s *Server) handleStageFinish(c *rux.Context) {
 			return
 		}
 	}
-	v, err := svc.Finish(c.Param("id"), body.Reason, workBy(c))
+	v, err := svc.FinishIf(c.Param("id"), body.Reason, workBy(c), body.Expect)
 	if err != nil {
-		writeStageError(c, err, "stage finish")
+		s.writeStageError(c, err, "stage finish")
 		return
 	}
 	c.JSON(http.StatusOK, v)

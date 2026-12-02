@@ -102,16 +102,26 @@ func (s *Service) reviewFeedback(ws jobstore.WorkStage, item jobstore.WorkItem) 
 		return "", round
 	}
 	root := s.repoOf(item)
+	// HEAD is resolved once per repository per call, and the text is read at that commit: an
+	// advancing branch never mixes in the text of an older HEAD (docContentAt caches per commit).
+	head := map[string]string{}
 	content := func(_, rel string) string {
 		if root == "" {
 			return ""
 		}
 		dir, relIn := repoOfDoc(root, rel)
-		out, err := s.gitAt(dir, "show", "HEAD:./"+relIn)
-		if err != nil {
+		sha, seen := head[dir]
+		if !seen {
+			out, err := s.gitAt(dir, "rev-parse", "HEAD")
+			if err == nil && shaRe.MatchString(strings.TrimSpace(out)) {
+				sha = strings.TrimSpace(out)
+			}
+			head[dir] = sha
+		}
+		if sha == "" {
 			return ""
 		}
-		return out
+		return s.docContentAt(dir, sha, relIn)
 	}
 	return docreview.Summary(s.langOf(item.ProjectKey), round, list, content), round
 }

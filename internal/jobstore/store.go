@@ -1064,7 +1064,8 @@ var schemaStmts = []string{
   repo            TEXT NOT NULL DEFAULT '',
   start_sha       TEXT NOT NULL DEFAULT '',
   created_at      INTEGER NOT NULL DEFAULT 0,
-  updated_at      INTEGER NOT NULL DEFAULT 0
+  updated_at      INTEGER NOT NULL DEFAULT 0,
+  rev             INTEGER NOT NULL DEFAULT 0
 )`,
 	`CREATE INDEX IF NOT EXISTS idx_work_stages_status ON work_stages(status)`,
 	`CREATE TABLE IF NOT EXISTS work_kv (

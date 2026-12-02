@@ -5,6 +5,8 @@
 import { computed, ref } from 'vue'
 import type { Router } from 'vue-router'
 import { withKeepalive } from '../api/client'
+import { isStaleCard } from '../api/stage'
+import { t } from '../i18n'
 import { getToday, listTodayHandled, recordTodayAction, type TodayAction, type TodayCard, type TodayResponse } from '../api/today'
 import { snoozeTodayCard, unsnoozeTodayCard } from '../api/today'
 import { snoozeDoneLabel, type SnoozeOption } from '../utils/todaySnooze'
@@ -221,6 +223,12 @@ export function actOnCard(card: TodayCard, action: TodayAction, text = '', viaAd
     },
     onError: (e: unknown) => {
       unhide(card.key)
+      // 指纹过期：动作没执行，卡片状态已变——提示并重拉，不当作失败。
+      if (isStaleCard(e)) {
+        actionError.value = `${card.title}：${t('today.card.stale')}`
+        void refreshToday()
+        return
+      }
       actionError.value = `${card.title}：${e instanceof Error ? e.message : String(e)}`
     },
   }

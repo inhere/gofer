@@ -1147,6 +1147,10 @@ type updateTodoReq struct {
 	Status     string  `json:"status,omitempty"`
 	Note       *string `json:"note,omitempty"`
 	AppendNote string  `json:"append_note,omitempty"`
+	// Expect is the fingerprint the caller's card had (see jobstore.TodoFingerprint); a todo
+	// that has changed since is refused with 409 stale_card and nothing is written. Empty =
+	// no condition.
+	Expect string `json:"expect,omitempty"`
 	jobstore.TodoPatch
 }
 
@@ -1211,6 +1215,12 @@ func (s *Server) handleUpdateTodo(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid budget", err.Error())
 		return
 	}
+	if body.Expect != "" {
+		if cur, found, err := s.jobs.Meta().GetTodo(tid); err == nil && found && jobstore.TodoFingerprint(cur) != body.Expect {
+			s.writeStaleTodo(c, cur)
+			return
+		}
+	}
 	s.canonicalTodoRunner(&body.TodoPatch)
 	if !body.TodoPatch.Empty() {
 		ok, err := s.jobs.Meta().UpdateTodoPatch(tid, body.TodoPatch)
@@ -1228,7 +1238,12 @@ func (s *Server) handleUpdateTodo(c *rux.Context) {
 		}
 	}
 	if status != "" || body.Note != nil {
-		ok, err := s.jobs.Meta().UpdateTodoStatus(tid, status, body.Note)
+		ok, err := s.jobs.Meta().UpdateTodoStatusIf(tid, status, body.Note, body.Expect)
+		if errors.Is(err, jobstore.ErrTodoStale) {
+			cur, _, _ := s.jobs.Meta().GetTodo(tid)
+			s.writeStaleTodo(c, cur)
+			return
+		}
 		if err != nil {
 			writeError(c, http.StatusInternalServerError, "update todo failed", err.Error())
 			return
@@ -1267,6 +1282,12 @@ func (s *Server) handleUpdateTodo(c *rux.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, toTodoView(t))
+}
+
+// writeStaleTodo answers 409 stale_card with the todo as it is now.
+func (s *Server) writeStaleTodo(c *rux.Context, cur jobstore.PlanTodo) {
+	s.writeErrorKey(c, http.StatusConflict, "update todo failed", "stale_card",
+		"fingerprint", jobstore.TodoFingerprint(cur), "step", cur.JobID, "status", cur.Status)
 }
 
 // dispatchTodoNow runs the PLAN-02 dispatcher for a just-written todo and never fails

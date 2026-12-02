@@ -115,9 +115,10 @@ func (b *builder) addAwaitingMergeCard(p jobstore.Plan, t jobstore.PlanTodo, rec
 		Title:      oneLine(firstNonEmpty(p.Title, p.PlanID)+" · "+firstNonEmpty(t.Title, t.TodoID), titleRunes),
 		ProjectKey: firstNonEmpty(t.ProjectKey, p.ProjectKey, rec.ProjectKey), Agent: rec.Agent,
 		WaitingSince: waited, ActivityAt: rec.UpdatedAt, Subtype: sub,
-		Summary: oneLine(b.tr("card.awaiting_merge."+sub, "branch", rec.WorktreeBranch, "job", rec.ID), summaryRunes),
-		Refs:    Refs{JobID: rec.ID, PlanID: p.PlanID, TodoID: t.TodoID},
-		Actions: []Action{{ID: "open", Label: b.tr("action.open_plan"), Style: "link"}},
+		Summary:     oneLine(b.tr("card.awaiting_merge."+sub, "branch", rec.WorktreeBranch, "job", rec.ID), summaryRunes),
+		Refs:        Refs{JobID: rec.ID, PlanID: p.PlanID, TodoID: t.TodoID},
+		Fingerprint: jobstore.TodoFingerprint(t),
+		Actions:     []Action{{ID: "open", Label: b.tr("action.open_plan"), Style: "link"}},
 	}
 	// A todo the person has nothing left to merge for is closed by hand: the plan chain
 	// moves on once it is done (or skipped).

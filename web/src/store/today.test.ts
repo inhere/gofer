@@ -4,6 +4,7 @@ import type { TodayCard, TodayResponse } from '../api/today'
 const calls: string[] = []
 let keepaliveDepth = 0
 let failWrite = false
+let failStale = false
 let serverCards: TodayCard[] = []
 let recheckAt = 0
 let todayFetches = 0
@@ -24,6 +25,7 @@ vi.mock('../api/client', () => ({
   },
   requestWorkReport: (id: string) => {
     calls.push(`report(${id})${keepaliveDepth > 0 ? ':keepalive' : ''}`)
+    if (failStale) return Promise.reject(Object.assign(new Error('conflict'), { status: 409, errCode: 'stale_card' }))
     return failWrite ? Promise.reject(new Error('boom')) : Promise.resolve({})
   },
 }))
@@ -49,6 +51,7 @@ vi.stubGlobal('localStorage', {
 })
 
 const today = await import('./today')
+const { t } = await import('../i18n')
 const { LAST_OPEN_KEY, TODAY_SEEN_SEC } = await import('../utils/today')
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -139,6 +142,23 @@ describe('card actions', () => {
     expect(calls).toEqual(['report(w1):keepalive'])
     // A failed write puts the card back.
     expect(today.hiddenKeys.value.has('work:w1')).toBe(false)
+  })
+
+  it('tells a stale card from a failed write: says the state changed, puts the card back and refetches', async () => {
+    calls.length = 0
+    failStale = true
+    const before = todayFetches
+    today.actOnCard(workCard(), workCard().actions[0])
+    today.undoQueue.flush(false)
+    await flush()
+    await flush()
+    failStale = false
+    expect(today.actionError.value).toContain(t('today.card.stale'))
+    expect(today.actionError.value).not.toContain('conflict')
+    expect(today.hiddenKeys.value.has('work:w1')).toBe(false)
+    expect(todayFetches).toBeGreaterThan(before)
+    // The write never committed, so no audit line is recorded.
+    expect(calls.some((c) => c.startsWith('audit'))).toBe(false)
   })
 
   it('records the advice of the moment in the audit, and whether 「按建议」 was clicked', async () => {

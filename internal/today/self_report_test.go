@@ -119,3 +119,27 @@ func TestStalledUnconfirmedCard(t *testing.T) {
 		})
 	}
 }
+
+// TestSelfReportCardCarriesTheTodoFingerprint: the card's fingerprint is the todo's current
+// one (status, job, update time), so an action from an old view can be refused.
+func TestSelfReportCardCarriesTheTodoFingerprint(t *testing.T) {
+	svc, st := newTestService(t)
+	assert.NoErr(t, st.InsertPlan(jobstore.Plan{PlanID: "p-sr", Title: "报告计划", Status: jobstore.PlanOpen, ProjectKey: "p1"}))
+	assert.NoErr(t, st.InsertTodo(jobstore.PlanTodo{TodoID: "t-sr", PlanID: "p-sr", Title: "后端", Status: jobstore.TodoDoing, JobID: "j-sr"}))
+	putJob(t, st, jobstore.JobRecord{ID: "j-sr", ProjectKey: "p1", Agent: "codex", Status: job.StatusDone, EndedAt: ago(30), PlanID: "p-sr", TodoID: "t-sr"})
+	_, err := st.SetJobSelfResult("j-sr", job.ResultHuman, "r", `{"decision":"human","reason":"r"}`)
+	assert.NoErr(t, err)
+	cards, err := svc.Decisions(false)
+	assert.NoErr(t, err)
+	c, ok := find(cards, KindTodoSelfReport+":t-sr")
+	assert.True(t, ok)
+	todo, _, err := st.GetTodo("t-sr")
+	assert.NoErr(t, err)
+	assert.NotEmpty(t, c.Fingerprint)
+	assert.Eq(t, jobstore.TodoFingerprint(todo), c.Fingerprint)
+	// The todo moves: a new read carries a different fingerprint.
+	_, err = st.UpdateTodoStatus("t-sr", jobstore.TodoReady, nil)
+	assert.NoErr(t, err)
+	moved, _, _ := st.GetTodo("t-sr")
+	assert.NotEq(t, c.Fingerprint, jobstore.TodoFingerprint(moved))
+}

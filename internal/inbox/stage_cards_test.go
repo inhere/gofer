@@ -189,3 +189,13 @@ func TestFeedbackCardOnlyOpensTheWorkItem(t *testing.T) {
 		t.Fatalf("card = %+v", c)
 	}
 }
+
+func TestStageCardCarriesTheFlowFingerprint(t *testing.T) {
+	src := fakeStageSource{facts: []stage.WaitingFact{
+		{WorkItemID: "w-1", Title: "login", Step: "review", Kind: stage.WaitReview, Fingerprint: "s3.r7"},
+	}}
+	cards, err := StageCards(src, i18n.ZhCN, nil)
+	if err != nil || len(cards) != 1 || cards[0].Fingerprint != "s3.r7" {
+		t.Fatalf("cards = %+v %v", cards, err)
+	}
+}

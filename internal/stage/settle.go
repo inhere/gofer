@@ -19,6 +19,12 @@ const SettleBy = AutoLinkBy
 // gate: the journal keeps the step it was finished at and the reason. The entry layer admits only
 // a person (see the handler).
 func (s *Service) Finish(id, reason, by string) (View, error) {
+	return s.FinishIf(id, reason, by, "")
+}
+
+// FinishIf is Finish under the condition of ApproveIf: a card read at another fingerprint is
+// refused (StaleError) and nothing is written.
+func (s *Service) FinishIf(id, reason, by, expect string) (View, error) {
 	ws, item, err := s.load(id)
 	if err != nil {
 		return View{}, err
@@ -26,17 +32,24 @@ func (s *Service) Finish(id, reason, by string) (View, error) {
 	if !ws.Open() {
 		return View{}, jobstore.ErrStageClosed
 	}
+	rev, err := checkExpect(ws, expect)
+	if err != nil {
+		return View{}, err
+	}
 	text := fmt.Sprintf("stage finish: %s finished by a person", ws.StepName())
 	if r := strings.TrimSpace(reason); r != "" {
 		text += ": " + r
 	}
 	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
-		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageDone, Journal: text, By: by,
+		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageDone, Journal: text, By: by, ExpectRev: rev,
 	})
 	if err != nil {
 		return View{}, err
 	}
 	if !applied {
+		if rev != nil {
+			return View{}, s.staleNow(ws)
+		}
 		return View{}, ErrMoved
 	}
 	s.settle(ws.WorkItemID)

@@ -34,6 +34,8 @@ type Item struct {
 	// label in the request language; empty on a fyi item.
 	Waiting      string `json:"waiting,omitempty"`
 	WaitingLabel string `json:"waiting_label,omitempty"`
+	// Fingerprint is the card's (today.Card.Fingerprint): the console sends it back as `expect`.
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 type State struct {
@@ -87,7 +89,7 @@ func NewItem(card today.Card, cfg *config.InboxConfig, state State) (Item, bool)
 	} else if state.Seen {
 		st = "seen"
 	}
-	return Item{Key: card.Key, Column: column, Kind: card.Kind, Title: card.Title, Summary: card.Summary, SourceRevision: hex.EncodeToString(h[:]), State: st, Actions: card.Actions, Refs: card.Refs, ProjectKey: card.ProjectKey, ActivityAt: card.ActivityAt, Waiting: card.Waiting, WaitingLabel: card.WaitingLabel}, true
+	return Item{Key: card.Key, Column: column, Kind: card.Kind, Title: card.Title, Summary: card.Summary, SourceRevision: hex.EncodeToString(h[:]), State: st, Actions: card.Actions, Refs: card.Refs, ProjectKey: card.ProjectKey, ActivityAt: card.ActivityAt, Waiting: card.Waiting, WaitingLabel: card.WaitingLabel, Fingerprint: card.Fingerprint}, true
 }
 
 func contains(xs []string, v string) bool {

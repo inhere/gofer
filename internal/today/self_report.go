@@ -66,8 +66,9 @@ func (b *builder) addSelfReportCard(p jobstore.Plan, t jobstore.PlanTodo, rec jo
 		Title:      oneLine(firstNonEmpty(p.Title, p.PlanID)+" · "+firstNonEmpty(t.Title, t.TodoID), titleRunes),
 		ProjectKey: firstNonEmpty(t.ProjectKey, p.ProjectKey, rec.ProjectKey), Agent: rec.Agent,
 		WaitingSince: waited, ActivityAt: rec.UpdatedAt, Subtype: rec.ResultDecision,
-		Summary: oneLine(summary, summaryRunes*2),
-		Refs:    Refs{JobID: rec.ID, PlanID: p.PlanID, TodoID: t.TodoID},
+		Summary:     oneLine(summary, summaryRunes*2),
+		Refs:        Refs{JobID: rec.ID, PlanID: p.PlanID, TodoID: t.TodoID},
+		Fingerprint: jobstore.TodoFingerprint(t),
 		Actions: []Action{
 			{ID: "todo_done", Label: b.tr("action.todo_done"), Style: "ok"},
 			{ID: "todo_skip", Label: b.tr("action.todo_skip")},
@@ -115,8 +116,9 @@ func (b *builder) addStalledUnconfirmedCard(p jobstore.Plan, t jobstore.PlanTodo
 		Title:      oneLine(firstNonEmpty(p.Title, p.PlanID)+" · "+firstNonEmpty(t.Title, t.TodoID), titleRunes),
 		ProjectKey: firstNonEmpty(t.ProjectKey, p.ProjectKey, rec.ProjectKey), Agent: rec.Agent,
 		WaitingSince: waited, ActivityAt: rec.UpdatedAt, Subtype: SubtypeStalledUnconfirmed,
-		Summary: oneLine(b.tr("card.self_report.stalled_unconfirmed", "job", src, "commits", commits), summaryRunes*2),
-		Refs:    Refs{JobID: src, PlanID: p.PlanID, TodoID: t.TodoID},
+		Summary:     oneLine(b.tr("card.self_report.stalled_unconfirmed", "job", src, "commits", commits), summaryRunes*2),
+		Refs:        Refs{JobID: src, PlanID: p.PlanID, TodoID: t.TodoID},
+		Fingerprint: jobstore.TodoFingerprint(t),
 		Actions: []Action{
 			{ID: "todo_done", Label: b.tr("action.todo_done"), Style: "ok"},
 			{ID: "todo_skip", Label: b.tr("action.todo_skip")},
