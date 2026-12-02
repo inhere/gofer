@@ -93,7 +93,9 @@ type worktreeRef struct {
 // 位置/分支/链接决定（worktreeOptionsFor）。
 //
 // 仓库用 `git rev-parse --show-toplevel` **从 cwd 出发**定位，因此嵌套仓库
-// （如 monorepo 里的 tools/gofer）自然命中最近的顶层作为宿主。cwd 不在任何 checkout
+// （如 monorepo 里的 tools/gofer）自然命中最近的顶层作为宿主。cwd 尚不存在时从它最近的
+// 已存在祖先出发定位（existingAncestor，与 `ref:` 路径同一口径）：定位到的是同一个
+// 顶层，子路径随后由 mapCwd 在新检出里按需创建。cwd 不在任何 checkout
 // 内、或本机没有 git，都以可执行的错误拒绝，而不是悄悄退回共享 checkout 里跑。
 //
 // 创建两步：`git -C <top> worktree add --detach <path> <base>` 再
@@ -109,7 +111,12 @@ func prepareJobWorktree(ctx context.Context, cwd, jobID, base string, opts workt
 	if opts.Branch == "" {
 		opts.Branch = config.DefaultWorktreeBranch
 	}
-	top, err := gitTopLevel(ctx, cwd)
+	// Locate the repository from the nearest EXISTING ancestor of cwd: a cwd that only
+	// exists in the base commit (or not yet at all) makes `git -C <cwd> rev-parse` fail
+	// with "not a git repository", which used to be reported as "worktree requires a git
+	// checkout" for a project that IS one. mapCwd creates the sub-path inside the new
+	// checkout, exactly as it does for a `ref:` job's cwd.
+	top, err := gitTopLevel(ctx, existingAncestor(cwd))
 	if err != nil {
 		return nil, err
 	}
