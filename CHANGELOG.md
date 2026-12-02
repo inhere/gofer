@@ -11,6 +11,11 @@
 
 ## [未发布]
 
+### 新增
+
+- **流程走完自动收工作项，issue 先关则出卡**：工作项的流程走到 done、它关联的 issue 又都已关闭时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不再需要人手动收尾；issue 后关（tracker 同步 / 服务端改状态）时，下一轮后台刷新同样会收。状态被人或会话自报设过的工作项（`status_source` 不是 `auto`）、以及没有关联 issue 的工作项都不动。反过来，关联 issue 全部已关闭而流程还停在中间（active 或 blocked）时，「等我」出现一张卡（`subtype` 为 `orphan`，写明 issue 与所在步骤），动作为「直接完成」（新增，见下）和「放弃流程」。
+- **`gofer stage finish [<work-id>] [--reason "…"]`**：人直接把流程标为已走完，不判当前步的门禁；日志记下停在哪一步与理由。HTTP 对应 `POST /v1/work-items/{id}/stage/finish`，权限与 `stage approve` 相同（只认人的凭据：会话内与 job 凭据都被拒绝）。工作项详情、`/v1/work-items/{id}/stage` 的视图多一个 `issues_closed`，控制台的流程条据此在 orphan 状态下显示「直接完成 / 放弃流程」。
+
 ## [0.227.0] - 2026-12-02
 
 ### 新增

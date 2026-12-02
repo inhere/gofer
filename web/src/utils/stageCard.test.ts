@@ -14,6 +14,14 @@ vi.mock('../api/stage', () => ({
     calls.push(`stageBack(${id},${reason})`)
     return Promise.resolve({})
   },
+  stageFinish: (id: string, reason: string) => {
+    calls.push(`stageFinish(${id},${reason})`)
+    return Promise.resolve({})
+  },
+  stageDrop: (id: string, reason: string) => {
+    calls.push(`stageDrop(${id},${reason})`)
+    return Promise.resolve({})
+  },
 }))
 
 import { actionLabel, cardLink, isLinkAction, runCardAction } from './today'
@@ -66,6 +74,17 @@ describe('stage waiting card', () => {
   it('translates the flow actions to the interface language', () => {
     expect(actionLabel({ id: 'stage_approve', label: '批准' })).toBe('批准')
     expect(actionLabel({ id: 'stage_back', label: '附意见退回' })).toBe('附意见退回')
+  })
+
+  it('finishes or abandons an orphan flow from its card', async () => {
+    const orphan = card({ kind: 'stage' })
+    await runCardAction(orphan, act('stage_finish', { label: '直接完成' }))()
+    await runCardAction(orphan, act('stage_drop', { label: '放弃流程' }))()
+    expect(calls).toEqual(['stageFinish(w-1,)', 'stageDrop(w-1,)'])
+    // 两个动作都跟界面语言，不是服务端下发的中文
+    setLocale('en-US')
+    expect(actionLabel({ id: 'stage_finish', label: '直接完成' })).toBe('Finish now')
+    expect(actionLabel({ id: 'stage_drop', label: '放弃流程' })).toBe('Abandon the flow')
   })
 
   it('shows up in the inbox with its own label and opens that work item', () => {

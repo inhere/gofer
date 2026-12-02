@@ -360,6 +360,15 @@ export const work: PageDict = {
     'work.stage.notice.back': '已退回上一步，理由已记进日志',
     'work.stage.notice.missing': '门禁还没过：{items}',
     'work.stage.notice.needsHuman': '这一步在这里判不了，需要人确认',
+    // issue 已关闭、流程还在中间（orphan）：条上给两个出口
+    'work.stage.orphan': '关联的 issue 已关闭，流程却还停在这一步：直接完成，或放弃它',
+    'work.stage.finish': '直接完成',
+    'work.stage.dropFlow': '放弃流程',
+    'work.stage.orphanFinishReason': 'issue 已关闭，流程还停在中间，人直接完成',
+    'work.stage.orphanDropReason': 'issue 已关闭，流程还停在中间，放弃流程',
+    'work.stage.confirmDrop': '确定放弃这个流程？工作项本身不会被改动。',
+    'work.stage.notice.finishedNow': '流程已直接标为走完，理由已记进日志',
+    'work.stage.notice.dropped': '流程已放弃，工作项本身未动',
     'work.stage.err.forbidden': '这个操作只能由你本人从控制台做（会话与 job 的凭据不行）',
     // 流程看板（「工作」页的「流程」视图，设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列
     'work.flow.view': '流程',
@@ -710,6 +719,15 @@ export const work: PageDict = {
     'work.stage.notice.back': 'Sent back to the previous step; the reason is in the journal',
     'work.stage.notice.missing': 'The gate has not passed yet: {items}',
     'work.stage.notice.needsHuman': 'This step cannot be judged here and needs your confirmation',
+    // issue 已关闭、流程还在中间（orphan）：条上给两个出口
+    'work.stage.orphan': 'The linked issue is closed while the flow is still at this step: finish it now, or give it up',
+    'work.stage.finish': 'Finish now',
+    'work.stage.dropFlow': 'Abandon the flow',
+    'work.stage.orphanFinishReason': 'the issue is closed and the flow stopped midway; finished by a person',
+    'work.stage.orphanDropReason': 'the issue is closed and the flow stopped midway; the flow was abandoned',
+    'work.stage.confirmDrop': 'Abandon this flow? The work item itself is left untouched.',
+    'work.stage.notice.finishedNow': 'The flow was finished on the spot; the reason is in the journal',
+    'work.stage.notice.dropped': 'The flow was abandoned; the work item itself is untouched',
     'work.stage.err.forbidden': 'Only you can do this from the console (session and job credentials cannot)',
     // 流程看板（「工作」页的「流程」视图，设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列
     'work.flow.view': 'Flow',
