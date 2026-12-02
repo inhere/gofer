@@ -102,6 +102,7 @@ func TestSendFeedbackClearsTheWaitingCardItDelivers(t *testing.T) {
 	if _, err := f.svc.Back(id, "see notes", "human:a"); err != nil {
 		t.Fatal(err)
 	}
+	f.svc.Drain() // back delivers the annotations asynchronously: the card exists once that write is done
 	if w, _ := f.svc.Waiting(nil); len(w) != 1 || w[0].Kind != WaitFeedback {
 		t.Fatalf("waiting = %+v, want the feedback card", w)
 	}
@@ -116,6 +117,7 @@ func TestSendFeedbackClearsTheWaitingCardItDelivers(t *testing.T) {
 	if k.count() != 1 || k.got[0].Step != StepDesign {
 		t.Fatalf("deliveries = %+v, want one on the design step", k.got)
 	}
+	f.svc.Drain()
 	if w, _ := f.svc.Waiting(nil); len(w) != 0 {
 		t.Fatalf("waiting = %+v, want the card gone once the annotations reached the session", w)
 	}
