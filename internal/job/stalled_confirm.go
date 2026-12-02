@@ -2,6 +2,7 @@ package job
 
 import (
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/inhere/gofer/internal/i18n/prompts"
@@ -138,27 +139,23 @@ func (s *Service) stalledConfirmEnded(snap JobResult) (reworked bool) {
 	return false
 }
 
-// dropStalledConfirmTag removes the confirm tag from the tags a continuation inherits: only
-// the round itself is a question round, the work continued after it is not. extra naming the
-// tag (the round being submitted) keeps it.
-func dropStalledConfirmTag(src, extra []string) []string {
+// dropRoundTags removes the question-round tags (stalled-confirm, result-followup) from the
+// tags a continuation inherits: only the round itself is a question round, the work continued
+// after it is not. extra naming a tag (the round being submitted) keeps it.
+func dropRoundTags(src, extra []string) []string {
+	isRound := func(t string) bool { return t == StalledConfirmJobTag || t == ResultFollowupJobTag }
 	has := false
 	for _, t := range src {
-		if t == StalledConfirmJobTag {
-			has = true
-		}
+		has = has || isRound(t)
 	}
 	if !has {
 		return src
 	}
-	for _, t := range extra {
-		if t == StalledConfirmJobTag {
-			return src
-		}
-	}
 	out := make([]string, 0, len(src))
 	for _, t := range src {
-		if t != StalledConfirmJobTag {
+		if isRound(t) && slices.Contains(extra, t) {
+			out = append(out, t)
+		} else if !isRound(t) {
 			out = append(out, t)
 		}
 	}

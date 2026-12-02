@@ -299,3 +299,32 @@ func TestResultFollowupRoundFailureSpawnsNothing(t *testing.T) {
 		t.Fatalf("plan blocked by a failed follow-up round")
 	}
 }
+
+// TestResumeOfFollowupRoundDropsRoundTag: a person's resume of a follow-up round is a
+// continuation of the work, not another question round: the new job does not carry the
+// follow-up tag, so a failure of it is taken over like any other.
+func TestResumeOfFollowupRoundDropsRoundTag(t *testing.T) {
+	t.Parallel()
+	s, _ := newFollowupService(t, 99)
+	seedPlanTodo(t, s, "plan-r", "todo-r")
+	first := endTodoSession(t, s, "todo-r")
+	roundID := settleFollowup(t, s, first.ID)
+	round, _ := s.Get(roundID)
+	if !isResultFollowupRound(round) {
+		t.Fatalf("round %s lost its tag: %v", roundID, round.Tags)
+	}
+	res, err := s.ResumeJob(roundID, "carry on", "local", "")
+	if err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	if isResultFollowupRound(res) {
+		t.Fatalf("resume of a follow-up round still carries %q: %v", ResultFollowupJobTag, res.Tags)
+	}
+	waitSessionStatus(t, s, res.ID, StatusAwaitingInput, 15*time.Second)
+	if err := s.EndSession(res.ID); err != nil {
+		t.Fatalf("EndSession: %v", err)
+	}
+	if _, ok := s.Wait(res.ID); !ok {
+		t.Fatal("resumed job vanished")
+	}
+}
