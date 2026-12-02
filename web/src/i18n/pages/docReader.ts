@@ -45,6 +45,14 @@ export const docReader: PageDict = {
     'docReader.diff.empty': '这两轮之间这份文档没有改动。',
     'docReader.diff.hide': '关闭对比',
     'docReader.diff.err': '取不到两轮之间的差异',
+    // 把本轮的未解决批注发给 agent（计划 2026-12-02 batch 25 §0 第 3 条）
+    'docReader.feedback.send': '把 {count} 条未解决批注发给 agent',
+    'docReader.feedback.again': '再发一次（{count} 条）',
+    'docReader.feedback.busy': '发送中…',
+    'docReader.feedback.sent.session': '已发给会话 {target}',
+    'docReader.feedback.sent.job': '已发给评审 job {target}',
+    'docReader.feedback.sent.card': '暂时没人接：已转成「等我」卡，等人处理',
+    'docReader.feedback.err': '发送失败（本轮没有未解决批注时服务端会拒绝）',
   },
   en: {
     'docReader.loading': 'Loading document…',
@@ -90,5 +98,13 @@ export const docReader: PageDict = {
     'docReader.diff.empty': 'This document did not change between the two rounds.',
     'docReader.diff.hide': 'Hide the comparison',
     'docReader.diff.err': 'Could not load the diff between the rounds',
+    // Send this round's unresolved annotations to the agent (plan 2026-12-02 batch 25 §0 item 3)
+    'docReader.feedback.send': 'Send the {count} unresolved annotation(s) to the agent',
+    'docReader.feedback.again': 'Send again ({count})',
+    'docReader.feedback.busy': 'Sending…',
+    'docReader.feedback.sent.session': 'Sent to the session {target}',
+    'docReader.feedback.sent.job': 'Sent to the review job {target}',
+    'docReader.feedback.sent.card': 'Nobody could take them yet: they wait for a person (the waiting card)',
+    'docReader.feedback.err': 'Sending failed (the server refuses a round without an unresolved annotation)',
   },
 }

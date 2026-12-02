@@ -48,7 +48,7 @@ func NewStageCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "stage",
-		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / blocked / approve / drop / level / report / ls)",
+		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / drop / level / report / ls)",
 		Subs: []*gcli.Command{
 			{
 				Name: "start", Desc: "Start a flow on the work item of <issue> (the linked one, else a new one); this session becomes a current session of it",
@@ -91,6 +91,15 @@ func NewStageCmd() *gcli.Command {
 					c.StrOpt(&stageOpts.reason, "reason", "", "", "why it goes back (required; goes to the journal)")
 				},
 				Func: runStageBack,
+			},
+			{
+				Name: "feedback", Desc: cliText("cli.stage.feedback.desc"),
+				Config: func(c *gcli.Command) {
+					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
+					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
+				},
+				Func: runStageFeedback,
 			},
 			{
 				Name: "blocked", Desc: "Mark the flow blocked on its current step (a later `stage done` lifts it)",
@@ -460,6 +469,33 @@ func runStageReason(c *gcli.Command, verb string) error {
 	if verb == "blocked" {
 		c.Println("blocked: a later `gofer stage done` lifts it on the same step")
 	}
+	return nil
+}
+
+// runStageFeedback sends the current review round's unresolved annotations to whoever carries
+// the flow on; unlike `back` it changes no step, so the person and the agent stay where they are.
+func runStageFeedback(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
+	cli, err := stageClient()
+	if err != nil {
+		return err
+	}
+	id, err := stageTarget(cli, "feedback")
+	if err != nil {
+		return err
+	}
+	res, err := cli.StageSendFeedback(id)
+	if err != nil {
+		return err
+	}
+	if stageOpts.asJSON {
+		return workPrintJSON(c, res)
+	}
+	where := cliText("cli.stage.feedback.where."+res.SentTo, "target", res.Target)
+	c.Println(cliText("cli.stage.feedback.sent", "count", res.Count, "round", res.Round, "where", where))
+	c.Println(cliText("cli.stage.feedback.unmoved", "step", res.Step))
 	return nil
 }
 

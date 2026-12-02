@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, getProjectDoc } from '../api/client'
 import { createAnnotation, deleteAnnotation, docDiffBetweenRounds, listAnnotations, listReviewRounds, setAnnotationState } from '../api/annotations'
+import { sendReviewFeedback } from '../api/stage'
 import type { AnnotationKind, DocAnnotation, ProjectDoc, ReviewRound } from '../api/types'
 import MarkdownBlock from '../components/MarkdownBlock.vue'
 import UnifiedDiff from '../components/UnifiedDiff.vue'
@@ -69,6 +70,9 @@ async function load(): Promise<void> {
   annotations.value = []
   pending.value = null
   formOpen.value = false
+  feedbackSent.value = false
+  feedbackText.value = ''
+  feedbackError.value = ''
   if (!projectKey.value || !path.value) {
     errorStatus.value = 400
     errorText.value = errorMessage(400, false)
@@ -157,6 +161,31 @@ const activeId = ref('')
 
 const sorted = computed(() => sortAnnotations(annotations.value))
 const openCount = computed(() => annotations.value.filter((a) => a.state === 'open').length)
+
+// ---------------- 把本轮的未解决批注发给 agent（计划 2026-12-02 §0 第 3 条） ----------------
+// 带 work= 且本文档所在流程本轮有未解决批注时，侧栏出现一个按钮：按「退回」的同一格式与送达
+// 顺序（当前会话 → 评审 job → 「等我」卡）发出去，流程步与轮次都不变。本轮已发过就改口成
+// 「再发一次」。
+const feedbackBusy = ref(false)
+const feedbackSent = ref(false)
+const feedbackText = ref('')
+const feedbackError = ref('')
+const canSendFeedback = computed(() => !!workItemId.value && openCount.value > 0)
+
+async function sendFeedback(): Promise<void> {
+  if (!canSendFeedback.value || feedbackBusy.value) return
+  feedbackBusy.value = true
+  feedbackError.value = ''
+  try {
+    const res = await sendReviewFeedback(workItemId.value)
+    feedbackSent.value = true
+    feedbackText.value = t(`docReader.feedback.sent.${res.sent_to}`, { target: res.target ?? '' })
+  } catch (error) {
+    feedbackError.value = error instanceof ApiError ? t('docReader.feedback.err') : String(error)
+  } finally {
+    feedbackBusy.value = false
+  }
+}
 const ANNOTATION_KINDS: AnnotationKind[] = ['comment', 'change', 'question']
 // 每条批注在正文里的位置：一次算好，列表、滚动、标亮都用它（文本很长时不重复扫）。
 const locatedMap = computed(() => {
@@ -521,6 +550,18 @@ onMounted(() => void load())
             </div>
           </article>
         </section>
+        <!-- 本轮的未解决批注可以随时推给 agent：与「退回」同一份汇总、同一条送达链，但流程不动 -->
+        <section v-if="canSendFeedback" class="ann-send" data-test="ann-send">
+          <button type="button" class="ann-send-btn" :disabled="feedbackBusy" data-test="ann-send-btn" @click="sendFeedback">
+            {{ feedbackBusy
+              ? t('docReader.feedback.busy')
+              : feedbackSent
+                ? t('docReader.feedback.again', { count: openCount })
+                : t('docReader.feedback.send', { count: openCount }) }}
+          </button>
+          <p v-if="feedbackText" class="ann-send-ok" data-test="ann-send-ok">{{ feedbackText }}</p>
+          <p v-if="feedbackError" class="ann-send-err" role="alert" data-test="ann-send-err">{{ feedbackError }}</p>
+        </section>
       </aside>
     </div>
   </main>
@@ -572,6 +613,12 @@ onMounted(() => void load())
 .ann-list { display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-sm); }
 .ann-list-title { color: var(--ink-2); font-size: var(--fs-xs); }
 .ann-empty { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); }
+/* 把本轮的未解决批注发给 agent：侧栏列表下面一块，发过之后只换按钮文字。 */
+.ann-send { display: flex; flex-direction: column; gap: 4px; }
+.ann-send-btn { padding: 4px 10px; font: inherit; font-size: var(--fs-xs); color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--r-ctl); cursor: pointer; }
+.ann-send-btn:disabled { opacity: 0.6; cursor: default; }
+.ann-send-ok { margin: 0; color: var(--ink-2); font-size: var(--fs-xs); }
+.ann-send-err { margin: 0; color: var(--fail); font-size: var(--fs-xs); }
 .ann-card { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-chip); background: var(--surface); }
 .ann-card--resolved { opacity: 0.65; }
 .ann-card--active { border-color: var(--accent); background: var(--accent-soft); }

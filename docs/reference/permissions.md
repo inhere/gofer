@@ -505,6 +505,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/work-items/{id}/report` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/report-request` | `InHandler(deny)` | `session.reply.others` | `job` | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}/requests` | `Public` | — | `job` | `Resource(work_item)` | 读 |
+| `POST` | `/v1/work-items/{id}/review-feedback` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}/review-rounds` | `Public` | — | — | `Resource(work_item)` | 读 |
 | `GET` | `/v1/work-items/{id}/sessions` | `Public` | — | `job` | `Resource(work_item)` | 读 |
 | `POST` | `/v1/work-items/{id}/sessions` | `Public` | — | — | `Resource(work_item)` | 写 |

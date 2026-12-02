@@ -998,6 +998,10 @@ var routeDecls = map[string]routeDecl{
 	"GET /v1/work-items/{id}/annotations":            {user: Public(), scope: Resource("work_item")},
 	"GET /v1/work-items/{id}/review-rounds":          {user: Public(), scope: Resource("work_item")},
 	"GET /v1/work-items/{id}/doc-diff":               {user: Public(), scope: Resource("work_item")},
+	// Sending the round's unresolved annotations to the agent (plan 2026-12-02 batch 25) follows
+	// stage back: whoever may send the flow back may also send the annotations on their own, and
+	// a job credential is admitted the same way (its writes stay inside its own project).
+	"POST /v1/work-items/{id}/review-feedback": {user: Public(), jobCred: "POST /v1/work-items/*/review-feedback", scope: Resource("work_item")},
 }
 
 // pendingRoutes is the 待迁移 list of plan T1.4: every route whose user-side declaration,

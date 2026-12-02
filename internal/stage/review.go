@@ -119,14 +119,15 @@ func (s *Service) reviewFeedback(ws jobstore.WorkStage, item jobstore.WorkItem) 
 // sendFeedback hands the summary of a review's annotations to whoever carries the flow on:
 // the work item's current session (its inbox, or its seat's queue), else the review job when
 // it can still be spoken to; when neither takes it the round remembers that, and the flow
-// shows up as waiting for a person (WaitFeedback).
-func (s *Service) sendFeedback(item jobstore.WorkItem, round int, toStep, summary string) {
+// shows up as waiting for a person (WaitFeedback). It answers where the summary went (a
+// jobstore.Feedback* value) and to whom (a session label, a job id, or "" for nobody).
+func (s *Service) sendFeedback(item jobstore.WorkItem, round int, toStep, summary string) (state, target string) {
 	ws, ok, err := s.store.GetWorkStage(item.ID)
 	if err != nil || !ok || !ws.Open() || ws.StepName() != toStep {
-		return
+		return jobstore.FeedbackNone, ""
 	}
 	text := stagenote.FeedbackLine(s.langOf(item.ProjectKey), item.ID, toStep, summary)
-	state := jobstore.FeedbackNone
+	state = jobstore.FeedbackNone
 	if sid := s.currentSession(item.ID); sid != "" && s.deliver != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), deliverTimeout)
 		out, err := s.deliver(ctx, Delivery{WorkItemID: item.ID, SessionID: sid, Step: toStep, Text: text})
@@ -136,10 +137,10 @@ func (s *Service) sendFeedback(item jobstore.WorkItem, round int, toStep, summar
 		case err != nil:
 			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations not delivered to session %s: %v", short, err))
 		case out == DeliveredNow:
-			state = jobstore.FeedbackSession
+			state, target = jobstore.FeedbackSession, short
 			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations sent to session %s", short))
 		case out == DeliveredQueued:
-			state = jobstore.FeedbackSession
+			state, target = jobstore.FeedbackSession, short
 			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations queued for session %s", short))
 		default:
 			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations not delivered, session %s is offline", short))
@@ -148,7 +149,7 @@ func (s *Service) sendFeedback(item jobstore.WorkItem, round int, toStep, summar
 	if state == jobstore.FeedbackNone && s.say != nil {
 		if jobID := s.reviewJobOf(item.ID); jobID != "" {
 			if err := s.say(jobID, text); err == nil {
-				state = jobstore.FeedbackJob
+				state, target = jobstore.FeedbackJob, jobID
 				s.noteRemind(item.ID, "stage feedback: review annotations sent to review job "+jobID)
 			}
 		}
@@ -159,6 +160,7 @@ func (s *Service) sendFeedback(item jobstore.WorkItem, round int, toStep, summar
 	if err := s.store.SetReviewRoundFeedback(item.ID, round, state); err != nil {
 		slog.Warn("stage review feedback", "work_item", item.ID, "err", err)
 	}
+	return state, target
 }
 
 // currentSession is the current session of a work item ("" = none).

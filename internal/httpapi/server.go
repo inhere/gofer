@@ -2008,6 +2008,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.GET("/work-items/{id}/annotations", s.handleItemAnnotations)
 		r.GET("/work-items/{id}/review-rounds", s.handleReviewRounds)
 		r.GET("/work-items/{id}/doc-diff", s.handleItemDocDiff)
+		r.POST("/work-items/{id}/review-feedback", s.handleStageFeedback)
 
 		r.POST("/decisions", s.handleAskDecision)
 		r.GET("/decisions", s.handleListDecisions)
