@@ -118,6 +118,12 @@ func (c *Client) StageDrop(workItemID, reason string) (stage.View, error) {
 	return c.stageWithReason(workItemID, "drop", reason)
 }
 
+// StageFinish ends the flow where it stands on a person's word (the server evaluates no gate and
+// refuses anyone but a person); the reason is optional.
+func (c *Client) StageFinish(workItemID, reason string) (stage.View, error) {
+	return c.stageWithReason(workItemID, "finish", reason)
+}
+
 func (c *Client) stageWithReason(workItemID, action, reason string) (stage.View, error) {
 	body, err := jsonBody(map[string]any{"reason": strings.TrimSpace(reason)})
 	if err != nil {

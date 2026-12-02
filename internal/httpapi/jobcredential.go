@@ -178,6 +178,9 @@ var jobRouteWords = map[string]bool{
 	// literal, the others are `*` parameters). The step actions are literals too, so a refused
 	// one still names what it was (approve / drop).
 	"stage": true, "stages": true, "done": true, "back": true, "blocked": true,
+	// gofer batch 26: finishing a flow on a person's word (always refused for a job credential,
+	// but the literal keeps the refusal readable).
+	"finish": true,
 	// Sending a review round's annotations is a write of the same kind (see the allowlist below);
 	// the literal keeps its refusal wording readable.
 	"review-feedback": true,
@@ -367,6 +370,7 @@ var jobCallerActions = map[string]string{
 	"POST /v1/work-items/*/suggestions/*/accept":      "adopt a work suggestion",
 	"POST /v1/work-items/*/suggestions/*/dismiss":     "dismiss a work suggestion",
 	"POST /v1/work-items/*/stage/approve":             "approve a stage flow",
+	"POST /v1/work-items/*/stage/finish":              "finish a stage flow",
 	"POST /v1/work-items/*/stage/drop":                "drop a stage flow",
 	"POST /v1/work-items/merge-suggestions/*/accept":  "accept a merge suggestion",
 	"POST /v1/work-items/merge-suggestions/*/dismiss": "dismiss a merge suggestion",

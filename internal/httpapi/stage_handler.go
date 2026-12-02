@@ -49,6 +49,11 @@ func (s *Server) stages() *stage.Service {
 				}
 				return s.projects.Config()
 			},
+			Settle: func(workItemID string) {
+				if s.work != nil {
+					s.work.AutoCloseStageDone(workItemID)
+				}
+			},
 		})
 	})
 	return s.stageSvc.svc
@@ -408,12 +413,7 @@ func (s *Server) handleStageApprove(c *rux.Context) {
 	if !ok {
 		return
 	}
-	if callerKindFromCtx(c) != callerKindUser {
-		writeError(c, http.StatusForbidden, "approve not permitted for this caller", "only a person's credential can approve a stage")
-		return
-	}
-	if w := s.seatWriter(c); w != jobstore.SeatByUser {
-		writeError(c, http.StatusForbidden, "approve not permitted for this caller", "a session cannot approve its own stage: a person approves from the web console or outside the session")
+	if !s.personOnlyStageAction(c, "approve") {
 		return
 	}
 	res, err := svc.Approve(c.Param("id"), workBy(c))
@@ -422,6 +422,50 @@ func (s *Server) handleStageApprove(c *rux.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// POST /v1/work-items/{id}/stage/finish {reason?}
+//
+// A person ends the flow where it stands, without evaluating the step's gate: the usual case is
+// an issue that was closed while the flow was still in the middle (the orphan 「等我」 card's
+// "finish now"). The journal keeps the step and the reason. Same caller rule as approve.
+func (s *Server) handleStageFinish(c *rux.Context) {
+	svc, ok := s.stageReady(c)
+	if !ok {
+		return
+	}
+	if !s.personOnlyStageAction(c, "finish") {
+		return
+	}
+	var body stageReasonReq
+	if c.Req.ContentLength != 0 {
+		if err := c.BindJSON(&body); err != nil {
+			writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
+			return
+		}
+	}
+	v, err := svc.Finish(c.Param("id"), body.Reason, workBy(c))
+	if err != nil {
+		writeStageError(c, err, "stage finish")
+		return
+	}
+	c.JSON(http.StatusOK, v)
+}
+
+// personOnlyStageAction applies the caller rule of the flow actions a person alone may take an
+// agent cannot approve its own flow nor finish it: the credential must be a person's and the
+// request must not name a registered live session (the CLI inside a session sends the user's
+// token plus X-Gofer-Session-Id — that caller is the agent, not the person).
+func (s *Server) personOnlyStageAction(c *rux.Context, verb string) bool {
+	if callerKindFromCtx(c) != callerKindUser {
+		writeError(c, http.StatusForbidden, verb+" not permitted for this caller", "only a person's credential can "+verb+" a stage")
+		return false
+	}
+	if w := s.seatWriter(c); w != jobstore.SeatByUser {
+		writeError(c, http.StatusForbidden, verb+" not permitted for this caller", "a session cannot "+verb+" its own stage: a person does it from the web console or outside the session")
+		return false
+	}
+	return true
 }
 
 // withLinkRoles fills the role of each link (the plain link listing does not carry it).

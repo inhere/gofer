@@ -534,6 +534,9 @@ func (s *Service) SyncAll() {
 			s.SyncItem(w.ID)
 		}
 		s.checkLinkedCompletion(w.ID)
+		// A flow that finished before its issue was closed (the tracker sync closes it, which
+		// emits no change of its own): the sweep is where that second order is noticed.
+		s.closeIfFlowSettled(w.ID)
 	}
 }
 

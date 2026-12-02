@@ -616,6 +616,7 @@ var routeDecls = map[string]routeDecl{
 	"POST /v1/work-items/{id}/stage/back":                  {user: Public(), jobCred: "POST /v1/work-items/*/stage/back", scope: Resource("work_item")},
 	"POST /v1/work-items/{id}/stage/blocked":               {user: Public(), jobCred: "POST /v1/work-items/*/stage/blocked", scope: Resource("work_item")},
 	"POST /v1/work-items/{id}/stage/approve":               {user: Public(), scope: Resource("work_item")},
+	"POST /v1/work-items/{id}/stage/finish":                {user: Public(), scope: Resource("work_item")},
 	"POST /v1/work-items/{id}/stage/drop":                  {user: Public(), scope: Resource("work_item")},
 	"POST /v1/work-items/{id}/stage/level":                 {user: Public(), scope: Resource("work_item")},
 	"GET /v1/work-items/{id}/stage/report":                 {user: Public(), scope: Resource("work_item")},

@@ -24,6 +24,9 @@ const (
 	// WaitFeedback: a review sent the flow back with annotations and no session (nor review
 	// job) took them, so a person has to pass them on.
 	WaitFeedback = "feedback"
+	// WaitOrphan: every issue the work item is linked to is closed while the flow still stands
+	// in the middle of its steps; a person either finishes the flow or gives it up.
+	WaitOrphan = "orphan"
 )
 
 // WaitingFact is one flow that waits for a person.
@@ -38,6 +41,8 @@ type WaitingFact struct {
 	Since int64 `json:"since"`
 	// Review is what a review card asks the person to approve (WaitReview only).
 	Review *ReviewDetail `json:"review,omitempty"`
+	// Issues are the closed issues an orphan card names (WaitOrphan only).
+	Issues []string `json:"issues,omitempty"`
 }
 
 // gateCacheTTL keeps a gate evaluation for card derivation: the 「等我」 list is read by every
@@ -63,9 +68,6 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 	}
 	var out []WaitingFact
 	for _, ws := range list {
-		if ws.Status != jobstore.StageActive {
-			continue // a blocked flow is the agent's own report, not something to decide
-		}
 		item, ok, err := s.store.GetWorkItem(ws.WorkItemID)
 		if err != nil {
 			return nil, err
@@ -74,6 +76,18 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 			continue
 		}
 		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt}
+		// The orphan case comes before everything else: the issues are closed, so nothing the
+		// step still asks for matters — the flow itself is what a person has to end (active or
+		// blocked both: a blocked flow whose issue is gone is just as stranded).
+		if issues, all := s.issuesClosed(ws.WorkItemID); all {
+			fact.Kind, fact.Issues = WaitOrphan, issues
+			fact.Missing = []string{fmt.Sprintf("its issue(s) %s are closed while the flow is still at %s: finish the flow or give it up", strings.Join(issues, ", "), ws.StepName())}
+			out = append(out, fact)
+			continue
+		}
+		if ws.Status != jobstore.StageActive {
+			continue // a blocked flow is the agent's own report, not something to decide
+		}
 		if round, ok := s.pendingFeedback(ws); ok {
 			fact.Kind = WaitFeedback
 			fact.Missing = []string{fmt.Sprintf("the review (round %d) sent the flow back with annotations that no session took: give them to the agent (gofer stage status shows the round's annotations)", round)}

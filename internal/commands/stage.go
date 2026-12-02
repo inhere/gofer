@@ -48,7 +48,7 @@ func NewStageCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "stage",
-		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / drop / level / report / ls)",
+		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / finish / drop / level / report / ls)",
 		Subs: []*gcli.Command{
 			{
 				Name: "start", Desc: "Start a flow on the work item of <issue> (the linked one, else a new one); this session becomes a current session of it",
@@ -119,6 +119,16 @@ func NewStageCmd() *gcli.Command {
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 				},
 				Func: runStageApprove,
+			},
+			{
+				Name: "finish", Desc: cliText("cli.stage.finish.desc"),
+				Config: func(c *gcli.Command) {
+					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
+					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
+					c.StrOpt(&stageOpts.reason, "reason", "", "", cliText("cli.stage.flag.finish_reason"))
+				},
+				Func: runStageFinish,
 			},
 			{
 				Name: "drop", Desc: "Abandon the flow (the work item itself is untouched)",
@@ -542,6 +552,31 @@ func runStageDrop(c *gcli.Command, _ []string) error {
 		return err
 	}
 	v, err := cli.StageDrop(id, stageOpts.reason)
+	if err != nil {
+		return err
+	}
+	if stageOpts.asJSON {
+		return workPrintJSON(c, v)
+	}
+	printStage(c, v)
+	return nil
+}
+
+// runStageFinish ends the flow where it stands, gate unevaluated: for an issue that was closed
+// while the flow was still in the middle (`gofer stage finish --reason "issue closed"`).
+func runStageFinish(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
+	cli, err := stageClient()
+	if err != nil {
+		return err
+	}
+	id, err := stageTarget(cli, "finish")
+	if err != nil {
+		return err
+	}
+	v, err := cli.StageFinish(id, stageOpts.reason)
 	if err != nil {
 		return err
 	}

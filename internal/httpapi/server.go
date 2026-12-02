@@ -2001,6 +2001,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.POST("/work-items/{id}/stage/back", s.handleStageBack)
 		r.POST("/work-items/{id}/stage/blocked", s.handleStageBlocked)
 		r.POST("/work-items/{id}/stage/approve", s.handleStageApprove)
+		r.POST("/work-items/{id}/stage/finish", s.handleStageFinish)
 		r.POST("/work-items/{id}/stage/drop", s.handleStageDrop)
 		r.POST("/work-items/{id}/stage/level", s.handleStageLevel)
 		r.GET("/work-items/{id}/stage/report", s.handleStageReport)

@@ -38,6 +38,11 @@ type Deps struct {
 	Sync bool
 	// Now is the clock of the report's observation window (default time.Now).
 	Now func() time.Time
+	// Settle is told when a flow has just finished (status done); nil = nothing hears about it.
+	// The work item itself is not touched here (stage -> jobstore / project / config only): the
+	// entry layer wires this to the work service, which closes the item once its issues are
+	// closed too (work.Service.AutoCloseStageDone).
+	Settle func(workItemID string)
 }
 
 // Service is the stage flow service.
@@ -49,6 +54,7 @@ type Service struct {
 	say      func(jobID, text string) error
 	sync     bool
 	nowFn    func() time.Time
+	settleFn func(workItemID string)
 	gates    gateCache
 	docScan  docScanCache
 	docHints docHintCache
@@ -58,7 +64,7 @@ type Service struct {
 
 // New builds the service; Deps.Store is required.
 func New(d Deps) *Service {
-	s := &Service{store: d.Store, cfg: d.Config, git: d.Git, deliver: d.Deliver, say: d.Say, sync: d.Sync, nowFn: d.Now}
+	s := &Service{store: d.Store, cfg: d.Config, git: d.Git, deliver: d.Deliver, say: d.Say, sync: d.Sync, nowFn: d.Now, settleFn: d.Settle}
 	if s.git == nil {
 		s.git = project.GitRO
 	}
@@ -95,6 +101,10 @@ type View struct {
 	// VerifyCmdSource says where the project's check command comes from ("config" or
 	// "<repo>/.gofer/stage.yaml@<commit>"); empty when none is declared. Set by Status.
 	VerifyCmdSource string `json:"verify_cmd_source,omitempty"`
+	// IssuesClosed is set by Status when the work item has issue links and every one of them is
+	// closed in the tracker mirror: the flow outlived its issue (the orphan case). The console
+	// then offers to finish the flow or to give it up.
+	IssuesClosed bool `json:"issues_closed,omitempty"`
 }
 
 // Result is the answer of an action that may advance the flow. Advanced is false when the
@@ -183,6 +193,9 @@ func (s *Service) Status(id string) (View, error) {
 		v.VerifyCmdSource = in.verifyCmdSource
 	}
 	v.Annotations = s.annotationCount(ws.WorkItemID)
+	if issues, all := s.issuesClosed(ws.WorkItemID); all && len(issues) > 0 {
+		v.IssuesClosed = true
+	}
 	if sv, err := s.selfVerifiedOf(ws.WorkItemID); err == nil {
 		v.SelfVerified = sv
 	}
@@ -476,6 +489,9 @@ func (s *Service) advance(id, by, trigger, verified string) (Result, error) {
 	}
 	if applied && tr.Action != "" {
 		s.afterStep(item, ws.Level, would)
+	}
+	if applied && toStatus == jobstore.StageDone {
+		s.settle(ws.WorkItemID)
 	}
 	if applied && ws.Steps[next] == StepReview {
 		s.recordReviewRound(ws, item)
