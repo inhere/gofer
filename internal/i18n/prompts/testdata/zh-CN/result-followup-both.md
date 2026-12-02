@@ -1,0 +1,1 @@
+上一次运行结束时没有说明结论。不要修改任何文件，也不要重做工作。现在只说明一次结论：有 `gofer_submit_result` 工具就调用它，没有就运行 `gofer job result --decision pass|rework|fail|human --reason "..."`。decision 取 pass、rework、fail 或 human 之一，reason 用一句话说明本次运行如何结束。然后停止。

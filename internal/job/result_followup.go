@@ -15,10 +15,38 @@ import (
 // was submitted: {job_id}. It is the once-per-job marker, so a restart never asks twice.
 const EventJobResultFollowup = "job.result_followup"
 
+// ResultFollowupJobTag marks the follow-up round, so its ending can be told from a run of
+// the work itself the moment it finishes (the event above lands after the round started).
+const ResultFollowupJobTag = "result-followup"
+
+// isResultFollowupRound reports whether snap is a follow-up round.
+func isResultFollowupRound(snap JobResult) bool {
+	for _, t := range snap.Tags {
+		if t == ResultFollowupJobTag {
+			return true
+		}
+	}
+	return false
+}
+
+// followupRoundFailed reports whether snap is a follow-up round that did not end well. The
+// work it asked about had ended done, so such a round never fails the todo or blocks the
+// plan: the todo is judged as the original job ended.
+func followupRoundFailed(snap JobResult) bool {
+	if !isResultFollowupRound(snap) {
+		return false
+	}
+	switch snap.Status {
+	case StatusFailed, StatusTimeout, StatusCancelled, StatusRejected:
+		return true
+	}
+	return false
+}
+
 // resultFollowupApplies reports whether snap (a job that just ended done) is owed a
-// follow-up round: it carries a todo of this store's plan, reported nothing, got the MCP
-// form of the result hint (the tool is there to call), is not a workflow step or an exec
-// job, is not itself a follow-up round, and has not been asked before.
+// follow-up round: it carries a todo of this store's plan, reported nothing, was told how to
+// report (any result hint but the steward's, which has no way to), is not a workflow step or
+// an exec job, can continue its session, is not itself a follow-up round, and has not been asked before.
 func (s *Service) resultFollowupApplies(snap JobResult) bool {
 	if snap.Status != StatusDone || snap.TodoID == "" || snap.TodoForeign || snap.WorkflowID != "" {
 		return false
@@ -26,7 +54,7 @@ func (s *Service) resultFollowupApplies(snap JobResult) bool {
 	if snap.ResultDecision != "" || snap.SessionID == "" || isExecCarrier(snap) {
 		return false
 	}
-	if selfResultHintKey(requestOfJob(snap)) != selfResultHintMCP {
+	if selfResultHintKey(requestOfJob(snap)) == "" {
 		return false
 	}
 	if _, ok, err := s.meta.GetTodo(snap.TodoID); err != nil || !ok {
@@ -35,8 +63,13 @@ func (s *Service) resultFollowupApplies(snap JobResult) bool {
 	if s.hasJobEvent(snap.ID, EventJobResultFollowup) {
 		return false
 	}
-	// The round itself is a continuation of the job that was asked: it is never asked again.
-	if snap.ResumedFrom != "" && s.hasJobEvent(snap.ResumedFrom, EventJobResultFollowup) {
+	// The session must be continuable (an agent without a resume form is skipped).
+	if _, err := s.checkResume(snap.ID, snap.Runner, ResumeOptions{Internal: true}); err != nil {
+		return false
+	}
+	// Only an original job is asked: a continuation (the round itself, a person's resume, a
+	// takeover) ends the work its source started and is judged as it ends.
+	if snap.ResumedFrom != "" {
 		return false
 	}
 	return true
@@ -59,9 +92,8 @@ func (s *Service) hasJobEvent(jobID, eventType string) bool {
 // the uncommitted-work guard continues a job (same todo and plan, one-shot). It reports
 // whether the round was submitted; on false the caller judges the job as it ended.
 func (s *Service) resultFollowup(snap JobResult) bool {
-	lang := jobPromptLanguage(s.config(), snap)
-	res, err := s.resumeJob(snap.ID, prompts.MustRender(lang, prompts.NameResultFollowup, struct{}{}),
-		snap.Runner, snap.CallerID, snap.AutoResumeAttempt+1, nil, ResumeOptions{Internal: true})
+	res, err := s.resumeJob(snap.ID, s.resultFollowupPrompt(snap),
+		snap.Runner, snap.CallerID, snap.AutoResumeAttempt+1, []string{ResultFollowupJobTag}, ResumeOptions{Internal: true})
 	if err != nil {
 		slog.Warn("result follow-up skipped", "job_id", snap.ID, "err", err)
 		return false
@@ -71,4 +103,14 @@ func (s *Service) resultFollowup(snap JobResult) bool {
 	s.retargetChildWakes(snap.ID, res.ID)
 	s.recordEvent(snap.ID, EventJobResultFollowup, map[string]any{"job_id": res.ID})
 	return true
+}
+
+// resultFollowupPrompt is the follow-up prompt in the job's language: the tool alone where
+// the job was told only the tool, tool or CLI otherwise (the same split as the hint).
+func (s *Service) resultFollowupPrompt(snap JobResult) string {
+	name := prompts.NameResultFollowupBoth
+	if selfResultHintKey(requestOfJob(snap)) == selfResultHintMCP {
+		name = prompts.NameResultFollowup
+	}
+	return prompts.MustRender(jobPromptLanguage(s.config(), snap), name, struct{}{})
 }

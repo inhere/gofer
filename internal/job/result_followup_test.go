@@ -190,24 +190,59 @@ func TestResultFollowupFailBlocksPlan(t *testing.T) {
 	}
 }
 
-// TestResultFollowupNotForPlainJobs: a todo job that is not handed the MCP hint (an
-// ordinary one-shot job) and a session job with no todo are never continued.
-func TestResultFollowupNotForPlainJobs(t *testing.T) {
+// TestResultFollowupPlainTodoJob: an ordinary (one-shot) todo job, told both ways to report,
+// that ends without a report is continued exactly once, and the prompt names the CLI form
+// besides the tool; a resident session's prompt names the tool only. A session job with no
+// todo is never continued.
+func TestResultFollowupPlainTodoJob(t *testing.T) {
 	t.Parallel()
 	s, _ := newFollowupService(t, 99)
 	seedPlanTodo(t, s, "plan-n", "todo-n")
 	plain := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",
 		Prompt: acpTestPrompt, TimeoutSec: 60, TodoID: "todo-n"})
-	s.WaitTerminalHooks(10 * time.Second)
-	if got, _ := s.Get(plain.ID); got.AutoResumedBy != "" || countJobEvents(t, s, plain.ID, EventJobResultFollowup) != 0 {
-		t.Fatalf("plain job was continued: %+v", got)
+	cont := followupJob(t, s, plain.ID)
+	if cont.ResumedFrom != plain.ID || cont.TodoID != "todo-n" {
+		t.Fatalf("follow-up = resumed_from %q todo %q", cont.ResumedFrom, cont.TodoID)
 	}
-	if td := getTodo(t, s, "todo-n"); td.Status != jobstore.TodoDone {
-		t.Fatalf("todo = %q, want done as before", td.Status)
+	if _, ok := s.Wait(cont.ID); !ok {
+		t.Fatal("follow-up vanished")
+	}
+	s.WaitTerminalHooks(10 * time.Second)
+	if n := countJobEvents(t, s, plain.ID, EventJobResultFollowup); n != 1 {
+		t.Fatalf("%s events = %d, want 1", EventJobResultFollowup, n)
+	}
+	if got, _ := s.Get(cont.ID); got.AutoResumedBy != "" {
+		t.Fatalf("the follow-up round was asked again: %+v", got)
+	}
+	if p := s.resultFollowupPrompt(plain); !strings.Contains(p, "gofer job result --decision") || !strings.Contains(p, "gofer_submit_result") {
+		t.Fatalf("plain job prompt must name both forms: %q", p)
+	}
+	if p := s.resultFollowupPrompt(JobResult{RequestJSON: `{"session":true}`}); strings.Contains(p, "gofer job result") || !strings.Contains(p, "gofer_submit_result") {
+		t.Fatalf("session prompt must name the tool only: %q", p)
 	}
 	noTodo := endTodoSession(t, s, "")
 	s.WaitTerminalHooks(10 * time.Second)
 	if got, _ := s.Get(noTodo.ID); got.AutoResumedBy != "" {
 		t.Fatalf("a standalone session job was continued: %+v", got)
 	}
+}
+
+// settleFollowup waits for the follow-up round of an ended todo job to be submitted and to
+// end, so a test about something else starts from a quiet todo; it returns the round's id.
+func settleFollowup(t *testing.T, s *Service, srcID string) string {
+	t.Helper()
+	cont := followupJob(t, s, srcID)
+	if _, ok := s.Wait(cont.ID); !ok {
+		t.Fatalf("follow-up %s vanished", cont.ID)
+	}
+	s.WaitTerminalHooks(10 * time.Second)
+	return cont.ID
+}
+
+// latestRunOf is the job a todo names after src's follow-up round (src itself when none).
+func latestRunOf(s *Service, srcID string) string {
+	if cur, ok := s.Get(srcID); ok && cur.AutoResumedBy != "" {
+		return cur.AutoResumedBy
+	}
+	return srcID
 }

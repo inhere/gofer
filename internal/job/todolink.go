@@ -111,6 +111,9 @@ func (s *Service) linkTodoOutcome(snap JobResult, resumePending bool) {
 		slog.Debug("link todo on finish: unknown todo", "todo_id", snap.TodoID, "job_id", snap.ID)
 		return
 	}
+	if followupRoundFailed(snap) {
+		snap.Status = StatusDone
+	}
 	completed := false
 	switch snap.Status {
 	case StatusDone:

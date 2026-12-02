@@ -203,6 +203,7 @@ func TestFallbackOfTodoContinuationRebuildsTheItemRequest(t *testing.T) {
 		if prev.Status != StatusDone {
 			t.Fatalf("setup: previous item = %s (err=%s), want done", prev.Status, prev.Error)
 		}
+		settleFollowup(t, s, prev.ID)
 		return s, prev
 	}
 
@@ -278,7 +279,7 @@ func TestFallbackOfTodoContinuationRebuildsTheItemRequest(t *testing.T) {
 		}
 		// The item that was continued is untouched: its own job stays the one the checklist
 		// names, and the takeover is the item-b run.
-		if td := getTodo(t, s, todoA); td.JobID != prev.ID || td.Status != jobstore.TodoDone {
+		if td := getTodo(t, s, todoA); td.JobID != latestRunOf(s, prev.ID) || td.Status != jobstore.TodoDone {
 			t.Fatalf("the continued item changed: %+v", td)
 		}
 		if td := getTodo(t, s, todoB); td.JobID != next.ID {
@@ -324,7 +325,7 @@ func TestFallbackOfTodoContinuationRebuildsTheItemRequest(t *testing.T) {
 		if strings.Contains(final.RenderedCommand, "item A work") {
 			t.Fatalf("the takeover replayed the previous item: %q", final.RenderedCommand)
 		}
-		if td := getTodo(t, s, todoA); td.JobID != prev.ID {
+		if td := getTodo(t, s, todoA); td.JobID != latestRunOf(s, prev.ID) {
 			t.Fatalf("the continued item changed: %+v", td)
 		}
 	})
@@ -389,6 +390,7 @@ func TestTodoContinuationAutoResumeKeepsTheItem(t *testing.T) {
 	if prev.Status != StatusDone {
 		t.Fatalf("setup: previous item = %s (err=%s), want done", prev.Status, prev.Error)
 	}
+	settleFollowup(t, s, prev.ID)
 	cont := submitAndWait(t, s, JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local",
 		Prompt: acpTestPrompt, Cwd: ".", TimeoutSec: 60,
@@ -410,7 +412,7 @@ func TestTodoContinuationAutoResumeKeepsTheItem(t *testing.T) {
 		t.Fatalf("automatic continuation lineage = %q/%d/%q, want %s/1/%s",
 			resumed.ResumedFrom, resumed.AutoResumeAttempt, resumed.SessionID, cont.ID, acptest.SessionID)
 	}
-	if td := getTodo(t, s, "todo-a"); td.JobID != prev.ID {
+	if td := getTodo(t, s, "todo-a"); td.JobID != latestRunOf(s, prev.ID) {
 		t.Fatalf("the continued item changed: %+v", td)
 	}
 	// The automatic continuation dies the same way (no further attempt is left): wait it

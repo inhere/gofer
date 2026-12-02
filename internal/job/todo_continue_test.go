@@ -791,7 +791,8 @@ func TestTodoContinueTriggerPaths(t *testing.T) {
 				return false, err
 			})
 			sj, ok := s.Wait(succJob)
-			if !ok || sj.ResumedFrom != final.ID {
+			// The predecessor may have been asked for its result once more: both runs share its session.
+			if !ok || (sj.ResumedFrom != final.ID && sj.ResumedFrom != latestRunOf(s, final.ID)) {
 				t.Fatalf("successor job = %+v ok=%v, want a continuation of %s", sj, ok, final.ID)
 			}
 			got, _, _ := s.meta.GetTodo(contSucc)

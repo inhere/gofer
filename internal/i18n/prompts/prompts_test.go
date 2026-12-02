@@ -22,6 +22,7 @@ var goldenData = map[string]any{
 	NameAutoResume:           AutoResumeData{Hit: "stream ended after retries"},
 	NameUncommittedResume:    UncommittedResumeData{Count: 3, Files: []string{"a.go", "b.go", "c.go"}},
 	NameResultFollowup:       struct{}{},
+	NameResultFollowupBoth:   struct{}{},
 	NameTodoContinue:         TodoContinueData{Title: "wire the thing"},
 	NameDeliveryCheckRequest: DeliveryCheckRequestData{Evidence: `{"schema":"job-check/v1","requirements":"### explicit\nat least 2 commits"}`},
 	NameDeliveryCheckResume: DeliveryCheckResumeData{Round: 1, Items: []DeliveryCheckResumeItem{

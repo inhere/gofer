@@ -107,7 +107,7 @@ gofer job show <id>    # 有自报时多几行：reported: human — 两处接�
 - job 注入的规则段开头有一行提示，让它结束前报一次；写哪种取决于 agent 有没有 gofer MCP：常驻 ACP 会话（`--session`）与收件会话写 `gofer_submit_result`，其余 job（含 suga / codex）两种写法都写、管家会话两种都不写（它的 MCP 面没有这个工具，凭据也不允许这个路由）。agent 不报也不算错，只是 job 上没有这份自报。
 - 同一段还有一条通用约束：**不要按进程名结束进程**（`taskkill /IM`、`Get-Process -Name … | Stop-Process`、`pkill` / `killall`），只按 pid 结束自己启动的进程；尤其是 gofer 自己的进程——按名字杀会连带杀掉同一台机上其它 job（gofer-opre）。
 - **计划 todo 怎么读自报**：挂在计划 todo 上的 job 正常结束（`done`）后，`pass` 或没报：todo 照旧标完成；`fail`：todo 不标完成，计划置为 blocked，原因写 agent 的理由（`plan resume` 或 `plan set-todo` 处理）；`human` / `rework`：todo 不标完成，「等我」里出现一张卡（带结论、理由、需要做的事），用 `plan set-todo <todo> --status done|skipped|ready` 或对它再跑一次后卡消失。
-- **缺结论时补问一次**：挂在计划 todo 上、拿到 `gofer_submit_result` 提示（常驻 ACP 会话）的 job 正常结束却没报时，gofer 续同一会话一轮，只要求提交结论；每个原 job 最多一次（事件 `job.result_followup`），补问期间 todo 不判定，那一轮仍没报就按没报处理。补问这一轮是原 job 的续做，仍挂在同一个 todo 上。独立 job、其余 job（走 `gofer job result` 的）不补问。
+- **缺结论时补问一次**：挂在计划 todo 上的 job（管家会话除外）正常结束却没报时，gofer 续同一会话一轮，只要求提交结论；每个原 job 最多一次（事件 `job.result_followup`），补问期间 todo 不判定，那一轮仍没报就按没报处理。补问这一轮是原 job 的续做，仍挂在同一个 todo 上。常驻会话的补问提示只给 `gofer_submit_result`，其余 job 的提示同时给工具与 `gofer job result` 两种写法；不挂 todo 的独立 job 不补问。
 - 哪里看：`job show` 的 `reported:` 行（带理由、`action required` 与 findings），web 任务详情概览的「自报终态」块（决策徽标、理由、「需人处理」、发现与「第 n 次运行上报」），job 事件 `job.result_reported`，HTTP job 字段 `result_decision` / `result_reason` / `result_report_json` / `result_attempt`（见 `docs/reference/http-api.md`）。
 
 ## 诊断：job 为何结束（job diagnose）
