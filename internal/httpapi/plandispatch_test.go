@@ -117,8 +117,11 @@ func TestUpdateTodoReadyDispatches(t *testing.T) {
 		JobID    string `json:"job_id"`
 	}
 	decode(t, resp, &todoAView)
-	if todoAView.Status != jobstore.TodoDoing || todoAView.JobID == "" {
-		t.Fatalf("todo after ready = %+v, want it doing and bound to a job", todoAView)
+	// The dispatched job is quick: under load it may already be done when this response is
+	// read, which leaves the todo done in the same way a slow one leaves it doing
+	// (planchain_test.go accepts the same two states). Both mean the dispatch happened.
+	if (todoAView.Status != jobstore.TodoDoing && todoAView.Status != jobstore.TodoDone) || todoAView.JobID == "" {
+		t.Fatalf("todo after ready = %+v, want it doing or done and bound to a job", todoAView)
 	}
 
 	// B: the item is already ready, the assignee arrives second.
