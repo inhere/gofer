@@ -94,7 +94,10 @@ func TestGitTopLevelWalksToExistingAncestor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gitTopLevel(existingAncestor(%q)): %v", missing, err)
 	}
-	if filepath.Clean(top) != filepath.Clean(repo) {
+	// Compare resolved paths: git answers with the real path, while the temporary directory
+	// may be reached through a symlink (macOS /var → /private/var) or an 8.3 short name
+	// (Windows RUNNER~1).
+	if util.RealPath(top) != util.RealPath(repo) {
 		t.Fatalf("toplevel = %q, want %q", top, repo)
 	}
 	// The walk stops at the nearest existing directory: it must not climb out of a
