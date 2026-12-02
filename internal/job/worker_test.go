@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,15 +29,27 @@ func (r *stubWorkerRunner) Run(_ context.Context, req runner.Request) runner.Res
 	return runner.Result{ExitCode: 0}
 }
 
+// recordingRunner records every request it runs. Several jobs of one service may run on it at
+// once (a resume next to its source), so the record is guarded; tests read it via calls().
 type recordingRunner struct {
 	name string
+	mu   sync.Mutex
 	reqs []runner.Request
 }
 
 func (r *recordingRunner) Name() string { return r.name }
 func (r *recordingRunner) Run(_ context.Context, req runner.Request) runner.Result {
+	r.mu.Lock()
 	r.reqs = append(r.reqs, req)
+	r.mu.Unlock()
 	return runner.Result{ExitCode: 0}
+}
+
+// calls is a snapshot of the recorded requests.
+func (r *recordingRunner) calls() []runner.Request {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]runner.Request(nil), r.reqs...)
 }
 
 // newWorkerTestService builds a service with a server.workers entry (w1) and a
@@ -229,8 +242,8 @@ func TestSubmitInteractiveRunnerSelectionLocalVsWorker(t *testing.T) {
 		if !stub.gotForward.Interactive || stub.gotForward.Cols != 120 || stub.gotForward.Rows != 40 {
 			t.Fatalf("Forward interactive size = (%v,%d,%d), want (true,120,40)", stub.gotForward.Interactive, stub.gotForward.Cols, stub.gotForward.Rows)
 		}
-		if len(pty.reqs) != 0 {
-			t.Fatalf("pty runner was called for remote interactive job: %+v", pty.reqs)
+		if len(pty.calls()) != 0 {
+			t.Fatalf("pty runner was called for remote interactive job: %+v", pty.calls())
 		}
 	})
 
@@ -249,14 +262,14 @@ func TestSubmitInteractiveRunnerSelectionLocalVsWorker(t *testing.T) {
 		if final.Status != StatusDone {
 			t.Fatalf("expected done, got %s (err=%s)", final.Status, final.Error)
 		}
-		if len(pty.reqs) != 1 {
-			t.Fatalf("pty runner calls = %d, want 1", len(pty.reqs))
+		if len(pty.calls()) != 1 {
+			t.Fatalf("pty runner calls = %d, want 1", len(pty.calls()))
 		}
-		if pty.reqs[0].Forward != nil {
-			t.Fatalf("local pty runner got Forward: %+v", pty.reqs[0].Forward)
+		if pty.calls()[0].Forward != nil {
+			t.Fatalf("local pty runner got Forward: %+v", pty.calls()[0].Forward)
 		}
-		if !pty.reqs[0].Interactive || pty.reqs[0].Cols != 132 || pty.reqs[0].Rows != 43 {
-			t.Fatalf("runner.Request interactive size = (%v,%d,%d), want (true,132,43)", pty.reqs[0].Interactive, pty.reqs[0].Cols, pty.reqs[0].Rows)
+		if !pty.calls()[0].Interactive || pty.calls()[0].Cols != 132 || pty.calls()[0].Rows != 43 {
+			t.Fatalf("runner.Request interactive size = (%v,%d,%d), want (true,132,43)", pty.calls()[0].Interactive, pty.calls()[0].Cols, pty.calls()[0].Rows)
 		}
 	})
 
@@ -273,11 +286,11 @@ func TestSubmitInteractiveRunnerSelectionLocalVsWorker(t *testing.T) {
 		if final.Status != StatusDone {
 			t.Fatalf("expected done, got %s (err=%s)", final.Status, final.Error)
 		}
-		if len(pty.reqs) != 1 {
-			t.Fatalf("pty runner calls = %d, want 1", len(pty.reqs))
+		if len(pty.calls()) != 1 {
+			t.Fatalf("pty runner calls = %d, want 1", len(pty.calls()))
 		}
-		if pty.reqs[0].Command != "echo" || len(pty.reqs[0].Args) != 1 || pty.reqs[0].Args[0] != "" {
-			t.Fatalf("runner request command/args = %q %#v, want echo with empty prompt arg", pty.reqs[0].Command, pty.reqs[0].Args)
+		if pty.calls()[0].Command != "echo" || len(pty.calls()[0].Args) != 1 || pty.calls()[0].Args[0] != "" {
+			t.Fatalf("runner request command/args = %q %#v, want echo with empty prompt arg", pty.calls()[0].Command, pty.calls()[0].Args)
 		}
 	})
 }
