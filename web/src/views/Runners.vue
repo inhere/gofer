@@ -30,6 +30,9 @@ import { ENROLL_ANCHOR, enrollTitle, hostLine, isPending } from '../utils/enroll
 
 const runners = ref<Runner[]>([])
 const projects = ref<string[]>([])
+// 内置注入的项目 key（GET /v1/projects 的 injected，目前只有 default）：接受注册对话框
+// 默认不列它们——它们指向 server 本机的工作空间，对远程 worker 一般没意义。
+const injectedProjects = ref<string[]>([])
 const loading = ref(false)
 const error = ref('')
 const loaded = ref(false)
@@ -105,6 +108,7 @@ async function fetchRunners(): Promise<void> {
     runners.value = resp.runners ?? []
     serverInfo.value = resp.server
     projects.value = projectsResp?.projects ?? []
+    injectedProjects.value = projectsResp?.injected ?? []
     error.value = ''
     loaded.value = true
     nowMs.value = Date.now()
@@ -775,6 +779,7 @@ function beatLabel(r: Runner): string {
       v-if="acceptItem"
       :item="acceptItem"
       :projects="projects"
+      :injected="injectedProjects"
       :now-sec="nowSec"
       :existing-worker-ids="knownWorkerIds"
       @close="acceptItem = null"

@@ -53,6 +53,32 @@ describe('EnrollAcceptDialog', () => {
     expect(html).toContain('data-test="enroll-accept-submit"')
   })
 
+  it('hides the injected default project unless the applicant proposed it', async () => {
+    // 内置注入的 default 默认不列（它指向 server 本机工作空间）
+    const plain = await render(EnrollAcceptDialog, {
+      item,
+      projects: ['default', 'p1'],
+      injected: ['default'],
+      nowSec: NOW,
+      existingWorkerIds: [],
+    })
+    expect(plain).toContain('data-test="enroll-project-p1"')
+    expect(plain).not.toContain('data-test="enroll-project-default"')
+    expect(plain).not.toContain('data-test="enroll-project-builtin"')
+
+    // 申请方自己提议了它：仍然列出，带「内置」标注（不静默丢掉）
+    const proposed = await render(EnrollAcceptDialog, {
+      item: { ...item, projects: ['default'] },
+      projects: ['default', 'p1'],
+      injected: ['default'],
+      nowSec: NOW,
+      existingWorkerIds: [],
+    })
+    expect(proposed).toContain('data-test="enroll-project-default"')
+    expect(proposed).toContain('data-test="enroll-project-builtin"')
+    expect(proposed).toContain('内置')
+  })
+
   it('sends the normalized code and points at the reserved names via pure helpers', () => {
     // 两段各自清洗（大写、吃掉分隔符）后拼成提交值；保留名当场提示
     expect(acceptSource).toContain('pairingFromSegments(codeFirst.value, codeSecond.value)')

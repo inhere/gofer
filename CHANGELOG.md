@@ -16,6 +16,15 @@
 - **「等我」/ 今天页在有流程停在设计或计划步时很慢（几十秒）**：自动关联文档的扫描对文档目录里每一份文档各起一次 git 读取（每个仓库最多 50 次），结果只缓存 30 秒，于是页面隔一会儿就慢一次。现在先用一次 `git grep` 只挑出提到该 issue 的文档再读，文档再多也只有几次 git 调用；排在前 50 份之后的匹配文档也不会再漏掉。
 - **清理 `ref:` 临时检出的定时扫描不再删掉正在创建的检出**：中心与 worker 共用一个仓库时，一方的扫描会把另一方刚开始 `git worktree add`、文件还没写完的目录当成已结束 job 的残留删掉，新 job 的检出到一半报 `unable to create file ...: No such file or directory` 而失败。现在扫描跳过 git 仍标记为「初始化中」（或被锁定）的检出，创建完成后才按原规则判断。
 
+### 新增
+
+- **worker 的 roots 支持 `~`**：`roots[].to` 可写 `~` / `~/…`（Windows 也可 `~\…`），加载时展开成家目录，`MapRoot`、`gofer worker doctor`、`gofer config validate worker` 读到的都是展开后的绝对路径；worker.yaml 保留原写法（只在内存展开，不回写文件），`~user` 不支持、原样保留。`gofer worker init` / `gofer worker join` 的 `--roots from=~/x` 同样展开。
+
+### 变更
+
+- **接入向导输入不存在的目录会当场重问**：`gofer worker init` 确认 roots 时，改写的本机路径不存在就提示并重新输入（最多 3 次），仍不对则报错退出并给出 `--roots <from>=<to>` 的用法——不再把映射不到任何目录的 root 写进 worker.yaml、等到 doctor 才发现。回车接受推断值、`--yes` 非交互的行为不变。
+- **接受注册对话框不再列内置项目**：web「待接受」里选项目时，server 内置注入的项目（`default`，指向 server 本机的工作空间）默认不出现在列表；申请方原本就提议了它时仍然列出并标「内置」，不静默丢掉。
+
 ## [0.227.0] - 2026-12-02
 
 ### 新增

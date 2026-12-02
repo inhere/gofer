@@ -8,6 +8,17 @@ import (
 	"github.com/inhere/gofer/internal/util"
 )
 
+// ExpandRootHomes expands a leading `~` in every root's To (gofer-c0vu), IN MEMORY:
+// the loaded config is never written back, so worker.yaml keeps the operator's own
+// spelling while MapRoot / the doctor / `config validate worker` resolve the same
+// absolute path. From is a server-side logical prefix and is left untouched (a `~`
+// there would be a server path, not this machine's home).
+func (wc *WorkerConfig) ExpandRootHomes() {
+	for i := range wc.Roots {
+		wc.Roots[i].To = ExpandHome(wc.Roots[i].To)
+	}
+}
+
 // MapRoot resolves a server-side logical path to this worker's host path using
 // the longest boundary-aligned roots prefix (design §10-Q1, P3 T2-B). It returns
 // (host, true) only when some root's From is a boundary-aligned prefix of logical

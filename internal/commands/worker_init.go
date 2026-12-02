@@ -286,6 +286,11 @@ func resolveWorkerInitRoots(c *gcli.Command, hostPaths []string) ([]config.Worke
 	return confirmRoots(c, inferred)
 }
 
+// rootEditAttempts is how many replacement paths the wizard tries for ONE root
+// before it gives up: a typo is worth a retry or two, and a third miss means the
+// operator does not know the path, so `--roots <from>=<to>` is the faster route.
+const rootEditAttempts = 3
+
 // confirmRoots walks the inferred roots through the operator: Enter (or y) accepts,
 // anything else is read as a replacement local path. A root the operator drops is
 // simply not written (roots only WIDEN what the worker may run).
@@ -293,24 +298,50 @@ func confirmRoots(c *gcli.Command, inferred []config.WorkerRoot) ([]config.Worke
 	sc := bufio.NewScanner(workerInitStdin)
 	out := make([]config.WorkerRoot, 0, len(inferred))
 	for _, r := range inferred {
-		state := cliText("cli.worker.init.root_state_ok")
-		if !osStatExists(r.To) {
-			state = cliText("cli.worker.init.root_state_missing")
+		chosen, err := confirmRoot(c, sc, r)
+		if err != nil {
+			return nil, err
 		}
+		if chosen != nil {
+			out = append(out, *chosen)
+		}
+	}
+	return out, nil
+}
+
+// confirmRoot asks about ONE inferred root and returns the mapping to write, or nil
+// when the operator drops it. A replacement path is expanded (`~/work`) and must be
+// an existing directory on THIS machine: writing a root that maps onto nothing is
+// exactly the failure this wizard exists to prevent — the operator would otherwise
+// only learn it from the doctor afterwards.
+func confirmRoot(c *gcli.Command, sc *bufio.Scanner, r config.WorkerRoot) (*config.WorkerRoot, error) {
+	state := cliText("cli.worker.init.root_state_ok")
+	if !osStatExists(r.To) {
+		state = cliText("cli.worker.init.root_state_missing")
+	}
+	for attempt := 1; ; attempt++ {
 		c.Printf("  %s", cliText("cli.worker.init.root_accept_prompt", "from", r.From, "to", r.To, "state", state))
 		if !sc.Scan() {
 			return nil, errorx.Failf(configExitErr, "stdin closed while confirming roots")
 		}
 		switch answer := strings.TrimSpace(sc.Text()); strings.ToLower(answer) {
 		case "", "y", "yes":
-			out = append(out, r)
+			return &r, nil
 		case "n", "no":
 			c.Printf("    %s\n", cliText("cli.worker.init.root_skipped", "from", r.From))
+			return nil, nil
 		default:
-			out = append(out, config.WorkerRoot{From: r.From, To: answer})
+			path := config.ExpandHome(answer)
+			if osStatExists(path) {
+				return &config.WorkerRoot{From: r.From, To: path}, nil
+			}
+			if attempt >= rootEditAttempts {
+				return nil, errorx.Failf(configExitErr, "%s",
+					cliText("cli.worker.init.root_edit_exhausted", "n", rootEditAttempts, "path", path, "from", r.From))
+			}
+			c.Printf("    %s\n", cliText("cli.worker.init.root_not_dir", "path", path, "from", r.From))
 		}
 	}
-	return out, nil
 }
 
 // parseWorkerRootFlags parses repeated `from=to` into roots.
@@ -322,7 +353,7 @@ func parseWorkerRootFlags(raw []string) ([]config.WorkerRoot, error) {
 		if !ok || from == "" || to == "" {
 			return nil, fmt.Errorf("invalid --roots %q (want <server-side prefix>=<local path>)", item)
 		}
-		out = append(out, config.WorkerRoot{From: from, To: to})
+		out = append(out, config.WorkerRoot{From: from, To: config.ExpandHome(to)})
 	}
 	return out, nil
 }

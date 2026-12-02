@@ -210,6 +210,24 @@ export function disabledHint(enabled: boolean): string {
   return enabled ? '' : t('util.enroll.disabled')
 }
 
+// ProjectChoice 是接受对话框里的一行项目：key + 是否 server 内置注入。
+//
+// 内置注入的项目（目前只有 default）指向 server 本机的默认工作空间，对远程 worker 一般
+// 没有意义，所以默认不出现在可选列表里；但申请方自己提议了它时仍然列出并标注「内置」，
+// 免得静默摁掉一条申请方真实想要的映射。
+export interface ProjectChoice {
+  key: string
+  injected: boolean
+}
+
+export function projectChoices(all: string[], injected: string[] = [], proposed: string[] = []): ProjectChoice[] {
+  const builtin = new Set(injected ?? [])
+  const wanted = new Set(proposed ?? [])
+  return (all ?? [])
+    .filter((key) => !builtin.has(key) || wanted.has(key))
+    .map((key) => ({ key, injected: builtin.has(key) }))
+}
+
 export function stateLabel(state: string): string {
   const key = `util.enroll.state.${state}`
   return te(key) ? t(key) : state

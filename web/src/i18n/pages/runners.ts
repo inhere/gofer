@@ -199,6 +199,9 @@ export const runners: PageDict = {
     'runners.enroll.workerIdPlaceholder': 'worker 标识',
     'runners.enroll.projectsLabel': '项目（可选多个）',
     'runners.enroll.noProjects': 'server 上没有可选项目。',
+    'runners.enroll.projectBuiltin': '内置',
+    'runners.enroll.projectBuiltinTitle':
+      '内置项目：配置里没有声明，server 注入的默认工作空间项目，一般只对 server 本机有意义（申请方自己提议了它才列出来）',
     'runners.enroll.labelsLabel': '标签（逗号分隔，可选）',
     'runners.enroll.applicantLabels': '申请方标签',
     'runners.enroll.acceptingBtn': '接受中…',
@@ -419,6 +422,9 @@ export const runners: PageDict = {
     'runners.enroll.workerIdPlaceholder': 'worker id',
     'runners.enroll.projectsLabel': 'Projects (several allowed)',
     'runners.enroll.noProjects': 'The server has no selectable project.',
+    'runners.enroll.projectBuiltin': 'Built-in',
+    'runners.enroll.projectBuiltinTitle':
+      'Built-in project: not declared in config, injected by the server as its default workspace. It usually makes sense on the server host only; it is listed here because the applicant proposed it.',
     'runners.enroll.labelsLabel': 'Labels (comma separated, optional)',
     'runners.enroll.applicantLabels': 'Applicant labels',
     'runners.enroll.acceptingBtn': 'Accepting…',

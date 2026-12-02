@@ -382,3 +382,42 @@ roots:
 		t.Fatalf("--json output must carry the rows: %q", out)
 	}
 }
+
+// TestWorkerDoctorAcceptsHomeRelativeRoot: a root written as `~/work` is expanded when
+// worker.yaml is loaded, so the doctor checks the REAL home tree and PASSes instead of
+// reporting "to is not an existing directory" (gofer-c0vu: the operator's second
+// attempt at the wizard, which the old code rejected too).
+func TestWorkerDoctorAcceptsHomeRelativeRoot(t *testing.T) {
+	home := t.TempDir()
+	setTestHome(t, home)
+	proj := filepath.Join(home, "work", "proj-a")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", proj, err)
+	}
+	dir := t.TempDir()
+	t.Setenv(config.EnvConfigDir, dir)
+	t.Setenv("GOFER_WORKER_TOKEN", "tok-doctor")
+	wsURL := doctorHubServer(t, map[string]string{"w-home": "w-home"}, "w-home", nil)
+	path := writeWorkerDoctorConfig(t, dir, fmt.Sprintf(`worker_id: w-home
+server_link:
+  urls: [%s]
+  token_env: GOFER_WORKER_TOKEN
+max_concurrent: 2
+roots:
+  - from: /srv/work
+    to: ~/work
+`, wsURL))
+	cmd := doctorCmdAndOpts(t, path)
+
+	rep, err := runWorkerDoctor(cmd, buildinfo.Info{})
+	if err != nil {
+		t.Fatalf("a ~/work root that exists must pass the doctor: %v\nrows: %+v", err, rep.Rows)
+	}
+	row := doctorRow(t, rep, "roots[0]")
+	if row.Status != doctorPass {
+		t.Fatalf("roots[0] = %+v, want PASS (the ~ is expanded at load time)", row)
+	}
+	if !strings.Contains(row.Detail, filepath.Join(home, "work")) {
+		t.Fatalf("roots[0] detail must show the expanded path %s, got %q", filepath.Join(home, "work"), row.Detail)
+	}
+}
