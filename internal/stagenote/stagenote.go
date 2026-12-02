@@ -38,19 +38,41 @@ type Brief struct {
 	// flow whose project lets it (stage.small_self_verify), so the reminder names both routes.
 	SelfVerify bool `json:"self_verify,omitempty"`
 	Enabled    bool `json:"enabled,omitempty"`
+	// DocHint says a repository document names an issue that has no flow in progress, so the
+	// session is told to start one (once per document issue, see internal/stage).
+	DocHint *DocHint `json:"doc_hint,omitempty"`
+}
+
+// DocHint is a design / plan document whose header names an issue without a flow.
+type DocHint struct {
+	Doc   string `json:"doc"`
+	Issue string `json:"issue"`
 }
 
 // InFlow reports whether the brief describes a flow in progress.
 func (b Brief) InFlow() bool { return b.WorkItemID != "" && b.Step != "" }
 
-// Fit returns b with Reason cut so that its JSON stays within MaxBytes.
+// Fit returns b with Reason cut so that its JSON stays within MaxBytes (the document of a
+// DocHint is cut the same way when the reason is already empty).
 func (b Brief) Fit() Brief {
 	for {
 		raw, err := json.Marshal(b)
-		if err != nil || len(raw) <= MaxBytes || b.Reason == "" {
+		if err != nil || len(raw) <= MaxBytes {
 			return b
 		}
 		over := len(raw) - MaxBytes
+		if b.Reason == "" {
+			if b.DocHint == nil || b.DocHint.Doc == "" {
+				return b
+			}
+			keep := len(b.DocHint.Doc) - over - len("…")
+			if keep <= 0 {
+				b.DocHint.Doc = ""
+				continue
+			}
+			b.DocHint.Doc = cutBytes(b.DocHint.Doc, keep) + "…"
+			continue
+		}
 		keep := len(b.Reason) - over - len("…")
 		if keep <= 0 {
 			b.Reason = ""
@@ -71,11 +93,15 @@ func cutBytes(s string, n int) string {
 }
 
 // Line renders the per-turn reminder of a flow in progress: the step, what to run when it is
-// done, and the back / blocked commands. "" when b is not in a flow. The text carries the
-// stage system prefix, so a session reads it as gofer speaking.
+// done, and the back / blocked commands. For a session with no flow it renders nothing, except
+// the one hint a document of the repository gives (b.DocHint). The text carries the stage
+// system prefix, so a session reads it as gofer speaking.
 func Line(lang i18n.Lang, b Brief) string {
 	if !b.InFlow() {
-		return ""
+		if b.DocHint == nil {
+			return ""
+		}
+		return HintLine(lang, *b.DocHint)
 	}
 	key := "stage.note.active"
 	if b.Status == "blocked" {
@@ -107,7 +133,13 @@ func StartLine(lang i18n.Lang) string {
 	return msgprefix.FormatIn(lang, msgprefix.Stage, "", i18n.T(lang, "stage.note.start"))
 }
 
+// HintLine is the hint of a document whose header names an issue that has no flow: start one.
+func HintLine(lang i18n.Lang, h DocHint) string {
+	return msgprefix.FormatIn(lang, msgprefix.Stage, "", i18n.T(lang, "stage.doc.no_flow", "doc", h.Doc, "issue", h.Issue))
+}
+
 // SessionStartLine is what SessionStart adds for b: the current step of a flow in progress,
+// else — with no flow — the hint a document of the repository gives (start the flow it names),
 // else the start hint when the project has the flow on, else "".
 func SessionStartLine(lang i18n.Lang, b *Brief) string {
 	switch {
@@ -115,6 +147,8 @@ func SessionStartLine(lang i18n.Lang, b *Brief) string {
 		return ""
 	case b.InFlow():
 		return Line(lang, *b)
+	case b.DocHint != nil:
+		return HintLine(lang, *b.DocHint)
 	case b.Enabled:
 		return StartLine(lang)
 	}

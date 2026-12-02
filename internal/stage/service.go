@@ -50,6 +50,8 @@ type Service struct {
 	sync    bool
 	nowFn   func() time.Time
 	gates   gateCache
+	docScan docScanCache
+	docHints docHintCache
 	// inflight counts the remind turns sent in their own goroutine (Drain waits for them).
 	inflight sync.WaitGroup
 }

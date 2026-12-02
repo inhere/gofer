@@ -115,6 +115,8 @@ func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (ev
 	}
 	in.codeRepo, in.codeRel = in.resolveCodeRepo()
 	in.verifyCmd, in.verifyCmdSource = s.flowVerifyCmd(item.ProjectKey, &ws, in.repo, in.codeRepo, in.codeRel)
+	// A doc this step needs and nobody linked: the flow may find it itself (autolink.go).
+	s.autoLinkDocs(&in)
 	return in, nil
 }
 

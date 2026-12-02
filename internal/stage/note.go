@@ -39,7 +39,11 @@ func (s *Service) SmallSelfVerify(projectKey string) bool {
 // the session is on, or — with none in progress — an Enabled-only object when the project
 // has the flow on (projectKey "" has no project to opt out of, so it gets nothing). nil when
 // there is nothing to say or the lookup failed (a view never fails over its stage).
-func (s *Service) BriefForSession(sid, projectKey string) *stagenote.Brief {
+//
+// With no flow in progress the object may also carry the one hint a document of the session's
+// repository gives (dochint.go): it names an issue whose flow nobody started. cwd is where the
+// session runs; it decides which repository is read.
+func (s *Service) BriefForSession(sid, projectKey, cwd string) *stagenote.Brief {
 	v, ok, err := s.ForSession(sid, false)
 	if err != nil {
 		return nil
@@ -48,10 +52,15 @@ func (s *Service) BriefForSession(sid, projectKey string) *stagenote.Brief {
 		b := s.BriefOfFlow(v)
 		return &b
 	}
-	if projectKey != "" && s.Enabled(projectKey) {
-		return &stagenote.Brief{Enabled: true}
+	if projectKey == "" || !s.Enabled(projectKey) {
+		return nil
 	}
-	return nil
+	b := stagenote.Brief{Enabled: true}
+	b.DocHint = s.docHintFor(sid, projectKey, cwd)
+	if b.DocHint != nil {
+		b = b.Fit()
+	}
+	return &b
 }
 
 // TurnNote is the per-turn reminder line of a session that has a flow in progress (ACP

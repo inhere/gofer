@@ -10,15 +10,17 @@ import (
 
 // stageTurnReminder appends the stage-flow line to the context of a UserPromptSubmit: the
 // step the session's work item is on, and the commands that finish, roll back or block it.
+// A session with no flow gets the one hint a document of its repository gives (a design / plan
+// doc that names an issue nobody started a flow for) — at most once per document issue.
 // It goes LAST (after the job notices, mail and memories) so it is the freshest thing the
 // agent reads, and it is added for harness-generated prompts too — the flow does not pause
 // while a job notice is being delivered. Nothing is added for a session with no flow in
-// progress, or for an agent whose hook output does not reach the model.
+// progress and no such document, or for an agent whose hook output does not reach the model.
 //
 // A prompt that IS a stage line (the remind level's "continue" turn) is left alone: the turn
 // already says which step it is, and a second line would only repeat it.
 func (r *runner) stageTurnReminder(res Result, a client.AgentSession) Result {
-	if a.Stage == nil || !a.Stage.InFlow() || !CatchUpAgent(r.p.dialect()) {
+	if a.Stage == nil || !(a.Stage.InFlow() || a.Stage.DocHint != nil) || !CatchUpAgent(r.p.dialect()) {
 		return res
 	}
 	if kind, _ := msgprefix.Classify(r.p.Prompt); kind == msgprefix.Stage {
