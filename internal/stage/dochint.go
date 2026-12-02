@@ -50,7 +50,7 @@ type docHintCache struct {
 	m  map[string]cachedDocHints
 }
 
-// DocHintFor returns the hint a session should read on its turn, if any: a committed design /
+// docHintFor returns the hint a session should read on its turn, if any: a committed design /
 // plan document in the session's repository whose header names an issue that has no flow in
 // progress, and which this session was not told about yet. Nothing is returned when the project
 // does not run flows.
