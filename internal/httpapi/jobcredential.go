@@ -236,6 +236,9 @@ var jobWriteAllowlist = map[string]bool{
 	"POST /v1/work-items/*/stage/done":    true,
 	"POST /v1/work-items/*/stage/back":    true,
 	"POST /v1/work-items/*/stage/blocked": true,
+	// Sending the round's unresolved annotations follows back (same delivery, same project rule,
+	// no step change).
+	"POST /v1/work-items/*/review-feedback": true,
 	// The mailbox (plan M3): a job's agent writes to its source session, its plan's supervisor
 	// session and its caller, and answers / acknowledges / withdraws the letters of its own
 	// job. The handler enforces both rules; readdress stays closed.

@@ -104,6 +104,15 @@ func (c *Client) StageApprove(workItemID string) (stage.Result, error) {
 	return out, err
 }
 
+// StageSendFeedback sends the newest review round's unresolved annotations to whoever carries
+// the flow on (the current session, else the review job) in the summary `back` sends, without
+// moving the flow. A round with no unresolved annotation answers 409.
+func (c *Client) StageSendFeedback(workItemID string) (stage.FeedbackResult, error) {
+	var out stage.FeedbackResult
+	err := c.doJSON(http.MethodPost, "/v1/work-items/"+url.PathEscape(workItemID)+"/review-feedback", nil, &out)
+	return out, err
+}
+
 // StageDrop abandons the flow (the work item is untouched); the reason is optional.
 func (c *Client) StageDrop(workItemID, reason string) (stage.View, error) {
 	return c.stageWithReason(workItemID, "drop", reason)

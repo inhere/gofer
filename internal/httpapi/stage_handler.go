@@ -330,6 +330,32 @@ func (s *Server) handleStageBack(c *rux.Context) {
 	c.JSON(http.StatusOK, v)
 }
 
+// POST /v1/work-items/{id}/review-feedback
+//
+// Sends the current review round's unresolved annotations to whoever carries the flow on (the
+// current session, else the review job) in the same summary `stage back` sends, without moving
+// the flow: the step, the status and the round stay as they are. 409 when the round has no
+// unresolved annotation. Permissions follow stage back.
+func (s *Server) handleStageFeedback(c *rux.Context) {
+	svc, ok := s.stageReady(c)
+	if !ok {
+		return
+	}
+	if !s.stageJobItem(c, c.Param("id")) {
+		return
+	}
+	res, err := svc.SendFeedback(c.Param("id"), s.stageBy(c))
+	if err != nil {
+		if errors.Is(err, stage.ErrNoFeedback) {
+			writeError(c, http.StatusConflict, "send review annotations failed", err.Error())
+			return
+		}
+		writeStageError(c, err, "send review annotations")
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // POST /v1/work-items/{id}/stage/blocked {reason}
 func (s *Server) handleStageBlocked(c *rux.Context) {
 	svc, ok := s.stageReady(c)

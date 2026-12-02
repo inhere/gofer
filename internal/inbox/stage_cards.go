@@ -52,6 +52,7 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 			ActivityAt:   f.Since,
 			WaitingSince: f.Since,
 			Refs:         today.Refs{WorkItemID: f.WorkItemID},
+			DocLinks:     stageDocLinks(f.Review),
 		}
 		back := today.Action{ID: "stage_back", Label: i18n.T(lang, "today.action.stage_back"), NeedsText: true}
 		open := today.Action{ID: "open", Label: i18n.T(lang, "today.action.open_work"), Style: "link", Value: "/work?id=" + f.WorkItemID}
@@ -69,6 +70,19 @@ func StageCards(src StageSource, lang i18n.Lang, allow func(string) bool) ([]tod
 		cards = append(cards, c)
 	}
 	return cards, nil
+}
+
+// stageDocLinks is the card's document list (a review card's design / plan), empty when the
+// flow has none: the console makes each entry a reader link carrying the work item.
+func stageDocLinks(d *stage.ReviewDetail) []today.DocLink {
+	if d == nil || len(d.DocLinks) == 0 {
+		return nil
+	}
+	out := make([]today.DocLink, 0, len(d.DocLinks))
+	for _, l := range d.DocLinks {
+		out = append(out, today.DocLink{Role: l.Role, Path: l.Path})
+	}
+	return out
 }
 
 // reviewSummary names what a review card asks the person to approve: the documents, the review
