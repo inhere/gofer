@@ -68,7 +68,24 @@ func (s *Service) VerifyRepoFor(projectKey, commit string) string {
 		return ""
 	}
 	commit = strings.TrimSpace(commit)
-	if commit == "" || s.hasCommit(root, commit) {
+	if commit == "" {
+		return ""
+	}
+	// Without a flow the answer costs a directory walk and one git run per nested repository
+	// (every submit of the verify template paid it): it is kept for a short while.
+	key, now := verifyRepoKey{project: projectKey, commit: commit}, s.now()
+	if v, ok := s.verifyRepos.get(key, now, factTTL); ok {
+		return v
+	}
+	found := s.nestedRepoHolding(root, commit)
+	s.verifyRepos.put(key, found, now)
+	return found
+}
+
+// nestedRepoHolding is the one nested repository that holds commit when the project root
+// repository does not; "" when the root has it, none has it, or it is ambiguous.
+func (s *Service) nestedRepoHolding(root, commit string) string {
+	if s.hasCommit(root, commit) {
 		return ""
 	}
 	found := ""

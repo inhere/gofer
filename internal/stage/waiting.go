@@ -2,6 +2,7 @@ package stage
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -65,6 +66,27 @@ type gateCache struct {
 // Waiting lists the flows in progress that wait for a person; allow, when non-nil, is the
 // caller's project scope.
 func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
+	// The facts are derived for every project and narrowed by scope afterwards (allow only ever
+	// looks at the item's project), so the views that read at the same moment, whatever their
+	// scope, share one derivation.
+	all, err := s.waitFlight.do("all", s.waitingAll)
+	if err != nil {
+		return nil, err
+	}
+	if allow == nil {
+		return slices.Clone(all), nil
+	}
+	var out []WaitingFact
+	for _, f := range all {
+		if allow(f.ProjectKey) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// waitingAll derives the waiting facts of every open flow.
+func (s *Service) waitingAll() ([]WaitingFact, error) {
 	list, err := s.store.ListOpenWorkStages("")
 	if err != nil {
 		return nil, err
@@ -75,7 +97,7 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !ok || (allow != nil && !allow(item.ProjectKey)) {
+		if !ok {
 			continue
 		}
 		fact := WaitingFact{WorkItemID: ws.WorkItemID, Title: item.Title, ProjectKey: item.ProjectKey, Step: ws.StepName(), Since: ws.StepEnteredAt, Fingerprint: Fingerprint(ws)}
@@ -139,7 +161,8 @@ func (s *Service) cachedGate(ws jobstore.WorkStage, item jobstore.WorkItem) (Gat
 		return c.g, nil
 	}
 	s.gates.mu.Unlock()
-	g, err := s.evalFor(ws, item)
+	// Concurrent views (today, inbox, seat status) of the same flow share one evaluation.
+	g, err := s.gateFlight.do(key, func() (Gate, error) { return s.evalFor(ws, item) })
 	if err != nil {
 		return Gate{}, err
 	}

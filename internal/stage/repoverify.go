@@ -47,6 +47,15 @@ func (s *Service) repoVerifyCmdAt(dir, rel, rev string) (cmd, source string) {
 	if dir == "" {
 		return "", ""
 	}
+	if rev != "HEAD" {
+		// A file at a pinned commit does not change: a flow at its verify step asks again on
+		// every view, each ask being up to two git runs.
+		key, now := repoCmdKey{dir: dir, rel: rel, rev: rev}, s.now()
+		if v, ok := s.repoCmds.get(key, now, factTTL); ok {
+			return v.cmd, v.source
+		}
+		defer func() { s.repoCmds.put(key, repoCmdVal{cmd: cmd, source: source}, now) }()
+	}
 	body, err := s.git(dir, repoStageFileCap, "show", rev+":"+repoStageFile)
 	if err != nil {
 		return "", ""
