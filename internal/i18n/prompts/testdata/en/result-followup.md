@@ -1,0 +1,1 @@
+The previous run ended without stating its outcome. Do not change any files or redo any work. Call the `gofer_submit_result` tool exactly once now: decision is one of pass, rework, fail or human, with a one-sentence reason that says how the run ended. Then stop.

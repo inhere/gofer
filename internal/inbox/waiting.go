@@ -130,6 +130,10 @@ func signalsOf(c today.Card) (subject string, s Signals, ok bool) {
 		return "job:" + c.Refs.JobID, Signals{NeedsReview: true, TodoNeedsReview: c.Refs.TodoID != ""}, true
 	case today.KindTodoAwaitingMerge:
 		return "todo:" + c.Refs.TodoID, Signals{AwaitingMerge: true}, true
+	case today.KindTodoSelfReport:
+		// A plan todo held open by its job's own human / rework report waits on a person
+		// like one whose job waits in review: the plan is stuck on it.
+		return "todo:" + c.Refs.TodoID, Signals{TodoNeedsReview: true}, true
 	case today.KindPlanBlocked:
 		return "plan:" + c.Refs.PlanID, Signals{PlanBlocked: true}, true
 	case today.KindMailHeld:

@@ -10,8 +10,10 @@ import (
 )
 
 // Self-reported terminal state (gofer_submit_result): the job's own agent says how it
-// judges its run. It is recorded and shown; it never changes the job's status, never
-// resumes it and never fails it.
+// judges its run. It is recorded and shown; it never changes the job's own status and
+// never fails it. It does decide whether the plan todo the job carries counts as delivered
+// (selfresult_plan.go), and a todo job that ended without it may be asked once more
+// (result_followup.go).
 const (
 	ResultPass   = "pass"
 	ResultRework = "rework"

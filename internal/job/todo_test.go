@@ -193,6 +193,7 @@ func TestResumeInheritsTodo(t *testing.T) {
 	if final.Status != StatusDone {
 		t.Fatalf("status = %s (err=%s), want done", final.Status, final.Error)
 	}
+	settleFollowup(t, s, final.ID)
 	if td := getTodo(t, s, "todo-res"); td.Status != jobstore.TodoDone {
 		t.Fatalf("todo status = %q, want done", td.Status)
 	}

@@ -111,10 +111,16 @@ func (s *Service) linkTodoOutcome(snap JobResult, resumePending bool) {
 		slog.Debug("link todo on finish: unknown todo", "todo_id", snap.TodoID, "job_id", snap.ID)
 		return
 	}
+	if followupRoundFailed(snap) {
+		snap.Status = StatusDone
+	}
 	completed := false
 	switch snap.Status {
 	case StatusDone:
 		plan, _, _ := s.meta.GetPlan(todo.PlanID) // a lookup failure reads as the default `job` mode
+		if !resumePending && snap.AutoResumedBy == "" && s.holdTodoForSelfResult(snap, todo) {
+			break
+		}
 		dec := s.todoCompletion(snap, plan, resumePending)
 		if !dec.complete {
 			if dec.note != "" {
