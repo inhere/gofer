@@ -196,7 +196,7 @@ func (s *Service) scanDocLink(r scanRepo, role string, issues []string) (string,
 		head := firstLines(body, docLinkScanLines)
 		named := ""
 		for _, is := range issues {
-			if strings.Contains(head, is) {
+			if mentionsID(head, is) {
 				named = is
 				break
 			}
@@ -231,4 +231,27 @@ func (s *Service) commitTime(dir, rel string) int64 {
 		return 0
 	}
 	return at
+}
+
+// mentionsID reports whether text names the issue id as a whole word: gofer-1 is not named by a
+// doc that says gofer-12 or x-gofer-1.
+func mentionsID(text, id string) bool {
+	if id == "" {
+		return false
+	}
+	for i := 0; ; {
+		j := strings.Index(text[i:], id)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(id)
+		if (start == 0 || !isIDByte(text[start-1])) && (end == len(text) || !isIDByte(text[end])) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+func isIDByte(b byte) bool {
+	return b == '-' || b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }

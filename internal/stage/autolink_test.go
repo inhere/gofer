@@ -142,6 +142,8 @@ func TestAutoLinkPicksTheNewestMatchingDoc(t *testing.T) {
 	f.commit("docs/design/old.md", "# old\n> issue: gofer-1\n")
 	f.commit("docs/design/other.md", "# other\n> issue: gofer-999\n")
 	f.commit("docs/design/new.md", "# new\n> issue: gofer-1\n")
+	// The newest of all, but it names gofer-12, not gofer-1.
+	f.commit("docs/design/longer.md", "# longer\n> issue: gofer-12\n")
 	id := f.item(TemplateFeature)
 
 	if g := f.gate(id); !g.OK {
@@ -178,5 +180,24 @@ func TestAutoLinkFindsANestedRepositoryDoc(t *testing.T) {
 	}
 	if got := f.docLinks(id, jobstore.WorkDocRoleDesign); len(got) != 1 || got[0] != "nested/docs/design/n.md" {
 		t.Fatalf("design links = %v", got)
+	}
+}
+
+func TestMentionsIDWholeWord(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		want bool
+	}{
+		{"> issue: gofer-1\n", true},
+		{"issue `gofer-1`.", true},
+		{"(gofer-1, gofer-2)", true},
+		{"> issue: gofer-12\n", false},
+		{"x-gofer-1", false},
+		{"gofer-1x", false},
+		{"gofer-12 and later gofer-1", true},
+	} {
+		if got := mentionsID(c.text, "gofer-1"); got != c.want {
+			t.Errorf("mentionsID(%q) = %v, want %v", c.text, got, c.want)
+		}
 	}
 }
