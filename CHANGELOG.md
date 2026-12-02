@@ -11,6 +11,15 @@
 
 ## [未发布]
 
+### 新增
+
+- **worker 的 roots 支持 `~`**：`roots[].to` 可写 `~` / `~/…`（Windows 也可 `~\…`），加载时展开成家目录，`MapRoot`、`gofer worker doctor`、`gofer config validate worker` 读到的都是展开后的绝对路径；worker.yaml 保留原写法（只在内存展开，不回写文件），`~user` 不支持、原样保留。`gofer worker init` / `gofer worker join` 的 `--roots from=~/x` 同样展开。
+
+### 变更
+
+- **接入向导输入不存在的目录会当场重问**：`gofer worker init` 确认 roots 时，改写的本机路径不存在就提示并重新输入（最多 3 次），仍不对则报错退出并给出 `--roots <from>=<to>` 的用法——不再把映射不到任何目录的 root 写进 worker.yaml、等到 doctor 才发现。回车接受推断值、`--yes` 非交互的行为不变。
+- **接受注册对话框不再列内置项目**：web「待接受」里选项目时，server 内置注入的项目（`default`，指向 server 本机的工作空间）默认不出现在列表；申请方原本就提议了它时仍然列出并标「内置」，不静默丢掉。
+
 ## [0.227.0] - 2026-12-02
 
 ### 新增

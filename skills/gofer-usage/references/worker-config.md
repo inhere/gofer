@@ -111,7 +111,7 @@ storage: {...}                            # 结果落盘(可选)
 `roots` = 把 **server 下发的逻辑路径** 映射到 **本机真实路径** 的前缀规则表。
 
 - `from` = **server 眼里的路径**（server config 里该 project 的 `host_path` 前缀）。
-- `to` = **这台机器上的真实路径**。
+- `to` = **这台机器上的真实路径**。可写 `~` / `~/…`（Windows 也可 `~\…`）：加载时展开成家目录，`~user` 不支持（原样保留）。配置文件里保留原写法，只在内存展开。
 - project 的本机目录 = 用**最长命中**的 root 把 `from` 前缀换成 `to`。
 
 ```text
@@ -149,6 +149,7 @@ roots:
 3. **归一化**：`\` → `/`、去尾斜杠；Windows 盘符大小写不敏感，Linux 敏感。
 4. **不许逃出**：`..` / symlink 逃出 `to` 一律拒。
 5. **映射不到 = 拒**：该 project 被拒（`path_outside_roots`），不进配置（绝不落到进程当前目录）。
+6. **`to` 必须是本机存在的目录**：`gofer worker doctor` / `gofer config validate worker` 都会验，`gofer worker init` 向导里改路径时当场重问（不存在最多重输 3 次，之后报错让你改用 `--roots from=to`）。
 
 ### roots 是「能力」、只在本机配
 
