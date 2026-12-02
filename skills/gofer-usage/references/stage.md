@@ -8,6 +8,7 @@ gofer stage status [<work-id>]        # 当前步、步骤条、门禁缺项
 gofer stage done [<work-id>]            # 门禁过了进下一步；没过退出码 2，并列出缺什么
 gofer stage done --verified "<跑了什么、结果如何>" [<work-id>] # 自证完成 small 流程的验证步
 gofer stage back [<work-id>] --reason "…" # 退一步（评审打回；review 步会把本轮未解决批注并入理由）
+gofer stage feedback [<work-id>]         # 把本轮未解决批注发给 agent，流程不动
 gofer stage blocked [<work-id>] --reason "…" # 标阻塞（之后再 done 解除）
 gofer stage approve [<work-id>]         # 人的批准（会话里会被拒绝）
 gofer stage drop [<work-id>] [--reason "…"] # 放弃流程（工作项本身不动）
@@ -43,8 +44,9 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 
 ### 评审批注与轮次
 
-- 人在文档阅读页对设计 / 计划文档的一段文字加批注（意见 `comment`、建议改成 `change`、问题 `question`）。从工作项上下文里打开文档时，批注挂到该工作项当前评审轮次；直接打开的文档，批注只挂文档。
+- 人在文档阅读页对设计 / 计划文档的一段文字加批注（意见 `comment`、建议改成 `change`、问题 `question`）。从工作项上下文里打开文档时，批注挂到该工作项当前评审轮次；直接打开的文档，批注只挂文档。文档链接会自动带上工作项：从工作项流程条、「等我」的流程卡、属于某流程的计划页的描述 / 待办说明里点开的文档，都带 `work=<工作项>`。
 - 每次进入 review 步记为一轮，并记下该轮关联的设计 / 计划文档所在提交。`gofer stage status` 在有批注时多一行 `review annotations (round N): M total, K unresolved`。
 - review 步退回（`gofer stage back`，web 上的「退回」）时，本轮未解决批注会汇总成「评审意见（第 N 轮，M 条）」（位置、所在章节、原文、意见 / 建议）接在退回理由后；控制台 / HTTP 在有未解决批注时理由可以留空（`gofer stage back` 仍要求 `--reason`）。汇总同时送给工作项的 current 会话（会话离线而坐在 seat 上则进补发队列）；没有会话时若关联过评审 job 且它还能接话就送给它；都没有则日志记一笔，并在人的「等我」里出现一张说明卡（回到 design 步、再次进入 review 后消失）。
+- 不一定等到退回：`gofer stage feedback [<work-id>]`（阅读页带 `work=` 时侧栏的同名按钮）把本轮未解决批注现在就发给 agent——同一份汇总、同一条送达链（current 会话 → 评审 job → 「等我」卡），但流程步、状态与轮次都不变，人还在评审时可以边看边提。输出说明发给了谁、共几条；本轮没有未解决批注时服务端拒绝（409）。重复发送是允许的（按钮会改口成「再发一次」）。
 - 收到汇总后按条修改并提交，再 `gofer stage done`；改完的批注由人在阅读页标「已解决」。批注按原文加前后文定位，文档改动后找不到原文的标为失位（仍保留原文）。人在阅读页选中的是渲染后的文字（行内代码、加粗、链接文字不带标记），建批注时原样匹配不到会按同一套规范化（去行内标记、链接只留文字、空白合一）再找一次。
 - agent 读取批注与差异：HTTP `GET /v1/work-items/<id>/annotations?round=N`、`GET /v1/work-items/<id>/review-rounds`、`GET /v1/work-items/<id>/doc-diff`（两轮之间的文档行级 diff），字段见 `docs/reference/http-api.md`。没有 `gofer doc annotate` 这类命令：批注由人在 web 上做。

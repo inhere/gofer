@@ -2,7 +2,7 @@
 // GET 一个工作项的流程（当前步的门禁实时求值），以及 done / back / approve / level 四个写接口。
 // 开始 / 放弃流程由命令行做（`gofer stage start` / `drop`），控制台只显示与推进已有的流程。
 import { request } from './client'
-import type { StageActionResult, StageLevel, WorkStageView, WorkStagesResp } from './types'
+import type { StageActionResult, StageFeedbackResult, StageLevel, WorkStageView, WorkStagesResp } from './types'
 
 const base = (id: string): string => `/v1/work-items/${encodeURIComponent(id)}/stage`
 
@@ -45,4 +45,10 @@ export function stageSetLevel(id: string, level: StageLevel): Promise<WorkStageV
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ level }),
   })
+}
+
+// sendReviewFeedback 把本轮未解决的批注按「退回」的同一格式发给 agent（当前会话，没有则
+// 给评审 job），流程步与轮次都不变。失败原因里最常见的是 409（本轮没有未解决批注）。
+export function sendReviewFeedback(id: string): Promise<StageFeedbackResult> {
+  return request<StageFeedbackResult>(`/v1/work-items/${encodeURIComponent(id)}/review-feedback`, { method: 'POST' })
 }

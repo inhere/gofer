@@ -130,17 +130,23 @@ function openFlowWorkItem(): void {
 
 // 待办循环里的变量名是 `t`（Todo），会遮蔽 i18n 的 t()：循环内用这个别名。
 const tr = t
-function todoDocContext(todo: Todo): { projectKey: string; base?: string } | undefined {
+// 计划属于某个流程时（计划 JSON 的 work_item），页内指向文档的链接都带上 work=<id>：
+// 在下游阅读页里的批注就挂到该流程的本轮评审，而不是一份无主文档。
+const flowWork = computed(() => flowItem.value?.id ?? '')
+function todoDocContext(todo: Todo): { projectKey: string; base?: string; work?: string } | undefined {
   const projectKey = todo.project || plan.value?.project
   const base = normalizeDocBase(todo.cwd)
-  return projectKey ? { projectKey, base } : undefined
+  if (!projectKey) return undefined
+  return flowWork.value ? { projectKey, base, work: flowWork.value } : { projectKey, base }
 }
 
 // 计划级文本（计划描述、交接说明）里的 docs/... 路径：项目根常常是个工作空间，描述写的是
 // 仓库内路径，所以 base 依次取描述里的「仓库 <目录>」、待办一致的 cwd、项目根（见 utils/docPath.ts）。
-function planDocContext(): { projectKey: string; base?: string } | undefined {
+function planDocContext(): { projectKey: string; base?: string; work?: string } | undefined {
   const projectKey = plan.value?.project
-  return projectKey ? { projectKey, base: planDocBase(plan.value?.description, plan.value?.todos) } : undefined
+  if (!projectKey) return undefined
+  const base = planDocBase(plan.value?.description, plan.value?.todos)
+  return flowWork.value ? { projectKey, base, work: flowWork.value } : { projectKey, base }
 }
 
 

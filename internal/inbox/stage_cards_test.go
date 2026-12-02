@@ -120,6 +120,30 @@ func TestStageReviewCardSummaryNamesWhatIsToBeApproved(t *testing.T) {
 	}
 }
 
+// The review card's documents reach the console as structured links (role + path), so a click
+// opens the reader with the card's work item; the text form of the summary stays.
+func TestStageReviewCardCarriesTheDocumentsAsLinks(t *testing.T) {
+	src := fakeStageSource{facts: []stage.WaitingFact{
+		{WorkItemID: "w-1", Title: "login", ProjectKey: "p", Step: "review", Kind: stage.WaitReview, Since: 100,
+			Review: &stage.ReviewDetail{
+				Docs:     []string{"design: docs/d.md", "plan: docs/p.md"},
+				DocLinks: []stage.DocLink{{Role: "design", Path: "docs/d.md"}, {Role: "plan", Path: "docs/p.md"}},
+				Round:    1,
+			}},
+		{WorkItemID: "w-2", Title: "export", ProjectKey: "p", Step: "verify", Kind: stage.WaitNeedsHuman, Missing: []string{"git unreadable"}, Since: 200},
+	}}
+	cards, err := StageCards(src, i18n.EN, nil)
+	if err != nil || len(cards) != 2 {
+		t.Fatalf("cards = %+v %v", cards, err)
+	}
+	if !slices.Equal(cards[0].DocLinks, []today.DocLink{{Role: "design", Path: "docs/d.md"}, {Role: "plan", Path: "docs/p.md"}}) {
+		t.Fatalf("review card doc links = %+v", cards[0].DocLinks)
+	}
+	if cards[1].DocLinks != nil {
+		t.Fatalf("a flow without documents carries no links: %+v", cards[1].DocLinks)
+	}
+}
+
 func TestFeedbackCardOnlyOpensTheWorkItem(t *testing.T) {
 	src := fakeStageSource{facts: []stage.WaitingFact{
 		{WorkItemID: "w-9", Title: "login", ProjectKey: "p", Step: "design", Kind: stage.WaitFeedback, Missing: []string{"annotations nobody took"}, Since: 100},

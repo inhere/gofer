@@ -4054,6 +4054,18 @@ export interface StageActionResult {
   moved?: boolean
 }
 
+// 把本轮未解决批注发给 agent 的结果（POST /v1/work-items/{id}/review-feedback）：
+// sent_to 是 session（当前会话）/ job（评审 job）/ card（暂时没人接，转成「等我」卡），
+// 发送不改流程步与轮次。
+export interface StageFeedbackResult {
+  round: number
+  count: number
+  sent_to: 'session' | 'job' | 'card'
+  target?: string
+  step: string
+  step_index: number
+}
+
 export interface WorkSummary {
   needs_me: number
   due: number

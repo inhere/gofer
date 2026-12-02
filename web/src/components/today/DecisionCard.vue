@@ -15,6 +15,7 @@ import { snoozeHints, snoozeOptions, wokeText, type SnoozeOption } from '../../u
 import { cardActionBlock } from '../../utils/todayGate'
 import { cardKeyFromEvent } from '../../utils/todayKeys'
 import { teamCardLabel } from '../../utils/team'
+import { docReaderHref } from '../../utils/docPath'
 import { t } from '../../i18n'
 import { useWhoami } from '../../store/whoami'
 
@@ -88,6 +89,15 @@ const adviceDigest = computed(() => (review.value ? '' : (props.card.advice?.dig
 // agent 自报需要人的 todo：理由与需要做的事在摘要里，「详情」里给 job 与计划两个入口
 // （判断该标完成还是跳过，要看那个 job 的结论与改动）。
 const selfReport = computed(() => props.card.kind === 'todo_self_report')
+// 流程卡带上的文档（后端 doc_links）：项目与工作项都在时渲染成带 work= 的阅读页链接，
+// 在那边的批注就挂到这张卡的流程上；缺任何一项就不出链接（路径已在摘要里）。
+const docLinks = computed(() => props.card.doc_links ?? [])
+function docHref(d: { path: string }): string {
+  const projectKey = props.card.project_key ?? ''
+  const work = props.card.refs?.work_item_id ?? ''
+  if (!projectKey || !work) return ''
+  return docReaderHref({ projectKey, work }, d.path)
+}
 const hasInfo = computed(
   () =>
     !!props.card.blocks.text ||
@@ -296,6 +306,15 @@ function linkFor(a: TodayAction): string {
         <RouterLink :to="link" @click="emit('navigate')">{{ card.title }}</RouterLink>
       </h3>
       <p class="dc-sum" data-test="dc-line-summary">{{ card.summary || '—' }}</p>
+      <!-- 流程卡的文档：点开阅读页（带 work=），在那里的批注就挂到本流程的评审轮次 -->
+      <p v-if="docLinks.length" class="dc-docs mono" data-test="dc-docs">
+        <b>{{ t('today.card.docs') }}</b>
+        <template v-for="(d, i) in docLinks" :key="d.role + ':' + d.path">
+          <template v-if="i"> · </template>
+          <a v-if="docHref(d)" :href="docHref(d)" :data-test="`dc-doc-${d.role}`">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+          <span v-else>{{ d.path }}</span>
+        </template>
+      </p>
       <div class="dc-acts" data-test="dc-line-actions">
         <button
           v-if="advice"
@@ -538,6 +557,16 @@ function linkFor(a: TodayAction): string {
   color: var(--ink);
 }
 .dc-title a:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+.dc-docs {
+  margin: 0 0 var(--s2);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+.dc-docs a {
   color: var(--accent);
   text-decoration: none;
 }

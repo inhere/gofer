@@ -133,6 +133,9 @@ export interface TodayCard {
   approval?: TodayApproval
   refs: TodayRefs
   actions: TodayAction[]
+  // 卡片关联的文档（流程卡的 design / plan）：控制台渲染成带 work= 的阅读页链接，
+  // 那边的批注就挂到这张卡的流程上。
+  doc_links?: Array<{ role: string; path: string }>
   // 来源的结构化事实（interaction 卡的类型；终端权限卡里的 AskUserQuestion 为 question）
   subtype?: string
   // 「等我」类别与它的文案（服务端按请求语言生成，只有 TodayResponse.waiting 里的卡带）
