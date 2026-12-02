@@ -20,6 +20,7 @@ import {
   pairingHint,
   pairingSegments,
   pendingEnrollments,
+  projectChoices,
   rejectErrorText,
   splitList,
   stateLabel,
@@ -167,5 +168,20 @@ describe('list rendering helpers', () => {
 
   it('points every enrollment entry at the Runners page section', () => {
     expect(ENROLLMENTS_LINK).toBe('/runners#enrollments')
+  })
+
+  it('drops injected projects from the picker unless the applicant proposed one', () => {
+    // 内置注入的 default 指向 server 本机工作空间：默认不可选
+    expect(projectChoices(['default', 'p1', 'p2'], ['default'])).toEqual([
+      { key: 'p1', injected: false },
+      { key: 'p2', injected: false },
+    ])
+    // 申请方自己提议了它：列出来并标「内置」，不静默丢掉
+    expect(projectChoices(['default', 'p1'], ['default'], ['default'])).toEqual([
+      { key: 'default', injected: true },
+      { key: 'p1', injected: false },
+    ])
+    // 没有 injected 列表（旧 server / 未声明）时全列
+    expect(projectChoices(['default', 'p1']).map((c) => c.key)).toEqual(['default', 'p1'])
   })
 })

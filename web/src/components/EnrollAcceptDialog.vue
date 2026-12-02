@@ -21,6 +21,7 @@ import {
   hostLine,
   pairingFromSegments,
   pairingHint,
+  projectChoices,
   workerIdError,
   type AcceptForm,
 } from '../utils/enrollments'
@@ -29,6 +30,8 @@ import { t } from '../i18n'
 const props = defineProps<{
   item: WorkerEnrollment
   projects: string[]
+  // 内置注入的项目 key（GET /v1/projects 的 injected）：默认不列，申请方提议了才列并标注
+  injected?: string[]
   nowSec: number
   // 已知的 worker id（在线 worker + 已接受的申请）：命中就当场提示要先删旧 worker
   existingWorkerIds?: string[]
@@ -39,8 +42,12 @@ const codeFirst = ref('')
 const codeSecond = ref('')
 const workerID = ref((props.item.requested_id ?? '').trim())
 const labels = ref((props.item.labels ?? []).join(','))
+// 可选项目：非内置项目全列，内置项目只在申请方原本就提议过时列出
+const projectOptions = computed(() =>
+  projectChoices(props.projects, props.injected ?? [], props.item.projects ?? []),
+)
 const picked = ref<string[]>(
-  (props.item.projects ?? []).filter((p) => props.projects.includes(p)),
+  (props.item.projects ?? []).filter((p) => projectOptions.value.some((o) => o.key === p)),
 )
 const busy = ref(false)
 const error = ref('')
@@ -186,10 +193,16 @@ onUnmounted(() => {
 
       <div class="ea-field">
         <span class="ea-hint mono">{{ t('runners.enroll.projectsLabel') }}</span>
-        <div v-if="projects.length" class="ea-projects" data-test="enroll-projects">
-          <label v-for="p in projects" :key="p" class="ea-row">
-            <input type="checkbox" :checked="picked.includes(p)" :data-test="`enroll-project-${p}`" @change="toggleProject(p)" />
-            <code class="mono">{{ p }}</code>
+        <div v-if="projectOptions.length" class="ea-projects" data-test="enroll-projects">
+          <label v-for="opt in projectOptions" :key="opt.key" class="ea-row">
+            <input type="checkbox" :checked="picked.includes(opt.key)" :data-test="`enroll-project-${opt.key}`" @change="toggleProject(opt.key)" />
+            <code class="mono">{{ opt.key }}</code>
+            <span
+              v-if="opt.injected"
+              class="ea-badge mono"
+              :title="t('runners.enroll.projectBuiltinTitle')"
+              data-test="enroll-project-builtin"
+            >{{ t('runners.enroll.projectBuiltin') }}</span>
           </label>
         </div>
         <p v-else class="ea-hint mono">{{ t('runners.enroll.noProjects') }}</p>
@@ -237,6 +250,7 @@ onUnmounted(() => {
 .ea-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; cursor: pointer; }
 .ea-row:hover { background: var(--sunken); }
 .ea-row code { font-size: 12.5px; }
+.ea-badge { font-size: 11px; padding: 1px 6px; color: var(--ink-3); border: 1px solid var(--line); border-radius: var(--r-chip); }
 .ea-facts { display: grid; gap: 2px; font-size: 12px; color: var(--ink-3); }
 .ea-facts p { margin: 0; overflow-wrap: anywhere; }
 .ea-facts b { display: inline-block; min-width: 6em; color: var(--ink); font-weight: 500; }
