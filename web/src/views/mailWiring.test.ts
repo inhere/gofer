@@ -121,7 +121,7 @@ describe('mailbox page wiring', () => {
 
 describe('the Today held-mail card navigates to the mailbox', () => {
   it('is a known today kind and links to the 待指派 tab', () => {
-    expect(src('api/today.ts')).toContain("| 'mail_held'")
+    expect(src('api/today.ts')).toContain("  'mail_held',")
     const util = src('utils/today.ts')
     expect(util).toContain("case 'mail_held':")
     expect(util).toContain('return MAIL_HELD_LINK')
