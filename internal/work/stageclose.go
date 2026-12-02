@@ -2,7 +2,6 @@ package work
 
 import (
 	"log/slog"
-	"strings"
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -35,7 +34,7 @@ func (s *Service) closeIfFlowSettled(id string) {
 	if err != nil || !found || ws.Status != jobstore.StageDone {
 		return
 	}
-	done, ok := s.allIssuesClosed(id)
+	issues, ok := s.store.AllLinkedIssuesClosed(id)
 	if !ok {
 		return
 	}
@@ -47,36 +46,10 @@ func (s *Service) closeIfFlowSettled(id string) {
 	}
 	lang := s.lang(w.ProjectKey)
 	if _, err := s.store.AppendWorkJournal(id, jobstore.WorkJournalStatus,
-		i18n.T(lang, "work.journal.stage_close", "done", joinLocalized(lang, "work.journal.completion_join", issueLines(lang, done)),
+		i18n.T(lang, "work.journal.stage_close", "done", joinLocalized(lang, "work.journal.completion_join", issueLines(lang, issues)),
 			"label", i18n.T(lang, "work.journal.completion_label_done")), stageCloseBy); err != nil {
 		slog.Warn("work.journal_failed", "event", "work.journal_failed", "id", id, "err", err)
 	}
-}
-
-// allIssuesClosed reports the item's linked issues and whether it has any and all of them are
-// closed in the tracker mirror; ok=false when one is unknown there (its state is not "closed").
-func (s *Service) allIssuesClosed(id string) (issues []string, ok bool) {
-	links, err := s.store.ListWorkLinks(id)
-	if err != nil {
-		return nil, false
-	}
-	seen := make(map[string]bool, len(links))
-	for _, l := range links {
-		if l.Kind != jobstore.WorkLinkIssue || strings.TrimSpace(l.Ref) == "" || seen[l.Ref] {
-			continue
-		}
-		seen[l.Ref] = true
-		issues = append(issues, l.Ref)
-	}
-	if len(issues) == 0 {
-		return nil, false
-	}
-	for _, issue := range issues {
-		if closed, known := s.issueClosed(issue); !known || !closed {
-			return nil, false
-		}
-	}
-	return issues, true
 }
 
 // issueLines renders each issue as the journal says it ("issue <id> is closed").

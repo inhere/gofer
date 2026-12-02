@@ -193,7 +193,7 @@ func (s *Service) Status(id string) (View, error) {
 		v.VerifyCmdSource = in.verifyCmdSource
 	}
 	v.Annotations = s.annotationCount(ws.WorkItemID)
-	if issues, all := s.issuesClosed(ws.WorkItemID); all && len(issues) > 0 {
+	if issues, all := s.store.AllLinkedIssuesClosed(ws.WorkItemID); all && len(issues) > 0 {
 		v.IssuesClosed = true
 	}
 	if sv, err := s.selfVerifiedOf(ws.WorkItemID); err == nil {

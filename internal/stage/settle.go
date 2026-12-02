@@ -1,7 +1,6 @@
 package stage
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -54,55 +53,4 @@ func (s *Service) settle(workItemID string) {
 		return
 	}
 	s.settleFn(workItemID)
-}
-
-// issuesClosed returns the issues linked to a work item and whether every one of them is closed
-// in the server's tracker mirror. all=false when the item links no issue, or when an issue is not
-// in the mirror (its state is unknown, which is not the same as closed). A flow linked to several
-// ids of the same issue (two repositories) counts it closed only when every mirrored row agrees.
-func (s *Service) issuesClosed(workItemID string) (issues []string, all bool) {
-	links, err := s.store.ListWorkLinks(workItemID)
-	if err != nil {
-		return nil, false
-	}
-	seen := make(map[string]bool, len(links))
-	for _, l := range links {
-		if l.Kind != jobstore.WorkLinkIssue || strings.TrimSpace(l.Ref) == "" || seen[l.Ref] {
-			continue
-		}
-		seen[l.Ref] = true
-		issues = append(issues, l.Ref)
-	}
-	if len(issues) == 0 {
-		return nil, false
-	}
-	for _, issue := range issues {
-		if closed, known := s.issueClosed(issue); !known || !closed {
-			return issues, false
-		}
-	}
-	return issues, true
-}
-
-// issueClosed reads one issue from the tracker mirror. known=false when the mirror holds no
-// machine-readable status for it (a missing issue, or rows without a status field).
-func (s *Service) issueClosed(issueID string) (closed, known bool) {
-	rows, err := s.store.FindTrackerIssues(issueID)
-	if err != nil || len(rows) == 0 {
-		return false, false
-	}
-	any := false
-	for _, r := range rows {
-		var is struct {
-			Status string `json:"status"`
-		}
-		if json.Unmarshal(r.Body, &is) != nil {
-			continue
-		}
-		any = true
-		if is.Status != "closed" {
-			return false, true
-		}
-	}
-	return any, any
 }

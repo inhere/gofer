@@ -79,7 +79,7 @@ func (s *Service) Waiting(allow func(string) bool) ([]WaitingFact, error) {
 		// The orphan case comes before everything else: the issues are closed, so nothing the
 		// step still asks for matters — the flow itself is what a person has to end (active or
 		// blocked both: a blocked flow whose issue is gone is just as stranded).
-		if issues, all := s.issuesClosed(ws.WorkItemID); all {
+		if issues, all := s.store.AllLinkedIssuesClosed(ws.WorkItemID); all {
 			fact.Kind, fact.Issues = WaitOrphan, issues
 			fact.Missing = []string{fmt.Sprintf("its issue(s) %s are closed while the flow is still at %s: finish the flow or give it up", strings.Join(issues, ", "), ws.StepName())}
 			out = append(out, fact)
