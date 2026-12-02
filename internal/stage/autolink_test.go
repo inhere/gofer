@@ -9,14 +9,6 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
-// docCacheExpire moves the fixture clock past autoLinkTTL, so the next gate evaluation runs the
-// document scan again (the answer is cached for a while: a view of a flow must not run git).
-func (f *fix) docCacheExpire() {
-	for i := 0; i < 4; i++ {
-		f.tick()
-	}
-}
-
 // docLinks is the flow's doc links of one role, as the store holds them.
 func (f *fix) docLinks(id, role string) []string {
 	f.t.Helper()
