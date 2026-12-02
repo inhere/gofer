@@ -124,6 +124,8 @@ describe('labels, families and links', () => {
   it('maps kinds to dictionary keys and falls back for unknown kinds', () => {
     expect(kindLabelKey('job.failed')).toBe('inbox.kind.job.failed')
     expect(kindLabelKey('todo_awaiting_merge')).toBe('inbox.kind.todo_awaiting_merge')
+    // 计划 todo 的 job 正常结束后 agent 自报需要人（internal/today/self_report.go）
+    expect(kindLabelKey('todo_self_report')).toBe('inbox.kind.todo_self_report')
     expect(kindLabelKey('something_new')).toBe('inbox.kind.other')
     expect(INBOX_KINDS).toContain('job.terminal')
   })
@@ -151,6 +153,7 @@ describe('labels, families and links', () => {
     expect(itemLink({ kind: 'job.failed', refs: { job_id: 'j 1' } })).toBe('/jobs/j%201')
     expect(itemLink({ kind: 'plan_blocked', refs: { plan_id: 'p1' } })).toBe('/plans/p1')
     expect(itemLink({ kind: 'todo_awaiting_merge', refs: { plan_id: 'p1', job_id: 'j1' } })).toBe('/plans/p1')
+    expect(itemLink({ kind: 'todo_self_report', refs: { plan_id: 'p1', job_id: 'j1', todo_id: 't1' } })).toBe('/plans/p1')
     expect(itemLink({ kind: 'mail_held', refs: {} })).toBe('/mail?state=held')
     expect(itemLink({ kind: 'interaction', refs: {} })).toBe('')
   })

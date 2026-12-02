@@ -8,7 +8,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import RejectDialog from '../RejectDialog.vue'
 import type { TodayAction, TodayCard } from '../../api/today'
-import { actionKey, actionLabel, actionLink, adviceAction, awaitingMergeLabel, blockShort, cardLink, expiresText, isLinkAction, waitText } from '../../utils/today'
+import { actionKey, actionLabel, actionLink, adviceAction, awaitingMergeLabel, blockShort, cardLink, expiresText, isLinkAction, selfReportLabel, waitText } from '../../utils/today'
 import { approveAction, focusActions, replyAction as replyActionOf } from '../../utils/todayFocus'
 import { commandLine, originText } from '../../utils/approval'
 import { snoozeHints, snoozeOptions, wokeText, type SnoozeOption } from '../../utils/todaySnooze'
@@ -71,6 +71,8 @@ const kindLabel = computed(() => {
     return teamCardLabel(props.card.kind, props.card.subtype) || props.card.waiting_label || t('today.kind.team')
   }
   if (props.card.kind === 'todo_awaiting_merge') return awaitingMergeLabel(props.card.subtype)
+  // agent 自报需要人 / 需要返工的 todo（internal/today/self_report.go）：按 subtype 说清结论
+  if (props.card.kind === 'todo_self_report') return selfReportLabel(props.card.subtype)
   return props.card.waiting_label || t(`today.kind.${props.card.kind}`)
 })
 const short = computed(() => blockShort(props.card))
@@ -83,13 +85,17 @@ const approval = computed(() => props.card.approval)
 const approvalCmd = computed(() => commandLine(approval.value?.command))
 // 管家摘要（≤5 行）：待验收卡在改动数据下面（后端已拷进 review.digest），其余卡跟在管家理由后
 const adviceDigest = computed(() => (review.value ? '' : (props.card.advice?.digest ?? '')))
+// agent 自报需要人的 todo：理由与需要做的事在摘要里，「详情」里给 job 与计划两个入口
+// （判断该标完成还是跳过，要看那个 job 的结论与改动）。
+const selfReport = computed(() => props.card.kind === 'todo_self_report')
 const hasInfo = computed(
   () =>
     !!props.card.blocks.text ||
     !!props.card.advice?.text ||
     !!adviceDigest.value ||
     !!review.value ||
-    !!approval.value,
+    !!approval.value ||
+    selfReport.value,
 )
 
 function styleClass(a: TodayAction): string {
@@ -385,6 +391,12 @@ function linkFor(a: TodayAction): string {
           <p v-if="approvalCmd" class="dc-digest mono" data-test="dc-approval-command"><b>{{ t('today.card.command') }}</b>{{ approvalCmd }}</p>
           <p v-else-if="approval.prompt_preview" class="dc-digest" data-test="dc-approval-prompt"><b>{{ t('today.card.task') }}</b>{{ approval.prompt_preview }}</p>
         </template>
+        <p v-if="selfReport" class="mono" data-test="dc-self-report-links">
+          <b>{{ t('today.card.links') }}</b>
+          <RouterLink v-if="card.refs.job_id" :to="`/jobs/${encodeURIComponent(card.refs.job_id)}`" @click="emit('navigate')">job {{ card.refs.job_id }}</RouterLink>
+          <template v-if="card.refs.job_id && card.refs.plan_id"> · </template>
+          <RouterLink v-if="card.refs.plan_id" :to="`/plans/${encodeURIComponent(card.refs.plan_id)}`" @click="emit('navigate')">plan {{ card.refs.plan_id }}</RouterLink>
+        </p>
       </div>
     </div>
     <RejectDialog v-if="rerunOpen" :submitting="false" error="" @close="rerunOpen = false" @confirm="onRerun" />

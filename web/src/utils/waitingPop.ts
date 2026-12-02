@@ -15,7 +15,7 @@ import { snoozeOptions, type SnoozeOption } from './todaySnooze'
 //   - interaction：job 的待答复 / 待确认交互（permission 类交互也算批准）；
 //   - approval：待在等你批准的 job（批准就开跑）。
 // 不弹的（都是「通知你」而不是「等你答一句」）：review 待验收、job.failed /
-// job.child_wake_failed 你提交的任务失败、todo_awaiting_merge / plan_blocked 计划类、
+// job.child_wake_failed 你提交的任务失败、todo_awaiting_merge / todo_self_report / plan_blocked 计划类、
 // caller.token_expiring token 将过期、server.health 自检故障、schedule.paused /
 // seat_schedule 定时类、mail_held 投递，以及 work / suggestion / merge / capture /
 // worker_enroll / memory 这些工作与整理类。

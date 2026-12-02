@@ -81,6 +81,23 @@ const APPROVAL_CARD = card({
   ],
 })
 
+// 计划 todo 的 job 正常结束但 agent 自报需要人（internal/today/self_report.go）。
+const SELF_REPORT_CARD = card({
+  key: 'todo_self_report:t1',
+  kind: 'todo_self_report',
+  title: '计划 · 写报告',
+  subtype: 'human',
+  summary: 'job j1 自报需要人处理：选哪份数据',
+  refs: { job_id: 'j1', plan_id: 'p1', todo_id: 't1' },
+  waiting: 'plan_stuck',
+  waiting_label: '计划卡住',
+  actions: [
+    { id: 'todo_done', label: '标记完成', style: 'ok' },
+    { id: 'todo_skip', label: '跳过' },
+    { id: 'open', label: '打开 plan', style: 'link' },
+  ],
+})
+
 function today(cards: TodayCard[]): TodayResponse {
   return {
     digest: { since_last: { since: 0, jobs_done: 0, jobs_failed: 0, commits: 0 }, title: '', text: '' },
@@ -226,6 +243,17 @@ describe('WaitingPopCard · 该不该弹', () => {
     expect(r.pop.approve()).toBe(true)
     expect(r.acts.map((a) => a.action.id)).toEqual(['approve'])
     expect(r.pop.queue.value).toEqual([])
+  })
+
+  it('never pops a plan todo an agent self-reported as needing a person', async () => {
+    // agent 自报 human / rework 的 todo（kind todo_self_report）：卡上有「标记完成 / 跳过」，
+    // 不是「等你答一句」，所以只在今天页与收件箱里处理，不弹顶栏卡。
+    const r = rig({ cards: [SELF_REPORT_CARD] })
+    baseline(r)
+    r.push('waiting', { type: 'snap', data: [item('todo:t1', 'todo_self_report', { category: 'plan_stuck' })] })
+    await nextTick()
+    expect(r.pop.queue.value).toEqual([])
+    expect(await render()).not.toContain('data-test="waiting-pop"')
   })
 
   it('never pops a non-session item: a failed job, a review, an expiring token or a stuck plan', async () => {

@@ -239,6 +239,9 @@ export function cardLink(card: TodayCard): string {
     // 观察期到期卡：卡片标题与 action open 都回计划详情（value 带 /plans/<id>）
     case 'plan.watch_due':
     case 'todo_awaiting_merge':
+    // agent 自报需要人 / 需要返工的 todo（internal/today/self_report.go）：同样回计划详情，
+    // 没有计划时回 job 详情。
+    case 'todo_self_report':
       if (r.plan_id) return `/plans/${encodeURIComponent(r.plan_id)}`
       if (r.job_id) return `/jobs/${encodeURIComponent(r.job_id)}`
       break
@@ -258,6 +261,13 @@ export function cardLink(card: TodayCard): string {
 export function awaitingMergeLabel(subtype: string | undefined): string {
   const known = ['awaiting_merge', 'pushed', 'delivery_failed', 'discarded', 'merged_unmarked']
   return subtype && known.includes(subtype) ? t(`today.awaitingMerge.${subtype}`) : t('today.kind.todo_awaiting_merge')
+}
+
+// selfReportLabel：todo 上 job 自报的结论（subtype）——human 需要你决定、rework 需要返工；
+// 没见过的结论退回 kind 文案（理由与需要做的事在卡片摘要里）。
+export function selfReportLabel(subtype: string | undefined): string {
+  const known = ['human', 'rework']
+  return subtype && known.includes(subtype) ? t(`today.selfReport.${subtype}`) : t('today.kind.todo_self_report')
 }
 
 export function actionLink(card: TodayCard, a: TodayAction): string {
@@ -348,6 +358,11 @@ export function runCardAction(card: Pick<TodayCard, 'kind' | 'refs'>, a: TodayAc
       if (a.id === 'dismiss') return () => dismissMergeSuggestion(r.merge_id ?? 0)
       return () => acceptMergeSuggestion(r.merge_id ?? 0)
     case 'todo_awaiting_merge':
+      if (a.id === 'todo_done') return () => updateTodoStatus(r.todo_id ?? '', 'done')
+      if (a.id === 'todo_skip') return () => updateTodoStatus(r.todo_id ?? '', 'skipped')
+      break
+    case 'todo_self_report':
+      // agent 自报 human / rework 后由人收尾：与待收尾的 todo 同一套（标完成 / 跳过）。
       if (a.id === 'todo_done') return () => updateTodoStatus(r.todo_id ?? '', 'done')
       if (a.id === 'todo_skip') return () => updateTodoStatus(r.todo_id ?? '', 'skipped')
       break

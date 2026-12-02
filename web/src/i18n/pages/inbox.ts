@@ -48,6 +48,8 @@ export const inbox: PageDict = {
     // 计划观察期到期（internal/inbox/plan_watch.go）：仍在暂停、期限已过
     'inbox.kind.plan.watch_due': '观察期已到',
     'inbox.kind.todo_awaiting_merge': '待你收尾',
+    // 计划 todo 的 job 正常结束但 agent 自报需要人 / 需要返工（internal/today/self_report.go）
+    'inbox.kind.todo_self_report': 'agent 请你处理',
     'inbox.kind.memory': '记忆整理',
     'inbox.kind.capture': '收集箱',
     'inbox.kind.mail_held': '信件待指派',
@@ -124,6 +126,7 @@ export const inbox: PageDict = {
     'inbox.kind.plan_blocked': 'Plan blocked',
     'inbox.kind.plan.watch_due': 'Watch period ended',
     'inbox.kind.todo_awaiting_merge': 'Awaiting your wrap-up',
+    'inbox.kind.todo_self_report': 'The agent needs you',
     'inbox.kind.memory': 'Memory tidy',
     'inbox.kind.capture': 'Capture box',
     'inbox.kind.mail_held': 'Held mail',
