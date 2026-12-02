@@ -87,3 +87,4 @@
 - 2026-12-01 第一期（第 2 部分 2.1、2.2 与 2.4 记下的 CLI 摩擦，另含「等我」流程卡内容与工作项标题修复）随 v0.225.0 发布：后端 L1（标题取本地 tracker、待批准卡列出文档 / 轮次 / issue、`work link --doc` 嵌套仓库路径补全、`stage` 子命令位置参数、计划 JSON `work_item`），控制台 L2（「工作」页流程看板、计划详情页流程条与列表标记）。遗留：2.3 计划与流程自动关联、2.4 提示、第 1 部分批注与轮次差异未做。
 
 - 2026-12-01 第 23 批 M1（gofer-71p3）：2.3 计划与流程自动关联（`plan create --issue/--work`、HTTP `issue`/`work_item_id`、MCP 同名参数；无参数时的建议关联 / 先开流程提示，`--no-stage-hint` 关闭）；server 端读不到嵌套仓库 issue 标题的问题已修（镜像里没有时读项目执行根及其下嵌套仓库的 `.gofer/tracker`）。
+- 2026-12-02 第二期与第 1 部分随 v0.226.0 发布：2.3 计划与流程自动关联（`plan create --issue / --work`、无流程提示）、2.4 提示；第 1 部分 1.1 批注（后端 `doc_annotations` 表与接口、阅读页批注 UI、原文宽松匹配）、1.2 退回时汇总未解决批注送回会话 / 评审 job / 「等我」卡、1.3 评审轮次（`stage_review_rounds`）与两轮文档 diff。同批另含 small 流程自证（`stage.small_self_verify`、`stage done --verified`）。待定项「批注挂在 job 汇报上」未做。
