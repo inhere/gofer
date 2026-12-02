@@ -128,3 +128,27 @@ gofer serve restart --name '<name>' -c '<config-file>'
 ## 排障与升级
 
 Windows 任务只在用户登录后进入交互 session；Locked/RDP 桌面的 GUI 能力取决于该会话与权限等级。Linux `system` 与 `user` scope 的权限和生命周期不同，`user` 不会自动获得 linger。若 `status` 标明原生入口缺失、身份不匹配或 `port_owned=false`，先读对应应用与原生日志，再按本 runbook 的只读核对重建事实；不要绕过所有权拒绝。当前脚本入口与新入口并存期间，切换顺序及具体机器路径由获批准的迁移操作记录给出。
+
+## 慢请求怎么看
+
+`gofer serve logs --name '<name>' --lines 500`（或 `run/serve.log`）里先找 `server.http_slow`：超过 2 秒的请求会记一行，带 `route`（路由模板）、`status`、`elapsed_ms`、`caller`。路由对上之后，再按下表找同一时刻的分段日志；分段日志都是 WARN，字段 `total_ms` 加上每段的 `<段名>_ms`，只在总耗时超过 1 秒时才记。
+
+| 路由 | 事件 | 分段字段（`*_ms`） |
+|---|---|---|
+| `GET /v1/today` | `today.slow` | `cards` `advice` `snoozes` `digest` `status` `running` |
+| 同上，`cards` 段的细分 | `today.cards_slow` | `interactions` `decisions` `acp_replies` `reviews` `approvals` `awaiting_merge` `self_reports` `mail_held` `mail_notice` `blocked_plans` |
+| `GET /v1/today`、`GET /v1/inbox` 的「等我」 | `waiting.slow` | `caller_tokens` `health` `subjects` |
+| 同上，`subjects` 段的细分 | `inbox.sources_slow` | `terminal` `child_wake` `schedule_paused` `seat_schedule` `thread_limited` `thread_dropped` `plan_watch` `stage` `team` |
+| `GET /v1/workflows/:id` | `workflow.detail_slow`（字段 `workflow_id`） | `header` `steps` |
+| 同上，`steps` 段的细分 | `workflow.steps_slow`（字段 `workflow_id`） | `jobs` `rows` `excerpts` `header` `spec` |
+| `POST /v1/workflows` | `workflow.submit_slow` | `parse` `verify_fill` `resolve` `checks` `submit` |
+| `POST /v1/sessions/:sid/heartbeat` | `session.heartbeat_slow`（字段 `event_type`） | `relay` `view` `team_note` `stage_brief` |
+| `POST /v1/jobs` | `job.submit_slow`（阈值 2 秒） | `resolve` `validate` `source_session` `notify` `scope_lock` `admit` `jobdir` `worktree` `build` `persist` `dispatch` `snapshot` |
+
+多个路由在同一小时一起变慢时，不是各自的问题，先查共享资源：
+
+- `store.lock_wait_slow`：某个写等数据库写锁超过 500 毫秒。字段 `caller`（等待方）、`wait_ms`、`holder`（它前面最后一个持锁方）、`holder_held_ms`。所有写都排在这把锁后面，持锁方就是要查的那个写。
+- `store.lock_hold_slow`：某个写持锁超过 1 秒。字段 `caller`、`held_ms`。
+- 分段日志里 `stage`（`inbox.sources_slow`）或 `subjects`（`waiting.slow`）慢，通常是流程门禁在读 git：看机器当时有没有重负载（容器里跑全量 `go test -race` 会吃满 CPU）。
+- 分段日志里 `verify_fill`（`workflow.submit_slow`）慢：没有进行中流程时，提交内置 verify 模板会遍历项目根下的嵌套仓库；结果缓存一分钟，之后的提交应当很快。
+- 同时间点没有任何分段日志，只有 `server.http_slow`：慢在分段之外（排队、网络、客户端读取），或没有被覆盖的路由；把该路由和时间记下来再加分段。

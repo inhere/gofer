@@ -13,6 +13,8 @@
 
 ### 修复
 
+- **页面和接口偶发变慢（几秒到几分钟，多个接口同时慢）**：根因是几处查询没有索引、整表扫描，以及「等我」的 git 读取没有复用。具体：按工作流取步骤 job（工作流详情、清理、`runContains` 一类）、按单一状态取 job（今天页的待验收 / 待批准、收件箱的失败与完成、任务列表按状态筛）、取子工作流都扫了整张 jobs / workflows 表，现在各有索引（启动时自动建，旧库升级安全）；流程停在 verify 步时，每次打开「等我」都对最近几次运行各起一次 `git merge-base`，现在完整提交号之间的祖先关系只查一次，固定提交上的校验命令文件读取缓存一分钟；同时打开的今天页和收件箱、多个会话心跳同时到期的文档提示扫描、同一流程的门禁求值现在合并成一次计算，不再各算一遍；没有进行中流程时，提交内置 verify 模板要遍历项目根下的嵌套仓库并逐个起 git，结果现在缓存一分钟。
+- **慢请求能看到慢在哪一段**：超过 1 秒的 today / 「等我」/ 工作流详情 / 工作流提交 / 会话心跳各记一行 WARN（`today.slow`、`today.cards_slow`、`waiting.slow`、`inbox.sources_slow`、`workflow.detail_slow`、`workflow.steps_slow`、`workflow.submit_slow`、`session.heartbeat_slow`），带各段毫秒数；写锁等待超过 500 毫秒记 `store.lock_wait_slow`（带等待方与上一个持锁方），持锁超过 1 秒记 `store.lock_hold_slow`；`job.submit_slow` 多了 `source_session` / `notify` / `scope_lock` 三段。查看方法见 `docs/runbook/2026-10-08-serve-management-runbook.md` 的「慢请求怎么看」。
 - **「等我」/ 今天页在有流程停在设计或计划步时很慢（几十秒）**：自动关联文档的扫描对文档目录里每一份文档各起一次 git 读取（每个仓库最多 50 次），结果只缓存 30 秒，于是页面隔一会儿就慢一次。现在先用一次 `git grep` 只挑出提到该 issue 的文档再读，文档再多也只有几次 git 调用；排在前 50 份之后的匹配文档也不会再漏掉。
 
 ## [0.227.0] - 2026-12-02
