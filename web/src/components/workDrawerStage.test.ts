@@ -22,12 +22,12 @@ describe('work drawer stage wiring', () => {
   })
 
   it('calls done and approve, and shows what the gate still wants instead of an error', () => {
-    expect(drawer).toContain("kind === 'done' ? await stageDone(d.id) : await stageApprove(d.id)")
+    expect(drawer).toContain("kind === 'done' ? await stageDone(d.id, fp) : await stageApprove(d.id, fp)")
     expect(drawer).toContain('notice.value = stageDoneNotice(res.gate)')
   })
 
   it('sends the typed reason with the flow when sending it back', () => {
-    expect(drawer).toContain('await stageBack(d.id, reason.trim())')
+    expect(drawer).toContain('await stageBack(d.id, reason.trim(), stage.value?.fingerprint ?? \'\')')
     // 空理由不发（服务端 400）
     expect(drawer).toContain('!reason.trim()')
   })
@@ -42,6 +42,13 @@ describe('work drawer stage wiring', () => {
     // 关联项里的 doc 路径做成阅读页链接，带 work=<id>：在那里加的批注挂到本流程的评审轮次。
     expect(drawer).toContain(`l.kind === 'doc' && docLinkHref(l.ref)`)
     expect(drawer).toContain('docReaderHref({ projectKey: key, work: detail.value?.id ?? \'\' }, path)')
+  })
+
+  it('sends the flow view fingerprint with its buttons and refreshes when it is stale', () => {
+    expect(drawer).toContain("const fp = stage.value?.fingerprint ?? ''")
+    expect(drawer).toContain('else if (isStaleCard(e)) await staleStageRefresh(d.id)')
+    expect(drawer).toContain("notice.value = t('today.card.stale')")
+    expect(drawer).toContain('stage.value = await getWorkStage(id)')
   })
 
   it('labels the flow lines of the journal timeline', () => {

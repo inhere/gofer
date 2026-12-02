@@ -14,6 +14,7 @@ import Toast from '../ui/Toast.vue'
 import { toastDuration } from '../ui/toast'
 import type { TabItem } from '../ui/tabs'
 import { t } from '../i18n'
+import { isStaleCard } from '../api/stage'
 import { actionLabel, runCardAction } from '../utils/today'
 import { includeExec } from '../store/today'
 import {
@@ -90,11 +91,16 @@ async function runItemAction(it: InboxItem, action: InboxItem['actions'][number]
   if (actionBusy.value) return
   actionBusy.value = `${it.key}:${action.id}`
   try {
-    await runCardAction({ kind: it.kind as import('../api/today').TodayCardKind, refs: it.refs }, action)()
+    await runCardAction({ kind: it.kind as import('../api/today').TodayCardKind, refs: it.refs, fingerprint: it.fingerprint }, action)()
     showToast(actionLabel(action))
     await refreshInbox()
   } catch (e) {
-    showToast(t('inbox.toast.failed', { msg: e instanceof Error ? e.message : String(e) }), 'danger')
+    if (isStaleCard(e)) {
+      showToast(t('today.card.stale'), 'danger')
+      await refreshInbox()
+    } else {
+      showToast(t('inbox.toast.failed', { msg: e instanceof Error ? e.message : String(e) }), 'danger')
+    }
   } finally {
     actionBusy.value = ''
   }

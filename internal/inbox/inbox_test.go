@@ -45,3 +45,10 @@ func TestNewItemRevisionAndState(t *testing.T) {
 		t.Fatal("activity change did not change revision")
 	}
 }
+
+func TestNewItemCarriesTheCardFingerprint(t *testing.T) {
+	item, ok := NewItem(today.Card{Key: "stage:w-1", Kind: today.KindStage, Fingerprint: "s2.r5"}, nil, State{})
+	if !ok || item.Fingerprint != "s2.r5" {
+		t.Fatalf("item = %+v ok=%v", item, ok)
+	}
+}

@@ -25,6 +25,8 @@ export interface InboxItem {
   // 「等我」类别与文案（仅 action 栏条目）
   waiting?: WaitingCategory
   waiting_label?: string
+  // 卡片的状态指纹：动作原样带回（expect），状态已变时服务端 409 stale_card
+  fingerprint?: string
 }
 
 export interface InboxResponse {

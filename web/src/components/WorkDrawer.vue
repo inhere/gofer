@@ -36,7 +36,7 @@ import {
   workToTodo,
 } from '../api/client'
 import { fmtAgo, fmtDateTime } from '../api/time'
-import { getWorkStage, stageApprove, stageBack, stageDone, stageSetLevel } from '../api/stage'
+import { getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageSetLevel } from '../api/stage'
 import WorkStage from './WorkStage.vue'
 import { stageDoneNotice, stageStepLabel } from '../utils/stage'
 import { runnerLabel } from '../utils/runnerDisplay'
@@ -230,7 +230,8 @@ async function stageAdvance(kind: 'done' | 'approve'): Promise<void> {
   error.value = ''
   notice.value = ''
   try {
-    const res = kind === 'done' ? await stageDone(d.id) : await stageApprove(d.id)
+    const fp = stage.value?.fingerprint ?? ''
+    const res = kind === 'done' ? await stageDone(d.id, fp) : await stageApprove(d.id, fp)
     stage.value = res.stage
     if (res.advanced) {
       notice.value = t('work.stage.notice.advanced', { step: stageStepLabel(res.stage.step) })
@@ -242,6 +243,7 @@ async function stageAdvance(kind: 'done' | 'approve'): Promise<void> {
     }
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else if (isStaleCard(e)) await staleStageRefresh(d.id)
     else error.value = errText(e)
   } finally {
     stageBusy.value = false
@@ -256,15 +258,23 @@ async function stageBackTo(reason: string): Promise<void> {
   error.value = ''
   notice.value = ''
   try {
-    stage.value = await stageBack(d.id, reason.trim())
+    stage.value = await stageBack(d.id, reason.trim(), stage.value?.fingerprint ?? '')
     notice.value = t('work.stage.notice.back')
     emit('changed')
     await load({ silent: true })
   } catch (e) {
-    error.value = errText(e)
+    if (isStaleCard(e)) await staleStageRefresh(d.id)
+    else error.value = errText(e)
   } finally {
     stageBusy.value = false
   }
+}
+
+// 流程条上的动作带的指纹过期（别处已推进 / 批准 / 退回）：动作没执行——提示并重拉流程与详情。
+async function staleStageRefresh(id: string): Promise<void> {
+  notice.value = t('today.card.stale')
+  stage.value = await getWorkStage(id).catch(() => stage.value)
+  await load({ silent: true })
 }
 
 async function setStageLevel(level: StageLevel): Promise<void> {

@@ -1741,10 +1741,13 @@ export function updateTodoStatus(
   todoId: string,
   status: TodoStatus | '',
   note?: string,
+  expect = '',
 ): Promise<Todo> {
   const body: Record<string, unknown> = {}
   if (status) body.status = status
   if (note !== undefined) body.note = note
+  // 卡片的状态指纹：todo 已变则 409 stale_card，什么都不写。
+  if (expect) body.expect = expect
   return request<Todo>(`/v1/todos/${encodeURIComponent(todoId)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
