@@ -648,6 +648,9 @@ func (s *Server) handleRegisterSession(c *rux.Context) {
 		return
 	}
 	view := s.toSessionView(s.requestLang(c), a)
+	// The registration answer is the SessionStart hook's context: the one hint about a document
+	// nobody started a flow for rides with it (and is recorded as told, internal/stage).
+	view.Stage = s.stageBriefOfTurn(a)
 	// A session that has just taken a seat is told once where the earlier conversation stopped:
 	// the notice is handed out and marked delivered in this one request (the registration is a
 	// write; the read paths leave it owed).
@@ -988,6 +991,9 @@ func (s *Server) handleSessionHeartbeat(c *rux.Context) {
 	}
 	v := s.toSessionView(s.requestLang(c), a)
 	v.TeamNote = s.leaderTurnBeat(body.Event, a, !body.Injected)
+	// The hook injects this answer as context: the one hint about a document nobody started a
+	// flow for rides here (and only here), so reading the session on the web cannot use it up.
+	v.Stage = s.stageBriefOfTurn(a)
 	c.JSON(http.StatusOK, v)
 }
 

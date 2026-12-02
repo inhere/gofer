@@ -51,17 +51,17 @@ func TestDocHintTellsOncePerSessionAndIssue(t *testing.T) {
 	f.docFor("docs/design/2026-01-01-x-design.md", "# x design")
 	f.docFor("docs/design/2026-01-01-x-design.md", "# x design\n> issue: gofer-778")
 
-	b := f.svc.BriefForSession("s-1", "p", f.repo)
+	b := f.svc.BriefForTurn("s-1", "p", f.repo)
 	if b == nil || b.InFlow() || b.DocHint == nil || b.DocHint.Issue != "gofer-778" ||
 		b.DocHint.Doc != "docs/design/2026-01-01-x-design.md" {
 		t.Fatalf("brief = %+v", b)
 	}
-	if again := f.svc.BriefForSession("s-1", "p", f.repo); again == nil || again.DocHint != nil {
+	if again := f.svc.BriefForTurn("s-1", "p", f.repo); again == nil || again.DocHint != nil {
 		t.Fatalf("the hint must be given once: %+v", again)
 	}
 	// Another session of the same repository has not been told yet.
 	f.session("s-2")
-	if b := f.svc.BriefForSession("s-2", "p", f.repo); b == nil || b.DocHint == nil {
+	if b := f.svc.BriefForTurn("s-2", "p", f.repo); b == nil || b.DocHint == nil {
 		t.Fatalf("another session must be told too: %+v", b)
 	}
 }
@@ -71,7 +71,7 @@ func TestDocHintRecordSurvivesRestart(t *testing.T) {
 	f := newFix(t)
 	f.session("s-1")
 	f.docFor("docs/design/x.md", "# x\n> issue: gofer-881")
-	if b := f.svc.BriefForSession("s-1", "p", f.repo); b == nil || b.DocHint == nil {
+	if b := f.svc.BriefForTurn("s-1", "p", f.repo); b == nil || b.DocHint == nil {
 		t.Fatalf("first brief = %+v", b)
 	}
 	raw, err := f.store.GetWorkKV(docHintKey("s-1"))
@@ -80,7 +80,7 @@ func TestDocHintRecordSurvivesRestart(t *testing.T) {
 	}
 	fresh := New(Deps{Store: f.store, Config: func() *config.Config { return f.cfg }, Now: f.nowFunc()})
 	t.Cleanup(func() { fresh.Drain() })
-	if b := fresh.BriefForSession("s-1", "p", f.repo); b == nil || b.DocHint != nil {
+	if b := fresh.BriefForTurn("s-1", "p", f.repo); b == nil || b.DocHint != nil {
 		t.Fatalf("after a restart the hint repeats: %+v (record %q)", b, raw)
 	}
 }
@@ -94,21 +94,21 @@ func TestDocHintAbsentWhenTheFlowExistsOrIsOff(t *testing.T) {
 	if _, err := f.svc.Start(StartInput{Issue: "gofer-901", Template: TemplateSmall, ProjectKey: "p", By: "human:a"}); err != nil {
 		t.Fatal(err)
 	}
-	if b := f.svc.BriefForSession("s-1", "p", f.repo); b == nil || b.DocHint != nil || b.InFlow() {
+	if b := f.svc.BriefForTurn("s-1", "p", f.repo); b == nil || b.DocHint != nil || b.InFlow() {
 		t.Fatalf("the issue has a flow: %+v", b)
 	}
 
 	f2 := newFix(t)
 	f2.session("s-9")
 	f2.uncommittedDoc("docs/design/draft.md", "# draft\n> issue: gofer-913")
-	if b := f2.svc.BriefForSession("s-9", "p", f2.repo); b == nil || b.DocHint != nil {
+	if b := f2.svc.BriefForTurn("s-9", "p", f2.repo); b == nil || b.DocHint != nil {
 		t.Fatalf("an uncommitted draft: %+v", b)
 	}
 
 	off := false
 	f2.cfg.Projects["p"] = config.ProjectConfig{HostPath: f2.repo, Stage: &config.ProjectStage{Enabled: &off}}
 	f2.docFor("docs/design/x.md", "# x\n> issue: gofer-921")
-	if b := f2.svc.BriefForSession("s-9", "p", f2.repo); b != nil {
+	if b := f2.svc.BriefForTurn("s-9", "p", f2.repo); b != nil {
 		t.Fatalf("the flow switch is off: %+v", b)
 	}
 }

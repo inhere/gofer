@@ -27,7 +27,7 @@ func TestBriefForSessionOnAFlowNeverRunsGit(t *testing.T) {
 		t.Error("the per-turn brief must not run git")
 		return "", nil
 	}
-	b := f.svc.BriefForSession("s-1", "p", f.repo)
+	b := f.svc.BriefForSession("s-1", "p")
 	if b == nil || b.WorkItemID != v.WorkItemID || b.Step != StepDesign || b.StepNo != 1 || b.StepTotal != 6 || b.Status != jobstore.StageActive || b.Enabled {
 		t.Fatalf("brief = %+v", b)
 	}
@@ -38,7 +38,7 @@ func TestBriefForSessionOnAFlowNeverRunsGit(t *testing.T) {
 	if _, err := f.svc.Blocked(v.WorkItemID, strings.Repeat("等评审", 300), "session:s-1"); err != nil {
 		t.Fatal(err)
 	}
-	b = f.svc.BriefForSession("s-1", "p", f.repo)
+	b = f.svc.BriefForSession("s-1", "p")
 	raw, _ := json.Marshal(b)
 	if b == nil || b.Status != jobstore.StageBlocked || b.Reason == "" || len(raw) > 300 {
 		t.Fatalf("blocked brief = %s", raw)
@@ -49,18 +49,18 @@ func TestBriefForSessionOnAFlowNeverRunsGit(t *testing.T) {
 // off, a session with no project and a finished flow get nothing.
 func TestBriefForSessionWithoutAFlow(t *testing.T) {
 	f := newFix(t)
-	if b := f.svc.BriefForSession("nobody", "p", ""); b == nil || !b.Enabled || b.InFlow() {
+	if b := f.svc.BriefForSession("nobody", "p"); b == nil || !b.Enabled || b.InFlow() {
 		t.Fatalf("enabled project, no flow: %+v", b)
 	}
 	if line := f.svc.TurnNote(i18n.ZhCN, "nobody"); line != "" {
 		t.Fatalf("no flow, turn note = %q", line)
 	}
-	if b := f.svc.BriefForSession("nobody", "", ""); b != nil {
+	if b := f.svc.BriefForSession("nobody", ""); b != nil {
 		t.Fatalf("no project: %+v", b)
 	}
 	off := false
 	f.cfg.Projects["p"] = config.ProjectConfig{HostPath: f.repo, Stage: &config.ProjectStage{Enabled: &off}}
-	if b := f.svc.BriefForSession("nobody", "p", ""); b != nil {
+	if b := f.svc.BriefForSession("nobody", "p"); b != nil {
 		t.Fatalf("stage.enabled=false: %+v", b)
 	}
 }
@@ -76,7 +76,7 @@ func TestBriefForSessionKeepsAStartedFlowWhenDisabled(t *testing.T) {
 	}
 	off := false
 	f.cfg.Projects["p"] = config.ProjectConfig{HostPath: f.repo, Stage: &config.ProjectStage{Enabled: &off}}
-	if b := f.svc.BriefForSession("s-1", "p", f.repo); b == nil || !b.InFlow() || b.Step != StepDoing {
+	if b := f.svc.BriefForSession("s-1", "p"); b == nil || !b.InFlow() || b.Step != StepDoing {
 		t.Fatalf("brief = %+v", b)
 	}
 }

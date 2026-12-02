@@ -39,11 +39,27 @@ func (s *Service) SmallSelfVerify(projectKey string) bool {
 // the session is on, or — with none in progress — an Enabled-only object when the project
 // has the flow on (projectKey "" has no project to opt out of, so it gets nothing). nil when
 // there is nothing to say or the lookup failed (a view never fails over its stage).
-//
-// With no flow in progress the object may also carry the one hint a document of the session's
-// repository gives (dochint.go): it names an issue whose flow nobody started. cwd is where the
-// session runs; it decides which repository is read.
-func (s *Service) BriefForSession(sid, projectKey, cwd string) *stagenote.Brief {
+func (s *Service) BriefForSession(sid, projectKey string) *stagenote.Brief {
+	v, ok, err := s.ForSession(sid, false)
+	if err != nil {
+		return nil
+	}
+	if ok {
+		b := s.BriefOfFlow(v)
+		return &b
+	}
+	if projectKey != "" && s.Enabled(projectKey) {
+		return &stagenote.Brief{Enabled: true}
+	}
+	return nil
+}
+
+// BriefForTurn is BriefForSession for the answer a session's HOOK reads (the one it injects in
+// front of the next turn; cwd is where the session runs). With no flow in progress the object
+// may also carry the one hint a document of the session's repository gives (dochint.go): it
+// names an issue whose flow nobody started, and this session has not been told about it yet.
+// The hint is recorded here, so a web page reading the session does not use it up.
+func (s *Service) BriefForTurn(sid, projectKey, cwd string) *stagenote.Brief {
 	v, ok, err := s.ForSession(sid, false)
 	if err != nil {
 		return nil
@@ -56,8 +72,7 @@ func (s *Service) BriefForSession(sid, projectKey, cwd string) *stagenote.Brief 
 		return nil
 	}
 	b := stagenote.Brief{Enabled: true}
-	b.DocHint = s.docHintFor(sid, projectKey, cwd)
-	if b.DocHint != nil {
+	if b.DocHint = s.docHintFor(sid, projectKey, cwd); b.DocHint != nil {
 		b = b.Fit()
 	}
 	return &b
