@@ -253,3 +253,15 @@ func cardIDs(cards []today.Card) []string {
 	}
 	return out
 }
+
+// A plan todo held open by its job's human / rework report is a waiting item of the
+// plan-stuck class, filed under its todo.
+func TestWaitingSelfReportCard(t *testing.T) {
+	t.Parallel()
+	got := Waiting(i18n.EN, []today.Card{
+		card(today.KindTodoSelfReport, "todo_self_report:t1", today.Refs{TodoID: "t1", PlanID: "p1", JobID: "j1"}, "human"),
+	})
+	if len(got) != 1 || got[0].Waiting != string(CatPlanStuck) {
+		t.Fatalf("got %+v, want one plan_stuck entry", got)
+	}
+}
