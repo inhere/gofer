@@ -140,6 +140,9 @@ func (s *Service) cachedGate(ws jobstore.WorkStage, item jobstore.WorkItem) (Gat
 // finished at — the verify gate's own criterion (runContains), so a failed run of another
 // flow never raises this card. It reports whether that run failed.
 //
+// The verify step's rule for a run of a repository template is the gate's: a small flow of a
+// project that lets the agent verify itself counts it (verifyRunKindOf).
+//
 // A flow with no recorded doing commit, and a run that cannot be compared (no recorded base
 // commit, git not readable), are the gate's undecidable case: nothing is matched here, and the
 // gate itself answers needs_human.
@@ -170,16 +173,8 @@ func (s *Service) failedVerifyRun(ws jobstore.WorkStage, item jobstore.WorkItem)
 			if run.CreatedAt < ws.StepEnteredAt || run.CreatedAt < newest.CreatedAt {
 				continue
 			}
-			if isRepoTemplateRun(run) {
-				continue // the gate does not count a repository template either
-			}
-			if isBuiltinVerifyRun(run) {
-				if same, err := in.runCmdMatches(run); err != nil || !same || in.verifyCmd == "" {
-					continue // not the configured check: the gate does not count it either
-				}
-				if !in.runRepoMatches(run) {
-					continue // another repository than the flow's code: not counted either
-				}
+			if verifyRunKindOf(in, run) != verifyRunJudged {
+				continue // the gate does not count this run either (verifyrun.go)
 			}
 			contains, err := s.runContains(in, run.ID, sha)
 			if err != nil || !contains {

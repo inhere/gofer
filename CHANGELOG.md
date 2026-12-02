@@ -24,6 +24,7 @@
 ### 修复
 
 - 从控制台 / MCP 按 issue 开流程时，工作项标题取得到嵌套仓库里的 issue 标题：server 在 tracker 镜像（只含同步过的仓库）里找不到该 issue 时，改读项目执行根及其下嵌套仓库的 `.gofer/tracker`，都没有才退回 issue id。命令行 `gofer stage start` 的行为不变。
+- **small 流程的仓库内验证模板运行失败时，「等我」里也会出失败卡**：模板放在项目仓库（`.gofer/workflows`）里的验证工作流失败时，「等我」以前一律不认这条运行，于是开了 `stage.small_self_verify` 的 small 流程停在验证步时什么都看不到；现在与验证门禁同一判定——small 流程且开关开着时，这类运行（提交包含 doing 完成时的提交）失败会在「等我」里出 `verify_failed` 失败卡，`feature` 流程与开关为假时仍不出卡。
 
 ## [0.225.0] - 2026-12-01
 

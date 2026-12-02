@@ -439,30 +439,18 @@ func (s *Service) verifyGate(in evalInput, g Gate) Gate {
 			if w.CreatedAt < in.ws.StepEnteredAt {
 				continue
 			}
-			if isRepoTemplateRun(w) {
-				if !in.selfVerify {
-					repoTpl++
-					continue // a template kept in the repository is editable by the agent under check
-				}
-				// A small flow with the switch on counts it: the step is small enough for the agent
-				// to judge its own verification (see selfverify.go).
-			} else if isBuiltinVerifyRun(w) {
-				if in.verifyCmd == "" {
-					continue // no configured command: no run of the built-in template can match it
-				}
-				same, err := in.runCmdMatches(w)
-				if err != nil {
+			if kind := verifyRunKindOf(in, w); kind != verifyRunJudged {
+				switch kind {
+				case verifyRunUndecided:
 					undecided++
-					continue
-				}
-				if !same {
+				case verifyRunOtherCmd:
 					otherCmd++
-					continue
-				}
-				if !in.runRepoMatches(w) {
+				case verifyRunOtherRepo:
 					otherRepo++
-					continue
+				case verifyRunRepoTpl:
+					repoTpl++
 				}
+				continue
 			}
 			contains, err := s.runContains(in, w.ID, in.ws.DoingDoneSHA)
 			if err != nil {
