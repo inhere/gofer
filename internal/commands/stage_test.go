@@ -190,3 +190,36 @@ func TestStageCLIStartChecksTheTrackerAndPrintsOnce(t *testing.T) {
 		t.Fatalf("the unmet gate must be printed once, got %d times:\n%s", n, out)
 	}
 }
+
+// TestStageCLIRuns: starting a finished flow again says which run it is, `status --run` reads the
+// earlier run read only, and `ls --status` lists the finished run with its number.
+func TestStageCLIRuns(t *testing.T) {
+	isolateConfigEnv(t)
+	config.InputCfgFile = ""
+	t.Cleanup(func() { config.InputCfgFile = "" })
+	jobConnOpts.server, jobConnOpts.token = "", ""
+	server := newPlanTestServer(t)
+
+	out := stageCLIOK(t, server, "start", "gofer-92", "--size", "small", "--project", "self")
+	if strings.Contains(out, "started run") {
+		t.Fatalf("the first start is not a rerun:\n%s", out)
+	}
+	id := workIDFrom(t, out)
+	stageCLIOK(t, server, "drop", "--work", id, "--reason", "first try")
+
+	out = stageCLIOK(t, server, "start", "--work", id, "--size", "small")
+	if !strings.Contains(out, "run 2 of 2") || !strings.Contains(out, "started run 2") {
+		t.Fatalf("a restart must say it is run 2:\n%s", out)
+	}
+	out = stageCLIOK(t, server, "status", "--work", id, "--run", "1")
+	if !strings.Contains(out, "status dropped") || !strings.Contains(out, "run 1 of 2") {
+		t.Fatalf("status --run 1:\n%s", out)
+	}
+	if out, code := stageCLI(t, server, "status", "--work", id, "--run", "5"); code == 0 {
+		t.Fatalf("status of a run that never was must fail:\n%s", out)
+	}
+	out = stageCLIOK(t, server, "ls", "--status", "dropped")
+	if !strings.Contains(out, "RUN") || !strings.Contains(out, id) || !strings.Contains(out, "dropped") {
+		t.Fatalf("ls --status dropped:\n%s", out)
+	}
+}

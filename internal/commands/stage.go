@@ -32,6 +32,8 @@ type stageOptions struct {
 	repo                        string
 	verified                    string
 	step                        string
+	run                         int
+	status                      string
 }
 
 var stageOpts stageOptions
@@ -70,6 +72,7 @@ func NewStageCmd() *gcli.Command {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
+					c.IntOpt(&stageOpts.run, "run", "", 0, "show this run of the flow (default: the current run; an earlier run is read only)")
 				},
 				Func: runStageStatus,
 			},
@@ -172,10 +175,11 @@ func NewStageCmd() *gcli.Command {
 			},
 			{
 				Name: "ls", Aliases: []string{"list"},
-				Desc: "List the flows in progress",
+				Desc: "List the flows in progress (--status done|dropped|all lists finished ones, earlier runs included)",
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.StrOpt(&stageOpts.project, "project", "p", "", "only this project key")
+					c.StrOpt(&stageOpts.status, "status", "", "", "open (default) | done | dropped | all")
 				},
 				Func: runStageList,
 			},
@@ -289,6 +293,9 @@ func printStage(c *gcli.Command, v stage.View) {
 		c.Printf("  project %s", v.ProjectKey)
 	}
 	c.Printf("  status %s\n", v.Status)
+	if v.Run > 1 || v.Runs > 1 {
+		c.Printf("  run %d of %d\n", v.Run, max(v.Run, v.Runs))
+	}
 	if v.Repo != "" {
 		c.Printf("  repo %s\n", v.Repo)
 	}
@@ -357,6 +364,9 @@ func runStageStart(c *gcli.Command, _ []string) error {
 		return workPrintJSON(c, v)
 	}
 	printStage(c, v)
+	if v.Run > 1 {
+		c.Printf("started run %d of this work item's flow (the earlier runs stay readable with `gofer stage status --run <n>`); plans linked before do not count: create or link one again\n", v.Run)
+	}
 	if slices.Contains(v.Steps, stage.StepDesign) || slices.Contains(v.Steps, stage.StepPlan) {
 		c.Println("link the documents the gates look for: `gofer work link <work item> --doc <repo-relative path> --role design|plan`")
 	}
@@ -398,7 +408,7 @@ func runStageStatus(c *gcli.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	v, err := cli.GetStage(id)
+	v, err := cli.GetStageRun(id, stageOpts.run)
 	if err != nil {
 		return err
 	}
@@ -630,7 +640,7 @@ func runStageList(c *gcli.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	list, err := cli.ListOpenStages(stageOpts.project)
+	list, err := cli.ListStages(stageOpts.project, stageOpts.status)
 	if err != nil {
 		return err
 	}
@@ -641,13 +651,13 @@ func runStageList(c *gcli.Command, _ []string) error {
 		c.Println("no flow in progress (start one with `gofer stage start <issue>`)")
 		return nil
 	}
-	c.Printf("%-14s %-8s %-28s %s\n", "WORK ITEM", "TEMPLATE", "STEPS", "STATUS")
+	c.Printf("%-14s %-4s %-8s %-28s %s\n", "WORK ITEM", "RUN", "TEMPLATE", "STEPS", "STATUS")
 	for _, v := range list {
 		status := v.Status
 		if v.BlockedReason != "" {
 			status += "  " + oneLine(v.BlockedReason, 60)
 		}
-		c.Printf("%-14s %-8s %-28s %s\n", v.WorkItemID, v.Template, stageStepsLine(v), status)
+		c.Printf("%-14s %-4d %-8s %-28s %s\n", v.WorkItemID, v.Run, v.Template, stageStepsLine(v), status)
 	}
 	return nil
 }
