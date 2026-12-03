@@ -18,11 +18,12 @@ import { useListReturn } from '../ui/useListReturn'
 import { createLiveTopic } from '../utils/useLiveTopic'
 import {
   FLOW_FILTERS,
+  flowClientFiltered,
   flowClientPage,
   flowFilterFromQuery,
   flowFilterLabel,
-  flowMatchesFilter,
   flowPageQuery,
+  flowsOf,
   type FlowFilter,
 } from '../utils/flows'
 import type { WorkStageView } from '../api/types'
@@ -103,8 +104,8 @@ async function fetchFlows(): Promise<void> {
     )
     const all = resp.stages ?? []
     // 「等我」「卡住」是本地收的子集（服务端只认状态），这时没有服务端 total，用收窄后的条数。
-    if (filter.value === 'waiting' || filter.value === 'blocked') {
-      const kept = all.filter((v) => flowMatchesFilter(v, filter.value))
+    if (flowClientFiltered(filter.value)) {
+      const kept = flowsOf(all, filter.value)
       rows.value = flowClientPage(kept, offset.value, PAGE_SIZE)
       total.value = kept.length
     } else {
