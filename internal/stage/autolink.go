@@ -31,6 +31,8 @@ const (
 	// autoLinkTTL keeps one scan's answer: without it every view of a design-step flow would
 	// run git again (one grep plus one show per candidate).
 	autoLinkTTL = 30 * time.Second
+	// docScanParallel bounds how many repositories one scan reads at the same time.
+	docScanParallel = 8
 )
 
 // AutoLinkBy is the journal actor of a link this server made on the flow's behalf.
@@ -46,8 +48,13 @@ func docDirOfRole(role string) string {
 
 // cachedDocScan is one scan's answer: the project-root-relative path of the document, the
 // issue it named and the commit time that ranked it.
+//
+// The answer is kept per repository: head is the repository's HEAD it was read at (repoHead),
+// which is its validity ("" when HEAD could not be read cheaply: then at ages it out after
+// autoLinkTTL).
 type cachedDocScan struct {
 	at       time.Time
+	head     string
 	rel, iss string
 	commitAt int64
 }
@@ -96,7 +103,7 @@ func (s *Service) autoLinkDoc(in *evalInput, role string) {
 	if len(ids) == 0 {
 		return
 	}
-	rel, issue := s.cachedDocScan(in.docScanRepos(), role, ids)
+	rel, issue := s.cachedDocScan(in.docScanRepos(s), role, ids)
 	if rel == "" {
 		return
 	}
@@ -110,12 +117,12 @@ func (s *Service) autoLinkDoc(in *evalInput, role string) {
 
 // docScanRepos is where autoLinkDoc looks: the flow's code repository first, then (only when
 // the flow named no repository of its own) the repositories nested one level below it.
-func (in *evalInput) docScanRepos() []scanRepo {
+func (in *evalInput) docScanRepos(s *Service) []scanRepo {
 	out := []scanRepo{{dir: in.codeRepo, rel: in.codeRel}}
 	if in.ws.Repo != "" {
 		return out
 	}
-	for _, rel := range nestedRepos(in.repo, "", 1) {
+	for _, rel := range s.nestedReposOf(in.repo) {
 		out = append(out, scanRepo{dir: filepath.Join(in.repo, filepath.FromSlash(rel)), rel: rel})
 	}
 	return out
@@ -144,27 +151,61 @@ func (s *Service) cachedDocScan(repos []scanRepo, role string, issues []string) 
 	for _, r := range repos {
 		key += r.dir + ";"
 	}
+	// A scan only reads committed content (git grep / git show at HEAD, a path's commit time),
+	// so one repository's answer holds until that repository's HEAD moves (scanRepoCached).
+	// Concurrent views of the same scan share one run, and a cold scan reads its repositories in
+	// parallel: a project root with dozens of nested repositories and worktrees otherwise costs
+	// dozens of git processes in a row on every view of a design-step flow.
+	res, _ := s.scanFlight.do(key, func() (docScanResult, error) {
+		got := make([]cachedDocScan, len(repos))
+		sem := make(chan struct{}, docScanParallel)
+		var wg sync.WaitGroup
+		for i, r := range repos {
+			wg.Add(1)
+			sem <- struct{}{}
+			go func() {
+				defer wg.Done()
+				defer func() { <-sem }()
+				got[i] = s.scanRepoCached(r, role, issues)
+			}()
+		}
+		wg.Wait()
+		out := docScanResult{}
+		bestAt := int64(-1)
+		for _, c := range got {
+			if c.rel != "" && c.commitAt > bestAt {
+				out.rel, out.issue, bestAt = c.rel, c.iss, c.commitAt
+			}
+		}
+		return out, nil
+	})
+	return res.rel, res.issue
+}
+
+// docScanResult is the answer of one scan over all the repositories.
+type docScanResult struct{ rel, issue string }
+
+// scanRepoCached is scanDocLink over one repository, kept while the repository's HEAD stays the
+// same (or, when HEAD cannot be read cheaply, for autoLinkTTL).
+func (s *Service) scanRepoCached(r scanRepo, role string, issues []string) cachedDocScan {
+	key := role + "|" + strings.Join(issues, ",") + "|" + r.dir
+	head := repoHead(r.dir)
 	now := s.now()
 	s.docScan.mu.Lock()
-	if c, ok := s.docScan.m[key]; ok && now.Sub(c.at) < autoLinkTTL {
+	if c, ok := s.docScan.m[key]; ok && (head != "" && c.head == head || head == "" && now.Sub(c.at) < autoLinkTTL) {
 		s.docScan.mu.Unlock()
-		return c.rel, c.iss
+		return c
 	}
 	s.docScan.mu.Unlock()
-	rel, issue := "", ""
-	bestAt := int64(-1)
-	for _, r := range repos {
-		if got, gotIssue, at := s.scanDocLink(r, role, issues); got != "" && at > bestAt {
-			rel, issue, bestAt = got, gotIssue, at
-		}
-	}
+	rel, issue, at := s.scanDocLink(r, role, issues)
+	c := cachedDocScan{at: now, head: head, rel: rel, iss: issue, commitAt: at}
 	s.docScan.mu.Lock()
-	if s.docScan.m == nil || len(s.docScan.m) > 256 {
+	if s.docScan.m == nil || len(s.docScan.m) > 1024 {
 		s.docScan.m = map[string]cachedDocScan{}
 	}
-	s.docScan.m[key] = cachedDocScan{at: now, rel: rel, iss: issue, commitAt: bestAt}
+	s.docScan.m[key] = c
 	s.docScan.mu.Unlock()
-	return rel, issue
+	return c
 }
 
 // scanDocLink finds the most recently committed tracked document of role in one repository whose
