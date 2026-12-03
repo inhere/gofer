@@ -220,6 +220,11 @@ describe('flow detail wiring', () => {
     expect(detail).toContain('data-test="flow-plan-todos"')
     expect(detail).toContain('data-test="flow-verify-source"')
     expect(detail).toContain('data-test="flow-finished-at"')
+    // 已有产物（设计稿、计划文档、关联计划）常驻在步骤条下，不在某一步的分支里
+    const artifacts = detail.indexOf('data-test="flow-artifacts"')
+    expect(artifacts).toBeGreaterThan(detail.indexOf('data-test="flow-step-bar"'))
+    expect(artifacts).toBeLessThan(detail.indexOf('class="detail-cols"'))
+    expect(detail).toContain('data-test="flow-artifacts-plan"')
     expect(detail).toContain('data-test="flow-end-reason"')
   })
 

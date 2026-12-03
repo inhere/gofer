@@ -313,6 +313,16 @@ onUnmounted(() => live.stop())
         </li>
       </ol>
 
+      <!-- 已有产物：不论点到哪一步都常驻显示（设计稿、计划文档、关联计划）。 -->
+      <p v-if="docs.length || planSummary" class="docs artifacts" data-test="flow-artifacts">
+        <span class="hint">{{ t('flows.detail.artifacts') }}</span>
+        <a v-for="d in docs" :key="d.path" class="doc-link" :href="d.href">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+        <RouterLink v-if="planSummary && planLink" class="doc-link" :to="planLink" data-test="flow-artifacts-plan">
+          {{ t('flows.detail.plan') }}: {{ planSummary.title || planSummary.id }}
+          ({{ t('flows.list.planProgress', { done: planSummary.done, total: planSummary.total }) }})
+        </RouterLink>
+      </p>
+
       <div class="detail-cols">
         <div class="detail-main">
           <!-- 设计 / 评审批次 -->
@@ -442,6 +452,7 @@ onUnmounted(() => live.stop())
 .hint { font-size: var(--fs-xs); color: var(--ink-3); }
 .docs { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); margin: 0; font-size: var(--fs-xs); }
 .doc-link { color: var(--accent); }
+.artifacts { margin: 0 0 var(--s3); }
 .plan-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--fs-sm); }
 .todos { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .todo { display: flex; align-items: baseline; gap: var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
