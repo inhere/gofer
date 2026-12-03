@@ -5,7 +5,6 @@ import type { PageDict } from './types'
 export const flows: PageDict = {
   zh: {
     'nav.flows': '流程',
-    'ui.nav.flows': '流程',
 
     // 列表
     'flows.list.title': '流程',
@@ -105,7 +104,6 @@ export const flows: PageDict = {
   },
   en: {
     'nav.flows': 'Flows',
-    'ui.nav.flows': 'Flows',
 
     'flows.list.title': 'Flows',
     'flows.list.summary': '{n} flows',
