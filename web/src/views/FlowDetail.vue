@@ -5,24 +5,44 @@
 // 门禁与操作区直接用 components/WorkStage.vue（工作项抽屉里同一个组件）：指纹、isStaleCard、
 // orphan 的两个出口都在那一份里，这里不复制逻辑，只把动作接到接口上。
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { t } from '../i18n'
 import { fmtAgo, fmtDateTime } from '../api/time'
-import { ApiError, getPlan, getWorkItem } from '../api/client'
-import { getStageHistory, getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
+import { ApiError, getJob, getPlan, getWorkItem, planRun, submitWorkflowFromTemplate } from '../api/client'
+import { getStageBrief, getStageHistory, getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
 import FlowTimeline from '../components/FlowTimeline.vue'
+import StageDispatchDialog from '../components/StageDispatchDialog.vue'
 import WorkStage from '../components/WorkStage.vue'
 import BackLink from '../ui/BackLink.vue'
+import Button from '../ui/Button.vue'
 import { useListReturn } from '../ui/useListReturn'
 import { createLiveTopic } from '../utils/useLiveTopic'
-import { stageDoneNotice, stageStepLabel } from '../utils/stage'
+import { stageDoneNotice, stageFinished, stageStepLabel } from '../utils/stage'
 import { statusText } from '../utils/statusText'
 import { docReaderHref } from '../utils/docPath'
 import { flowBodyStep, flowEndEvent, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { dispatchVisibility } from '../utils/dispatch'
+import { useWhoami } from '../store/whoami'
+import {
+  DISPATCH_QUERY,
+  inflightDispatches,
+  shouldAutoDispatch,
+  stageActions,
+  stageDispatchJobIds,
+  withoutDispatchQuery,
+  type StageAction,
+  type StageActionSet,
+  type StageDispatchJobRow,
+} from '../utils/stageDispatch'
 import { verifyCmdLine, verifyCmdVisible } from '../utils/verifyCmdSource'
-import type { PlanDetail, StageHistoryEvent, StageLevel, StagePlanBrief, WorkDetail, WorkStageView } from '../api/types'
+import type { StageBrief } from '../api/stage'
+import type { Job, PlanDetail, StageHistoryEvent, StageLevel, StagePlanBrief, WorkDetail, WorkStageView } from '../api/types'
 
 const props = defineProps<{ id: string }>()
+
+const route = useRoute()
+const router = useRouter()
+const { whoami } = useWhoami()
 
 // 列表页的返回链接回到原来的筛选与滚动位置。
 useListReturn('flows', '/flows')
@@ -82,6 +102,135 @@ const planSummary = computed<StagePlanBrief | null>(() => {
 // 时间线：结束原因取自最后一条完成 / 放弃事件；没有结束事件时没有结束原因。
 const endEvent = computed(() => flowEndEvent(events.value))
 
+// ---------------- 交接给 agent（设计 2026-12-03-flows-page-phase2 §4 / §5） ----------------
+// 当前步的主按钮、进行中的派发小卡、派活对话框。任务书（brief）只有当前步取：按钮要靠它判
+// verify 能不能一键跑，小卡要靠它看重复派发。
+const brief = ref<StageBrief | null>(null)
+const briefLoaded = ref(false)
+const showDispatch = ref(false)
+const dispatchOpened = ref(false)
+const inflight = ref<StageDispatchJobRow[]>([])
+const doingPlans = ref<Array<{ id: string; title?: string }>>([])
+
+const atCurrentStep = computed(() => !!stage.value && !stageFinished(stage.value) && bodyStep.value === stage.value.step)
+// 无 job.submit 权限时，派活的入口（主按钮与对话框）一律不摆出来——与收集箱分派同一个口径
+// （dispatchVisibility）；verify 的运行 / 计划派发不需要这项权限，照常给。
+const canDispatch = computed(() => dispatchVisibility(whoami.value).job)
+const actions = computed<StageActionSet>(() => {
+  if (!atCurrentStep.value || !stage.value) return { actions: [], note: '' }
+  return stageActions(stage.value, { plans: doingPlans.value, brief: briefLoaded.value ? brief.value : undefined, canDispatch: canDispatch.value })
+})
+
+async function loadBrief(): Promise<void> {
+  if (!stage.value || stageFinished(stage.value)) {
+    brief.value = null
+    briefLoaded.value = false
+    return
+  }
+  try {
+    brief.value = await getStageBrief(props.id, stage.value.step)
+  } catch {
+    brief.value = null
+  } finally {
+    briefLoaded.value = true
+  }
+}
+
+// doing 步「每个关联计划一个派发按钮」：工作项里的 plan 链接（与阶段门禁同一份事实）。
+async function loadDoingPlans(): Promise<void> {
+  if (stage.value?.step !== 'doing') {
+    doingPlans.value = []
+    return
+  }
+  const ids = (item.value?.links ?? []).filter((l) => l.kind === 'plan').map((l) => l.ref).filter(Boolean)
+  const rows = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const p = await getPlan(id)
+        return { id: p.plan_id, title: p.title ?? '' }
+      } catch {
+        return { id, title: '' }
+      }
+    }),
+  )
+  doingPlans.value = rows
+}
+
+// 进行中的派发：工作项 links 里 role = 步名、链接不早于进入该步的 job，读它们的状态（未到终态的才显示）。
+// 状态跟着 `jobs` 主题实时刷新（小卡与下次判重复派发都用这份）。
+async function loadInflight(): Promise<void> {
+  const ws = stage.value
+  if (!ws || stageFinished(ws)) {
+    inflight.value = []
+    return
+  }
+  const ids = stageDispatchJobIds(item.value?.links, ws.step, ws.step_entered_at)
+  if (!ids.length) {
+    inflight.value = []
+    return
+  }
+  const jobs = await Promise.all(ids.map((id) => getJob(id).catch(() => null)))
+  const byId: Record<string, Job> = {}
+  for (const j of jobs) if (j) byId[j.id] = j
+  inflight.value = inflightDispatches(item.value?.links, ws.step, ws.step_entered_at, byId)
+}
+
+function openDispatch(): void {
+  dispatchOpened.value = true
+  showDispatch.value = true
+}
+
+function closeDispatch(): void {
+  showDispatch.value = false
+}
+
+function onDispatched(text: string): void {
+  showDispatch.value = false
+  notice.value = text
+  void load({ silent: true })
+}
+
+// 对话框里 stale：流程在别处变了，重拉流程与时间线（对话框自己已重新取任务书）。
+function onDispatchStale(): void {
+  notice.value = t('today.card.stale')
+  void load({ silent: true })
+}
+
+// ---------------- 主按钮（§4）：派任务书 / 派评审 job / 派发计划 / 跑验证 ----------------
+async function act(a: StageAction): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    if (a.kind === 'plan') {
+      await planRun(a.planId ?? '')
+      notice.value = t('flows.action.planRunDone', { plan: a.planTitle || a.planId || '' })
+      await load({ silent: true })
+      return
+    }
+    if (a.kind === 'verify') {
+      const wf = brief.value?.workflow
+      if (!wf?.template) {
+        error.value = t('flows.action.verifyNoWorkflow')
+        return
+      }
+      // 参数全取服务端给的那份（与门禁计数口径同源），前端不拼
+      const run = await submitWorkflowFromTemplate(wf.template, wf.vars)
+      notice.value = t('flows.action.verifyStarted', { id: run.id })
+      await load({ silent: true })
+      return
+    }
+    openDispatch()
+  } catch (e) {
+    if (isStaleCard(e)) await staleRefresh()
+    else if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else error.value = errText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function loadPlan(): Promise<void> {
   // 详情接口（GET /v1/work-items/{id}/stage）不带计划摘要（那是列表才有的字段）：计划关联取
   // 工作项 links 里的 plan（plan_flow.go 同一份事实），读不到摘要就只少这一块。
@@ -108,7 +257,12 @@ async function load(opts?: { silent?: boolean }): Promise<void> {
     item.value = await getWorkItem(props.id).catch(() => null)
     await loadPlan()
     events.value = (await getStageHistory(props.id).catch(() => ({ work_item_id: props.id, events: [] }))).events ?? []
+    // 当前步的任务书（按钮与派活对话框都要）与进行中的派发小卡
+    await loadBrief()
+    await loadDoingPlans()
+    await loadInflight()
     error.value = ''
+    maybeAutoDispatch()
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) notFound.value = true
     stage.value = null
@@ -118,6 +272,15 @@ async function load(opts?: { silent?: boolean }): Promise<void> {
   }
 }
 
+// ?dispatch=1（新建流程的「立即交给 agent」）只自动开一次：开过就把参数从地址里摘掉，
+// 刷新 / 返回时不会再弹。
+function maybeAutoDispatch(): void {
+  if (!canDispatch.value) return
+  if (!shouldAutoDispatch(route.query[DISPATCH_QUERY], stage.value, dispatchOpened.value)) return
+  openDispatch()
+  void router.replace({ query: withoutDispatchQuery({ ...route.query }) })
+}
+
 // 点步骤条上的一步：主体切到那一步的产物（再点当前步回到默认）。
 function pickStep(name: string): void {
   picked.value = picked.value === name ? '' : name
@@ -125,9 +288,12 @@ function pickStep(name: string): void {
 
 // 流程变化（别处推进 / 批准 / 退回）触发重拉。
 const live = createLiveTopic('work', { initial: false, fetch: () => load({ silent: true }) })
+// 派出去的 job 状态变化（排队 → 运行 → 终态）：只重拉小卡，不重拉整页。
+const liveJobs = createLiveTopic('jobs', { initial: false, fetch: () => loadInflight() })
 
 watch(() => props.id, () => {
   picked.value = ''
+  dispatchOpened.value = false
   void load()
 })
 
@@ -251,8 +417,12 @@ const planTodoMore = computed(() => Math.max(0, (plan.value?.todos ?? []).length
 onMounted(() => {
   void load()
   live.start()
+  liveJobs.start()
 })
-onUnmounted(() => live.stop())
+onUnmounted(() => {
+  live.stop()
+  liveJobs.stop()
+})
 </script>
 
 <template>
@@ -390,6 +560,36 @@ onUnmounted(() => live.stop())
             <p class="hint">{{ t('flows.detail.stepEmpty') }}</p>
           </section>
 
+          <!-- 当前步的主按钮（设计 2026-12-03 §4）：不是每步都派 agent——verify 直接跑验证模板，
+               doing 有计划时派发计划。只在流程进行中且主体就在当前步时显示。 -->
+          <section v-if="atCurrentStep && (actions.actions.length || actions.note)" class="sec act-block" data-test="flow-action">
+            <div class="act-row">
+              <Button
+                v-for="a in actions.actions"
+                :key="`${a.kind}-${a.planId ?? ''}`"
+                variant="primary"
+                size="sm"
+                :disabled="busy"
+                :data-test="`flow-action-${a.kind}`"
+                @click="act(a)"
+              >{{ a.label }}</Button>
+            </div>
+            <p v-if="actions.note" class="hint" data-test="flow-action-note">{{ actions.note }}</p>
+          </section>
+
+          <!-- 进行中的派发（§5）：当前步里未到终态的 job，状态跟着 jobs 主题实时刷新。 -->
+          <section v-if="inflight.length" class="sec inflight" data-test="flow-inflight">
+            <h3 class="sub-title">{{ t('flows.dispatch.running') }}</h3>
+            <ul class="inflight-list">
+              <li v-for="row in inflight" :key="row.id" class="inflight-row" :data-status="row.status" data-test="flow-inflight-row">
+                <RouterLink class="doc-link" :to="`/jobs/${encodeURIComponent(row.id)}`" data-test="flow-inflight-job">{{ row.id }}</RouterLink>
+                <span v-if="row.agent" class="chip" lang="en">{{ row.agent }}</span>
+                <span class="status">{{ statusText(row.status) }}</span>
+                <span v-if="row.startedAt" class="hint">{{ t('flows.dispatch.runningAt', { time: fmtDateTime(row.startedAt) }) }}</span>
+              </li>
+            </ul>
+          </section>
+
           <!-- 门禁与操作区：与工作项抽屉同一个组件（指纹 / isStaleCard / orphan 都在那一份里）。 -->
           <WorkStage
             :stage="stage"
@@ -410,6 +610,18 @@ onUnmounted(() => live.stop())
           <FlowTimeline :events="events" :now-sec="nowSec" />
         </aside>
       </div>
+
+      <StageDispatchDialog
+        v-if="showDispatch && canDispatch"
+        :work-item-id="props.id"
+        :step="stage.step"
+        :template="stage.template"
+        :project-key="projectKey"
+        :brief="brief"
+        @close="closeDispatch"
+        @done="onDispatched"
+        @stale="onDispatchStale"
+      />
     </template>
   </div>
 </template>
@@ -460,6 +672,11 @@ onUnmounted(() => live.stop())
 .verify-cmd { margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
 .verify-cmd--none { color: var(--ink-3); }
 .missing { margin: 0; padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
+.act-block { padding: var(--s2) 0 0; }
+.act-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.inflight { padding: var(--s2) var(--s3); border: 1px solid var(--run); border-left: 3px solid var(--run); border-radius: var(--r-panel); }
+.inflight-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.inflight-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
 
 @media (max-width: 900px) {
   .detail-cols { grid-template-columns: minmax(0, 1fr); }

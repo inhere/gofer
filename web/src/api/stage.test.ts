@@ -8,7 +8,7 @@ vi.mock('./client', () => ({
   }),
 }))
 
-import { getWorkStage, isStaleCard, listWorkStages, stageApprove, stageBack, stageDone, stageSetLevel } from './stage'
+import { dispatchStage, getStageBrief, getWorkStage, isStaleCard, listWorkStages, stageApprove, stageBack, stageDone, stageSetLevel } from './stage'
 
 afterEach(() => {
   calls.length = 0
@@ -79,5 +79,29 @@ describe('stage api', () => {
     ])
     // 只读列表：不带请求体、也不是 POST
     expect(calls[0].init?.method).toBeUndefined()
+  })
+
+  it('reads the task book of the current step, or of the named one', async () => {
+    await getStageBrief('w-1')
+    await getStageBrief('w/1', 'verify')
+    expect(calls.map((c) => c.url)).toEqual([
+      '/v1/work-items/w-1/stage/brief',
+      '/v1/work-items/w%2F1/stage/brief?step=verify',
+    ])
+  })
+
+  it('posts the dispatch body unchanged', async () => {
+    const req = {
+      step: 'design',
+      expect: 'fp-1',
+      text: '任务书\n\n补充',
+      to: 'job' as const,
+      job: { agent: 'claude' },
+      again: true,
+    }
+    await dispatchStage('w-1', req)
+    expect(calls[0].url).toBe('/v1/work-items/w-1/stage/dispatch')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual(req)
   })
 })

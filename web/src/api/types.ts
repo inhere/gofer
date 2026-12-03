@@ -4069,6 +4069,9 @@ export interface StageHistoryEvent {
   step?: string
   // 谁（human / agent:<session> / …）
   by?: string
+  // 派发事件的目标（二选一）：交给的 job 或会话
+  job?: string
+  session?: string
   // 退回 / 卡住 / 放弃 / 直接完成的原因
   reason?: string
   // 只在门禁事件上有（恒 false：门禁过了就是换步那条）
