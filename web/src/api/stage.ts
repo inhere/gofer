@@ -48,13 +48,20 @@ export function listWorkStages(projectOrOpts: string | ListWorkStagesOpts = {}):
 
 // getStageHistory 是流程的时间线（按时间正序：开始、每次换步、退回带原因、批准、门禁失败、卡住、
 // 结束 / 放弃），读的是工作项的 stage 日志。没有流程时 404。
-export function getStageHistory(id: string): Promise<StageHistoryResp> {
-  return request<StageHistoryResp>(`${base(id)}/history`)
+// run 指定第几轮（缺省 / 0 = 当前轮）：同一工作项重开过流程时每轮各有自己的时间线。
+export function getStageHistory(id: string, run = 0): Promise<StageHistoryResp> {
+  return request<StageHistoryResp>(`${base(id)}/history${runQuery(run)}`)
 }
 
-// getWorkStage：工作项没有进行中的流程（或不存在）时 404。
-export function getWorkStage(id: string): Promise<WorkStageView> {
-  return request<WorkStageView>(base(id))
+// runQuery 是只读接口的 ?run=（0 / 负数 = 当前轮，不带参数）。
+function runQuery(run: number): string {
+  return Number.isFinite(run) && Math.floor(run) > 0 ? `?run=${Math.floor(run)}` : ''
+}
+
+// getWorkStage：工作项没有进行中的流程（或不存在）时 404。run 指定第几轮（缺省 / 0 = 当前轮）：
+// 历史轮返回归档行的只读视图（没有 gate，任何写接口 409 过期），那一轮不存在时 404。
+export function getWorkStage(id: string, run = 0): Promise<WorkStageView> {
+  return request<WorkStageView>(`${base(id)}${runQuery(run)}`)
 }
 
 // stageDone 求值当前步的门禁：advanced=false 不是错误，gate.missing 说还缺什么，流程停在原步。

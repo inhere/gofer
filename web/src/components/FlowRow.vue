@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { t } from '../i18n'
 import { fmtAgo, fmtDateTime } from '../api/time'
-import { flowAge, flowLate, flowLink, flowPlanProgress, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { flowAge, flowLate, flowPlanProgress, flowRowLink, flowRunLabel, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
 import type { WorkStageView } from '../api/types'
 
 const props = defineProps<{
@@ -15,18 +15,21 @@ const props = defineProps<{
 
 const steps = computed(() => flowStepBar(props.stage))
 const late = computed(() => flowLate(props.stage.step, flowAge(props.stage.step_entered_at, props.nowSec)))
+// 同一工作项的流程可以开好几轮（设计 2026-12-03-stage-runs）：第 2 轮起带轮次标签与 ?run=。
+const runLabel = computed(() => flowRunLabel(props.stage.run ?? 1))
 </script>
 
 <template>
   <li class="flow-row" :data-flow="stage.work_item_id">
     <RouterLink
       class="flow-main"
-      :to="flowLink(stage.work_item_id)"
+      :to="flowRowLink(stage)"
       :title="t('flows.list.open')"
       :data-test="`flow-row-${stage.work_item_id}`"
     >
       <span class="flow-title-row">
         <span class="flow-title" data-test="flow-row-title">{{ stage.title || stage.work_item_id }}</span>
+        <span v-if="runLabel" class="flow-tag flow-tag--run" data-test="flow-row-run">{{ runLabel }}</span>
         <span class="flow-status" :class="`flow-status--${stage.status}`" data-test="flow-row-status">{{ flowStatusText(stage.status) }}</span>
         <span v-if="stage.waiting" class="flow-tag flow-tag--waiting" data-test="flow-row-waiting">{{ flowWaitingLabel(stage.waiting) }}</span>
         <span v-if="stage.status === 'blocked'" class="flow-tag flow-tag--blocked" data-test="flow-row-blocked">
@@ -74,6 +77,7 @@ const late = computed(() => flowLate(props.stage.step, flowAge(props.stage.step_
 .flow-tag { padding: 0 6px; font-size: var(--fs-xs); border-radius: 999px; border: 1px solid var(--line); }
 .flow-tag--waiting { color: var(--run); border-color: var(--run); }
 .flow-tag--blocked { color: var(--fail); border-color: var(--fail); }
+.flow-tag--run { color: var(--ink-2); border-color: var(--line-strong); }
 /* 步骤进度条：一行横排，窄屏自己横向滑动（不折行，保持「第几步 / 共几步」的阅读顺序）。 */
 .flow-steps { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
 .flow-step { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; font-size: var(--fs-xs); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }

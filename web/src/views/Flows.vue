@@ -24,6 +24,7 @@ import {
   flowFilterFromQuery,
   flowFilterLabel,
   flowPageQuery,
+  flowRowKey,
   flowsOf,
   type FlowFilter,
 } from '../utils/flows'
@@ -178,7 +179,7 @@ onUnmounted(() => {
     </div>
 
     <ul v-else class="flow-rows" data-test="flow-rows">
-      <FlowRow v-for="v in rows" :key="v.work_item_id" :stage="v" :now-sec="nowSec" />
+      <FlowRow v-for="v in rows" :key="flowRowKey(v)" :stage="v" :now-sec="nowSec" />
     </ul>
 
     <div v-if="total > 0" class="pager">

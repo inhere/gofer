@@ -3739,6 +3739,9 @@ export interface WorkLink {
   created_at?: number
   // 限定 doc 链接（design | plan）与 job 链接（review）；其它为空
   role?: string
+  // 建这条链接时工作项进行中的流程是第几轮（0 = 当时没有进行中的流程，按第 1 轮算）：
+  // 计划 / 评审 job 只属于一轮
+  stage_run?: number
   // server 新建的 issue，仓库还没拉取（收集箱「转 issue」）
   pending_sync?: boolean
 }
@@ -4043,6 +4046,10 @@ export interface WorkStageView {
   plan?: StagePlanBrief
   // 现在在「等我」里的卡片种类（与「等我」同一份推导）；不在等人时没有
   waiting?: StageWaitingKind
+  // 这是该工作项的流程第几次开（从 1 起）；这个工作项共开过几轮（流程视图与历史轮都有，
+  // 列表行没有）。设计 2026-12-03-stage-runs：run < runs 的是归档的只读轮次。
+  run?: number
+  runs?: number
 }
 
 // StageWaitingKind 是流程当前在「等我」里的卡片种类（服务端 stage.Wait*）。
@@ -4082,6 +4089,9 @@ export interface StageHistoryEvent {
 
 export interface StageHistoryResp {
   work_item_id: string
+  // 这条时间线属于第几轮（?run= 缺省为当前轮）与这个工作项共几轮
+  run?: number
+  runs?: number
   events: StageHistoryEvent[]
 }
 

@@ -24,6 +24,7 @@ export const flows: PageDict = {
     'flows.list.finished': '结束于 {time}',
     'flows.list.repo': '仓库 {repo}',
     'flows.list.open': '打开流程详情',
+    'flows.list.run': '第 {run} 轮',
     'flows.list.err': '取流程失败：{reason}',
     'flows.list.create': '新建流程',
     'flows.list.emptyHintCmd': '也可以在终端用 `gofer stage start <issue>` 开流程。',
@@ -116,6 +117,17 @@ export const flows: PageDict = {
     'flows.detail.startedAt': '开始于 {time}',
     'flows.detail.timeline': '时间线',
     'flows.detail.timelineEmpty': '还没有记录',
+
+    // 轮次（同一工作项重开过流程）
+    'flows.detail.runSwitch': '轮次',
+    'flows.detail.runOption': '第 {run} 轮',
+    'flows.detail.runCurrent': '第 {run} 轮（当前）',
+    'flows.detail.historic': '这是第 {run} 轮的记录（只读），当前是第 {current} 轮。',
+    'flows.detail.historicLink': '跳到当前轮',
+    'flows.detail.restart': '再开一轮',
+    'flows.detail.restartDone': '已开第 {run} 轮',
+    'flows.detail.restartConfirm': '再开一轮流程？\n\n会开出第 {run} 轮，第 {run0} 轮完整保留、随时可回看。新一轮需要重新关联（或新建）计划，评审也要重新做。',
+    'flows.detail.restartErr': '开新一轮失败：{reason}',
 
     // 每步的主按钮（§4）
     'flows.action.design': '交给 agent 写设计稿',
@@ -226,6 +238,7 @@ export const flows: PageDict = {
     'flows.list.finished': 'Ended {time}',
     'flows.list.repo': 'Repo {repo}',
     'flows.list.open': 'Open the flow',
+    'flows.list.run': 'Run {run}',
     'flows.list.err': 'Could not read the flows: {reason}',
     'flows.list.create': 'New flow',
     'flows.list.emptyHintCmd': 'You can also start one from a terminal with `gofer stage start <issue>`.',
@@ -313,6 +326,16 @@ export const flows: PageDict = {
     'flows.detail.startedAt': 'Started {time}',
     'flows.detail.timeline': 'Timeline',
     'flows.detail.timelineEmpty': 'No records yet',
+
+    'flows.detail.runSwitch': 'Run',
+    'flows.detail.runOption': 'Run {run}',
+    'flows.detail.runCurrent': 'Run {run} (current)',
+    'flows.detail.historic': 'This is the record of run {run} (read only); run {current} is the current one.',
+    'flows.detail.historicLink': 'Go to the current run',
+    'flows.detail.restart': 'Start another run',
+    'flows.detail.restartDone': 'Run {run} was started',
+    'flows.detail.restartConfirm': 'Start another run of the flow?\n\nThis starts run {run}; run {run0} stays complete and readable at any time. The new run needs its plan linked (or created) again, and its review done again.',
+    'flows.detail.restartErr': 'Could not start another run: {reason}',
 
     'flows.action.design': 'Hand the design document to an agent',
     'flows.action.review': 'Send a review job',
