@@ -4,7 +4,7 @@
 
 ```bash
 gofer stage start <issue> [--size feature|small] [--work <id>] [-p <项目>] [--repo <子目录>]
-gofer stage status [<work-id>]        # 当前步、步骤条、门禁缺项
+gofer stage status [<work-id>] [--run <n>] # 当前步、步骤条、门禁缺项；--run 只读查看更早的一轮
 gofer stage brief [<work-id>] [--step <步>] [--json] # 这一步的任务书：交付什么、门禁缺什么、关联了什么、怎么收尾
 gofer stage done [<work-id>]            # 门禁过了进下一步；没过退出码 2，并列出缺什么
 gofer stage done --verified "<跑了什么、结果如何>" [<work-id>] # 自证完成 small 流程的验证步
@@ -14,11 +14,14 @@ gofer stage blocked [<work-id>] --reason "…" # 标阻塞（之后再 done 解�
 gofer stage approve [<work-id>]         # 人的批准（会话里会被拒绝）
 gofer stage finish [<work-id>] [--reason "…"] # 人直接把流程标为走完（不判门禁；会话里会被拒绝）
 gofer stage drop [<work-id>] [--reason "…"] # 放弃流程（工作项本身不动）
-gofer stage ls [-p <项目>]            # 本项目进行中的流程
+gofer stage ls [-p <项目>] [--status open|done|dropped|all] # 本项目进行中的流程；已结束的带轮次
 gofer stage level record|remind [<work-id>] # 放权等级（只认人；会话里会被拒绝）
 gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际下一步的一致率
 ```
 
+- **重开是新的一轮**：流程结束（`done` / `dropped`）后对同一工作项再 `stage start --work <id>`，开出第 n 轮（命令会提示「run n」）；上一轮归档、时间线与步骤各自独立，用 `gofer stage status --run <n>` 或 `ls --status done|dropped|all` 随时回看，不会被覆盖。
+- **第二轮要重新关联计划**：`plan` / `doing` 步只认**本轮**关联的计划，上一轮的计划不算；新建一个，或对旧计划再 `gofer work link <id> --plan <plan>` 一次就归入本轮。`review` 步同理只认本轮的评审 job，需要新的一次评审（批注的轮次编号接着上一轮往下排）。设计稿是工作项级的，可以沿用。
+- 卡片 / 脚本里带的 `expect` 指纹含轮次，旧一轮留下的卡片在新一轮上一律 409 过期，刷新后重取即可。
 - 模板：`feature` = design → review → plan → doing → verify → done（默认）；`small` = doing → verify → done。
 - `stage brief` 打印**这一步的任务书**，与控制台「交给 agent」派活时用的、`GET /v1/work-items/{id}/stage/brief` 返回的是同一份措辞：工作项与 issue、项目与代码仓库子目录、模板与第几步、这一步要交付什么、门禁缺项（`stage status` 里那几条原文）、已关联的文档与计划、上一次退回原因与本轮评审批注计数（有才写；review 步还把这轮未解决批注逐条列出）、verify 步要跑的验证运行参数，最后是收尾要求（普通步是 `gofer stage done <id>`；review 步要求以结构化结果回报 `decision=pass|fail`，别自己 `done`）。把这段当任务书派给人或 agent 就行，不必自己翻译门禁。`--step` 只能是当前步（别的步服务端拒绝：拿过期步骤的任务书派活容易白干），`--json` 给结构（`step` / `text` / `gate` / `expect` / verify 步的 `workflow`）。
 - 控制台的流程详情可以把当前步交给 agent（新 job 或已有会话，任务书就是 `stage brief` 那份）：只是开工，不推进；agent 干完要自己 `gofer stage done`，批准、完成、放弃仍只有人能做。
