@@ -7,11 +7,6 @@ import (
 	"strings"
 )
 
-// repoHead is the commit the work tree at dir has checked out, read from the repository's files
-// (HEAD, the branch ref, packed-refs) without starting git: a git process costs tens of
-// milliseconds on Windows, and the answers kept per HEAD (the auto-link scan) must be checked on
-// every view. "" when it cannot be told this way (not a repository, an unusual layout such as
-// reftable); the caller then falls back to a time limit.
 // nestedReposOf is nestedRepos(root, "", 1), kept for factTTL: the walk stats every directory
 // down to maxRepoScanDepth, which in a project root with many sub-directories costs a second or
 // more, and a gate view needs it each time.
@@ -25,6 +20,11 @@ func (s *Service) nestedReposOf(root string) []string {
 	return v
 }
 
+// repoHead is the commit the work tree at dir has checked out, read from the repository's files
+// (HEAD, the branch ref, packed-refs) without starting git: a git process costs tens of
+// milliseconds on Windows, and the answers kept per HEAD (the auto-link scan) must be checked on
+// every view. "" when it cannot be told this way (not a repository, an unusual layout such as
+// reftable); the caller then falls back to a time limit.
 func repoHead(dir string) string {
 	gitDir := filepath.Join(dir, ".git")
 	fi, err := os.Stat(gitDir)
