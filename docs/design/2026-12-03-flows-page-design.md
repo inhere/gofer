@@ -112,3 +112,9 @@
 ## 6. 不做（一期）
 
 web 新建流程、每步「交给 agent」、流程模板编辑、时间线以外的统计图。
+
+## 7. 实施记录（第 28 批，2026-12-03）
+
+- F1 后端（merge `Merge F1`）：`internal/jobstore/stage_list.go`、`internal/stage/flowlist.go`（`ListFlows`）、`internal/stage/history.go`（`History` / `ParseHistoryLine`）、`internal/stage/journalprefix.go`（日志前缀常量，`report.go` 共用）。顺带修复：不带 `project` 的流程列表此前不按调用方项目范围过滤。
+- F2 前端（merge `Merge F2`）：`views/Flows.vue`、`views/FlowDetail.vue`、`components/FlowRow.vue`、`components/FlowTimeline.vue`、`utils/flows.ts`、`store/flowsBadge.ts`；详情页门禁与操作复用 `WorkStage.vue`。
+- 与设计的差异：`finished_at` 取 `work_stages.updated_at`；`stage_action`（「会做」记录）不进时间线；`stage unblocked` / `remind` 等行以 `other` 原文显示。
