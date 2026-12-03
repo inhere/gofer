@@ -36,6 +36,7 @@ import { updateLatest } from '../store/updateAvailable'
 import { useWhoami } from '../store/whoami'
 import { ceilingReadOnlyNotice } from '../utils/ceiling'
 import { shouldShowCaptureEntry, shouldShowWorkBadge, workBadgeLabel, workCapturedCount, workNeedsMeCount } from '../store/workNeedsMe'
+import { flowBadgeLabel, flowWaitingBadge, shouldShowFlowBadge } from '../store/flowsBadge'
 import {
   DEFAULT_SHELL_PREFS,
   hasSidebar,
@@ -235,6 +236,14 @@ onUnmounted(() => {
               :title="`${workNeedsMeCount}`"
               data-testid="work-needs-me-badge"
               >{{ workBadgeLabel(workNeedsMeCount) }}</span
+            >
+            <!-- 流程徽标：现在在「等我」里的流程数（与「等我」里的流程卡一一对应）。 -->
+            <span
+              v-if="expanded && item.to === '/flows' && shouldShowFlowBadge(flowWaitingBadge)"
+              class="side-count"
+              :title="t('flows.badge.title', { n: flowWaitingBadge })"
+              data-testid="flows-waiting-badge"
+              >{{ flowBadgeLabel(flowWaitingBadge) }}</span
             >
           </RouterLink>
         </section>

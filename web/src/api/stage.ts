@@ -2,7 +2,7 @@
 // GET 一个工作项的流程（当前步的门禁实时求值），以及 done / back / approve / level 四个写接口。
 // 开始 / 放弃流程由命令行做（`gofer stage start` / `drop`），控制台只显示与推进已有的流程。
 import { request } from './client'
-import type { StageActionResult, StageFeedbackResult, StageLevel, WorkStageView, WorkStagesResp } from './types'
+import type { StageActionResult, StageFeedbackResult, StageHistoryResp, StageLevel, WorkStageView, WorkStagesResp } from './types'
 
 const base = (id: string): string => `/v1/work-items/${encodeURIComponent(id)}/stage`
 
@@ -18,11 +18,38 @@ export function isStaleCard(e: unknown): boolean {
   return !!x && x.status === 409 && x.errCode === 'stale_card'
 }
 
-// listWorkStages 是所有进行中的流程（工作项列表里不带标题，由调用方按 id 关联）。
-// 列表不为每行跑门禁，所以每项没有 gate。
-export function listWorkStages(project = ''): Promise<WorkStagesResp> {
-  const qs = project ? `?project=${encodeURIComponent(project)}` : ''
-  return request<WorkStagesResp>(`/v1/work-items/stages${qs}`)
+// listWorkStages 是流程列表（流程页与工作项页的流程看板共用）。只给 project 时是旧行为：所有
+// 进行中的流程（工作项列表里不带标题，由调用方按 id 关联），不分页、不带门禁。
+// 新版服务端接受 status（open 默认 / done / dropped / all）、q（标题子串）、limit / offset，
+// 并在响应里给 total；旧调用 listWorkStages(project) 照常可用。
+export type StageListStatus = 'open' | 'done' | 'dropped' | 'all'
+
+export interface ListWorkStagesOpts {
+  project?: string
+  status?: StageListStatus
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export function listWorkStages(projectOrOpts: string | ListWorkStagesOpts = {}): Promise<WorkStagesResp> {
+  const opts: ListWorkStagesOpts = typeof projectOrOpts === 'string' ? { project: projectOrOpts } : projectOrOpts
+  const qs: string[] = []
+  const put = (key: string, value: string): void => {
+    if (value) qs.push(`${key}=${encodeURIComponent(value)}`)
+  }
+  put('project', opts.project ?? '')
+  put('status', opts.status ?? '')
+  put('q', opts.q ?? '')
+  if (opts.limit !== undefined && opts.limit > 0) put('limit', String(opts.limit))
+  if (opts.offset !== undefined && opts.offset > 0) put('offset', String(opts.offset))
+  return request<WorkStagesResp>(`/v1/work-items/stages${qs.length ? `?${qs.join('&')}` : ''}`)
+}
+
+// getStageHistory 是流程的时间线（按时间正序：开始、每次换步、退回带原因、批准、门禁失败、卡住、
+// 结束 / 放弃），读的是工作项的 stage 日志。没有流程时 404。
+export function getStageHistory(id: string): Promise<StageHistoryResp> {
+  return request<StageHistoryResp>(`${base(id)}/history`)
 }
 
 // getWorkStage：工作项没有进行中的流程（或不存在）时 404。

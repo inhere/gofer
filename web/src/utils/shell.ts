@@ -127,6 +127,7 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
       { to: '/workbench', key: 'nav.workbench', icon: 'workbench' },
       { to: '/work', key: 'nav.work', icon: 'work' },
       { to: '/plans', key: 'nav.plans', icon: 'plans' },
+      { to: '/flows', key: 'nav.flows', icon: 'flows' },
       { to: '/jobs', key: 'nav.jobs', icon: 'jobs' },
       { to: '/sessions', key: 'nav.sessions', icon: 'sessions' },
       // 团队（计划 2026-11-26 §2.6）：leader 与成员、成员之间的信件与 leader 评估。
@@ -272,6 +273,7 @@ export const PALETTE_PAGES: readonly PalettePage[] = [
   { key: 'nav.workbench', to: '/workbench', projectFilter: true },
   { key: 'nav.work', to: '/work', projectFilter: true },
   { key: 'nav.plans', to: '/plans', projectFilter: true },
+  { key: 'nav.flows', to: '/flows', projectFilter: true },
   { key: 'nav.jobs', to: '/jobs', projectFilter: true },
   { key: 'nav.sessions', to: '/sessions', projectFilter: true },
   { key: 'nav.team', to: '/team', projectFilter: false },

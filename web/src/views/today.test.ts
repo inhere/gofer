@@ -213,7 +213,7 @@ describe('global decision overlay', () => {
 describe('navigation (design §6)', () => {
   it('groups the sidebar into 核心 / 协作 / 自动化 / 基础设施 and renames Board as /jobs', () => {
     expect(SHELL_NAV_GROUPS.map((g) => g.key)).toEqual(['nav.group.core', 'nav.group.collab', 'nav.group.auto', 'nav.group.infra'])
-    expect(SHELL_NAV_GROUPS[0].items.map((i) => i.key)).toEqual(['nav.today', 'nav.workbench', 'nav.work', 'nav.plans', 'nav.jobs', 'nav.sessions', 'nav.team'])
+    expect(SHELL_NAV_GROUPS[0].items.map((i) => i.key)).toEqual(['nav.today', 'nav.workbench', 'nav.work', 'nav.plans', 'nav.flows', 'nav.jobs', 'nav.sessions', 'nav.team'])
     expect(SHELL_NAV_GROUPS[0].items.find((i) => i.key === 'nav.jobs')?.to).toBe('/jobs')
   })
 

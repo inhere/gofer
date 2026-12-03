@@ -26,6 +26,7 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 - **设计 / 计划稿开头写 issue id 会自动关联**：流程停在 design / 需要计划稿的 plan 步、这一步的文档角色还没关联时，服务端自己在该流程的代码仓库（含项目根下的嵌套仓库）里找**已提交**的 `docs/design/*.md`（design）或 `docs/plans/*.md`（plan），前 15 行出现该流程 issue id 的就按角色自动关联并写进工作项日志（发言人 `system:stage`）；多个候选取最近提交的那个，已有同角色关联不覆盖，工作区未提交的稿子不算。因此写完稿子把 issue id 写在开头再提交，通常不必再手打 `work link --doc`。
 - **没开流程的稿子会在会话里提示一次**：会话所在仓库最近一天（最多 20 个提交）新增或改过的 `docs/design|docs/plans/*.md`，开头写着某个 issue id 而它没有进行中的流程时，这个会话下一轮会看到一行「<文件> 写的是 <issue>，它还没开流程：`gofer stage start <issue>`」；同一会话、同一 issue 只提示一次（重启后不重复），项目关了流程时不提示，只提示不自动开流程。
 - `gofer plan show` 在计划属于某个工作项时多一行 `flow:`，显示该工作项的步骤条。
+- Web 上流程有自己的页：`/flows` 列表（进行中 / 等我 / 卡住 / 已完成 / 已放弃 / 全部，可搜索与分页）与 `/flows/<work-id>` 整页详情（可点的步骤条、每步的产物、门禁与操作按钮、时间线）。工作项抽屉的「打开流程」、工作项页「流程」看板的卡片、「等我」里的流程卡标题、计划页显示所属流程的地方都能进；开始 / 放弃等写操作仍用下面的命令或详情页的按钮。
 - 在有 tracker 的仓库里，`start` 先查 issue id，tracker 里没有就拒绝（防止敲错 id 开出一个找不到的流程）。
 - 门禁只看存储事实和 git，不看模型正文。典型缺项与补法：
   - design：`gofer work link <id> --doc docs/design/xxx.md --role design`，且该文件已提交、前 20 行含 issue id；

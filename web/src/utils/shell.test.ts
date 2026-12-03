@@ -115,7 +115,7 @@ describe('navigation groups', () => {
     expect(sidebar).toEqual(expect.arrayContaining(['nav.today', 'nav.settings']))
     expect(moreItems(hidden).map((i) => i.key)).not.toContain('nav.mail')
     expect(moreItems(hidden).map((i) => i.key)).toContain('nav.settings')
-    expect(tabBarItems(['nav.workbench', 'nav.jobs']).map((i) => i.key)).toEqual(['nav.today', 'nav.plans', 'nav.work', 'nav.sessions'])
+    expect(tabBarItems(['nav.workbench', 'nav.jobs']).map((i) => i.key)).toEqual(['nav.today', 'nav.plans', 'nav.work', 'nav.flows'])
   })
   it('points 任务 at /jobs and keeps the sidebar free of a project picker', () => {
     const all = SHELL_NAV_GROUPS.flatMap((g) => g.items)

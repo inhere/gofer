@@ -38,6 +38,7 @@ import { boardListOpts, captureKindLabel, captureSource, capturedListOpts, exclu
 import { fmtAgo } from '../api/time'
 import { listWorkStages } from '../api/stage'
 import { flowCards, flowColumns, flowTotal, narrowFlows } from '../utils/flowBoard'
+import { flowLink } from '../utils/flows'
 import { stageStepLabel } from '../utils/stage'
 import { pruneExpanded, toggleExpanded } from '../utils/cardExpand'
 import { resumeConfirmText, resumeFailText } from '../utils/sessionResume'
@@ -555,8 +556,8 @@ onUnmounted(() => {
       <p v-if="!groups.length" class="empty" data-test="workspace-empty">{{ emptyText }}</p>
     </div>
 
-    <!-- 流程视图（设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列；卡片点开工作项抽屉。
-         停留过久的卡片标黄（标黄之外写一行「停留较久」，颜色不是唯一信号）。 -->
+    <!-- 流程视图（设计 2026-12-01 §2.1）：只列进行中的流程，按当前步分列；卡片点开流程详情页
+         （设计 2026-12-03 §4.4）。停留过久的卡片标黄（标黄之外写一行「停留较久」，颜色不是唯一信号）。 -->
     <div v-else class="flow-board" data-test="flow-view">
       <p v-if="flowError" class="error" data-test="flow-error">{{ flowError }}</p>
       <p v-else-if="flowCount === 0" class="empty" data-test="flow-empty">{{ t('work.flow.empty') }}</p>
@@ -574,7 +575,7 @@ onUnmounted(() => {
             :class="{ 'flow-card--late': card.overdue, 'flow-card--blocked': card.status === 'blocked', 'flow-card--active': openId === card.id }"
             :title="t('work.flow.open')"
             :data-test="`flow-card-${card.id}`"
-            @click="openItem(card.id)"
+            @click="router.push(flowLink(card.id))"
           >
             <span class="flow-card-title">{{ card.title }}</span>
             <span class="flow-card-meta">

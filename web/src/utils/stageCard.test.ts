@@ -65,10 +65,11 @@ describe('stage waiting card', () => {
     expect(calls).toEqual(['stageBack(w-1,设计还差验收标准)'])
   })
 
-  it('opens the work item for the open action (a link, no write)', () => {
+  it('opens the flow detail page for the open action (a link, no write)', () => {
     const open = act('open', { label: '看详情', style: 'link', value: '/work?id=w-1' })
     expect(isLinkAction(card(), open)).toBe(true)
-    expect(cardLink(card())).toBe('/work?id=w-1')
+    // 设计 2026-12-03 §4.4：流程卡标题进 /flows/:id（没带工作项时退回 /today）
+    expect(cardLink(card())).toBe('/flows/w-1')
   })
 
   it('translates the flow actions to the interface language', () => {

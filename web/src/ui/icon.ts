@@ -24,6 +24,7 @@ import {
   Mail,
   MessagesSquare,
   Milestone,
+  Route,
   Server,
   Settings,
   Sun,
@@ -51,6 +52,7 @@ export type NavIcon =
   | 'workbench'
   | 'work'
   | 'plans'
+  | 'flows'
   | 'jobs'
   | 'sessions'
   | 'team'
@@ -73,6 +75,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   workbench: LayoutGrid, // 工作台：多面板
   work: ListChecks, // 工作项：勾选清单
   plans: Milestone, // 计划：里程碑
+  flows: Route, // 流程：一条步骤路线
   jobs: ClipboardList, // 任务：任务清单
   sessions: MessagesSquare, // 会话：对话
   team: Users, // 团队：leader 与成员

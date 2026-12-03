@@ -356,6 +356,7 @@ export const work: PageDict = {
     'work.stage.badge': '{step} {no}/{total}',
     'work.stage.badgeTitle': '打开工作项流程',
     'work.stage.badgeBlocked': '阻塞：{reason}',
+    'work.stage.openFlow': '打开流程',
     'work.stage.notice.advanced': '已推进到「{step}」',
     'work.stage.notice.back': '已退回上一步，理由已记进日志',
     'work.stage.notice.missing': '门禁还没过：{items}',
@@ -374,7 +375,7 @@ export const work: PageDict = {
     'work.flow.view': '流程',
     'work.flow.empty': '还没有进行中的流程：中等以上功能先 `gofer stage start <issue>`',
     'work.flow.stale': '在这一步停留较久',
-    'work.flow.open': '打开工作项',
+    'work.flow.open': '打开流程详情',
     'work.flow.err': '取流程失败：{reason}',
   },
   en: {
@@ -715,6 +716,7 @@ export const work: PageDict = {
     'work.stage.badge': '{step} {no}/{total}',
     'work.stage.badgeTitle': 'Open the work item flow',
     'work.stage.badgeBlocked': 'Blocked: {reason}',
+    'work.stage.openFlow': 'Open the flow',
     'work.stage.notice.advanced': 'Advanced to “{step}”',
     'work.stage.notice.back': 'Sent back to the previous step; the reason is in the journal',
     'work.stage.notice.missing': 'The gate has not passed yet: {items}',
@@ -733,7 +735,7 @@ export const work: PageDict = {
     'work.flow.view': 'Flow',
     'work.flow.empty': 'No flow in progress yet: for anything past a trivial fix, start one with `gofer stage start <issue>`',
     'work.flow.stale': 'Waiting in this step for a while',
-    'work.flow.open': 'Open the work item',
+    'work.flow.open': 'Open the flow',
     'work.flow.err': 'Could not read the flows: {reason}',
   },
 }

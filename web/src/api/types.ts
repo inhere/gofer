@@ -4032,14 +4032,64 @@ export interface WorkStageView {
   annotations?: AnnotationCount
   // 关联 issue 全已关闭、流程却还在中间（orphan）：流程条上给「直接完成 / 放弃流程」两个出口
   issues_closed?: boolean
+  // ---- 流程列表（GET /v1/work-items/stages 的每项）比流程视图多带的字段 ----
+  // 工作项标题（列表不带标题时由调用方按 id 关联；新版服务端直接给）
+  title?: string
+  // 流程开始时间（Unix 秒）
+  created_at?: number
+  // 结束时间（done / dropped 时才有；进行中没有）
+  finished_at?: number
+  // 关联计划摘要（有多个时取最近关联的那个）；没有关联计划时没有
+  plan?: StagePlanBrief
+  // 现在在「等我」里的卡片种类（与「等我」同一份推导）；不在等人时没有
+  waiting?: StageWaitingKind
+}
+
+// StageWaitingKind 是流程当前在「等我」里的卡片种类（服务端 stage.Wait*）。
+export type StageWaitingKind = 'review' | 'needs_human' | 'verify_failed' | 'feedback' | 'orphan'
+
+// StagePlanBrief 是流程关联计划的摘要（列表每行的计划进度）。
+export interface StagePlanBrief {
+  id: string
+  title: string
+  status: string
+  done: number
+  total: number
+}
+
+// StageHistoryEvent 是流程时间线上的一条（GET /v1/work-items/{id}/stage/history，按时间正序）。
+// 解析不了的行归 kind "other"，text 是原文。
+export interface StageHistoryEvent {
+  at: number
+  kind: string
+  // 换步 / 退回的两端（start 时 to 是第一步；level 时是两级放权）
+  from?: string
+  to?: string
+  // 事件发生的步
+  step?: string
+  // 谁（human / agent:<session> / …）
+  by?: string
+  // 退回 / 卡住 / 放弃 / 直接完成的原因
+  reason?: string
+  // 只在门禁事件上有（恒 false：门禁过了就是换步那条）
+  ok?: boolean
+  // 日志原文；门禁事件时是缺项
+  text?: string
+}
+
+export interface StageHistoryResp {
+  work_item_id: string
+  events: StageHistoryEvent[]
 }
 
 // StageActionResult 是可能推进流程的动作（done / approve）的答案：门禁没过时 advanced=false，
 // moved 表示并发调用先推进了这一步、这次没有写任何东西。
 
-// WorkStagesResp 是 GET /v1/work-items/stages 的答案：所有进行中的流程，每项不带 gate。
+// WorkStagesResp 是 GET /v1/work-items/stages 的答案：每项不带 gate；total 是同条件下的总条数
+// （分页用，旧服务端没有这个字段）。
 export interface WorkStagesResp {
   stages: WorkStageView[]
+  total?: number
 }
 
 // PlanWorkItem 是计划所属的流程（GET /v1/plans 与详情里的可选 work_item）：工作项本身，以及它
