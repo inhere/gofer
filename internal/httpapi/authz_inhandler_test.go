@@ -868,6 +868,21 @@ var sessionAuthzCases = []authzCase{
 			assertStatusOK(t, resp)
 		}},
 
+	// Handing a flow step to an agent decides job.submit for every target, and
+	// session.reply.others when the text goes to a session that is not the caller's: the
+	// "someone else's" half holds nothing and is refused at job.submit; the own half submits a
+	// job, and its extra request (again, so the unfinished job above does not stop it) writes to
+	// a stranger's session while the caller holds both permissions.
+	{key: "POST /v1/work-items/{id}/stage/dispatch",
+		req: func(e *authzCaseEnv) caseReq {
+			return caseReq{http.MethodPost, "/v1/work-items/" + e.flowItem() + "/stage/dispatch", e.dispatchToJobBody()}
+		},
+		extraOwn: []func(e *authzCaseEnv) caseReq{
+			func(e *authzCaseEnv) caseReq {
+				return caseReq{http.MethodPost, "/v1/work-items/" + e.flowItem() + "/stage/dispatch", e.dispatchToStrangerSessionBody()}
+			},
+		}},
+
 	// ---- the workbench turn: a RELAY thread is 说话, an agent / one-shot thread is 对会话 job ----
 	{key: "POST /v1/workbench/threads/{id}/turn",
 		req: func(e *authzCaseEnv) caseReq {

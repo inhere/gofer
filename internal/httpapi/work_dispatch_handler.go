@@ -113,35 +113,8 @@ func (s *Server) dispatchToSession(c *rux.Context, item work.CapturedItem, sid, 
 		writeError(c, http.StatusBadRequest, "dispatch failed", "session_id is required for to=session")
 		return false
 	}
-	if !s.mailReady(c) || !s.relayReady(c) {
-		return false
-	}
-	a, err := s.relay.Session(sid)
-	if err != nil {
-		writeError(c, relayStatus(err), "dispatch failed", err.Error())
-		return false
-	}
-	if !sessionrelay.IsDeliverableState(a.State) {
-		writeError(c, http.StatusConflict, "dispatch to session failed",
-			"the item stays in the capture box: session "+sid+" is "+a.State)
-		return false
-	}
-	org, ok := s.mailOrigin(c)
+	res, ok := s.letterToSession(c, sid, item.Text, item.Item.ID, "the item stays in the capture box: ")
 	if !ok {
-		return false
-	}
-	res, err := s.mail.Send(mail.SendInput{
-		To: "session:" + sid, Body: item.Text, Origin: org, CaptureItemID: item.Item.ID,
-		Authorize: s.mailAuthorize(c, org, false),
-	})
-	if err != nil {
-		s.writeMailError(c, err)
-		return false
-	}
-	if res.Held {
-		writeError(c, http.StatusConflict, "dispatch to session failed",
-			"the item stays in the capture box: the letter could not be delivered to "+sid+
-				" ("+res.Mail.LastError+")")
 		return false
 	}
 	if _, err := s.work.FinishDispatch(item.Item.ID, jobstore.WorkActive, "", "",
@@ -150,6 +123,46 @@ func (s *Server) dispatchToSession(c *rux.Context, item work.CapturedItem, sid, 
 		return false
 	}
 	return true
+}
+
+// letterToSession is the session hand-over both the capture box and a flow step use: the
+// session is resolved first (unknown 404, one that cannot take mail 409), then the text goes
+// as a LETTER with the caller as origin under the sender-side rules of POST /v1/mail. A letter
+// that ends up held is a failure too. stays opens the 409 text that says what was not done.
+// captureItemID is recorded on the letter ("" = none).
+func (s *Server) letterToSession(c *rux.Context, sid, body, captureItemID, stays string) (mail.SendResult, bool) {
+	if !s.mailReady(c) || !s.relayReady(c) {
+		return mail.SendResult{}, false
+	}
+	a, err := s.relay.Session(sid)
+	if err != nil {
+		writeError(c, relayStatus(err), "dispatch failed", err.Error())
+		return mail.SendResult{}, false
+	}
+	if !sessionrelay.IsDeliverableState(a.State) {
+		writeError(c, http.StatusConflict, "dispatch to session failed",
+			stays+"session "+sid+" is "+a.State)
+		return mail.SendResult{}, false
+	}
+	org, ok := s.mailOrigin(c)
+	if !ok {
+		return mail.SendResult{}, false
+	}
+	res, err := s.mail.Send(mail.SendInput{
+		To: "session:" + sid, Body: body, Origin: org, CaptureItemID: captureItemID,
+		Authorize: s.mailAuthorize(c, org, false),
+	})
+	if err != nil {
+		s.writeMailError(c, err)
+		return mail.SendResult{}, false
+	}
+	if res.Held {
+		writeError(c, http.StatusConflict, "dispatch to session failed",
+			stays+"the letter could not be delivered to "+sid+
+				" ("+res.Mail.LastError+")")
+		return mail.SendResult{}, false
+	}
+	return res, true
 }
 
 func (s *Server) dispatchToJob(c *rux.Context, item work.CapturedItem, jobID, by string) bool {

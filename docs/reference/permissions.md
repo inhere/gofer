@@ -517,6 +517,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/work-items/{id}/stage/back` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/stage/blocked` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}/stage/brief` | `Public` | — | `job` | `Resource(work_item)` | 读 |
+| `POST` | `/v1/work-items/{id}/stage/dispatch` | `InHandler(deny)` | `job.submit`、`session.reply.others` | — | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/stage/done` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/stage/drop` | `Public` | — | — | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/stage/finish` | `Public` | — | — | `Resource(work_item)` | 写 |
