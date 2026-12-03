@@ -1063,7 +1063,7 @@ settings set	flag config	path to the gofer config file
 settings set	flag file	read the value from this file ('-' reads stdin), for multi-line prompts
 settings set	flag server	server address (overrides config server.addr)
 settings set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / finish / drop / level / report / ls)
+stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / brief / done / back / feedback / blocked / approve / finish / drop / level / report / ls)
 stage	help	
 stage	examples	
 stage approve	desc	A person's approval of the current step: passes the review gate and waives a gate this server cannot judge (refused inside a session)
@@ -1092,6 +1092,15 @@ stage blocked	flag reason	what it is blocked on (required)
 stage blocked	flag server	server address (overrides config server.addr)
 stage blocked	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage blocked	flag work	work item id (default: the flow of this session's work item)
+stage brief	desc	Print the task book of the current step: what it delivers, what the gate still needs, the links, how to finish it
+stage brief	help	
+stage brief	examples	
+stage brief	flag config	path to the gofer config file
+stage brief	flag json	print JSON
+stage brief	flag server	server address (overrides config server.addr)
+stage brief	flag step	step the brief is for (default: the current one; any other step is a conflict)
+stage brief	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+stage brief	flag work	work item id (default: the flow of this session's work item)
 stage done	desc	Evaluate the current step's gate and move on when it passes (exit code 2 when it does not; the gate's missing items are printed)
 stage done	help	
 stage done	examples	
