@@ -81,6 +81,21 @@ func (c *Client) StageBrief(workItemID, step string) (stage.Brief, error) {
 	return out, err
 }
 
+// StageDispatch hands the flow's current step to an agent (POST .../stage/dispatch). req is the
+// request body (step, expect, text, to, job, session_id, again; see docs/reference/http-api.md)
+// and the answer is its body (step, to, job_id, session_id, delivery, mail_id). A step the flow
+// has left or a stale fingerprint is 409, an unfinished earlier dispatch too (the error names
+// its job).
+func (c *Client) StageDispatch(workItemID string, req map[string]any) (map[string]any, error) {
+	body, err := jsonBody(req)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	err = c.doJSON(http.MethodPost, stagePath(workItemID, "dispatch"), body, &out)
+	return out, err
+}
+
 // StageDone asks the server to evaluate the current step's gate and move on when it passes.
 func (c *Client) StageDone(workItemID string) (stage.Result, error) {
 	var out stage.Result
