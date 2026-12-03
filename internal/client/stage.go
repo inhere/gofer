@@ -66,6 +66,21 @@ func (c *Client) GetStage(workItemID string) (stage.View, error) {
 	return out, err
 }
 
+// StageBrief reads the task book of the flow's current step (step "" = the current one; the
+// server answers 409 for any other step). The text is in the server's language for the
+// request.
+func (c *Client) StageBrief(workItemID, step string) (stage.Brief, error) {
+	p := stagePath(workItemID, "brief")
+	if s := strings.TrimSpace(step); s != "" {
+		q := url.Values{}
+		q.Set("step", s)
+		p += "?" + q.Encode()
+	}
+	var out stage.Brief
+	err := c.doJSON(http.MethodGet, p, nil, &out)
+	return out, err
+}
+
 // StageDone asks the server to evaluate the current step's gate and move on when it passes.
 func (c *Client) StageDone(workItemID string) (stage.Result, error) {
 	var out stage.Result
