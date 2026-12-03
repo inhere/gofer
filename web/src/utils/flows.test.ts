@@ -26,7 +26,6 @@ import {
   flowRuns,
   flowRunFromQuery,
   flowRunLabel,
-  flowRunLink,
   flowRunMatches,
   flowRunOf,
   flowRunOptionLabel,
@@ -266,9 +265,6 @@ describe('runs of a flow', () => {
     // 当前轮不带参数
     expect(flowRunQueryValue(3, 3)).toBe('')
     expect(flowRunQueryValue(0, 3)).toBe('')
-    expect(flowRunLink('w-1', 1, 3)).toBe('/flows/w-1?run=1')
-    expect(flowRunLink('w-1', 3, 3)).toBe('/flows/w-1')
-    expect(flowRunLink('', 1, 3)).toBe('')
   })
 
   it('labels only the later runs and lists every run for the switch', () => {

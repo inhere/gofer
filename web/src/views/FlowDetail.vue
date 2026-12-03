@@ -68,13 +68,12 @@ const steps = computed(() => (stage.value ? flowStepBar(stage.value) : []))
 
 // ---------------- 轮次（设计 2026-12-03-stage-runs §7） ----------------
 // 一个工作项的流程可以开好几轮：URL 的 ?run= 选看某一轮（不带 = 当前轮），历史轮是只读记录
-// （服务端给归档行，没有 gate、任何写接口都 409 过期）。轮次与总轮数都由服务端给，前端只透传。
+// （服务端给归档行，没有 gate、任何写接口都 409 过期）。轮次与总轮数都由服务端给（当前轮永远是
+// 最后一轮，归档轮一律比它早，所以总轮数就是当前轮），前端只透传。
 const wantRun = computed(() => flowRunFromQuery(route.query.run))
 const runNow = computed(() => (stage.value ? flowRunOf(stage.value) : 1))
 const totalRuns = computed(() => (stage.value ? flowRunsOf(stage.value) : 1))
 const historic = computed(() => !!stage.value && flowHistoricRun(stage.value))
-// 当前轮永远是最后一轮（归档轮一律比它早）。
-const currentRun = computed(() => totalRuns.value)
 // 写入口的灰显理由（只读上限；这些路由是 Public，不要权限）：空串 = 可以写。
 const writeBlock = computed(() => pageWriteBlock(whoami.value))
 const bodyStep = computed(() => (stage.value ? flowBodyStep(stage.value, picked.value) : ''))
@@ -550,7 +549,7 @@ onUnmounted(() => {
 
       <!-- 历史轮是只读记录：上面一行说清它是第几轮、当前是第几轮，并给回当前轮的链接。 -->
       <p v-if="historic" class="run-notice" data-test="flow-run-notice">
-        {{ t('flows.detail.historic', { run: runNow, current: currentRun }) }}
+        {{ t('flows.detail.historic', { run: runNow, current: totalRuns }) }}
         <RouterLink class="detail-link" :to="flowLink(props.id)" data-test="flow-run-current-link">{{ t('flows.detail.historicLink') }}</RouterLink>
       </p>
 

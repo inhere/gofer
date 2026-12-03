@@ -142,14 +142,6 @@ export function flowRunQueryValue(run: number, runs: number): string {
   return String(n)
 }
 
-/** flowRunLink：打开某一轮（当前轮不带 ?run=）。 */
-export function flowRunLink(id: string | undefined | null, run: number, runs: number): string {
-  const base = flowLink(id)
-  if (!base) return ''
-  const q = flowRunQueryValue(run, runs)
-  return q ? `${base}?run=${q}` : base
-}
-
 /**
  * flowRowLink：列表行 → 详情。已结束的行总是带上它自己那一轮（归档的更早几轮与当前轮是同一个工作项，
  * 不带 ?run= 会看到别的轮次；列表行没有 `runs`，分不出哪一行才是当前轮，所以当前轮那一行也带上面

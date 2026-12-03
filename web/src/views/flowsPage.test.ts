@@ -292,7 +292,7 @@ describe('flow runs in the list and the detail (design 2026-12-03-stage-runs §7
     expect(detail).toContain('if (!stage.value || historic.value || stageFinished(stage.value))')
     // 顶部一行提示 + 回当前轮的链接
     expect(detail).toContain('data-test="flow-run-notice"')
-    expect(detail).toContain('t(\'flows.detail.historic\', { run: runNow, current: currentRun })')
+    expect(detail).toContain('t(\'flows.detail.historic\', { run: runNow, current: totalRuns })')
     expect(detail).toContain('data-test="flow-run-current-link"')
     expect(detail).toContain('t(\'flows.detail.historicLink\')')
   })
