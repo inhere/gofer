@@ -21,6 +21,7 @@ import {
 import type { BoardColumn, BoardTarget } from '../utils/planBoard'
 import { continuationLines } from '../utils/todoContinue'
 import type { ContinuationLine } from '../utils/todoContinue'
+import { attentionItems } from '../utils/planAttention'
 import type { AgentInfo, Job, JobStatus, Todo, TodoStatus } from '../api/types'
 
 const props = defineProps<{
@@ -150,6 +151,11 @@ const columns = computed(() =>
 // 空列收窄（issue gofer-5inz）：宽度轨道按每列卡片数算（空列约普通列三分之一），
 // 空出来的宽度归有卡片的列。只在桌面的五列网格上生效，手机一次一列不受影响。
 const tracks = computed(() => boardTracks(columns.value.map((c) => c.cards.length)))
+
+// 需关注横条（issue gofer-jlrc ①）：失败 / 超时、派发出错、等回复、交付失败的 todo 仍然留在
+// 各自列里（红标签），这里再把它们集中列一遍——派生规则在 utils/planAttention，点一条打开
+// 待办详情抽屉（与本组件既有的 open 事件同一条路）。没有条目时整条不渲染。
+const attention = computed(() => attentionItems(props.todos))
 
 // 手机上列放不下五列：一次只显示一列，用列头下面的标签切换（设计稿 §7「计划详情」）。
 // 桌面不用这个状态（列头标签 ≤760 才显示）；选中列默认 doing——那是最常看的一列。
@@ -309,6 +315,27 @@ function shortId(id: string): string {
         <StatusGlyph :family="c.family" :size="13" />
         <span class="col-tab-name">{{ c.label }}</span>
         <span class="col-tab-count">{{ c.cards.length }}</span>
+      </button>
+    </div>
+    <!-- 需关注横条（issue gofer-jlrc ①）：失败 / 超时、派发出错、等回复、交付失败的 todo 集中在
+         列头之上，点一条打开待办详情。没有条目时整条不占位。手机同样显示（先看这条再切列）。 -->
+    <div v-if="attention.length > 0" class="attention" data-test="plan-attention">
+      <span class="attention-head mono" :title="t('plans.board.attention.titleHint')">
+        {{ t('plans.board.attention.title', { n: attention.length }) }}
+      </span>
+      <button
+        v-for="item in attention"
+        :key="item.todo.todo_id"
+        class="attention-item mono"
+        :class="`attention-item--${item.kind}`"
+        type="button"
+        :title="item.todo.title"
+        :data-kind="item.kind"
+        :data-todo="item.todo.todo_id"
+        @click="emit('open', item.todo)"
+      >
+        <span class="attention-kind">{{ t(`plans.board.attention.kind.${item.kind}`) }}</span>
+        <span class="attention-name">{{ item.todo.title }}</span>
       </button>
     </div>
     <div class="board" data-test="plan-board" :style="{ '--board-tracks': tracks }">
@@ -506,6 +533,53 @@ function shortId(id: string): string {
 .col-tabs {
   display: none;
 }
+/* 需关注横条（issue gofer-jlrc ①）：列头之上一条可换行的横条，按原因着色（失败 / 派发失败 /
+   交付失败用 fail，等回复用 run）。每条是一个按钮：点开待办详情。 */
+.attention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--fail);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+}
+.attention-head {
+  color: var(--fail);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.attention-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 2px 8px;
+  background: transparent;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+  font-size: 11px;
+}
+.attention-item:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.attention-kind {
+  color: var(--fail);
+  flex: none;
+}
+/* 等回复不是失败：用 run 色，别把「在等我」和其他出错混成一片红。 */
+.attention-item--awaiting_input .attention-kind {
+  color: var(--run);
+}
+.attention-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* ≤940px 横向滚动：列有 220px 最小宽，容器放不下就滚（不压缩卡片）。
    宽度轨道由 boardTracks 按每列卡片数给出：空列约普通列三分之一（issue gofer-5inz）。 */
 .board {
@@ -568,6 +642,10 @@ function shortId(id: string): string {
   .col-tab-count {
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
+  }
+  /* 手机横条：条目放大到可点（设计稿 §6.3 的 40px 目标）。 */
+  .attention-item {
+    min-height: 40px;
   }
   .board {
     display: block;

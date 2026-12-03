@@ -228,6 +228,14 @@ export const plans: PageDict = {
     'plans.board.markTitle': '把「{title}」标记为 {status}？',
     'plans.board.confirm': '确认',
     'plans.board.cancel': '取消',
+    // 需关注横条（issue gofer-jlrc ①）
+    'plans.board.attention.title': '需关注 {n}',
+    'plans.board.attention.titleHint': '最近一次 job 失败 / 超时、派发出错、等回复、交付失败的条目；点一条打开待办详情',
+    'plans.board.attention.kind.dispatch_error': '派发出错',
+    'plans.board.attention.kind.awaiting_input': '等回复',
+    'plans.board.attention.kind.job_failed': 'job 失败',
+    'plans.board.attention.kind.job_timeout': 'job 超时',
+    'plans.board.attention.kind.delivery_failed': '交付失败',
 
     // components/TodoDrawer.vue（待办详情抽屉）
     'plans.detail.todoOpen': '点开待办详情',
@@ -660,6 +668,13 @@ export const plans: PageDict = {
     'plans.board.markTitle': 'Mark “{title}” as {status}?',
     'plans.board.confirm': 'Confirm',
     'plans.board.cancel': 'Cancel',
+    'plans.board.attention.title': '{n} need attention',
+    'plans.board.attention.titleHint': 'Todos whose latest job failed or timed out, whose dispatch failed, that wait for an answer, or whose delivery failed; click one to open its details',
+    'plans.board.attention.kind.dispatch_error': 'Dispatch failed',
+    'plans.board.attention.kind.awaiting_input': 'Waits for reply',
+    'plans.board.attention.kind.job_failed': 'Job failed',
+    'plans.board.attention.kind.job_timeout': 'Job timed out',
+    'plans.board.attention.kind.delivery_failed': 'Delivery failed',
 
     'plans.detail.todoOpen': 'Open the todo details',
     'plans.detail.todoDetail': 'Details',
