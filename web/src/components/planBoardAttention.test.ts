@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { renderToString } from 'vue/server-renderer'
-import type { Todo } from '../api/types'
+import type { Job, Todo } from '../api/types'
 import PlanBoard from './PlanBoard.vue'
 
 function todo(over: Partial<Todo> = {}): Todo {
@@ -20,13 +20,13 @@ function todo(over: Partial<Todo> = {}): Todo {
   }
 }
 
-async function render(todos: Todo[]): Promise<string> {
+async function render(todos: Todo[], jobs: Job[] = []): Promise<string> {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
   })
   const app = createSSRApp({
-    render: () => h(PlanBoard, { todos, jobs: [], agents: [], busyIds: new Set<string>() }),
+    render: () => h(PlanBoard, { todos, jobs, agents: [], busyIds: new Set<string>() }),
   })
   app.use(router)
   await router.push('/plans/p1')
@@ -69,5 +69,12 @@ describe('PlanBoard attention strip', () => {
   it('ignores finished todos even when their job failed', async () => {
     const html = await render([todo({ todo_id: 't1', status: 'done', jobs: [{ id: 'j1', status: 'failed' }] })])
     expect(html).not.toContain('data-test="plan-attention"')
+  })
+
+  it('resolves the job like the card does: a manual job_id falls back to plan.jobs', async () => {
+    const jobs = [{ id: 'j9', status: 'failed' } as unknown as Job]
+    const html = await render([todo({ todo_id: 't9', job_id: 'j9' })], jobs)
+    expect(html).toContain('job 失败')
+    expect(html).toContain('需关注 1')
   })
 })

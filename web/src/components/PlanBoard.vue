@@ -155,7 +155,19 @@ const tracks = computed(() => boardTracks(columns.value.map((c) => c.cards.lengt
 // 需关注横条（issue gofer-jlrc ①）：失败 / 超时、派发出错、等回复、交付失败的 todo 仍然留在
 // 各自列里（红标签），这里再把它们集中列一遍——派生规则在 utils/planAttention，点一条打开
 // 待办详情抽屉（与本组件既有的 open 事件同一条路）。没有条目时整条不渲染。
-const attention = computed(() => attentionItems(props.todos))
+// 横条与卡片用同一个 job 口径（cardJob：todo.jobs[0]，只有手工绑 job_id 时用 plan.jobs 兜底）：
+// 否则手工绑定的条目卡片上有红标签、横条里却看不到。
+const attention = computed(() =>
+  attentionItems(
+    props.todos.map((td) => {
+      const job = cardJob(td)
+      return {
+        ...td,
+        jobs: job ? [{ id: job.id, status: job.status, delivery_state: job.deliveryState }] : [],
+      }
+    }),
+  ),
+)
 
 // 手机上列放不下五列：一次只显示一列，用列头下面的标签切换（设计稿 §7「计划详情」）。
 // 桌面不用这个状态（列头标签 ≤760 才显示）；选中列默认 doing——那是最常看的一列。
