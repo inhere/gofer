@@ -168,7 +168,7 @@ func (s *Service) maybeWakeLeader(snap JobResult) {
 	// budget: a middle item must neither spend a round nor escalate a spent budget to a
 	// human. Skipped rounds are recorded (the LEAD-02 rule: a plan that IS switched on must
 	// be able to answer "why did no leader show up").
-	if leader.WakeOnExceptions() && snap.Status == StatusDone && s.leaderHasOpenItems(plan.PlanID) {
+	if leader.WakeOnExceptions() && snap.Status == StatusDone && s.leaderHasOpenItems(plan.PlanID, snap.TodoID) {
 		s.RecordScopedEvent(scope, EventPlanLeaderSkipped, plan.ProjectKey, map[string]any{
 			"plan_id": plan.PlanID, "job": snap.ID, "reason": leaderSkipWakeOn,
 		})

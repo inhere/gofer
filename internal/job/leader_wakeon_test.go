@@ -148,3 +148,28 @@ func TestLeaderWakeOnExceptionsWakesOnLastItemDone(t *testing.T) {
 		}
 	})
 }
+
+// TestLeaderHasOpenItemsLeavesOutTheMembersOwnItem: when an item waits for acceptance, its
+// job ends while the item is still `doing`. That item is the member's own and must not
+// count as work left, or the plan's last item reads as a middle one under
+// `wake_on: exceptions` and the leader is never woken at the end of the chain.
+func TestLeaderHasOpenItemsLeavesOutTheMembersOwnItem(t *testing.T) {
+	t.Parallel()
+	s := newWakeOnService(t)
+	seedLeaderPlan(t, s, "plan-1", "前一步", "最后一步")
+	if _, err := s.Meta().UpdateTodoStatus("plan-1-t前一步", jobstore.TodoDone, nil); err != nil {
+		t.Fatalf("UpdateTodoStatus: %v", err)
+	}
+	if _, err := s.Meta().UpdateTodoStatus("plan-1-t最后一步", jobstore.TodoDoing, nil); err != nil {
+		t.Fatalf("UpdateTodoStatus: %v", err)
+	}
+	if !s.leaderHasOpenItems("plan-1", "") {
+		t.Fatal("a doing item with no member named must count as open")
+	}
+	if s.leaderHasOpenItems("plan-1", "plan-1-t最后一步") {
+		t.Fatal("the member's own (still doing) last item counted as work left")
+	}
+	if !s.leaderHasOpenItems("plan-1", "plan-1-t前一步") {
+		t.Fatal("another doing item must still count as open")
+	}
+}
