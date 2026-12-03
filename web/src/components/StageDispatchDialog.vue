@@ -34,6 +34,8 @@ const props = defineProps<{
   step: string
   template?: string
   projectKey?: string
+  // 调用方已经取到当前步的任务书时直接给（详情页本来就会取一份）：省一次请求，也只认这一份
+  brief?: StageBrief | null
 }>()
 const emit = defineEmits<{
   (e: 'close'): void
@@ -46,9 +48,13 @@ const emit = defineEmits<{
 const { whoami } = useWhoami()
 const visible = computed(() => dispatchVisibility(whoami.value))
 
-const brief = ref<StageBrief | null>(null)
-const loading = ref(true)
-const form = reactive<StageDispatchForm>({ ...EMPTY_STAGE_DISPATCH_FORM })
+const brief = ref<StageBrief | null>(props.brief ?? null)
+const loading = ref(!props.brief)
+const form = reactive<StageDispatchForm>({
+  ...EMPTY_STAGE_DISPATCH_FORM,
+  text: props.brief?.text ?? '',
+  worktree: stageWorktreeDefault(props.step, props.template ?? ''),
+})
 const busy = ref(false)
 const error = ref('')
 // 409 带 job_id：该步已有未结束的派发，勾「再派一个」才能重试
@@ -98,8 +104,7 @@ async function loadBrief(): Promise<void> {
 }
 
 onMounted(() => {
-  void loadBrief()
-  form.worktree = stageWorktreeDefault(props.step, props.template ?? '')
+  if (!props.brief) void loadBrief()
   void getAgentsCached()
     .then((r) => (agents.value = r.agents ?? []))
     .catch(() => {})

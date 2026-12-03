@@ -21,6 +21,8 @@ import { stageDoneNotice, stageFinished, stageStepLabel } from '../utils/stage'
 import { statusText } from '../utils/statusText'
 import { docReaderHref } from '../utils/docPath'
 import { flowBodyStep, flowEndEvent, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { dispatchVisibility } from '../utils/dispatch'
+import { useWhoami } from '../store/whoami'
 import {
   DISPATCH_QUERY,
   inflightDispatches,
@@ -40,6 +42,7 @@ const props = defineProps<{ id: string }>()
 
 const route = useRoute()
 const router = useRouter()
+const { whoami } = useWhoami()
 
 // 列表页的返回链接回到原来的筛选与滚动位置。
 useListReturn('flows', '/flows')
@@ -110,9 +113,12 @@ const inflight = ref<StageDispatchJobRow[]>([])
 const doingPlans = ref<Array<{ id: string; title?: string }>>([])
 
 const atCurrentStep = computed(() => !!stage.value && !stageFinished(stage.value) && bodyStep.value === stage.value.step)
+// 无 job.submit 权限时，派活的入口（主按钮与对话框）一律不摆出来——与收集箱分派同一个口径
+// （dispatchVisibility）；verify 的运行 / 计划派发不需要这项权限，照常给。
+const canDispatch = computed(() => dispatchVisibility(whoami.value).job)
 const actions = computed<StageActionSet>(() => {
   if (!atCurrentStep.value || !stage.value) return { actions: [], note: '' }
-  return stageActions(stage.value, { plans: doingPlans.value, brief: briefLoaded.value ? brief.value : undefined })
+  return stageActions(stage.value, { plans: doingPlans.value, brief: briefLoaded.value ? brief.value : undefined, canDispatch: canDispatch.value })
 })
 
 async function loadBrief(): Promise<void> {
@@ -269,6 +275,7 @@ async function load(opts?: { silent?: boolean }): Promise<void> {
 // ?dispatch=1（新建流程的「立即交给 agent」）只自动开一次：开过就把参数从地址里摘掉，
 // 刷新 / 返回时不会再弹。
 function maybeAutoDispatch(): void {
+  if (!canDispatch.value) return
   if (!shouldAutoDispatch(route.query[DISPATCH_QUERY], stage.value, dispatchOpened.value)) return
   openDispatch()
   void router.replace({ query: withoutDispatchQuery({ ...route.query }) })
@@ -605,11 +612,12 @@ onUnmounted(() => {
       </div>
 
       <StageDispatchDialog
-        v-if="showDispatch"
+        v-if="showDispatch && canDispatch"
         :work-item-id="props.id"
         :step="stage.step"
         :template="stage.template"
         :project-key="projectKey"
+        :brief="brief"
         @close="closeDispatch"
         @done="onDispatched"
         @stale="onDispatchStale"

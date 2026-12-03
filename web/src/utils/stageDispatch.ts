@@ -194,6 +194,8 @@ export interface StageActionOpts {
   plans?: Array<{ id: string; title?: string }>
   /** 当前步的任务书：verify 的按钮要它的 workflow（undefined = 还没读到） */
   brief?: StageBrief | null
+  /** 能不能派 job（job.submit）：不能时派活的入口不摆出来（verify / 计划派发不受影响） */
+  canDispatch?: boolean
 }
 
 /**
@@ -203,13 +205,17 @@ export interface StageActionOpts {
  */
 export function stageActions(v: Pick<WorkStageView, 'step' | 'status'>, opts: StageActionOpts = {}): StageActionSet {
   if (stageFinished(v)) return { actions: [], note: '' }
+  const canDispatch = opts.canDispatch !== false
   const step = v.step
   switch (step) {
     case 'design':
+      if (!canDispatch) return { actions: [], note: '' }
       return { actions: [{ kind: 'dispatch', step, label: t('flows.action.design') }], note: '' }
     case 'review':
+      if (!canDispatch) return { actions: [], note: '' }
       return { actions: [{ kind: 'review', step, label: t('flows.action.review') }], note: '' }
     case 'plan':
+      if (!canDispatch) return { actions: [], note: '' }
       return { actions: [{ kind: 'dispatch', step, label: t('flows.action.plan') }], note: '' }
     case 'doing': {
       const plans = opts.plans ?? []
@@ -225,6 +231,7 @@ export function stageActions(v: Pick<WorkStageView, 'step' | 'status'>, opts: St
           note: '',
         }
       }
+      if (!canDispatch) return { actions: [], note: '' }
       return { actions: [{ kind: 'dispatch', step, label: t('flows.action.doing') }], note: '' }
     }
     case 'verify': {
