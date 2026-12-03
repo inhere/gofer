@@ -79,6 +79,17 @@ describe('stage dispatch dialog', () => {
     expect(dialogSrc).toContain("emit('stale')")
   })
 
+  it('picks up a reloaded task book and closes when the flow moved to another step', () => {
+    // 详情页重拉后给新的 brief：旧任务书不能再派出去
+    expect(dialogSrc).toContain('() => props.brief')
+    expect(dialogSrc).toContain('form.text = b.text')
+    // 步变了：对话框对那一步不成立，关掉让详情页重新给按钮
+    expect(dialogSrc).toContain('() => props.step')
+    expect(dialogSrc).toContain("emit('close')")
+    // 「再派一个」的勾选在两种重来情况下都清掉（不能带着上一次的放行去派新的一轮）
+    expect(dialogSrc).toContain('again.value = false')
+  })
+
   it('renders the step, the task book field and the submit button', async () => {
     const html = await render({ workItemId: 'w-1', step: 'doing', template: 'small', projectKey: 'p', brief: brief('服务端写好的任务书') })
     expect(html).toContain('data-test="stage-dispatch-dlg"')

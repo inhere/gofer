@@ -4,7 +4,7 @@
 // （review 步不出现）。重复派发与 stale 由服务端判，这里按 409 的两种含义给出口。
 // 与收集箱的 WorkDispatchDialog 不复用：那里的六种去向与流程无关；会话推荐行（targetRows）与
 // 权限判断（canReplySession / dispatchVisibility）是同一份实现。
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { getDispatchTargets, listAgentSessions } from '../api/client'
 import { dispatchStage, getStageBrief } from '../api/stage'
 import type { StageBrief } from '../api/stage'
@@ -127,6 +127,29 @@ onMounted(() => {
     .catch(() => {})
 })
 
+// 调用方重新取到任务书（流程已变、换了一步）时跟着换掉文本框里的那份：旧任务书不能再派出去。
+watch(
+  () => props.brief,
+  (b) => {
+    if (!b) return
+    brief.value = b
+    form.text = b.text
+    loading.value = false
+    busyJob.value = ''
+    again.value = false
+  },
+)
+// 步变了（流程在别处推进）：对话框对新的那一步不成立，直接关掉让详情页重新给按钮。
+watch(
+  () => props.step,
+  () => {
+    busyJob.value = ''
+    again.value = false
+    error.value = ''
+    emit('close')
+  },
+)
+
 async function submit(): Promise<void> {
   if (busy.value) return
   const built = buildStageDispatchRequest(props.step, brief.value?.expect ?? '', form, { again: again.value })
@@ -148,8 +171,9 @@ async function submit(): Promise<void> {
     busyJob.value = v.kind === 'busy' ? v.jobId : ''
     again.value = false
     if (v.kind === 'stale') {
-      await loadBrief()
+      // 流程在别处变了：先让详情页重拉（它会带来新的任务书与步骤），没有调用方给的任务书时自己再取一次
       emit('stale')
+      if (!props.brief) await loadBrief()
     }
   } finally {
     busy.value = false
