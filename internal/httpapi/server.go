@@ -2005,6 +2005,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.POST("/work-items/{id}/stage/drop", s.handleStageDrop)
 		r.POST("/work-items/{id}/stage/level", s.handleStageLevel)
 		r.GET("/work-items/{id}/stage/report", s.handleStageReport)
+		r.GET("/work-items/{id}/stage/history", s.handleStageHistory)
 		r.GET("/work-items/stages/report", s.handleStagesReport)
 		r.GET("/work-items/{id}/annotations", s.handleItemAnnotations)
 		r.GET("/work-items/{id}/review-rounds", s.handleReviewRounds)

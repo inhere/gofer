@@ -519,6 +519,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/work-items/{id}/stage/done` | `Public` | — | `job` | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/stage/drop` | `Public` | — | — | `Resource(work_item)` | 写 |
 | `POST` | `/v1/work-items/{id}/stage/finish` | `Public` | — | — | `Resource(work_item)` | 写 |
+| `GET` | `/v1/work-items/{id}/stage/history` | `Public` | — | — | `Resource(work_item)` | 读 |
 | `POST` | `/v1/work-items/{id}/stage/level` | `Public` | — | — | `Resource(work_item)` | 写 |
 | `GET` | `/v1/work-items/{id}/stage/report` | `Public` | — | — | `Resource(work_item)` | 读 |
 | `POST` | `/v1/work-items/{id}/suggestions/{field}/accept` | `Public` | — | — | `Resource(work_item)` | 写 |

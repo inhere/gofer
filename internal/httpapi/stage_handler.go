@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -170,10 +171,11 @@ func (s *Server) stageSession(c *rux.Context, bodySID string) string {
 	return ""
 }
 
-// GET /v1/work-items/stages?project=
+// GET /v1/work-items/stages?project=&status=&q=&limit=&offset=
 //
-// Every flow in progress (project ? narrows it), without gates: a list view does not run
-// git once per row.
+// The flows (status open by default: in progress; done | dropped | all), without gates: a list
+// view does not run git once per row. A caller under a project ceiling sees only the flows of
+// its projects, with or without ?project=.
 func (s *Server) handleListStages(c *rux.Context) {
 	svc, ok := s.stageReady(c)
 	if !ok {
@@ -183,12 +185,54 @@ func (s *Server) handleListStages(c *rux.Context) {
 	if project != "" && !s.requireProjectScope(c, project) {
 		return
 	}
-	list, err := svc.ListOpen(project)
+	limit, err1 := optionalNonNegInt(c.Query("limit"))
+	offset, err2 := optionalNonNegInt(c.Query("offset"))
+	if err1 != nil || err2 != nil {
+		writeError(c, http.StatusBadRequest, "list stages failed", "limit and offset must be non-negative integers")
+		return
+	}
+	c.Set(ctxCeilingChecked, true)
+	var allow func(string) bool
+	if s.ceilingActive(c) {
+		allow = s.scopeFilter(c)
+	}
+	list, err := svc.ListFlows(stage.FlowQuery{
+		Project: project, Status: c.Query("status"), Query: c.Query("q"), Limit: limit, Offset: offset, Allow: allow,
+	})
 	if err != nil {
 		writeStageError(c, err, "list stages")
 		return
 	}
-	c.JSON(http.StatusOK, map[string]any{"stages": list})
+	c.JSON(http.StatusOK, list)
+}
+
+// optionalNonNegInt reads a query integer: "" is 0, anything else must be a number >= 0.
+func optionalNonNegInt(v string) (int, error) {
+	if strings.TrimSpace(v) == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err == nil && n < 0 {
+		err = errors.New("negative")
+	}
+	return n, err
+}
+
+// GET /v1/work-items/{id}/stage/history
+//
+// The flow's timeline, oldest first (start, step changes, backs with their reasons,
+// approvals, gate failures, blockage, the end), read back from the work item's journal.
+func (s *Server) handleStageHistory(c *rux.Context) {
+	svc, ok := s.stageReady(c)
+	if !ok {
+		return
+	}
+	h, err := svc.History(c.Param("id"))
+	if err != nil {
+		writeStageError(c, err, "stage history")
+		return
+	}
+	c.JSON(http.StatusOK, h)
 }
 
 // GET /v1/work-items/{id}/stage
