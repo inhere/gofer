@@ -13,7 +13,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { Interaction, InteractionOption } from '../api/types'
 import { t } from '../i18n'
 import { choiceAnswer, initialPicks, interactionAnswerText, isRecommended, orderedOptions } from '../utils/interactionCard'
-import { optionIndex } from '../utils/interactionKeys'
+import { keyAction, optionIndex, type KeyOp } from '../utils/interactionKeys'
 
 const props = defineProps<{
   interaction: Interaction
@@ -167,12 +167,6 @@ const cardEl = ref<HTMLElement | null>(null)
 // 可按键 = 还在等人答且不是只读身份（submitting 时 submit / togglePick 自己会拦）。
 const keyable = computed(() => pending.value && !props.readonly)
 
-interface KeyOp {
-  value: string
-  // true = 只选中不提交（勾选列表），false = 与单击按钮同一个动作
-  select: boolean
-}
-
 // 键位目标：编号顺序与卡上的渲染顺序一致（审批卡：允许 → 拒绝 → 其他）。
 const keyOps = computed<KeyOp[]>(() => {
   if (!keyable.value) {
@@ -234,14 +228,14 @@ function onKey(ev: KeyboardEvent): void {
   }
   const i = optionIndex(ev.key, ops.length, { typing: isTextEntry(ev.target) })
   if (i !== null) {
-    const op = ops[i]
     ev.preventDefault()
-    if (op.select) {
-      togglePick(op.value)
+    // 一次按键不直接作答（审批卡上误按一个数字就等于批准）：只把焦点移到该按钮，
+    // Enter / 空格由按钮自己的点击完成作答。
+    const action = keyAction(ops[i], i)
+    if (action.kind === 'toggle') {
+      togglePick(action.value)
     } else {
-      // 一次按键不直接作答（审批卡上误按一个数字就等于批准）：只把焦点移到该按钮，
-      // Enter / 空格由按钮自己的点击完成作答。
-      focusOption(i + 1)
+      focusOption(action.n)
     }
     return
   }
