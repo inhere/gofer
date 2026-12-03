@@ -42,6 +42,9 @@ describe('PlanOverviewRow flow badge', () => {
     })
     expect(html).toContain('data-test="plan-flow-badge"')
     expect(html).toContain('评审')
+    // 设计 2026-12-03 §4.4：小标记本身就是去流程页的链接
+    expect(html).toMatch(/<a[^>]*data-test="plan-flow-badge"[^>]*>|<a[^>]*href="\/flows\/w-1"/)
+    expect(html).toContain('href="/flows/w-1"')
   })
 
   it('renders no badge without a linked flow', async () => {
@@ -61,7 +64,8 @@ describe('PlanDetail flow bar wiring', () => {
     // 纯逻辑走 utils/planFlow，步骤名与工作项流程同一份 i18n
     expect(detail).toContain('planFlowSteps(')
     expect(detail).toContain('stageStepLabel(r.name)')
-    // 点流程条打开所属工作项（/work?id= 的抽屉深链）
+    // 点流程条打开所属流程页（设计 2026-12-03 §4.4：流程有独立页，/flows/:id）
     expect(detail).toContain('workItemLink(flowItem.value)')
+    expect(detail).toContain('@click="openFlowWorkItem"')
   })
 })

@@ -2,7 +2,7 @@
 // 计划总览的一行（设计稿 §7「/plans 计划总览」）：状态、标题/id/项目/tags、分段进度、
 // 卡点、主会话、最近活动。手机上一行变成一张卡片（CSS 决定，模板同一份）。
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import StatusPill from './StatusPill.vue'
 import { t } from '../i18n'
 import type { Plan } from '../api/types'
@@ -10,7 +10,7 @@ import { formatRelative } from '../utils/format'
 import { planDriverBadge } from '../utils/planDriver'
 import { planWatchChip } from '../utils/planWatch'
 import { planProgressModel } from './progress'
-import { planFlowBadge, planFlowStepName } from '../utils/planFlow'
+import { planFlowBadge, planFlowStepName, workItemLink } from '../utils/planFlow'
 import ProgressBar from './ProgressBar.vue'
 
 const props = defineProps<{ plan: Plan }>()
@@ -43,7 +43,9 @@ const blockers = computed(() => {
 
 const activity = computed(() => formatRelative(props.plan.updated_at || props.plan.created_at))
 // 所属流程的当前步（设计 2026-12-01 §2.2）：行上的小标记；没有进行中的流程时不渲染。
+// 设计 2026-12-03 §4.4：点它进流程详情页（.stop，不连带整行进计划详情）。
 const flowBadge = computed(() => planFlowBadge(props.plan.work_item))
+const flowHref = computed(() => workItemLink(props.plan.work_item))
 // 观察期徽标（utils/planWatch.ts）：观察中写「观察中」，到期那条用醒目色，完整一句话在 title。
 const watchChip = computed(() => planWatchChip(props.plan, Math.floor(Date.now() / 1000)))
 
@@ -80,7 +82,7 @@ function open(): void {
         >{{ watchChip.label }}</span>
         <span v-if="plan.leader === 'on'" class="prow-chip prow-chip--leader">{{ t('plans.overview.leaderOn') }}</span>
         <span v-if="plan.driver" class="prow-chip prow-chip--driver" data-test="plan-driver-badge">{{ planDriverBadge(plan.driver) }}</span>
-        <span v-if="flowBadge" class="prow-chip prow-chip--flow" data-test="plan-flow-badge" :title="planFlowStepName(plan.work_item)">{{ flowBadge }}</span>
+        <RouterLink v-if="flowBadge" class="prow-chip prow-chip--flow" :to="flowHref" :title="planFlowStepName(plan.work_item)" data-test="plan-flow-badge" @click.stop>{{ flowBadge }}</RouterLink>
         <span class="prow-chip prow-chip--complete-on">{{ t(plan.complete_on === 'merge' ? 'plans.overview.completeOnMerge' : 'plans.overview.completeOnJob') }}</span>
         <span v-for="tag in plan.tags ?? []" :key="tag" class="prow-chip">{{ tag }}</span>
       </span>
