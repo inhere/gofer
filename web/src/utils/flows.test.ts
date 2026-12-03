@@ -14,11 +14,24 @@ import {
   flowEventText,
   flowFilterFromQuery,
   flowFilterLabel,
+  flowHistoricRun,
   flowLate,
   flowLink,
   flowMatchesFilter,
   flowPageQuery,
+  flowPlanLinkOf,
   flowPlanProgress,
+  flowRowKey,
+  flowRowLink,
+  flowRuns,
+  flowRunFromQuery,
+  flowRunLabel,
+  flowRunLink,
+  flowRunMatches,
+  flowRunOf,
+  flowRunOptionLabel,
+  flowRunQueryValue,
+  flowRunsOf,
   flowStatusText,
   flowStepBar,
   flowWaitingCount,
@@ -228,5 +241,84 @@ describe('timeline text', () => {
     expect(flowEndEvent(events)?.reason).toBe('不做了')
     const finished = [event({ kind: 'finished', reason: 'issue 已关' })]
     expect(flowEndEvent(finished)?.kind).toBe('finished')
+  })
+})
+
+describe('runs of a flow', () => {
+  it('reads the run and the run count, first run when the server says nothing', () => {
+    expect(flowRunOf({})).toBe(1)
+    expect(flowRunOf({ run: 3 })).toBe(3)
+    expect(flowRunOf({ run: 0 })).toBe(1)
+    expect(flowRunsOf({ run: 2, runs: 3 })).toBe(3)
+    // 只有 run 没有 runs 时至少是它自己（旧服务端）
+    expect(flowRunsOf({ run: 2 })).toBe(2)
+    expect(flowRunsOf({})).toBe(1)
+    // runs 比 run 小不可能，按 run 算（不画出轮次比自己还少的切换）
+    expect(flowRunsOf({ run: 4, runs: 2 })).toBe(4)
+  })
+
+  it('reads ?run= and leaves the current run unparameterised', () => {
+    expect(flowRunFromQuery('2')).toBe(2)
+    expect(flowRunFromQuery(['3'])).toBe(3)
+    for (const raw of ['', '0', '-1', 'nope', undefined, null, 1.5]) expect(flowRunFromQuery(raw)).toBe(raw === 1.5 ? 1 : 0)
+    expect(flowRunQueryValue(1, 3)).toBe('1')
+    expect(flowRunQueryValue(2, 3)).toBe('2')
+    // 当前轮不带参数
+    expect(flowRunQueryValue(3, 3)).toBe('')
+    expect(flowRunQueryValue(0, 3)).toBe('')
+    expect(flowRunLink('w-1', 1, 3)).toBe('/flows/w-1?run=1')
+    expect(flowRunLink('w-1', 3, 3)).toBe('/flows/w-1')
+    expect(flowRunLink('', 1, 3)).toBe('')
+  })
+
+  it('labels only the later runs and lists every run for the switch', () => {
+    expect(flowRunLabel(1)).toBe('')
+    expect(flowRunLabel(2)).toBe('第 2 轮')
+    expect(flowRuns(3)).toEqual([1, 2, 3])
+    expect(flowRuns(0)).toEqual([1])
+    expect(flowRunOptionLabel(1, 3)).toBe('第 1 轮')
+    expect(flowRunOptionLabel(3, 3)).toBe('第 3 轮（当前）')
+    setLocale('en-US')
+    expect(flowRunLabel(2)).toBe('Run 2')
+    expect(flowRunOptionLabel(2, 2)).toBe('Run 2 (current)')
+  })
+
+  it('keeps the rows of two runs of one work item apart and opens the row\u2019s own run', () => {
+    const first = stage({ status: 'dropped', run: 1, runs: 2 })
+    const second = stage({ run: 2, runs: 2 })
+    expect(flowRowKey(first)).not.toBe(flowRowKey(second))
+    expect(flowRowKey(first)).toBe('w-1#1')
+    expect(flowRowKey(second)).toBe('w-1#2')
+    // 已结束的行带上自己那一轮（归档的第 1 轮与当前轮是同一个工作项）；进行中的不带
+    expect(flowRowLink(first)).toBe('/flows/w-1?run=1')
+    expect(flowRowLink({ ...second, status: 'done', run: 2 })).toBe('/flows/w-1?run=2')
+    expect(flowRowLink(second)).toBe('/flows/w-1')
+    // 没有比它新的轮次才是当前轮
+    expect(flowHistoricRun(first)).toBe(true)
+    expect(flowHistoricRun(second)).toBe(false)
+    expect(flowHistoricRun({ run: 1 })).toBe(false)
+  })
+
+  it('counts only the plan of the run it reads (stamp 0 belongs to the first run)', () => {
+    expect(flowRunMatches(2, 2)).toBe(true)
+    expect(flowRunMatches(1, 2)).toBe(false)
+    // 轮次出现之前写的链接只算第 1 轮（与服务端 jobstore.RunMatches 同口径）
+    expect(flowRunMatches(0, 1)).toBe(true)
+    expect(flowRunMatches(0, 2)).toBe(false)
+    expect(flowRunMatches(undefined, 1)).toBe(true)
+
+    const links = [
+      { kind: 'plan' as const, ref: 'p-old', created_at: 10, stage_run: 1 },
+      { kind: 'plan' as const, ref: 'p-new', created_at: 20, stage_run: 2 },
+      { kind: 'doc' as const, ref: 'docs/design.md', role: 'design' },
+    ]
+    expect(flowPlanLinkOf(links, 1)).toBe('p-old')
+    expect(flowPlanLinkOf(links, 2)).toBe('p-new')
+    // 这一轮没关联计划：不给旧轮的（“旧轮的计划不算本轮的产物”）
+    expect(flowPlanLinkOf(links, 3)).toBe('')
+    expect(flowPlanLinkOf(undefined, 1)).toBe('')
+    // 同一轮关联了两个时取最新的那个
+    const again = [...links, { kind: 'plan' as const, ref: 'p-newer', created_at: 30, stage_run: 2 }]
+    expect(flowPlanLinkOf(again, 2)).toBe('p-newer')
   })
 })

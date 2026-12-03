@@ -31,6 +31,7 @@ const shell = raw(import.meta.glob('../ui/AppShell.vue', { eager: true, query: '
 const app = raw(import.meta.glob('../App.vue', { eager: true, query: '?raw', import: 'default' }))
 const routes = raw(import.meta.glob('../router.routes.ts', { eager: true, query: '?raw', import: 'default' }))
 const flowsDict = raw(import.meta.glob('../i18n/pages/flows.ts', { eager: true, query: '?raw', import: 'default' })) as string
+const stageApi = raw(import.meta.glob('../api/stage.ts', { eager: true, query: '?raw', import: 'default' })) as string
 
 async function render(comp: unknown, props: Record<string, unknown> = {}): Promise<string> {
   const router = createRouter({
@@ -240,6 +241,98 @@ describe('flow detail wiring', () => {
     expect(detail).toContain('@media (max-width: 900px)')
     expect(detail).toContain('.detail-cols { grid-template-columns: minmax(0, 1fr); }')
     expect(detail).toContain('.step-btn { min-height: 40px; }')
+  })
+})
+
+describe('flow runs in the list and the detail (design 2026-12-03-stage-runs §7)', () => {
+  it('labels run 2 and later on a row and opens that run', async () => {
+    const first = await render(FlowRow, { stage: stage({ status: 'dropped', run: 1, runs: 2 }), nowSec: 1130 })
+    // 第 1 轮不挂标签（每行都多一个没信息的标签没意义）
+    expect(first).not.toContain('data-test="flow-row-run"')
+    expect(first).toContain('href="/flows/w-1?run=1"')
+    const second = await render(FlowRow, { stage: stage({ status: 'done', step: 'done', step_index: 5, run: 2, runs: 2 }), nowSec: 1130 })
+    expect(second).toContain('data-test="flow-row-run"')
+    expect(second).toContain('第 2 轮')
+    expect(second).toContain('href="/flows/w-1?run=2"')
+    // 进行中的行就是当前轮：不带 ?run=
+    const open = await render(FlowRow, { stage: stage({ run: 2, runs: 2 }), nowSec: 1130 })
+    expect(open).toContain('href="/flows/w-1"')
+    expect(open).toContain('第 2 轮')
+  })
+
+  it('keys the list rows by work item and run, so two runs are two rows', () => {
+    // 那时列表里同一工作项会出现多行，只拿 work_item_id 当 key 会重复
+    expect(list).toContain(':key="flowRowKey(v)"')
+    expect(list).not.toContain(':key="v.work_item_id"')
+  })
+
+  it('switches runs through ?run= and calls the read interfaces with the run', () => {
+    expect(detail).toContain('const wantRun = computed(() => flowRunFromQuery(route.query.run))')
+    expect(detail).toContain('getWorkStage(props.id, wantRun.value)')
+    expect(detail).toContain('const run = runNow.value')
+    expect(detail).toContain('getStageHistory(props.id, run)')
+    // 切换只改 URL（当前轮不带参数），由 watcher 重拉那一轮
+    expect(detail).toContain('function switchRun(run: number): void')
+    expect(detail).toContain('const q = flowRunQueryValue(run, totalRuns.value)')
+    expect(detail).toContain('void router.push({ path: `/flows/${encodeURIComponent(props.id)}`, query })')
+    expect(detail).toContain('watch(wantRun')
+    // 只重开过时才给切换
+    expect(detail).toContain('v-if="totalRuns > 1"')
+    expect(detail).toContain('flowRunOptionLabel(n, totalRuns)')
+    // 接口层真的把 run 拼进查询串
+    expect(stageApi).toContain('`${base(id)}/history${runQuery(run)}`')
+    expect(stageApi).toContain('`${base(id)}${runQuery(run)}`')
+  })
+
+  it('draws a historic run as a read-only record with a way back to the current run', async () => {
+    // 历史轮不渲染门禁 / 操作区、派活、进行中的派发
+    expect(detail).toContain('<WorkStage\n            v-if="!historic"')
+    expect(detail).toContain('v-if="!historic && inflight.length"')
+    expect(detail).toContain('!historic.value && !stageFinished(stage.value) && bodyStep.value === stage.value.step')
+    expect(detail).toContain('if (!stage.value || historic.value || stageFinished(stage.value))')
+    // 顶部一行提示 + 回当前轮的链接
+    expect(detail).toContain('data-test="flow-run-notice"')
+    expect(detail).toContain('t(\'flows.detail.historic\', { run: runNow, current: currentRun })')
+    expect(detail).toContain('data-test="flow-run-current-link"')
+    expect(detail).toContain('t(\'flows.detail.historicLink\')')
+  })
+
+  it('offers another run once the flow ended, after a confirmation, and jumps to it', () => {
+    expect(detail).toContain('const canRestart = computed(')
+    expect(detail).toContain('stageFinished(stage.value) && !writeBlock.value')
+    expect(detail).toContain('data-test="flow-restart"')
+    // 二次确认说清第几轮、旧轮保留、要重新关联计划
+    expect(detail).toContain("window.confirm(")
+    expect(detail).toContain("t('flows.detail.restartConfirm', { run: next, run0: flowRunOf(ws) })")
+    expect(detail).toContain('const next = flowRunsOf(ws) + 1')
+    // 沿用这一轮的模板与仓库，调现有的开流程接口，成功后回当前轮（不带 ?run=）
+    expect(detail).toContain('await startFlowOnItem(props.id, { template: ws.template, repo: ws.repo ?? \'\' })')
+    expect(detail).toContain('await router.replace({ path: `/flows/${encodeURIComponent(props.id)}`, query: {} })')
+    expect(detail).toContain("t('flows.detail.restartDone', { run: flowRunOf(v) })")
+  })
+
+  it('reads the products of the selected run only', () => {
+    // 计划只认本轮关联的（旧轮的计划不显示成本轮的）；doing 的派发按钮同理
+    expect(detail).toContain('const linked = flowPlanLinkOf(item.value?.links, runNow.value)')
+    expect(detail).toContain("filter((l) => l.kind === 'plan' && flowRunMatches(l.stage_run, run))")
+  })
+
+  it('writes the run words in both languages', () => {
+    for (const k of [
+      'flows.list.run',
+      'flows.detail.runSwitch',
+      'flows.detail.runOption',
+      'flows.detail.runCurrent',
+      'flows.detail.historic',
+      'flows.detail.historicLink',
+      'flows.detail.restart',
+      'flows.detail.restartDone',
+      'flows.detail.restartConfirm',
+      'flows.detail.restartErr',
+    ]) {
+      expect(k in dicts['zh-CN']).toBe(true)
+      expect(k in dicts['en-US']).toBe(true)
+    }
   })
 })
 

@@ -151,8 +151,9 @@ export function flowRunLink(id: string | undefined | null, run: number, runs: nu
 }
 
 /**
- * flowRowLink：列表行 → 详情。已结束的行带上它自己那一轮（归档的更早几轮与当前轮是同一个工作项，
- * 不带 ?run= 会看到别的轮次）；进行中的行就是当前轮，不带参数。
+ * flowRowLink：列表行 → 详情。已结束的行总是带上它自己那一轮（归档的更早几轮与当前轮是同一个工作项，
+ * 不带 ?run= 会看到别的轮次；列表行没有 `runs`，分不出哪一行才是当前轮，所以当前轮那一行也带上面
+ * 参数，结果仍是读当前轮）。进行中的行一定是当前轮，不带参数。
  */
 export function flowRowLink(v: Pick<WorkStageView, 'work_item_id' | 'run' | 'status'>): string {
   const base = flowLink(v.work_item_id)
