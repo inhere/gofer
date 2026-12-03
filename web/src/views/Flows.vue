@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 「流程」列表（设计 2026-12-03 §4.2）：流程（stage）的独立入口，与「计划」并列。
-// 一行一个流程：标题、项目、仓库子目录、步骤进度条、本步停留时长（超时口径与工作项流程看板同一份）、
-// 等我 / 卡住标签、计划进度、结束时间。
+// 一行一个流程（画法在 components/FlowRow.vue）：标题、项目、仓库子目录、步骤进度条、本步停留时长
+// （超时口径与工作项流程看板同一份）、等我 / 卡住标签、计划进度、结束时间。
 //
 // 筛选的真源是 URL：?status=（进行中 / 等我 / 卡住 / 已完成 / 已放弃 / 全部）、?project=、?q=、
 // ?offset=。服务端只认 status=open/done/dropped/all；「等我」「卡住」是进行中的两个子集，
@@ -9,8 +9,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { t } from '../i18n'
-import { fmtAgo, fmtDateTime } from '../api/time'
 import { listWorkStages } from '../api/stage'
+import FlowRow from '../components/FlowRow.vue'
 import FilterChips from '../ui/FilterChips.vue'
 import ProjectFilter from '../ui/ProjectFilter.vue'
 import { useProjectFilter } from '../ui/projectFilter'
@@ -18,17 +18,11 @@ import { useListReturn } from '../ui/useListReturn'
 import { createLiveTopic } from '../utils/useLiveTopic'
 import {
   FLOW_FILTERS,
-  flowAge,
   flowClientPage,
   flowFilterFromQuery,
   flowFilterLabel,
-  flowLate,
-  flowLink,
   flowMatchesFilter,
   flowPageQuery,
-  flowPlanProgress,
-  flowStepBar,
-  flowWaitingLabel,
   type FlowFilter,
 } from '../utils/flows'
 import type { WorkStageView } from '../api/types'
@@ -82,6 +76,9 @@ function applyQueryInput(): void {
 
 const chipItems = computed(() => FLOW_FILTERS.map((f) => ({ value: f, label: flowFilterLabel(f) })))
 const summary = computed(() => (total.value > 0 ? t('flows.list.summary', { n: total.value }) : t('flows.list.summaryEmpty')))
+const emptyText = computed(() =>
+  qFilter.value || project.value || filter.value !== 'open' ? t('flows.list.emptyFiltered') : t('flows.list.empty'),
+)
 
 const pageFrom = computed(() => (rows.value.length === 0 ? 0 : offset.value + 1))
 const pageTo = computed(() => offset.value + rows.value.length)
@@ -169,47 +166,12 @@ onUnmounted(() => {
     <p v-if="error" class="error" data-test="flow-error">{{ error }}</p>
 
     <p v-if="!loading && !error && rows.length === 0" class="empty" data-test="flow-empty">
-      {{ qFilter || project || filter !== 'open' ? t('flows.list.emptyFiltered') : t('flows.list.empty') }}
+      {{ emptyText }}
       <span class="empty-hint">{{ t('flows.list.emptyHint') }}</span>
     </p>
 
     <ul v-else class="flow-rows" data-test="flow-rows">
-      <li v-for="v in rows" :key="v.work_item_id" class="flow-row" :data-flow="v.work_item_id">
-        <RouterLink class="flow-main" :to="flowLink(v.work_item_id)" :title="t('flows.list.open')" :data-test="`flow-row-${v.work_item_id}`">
-          <span class="flow-title-row">
-            <span class="flow-title" data-test="flow-row-title">{{ v.title || v.work_item_id }}</span>
-            <span class="flow-status" :class="`flow-status--${v.status}`" data-test="flow-row-status">{{ t(`flows.status.${v.status}`) }}</span>
-            <span v-if="v.waiting" class="flow-tag flow-tag--waiting" data-test="flow-row-waiting">{{ flowWaitingLabel(v.waiting) }}</span>
-            <span v-if="v.status === 'blocked'" class="flow-tag flow-tag--blocked" data-test="flow-row-blocked">
-              {{ t('work.stage.blocked', { reason: v.blocked_reason || t('work.stage.blockedNoReason') }) }}
-            </span>
-          </span>
-          <span class="flow-steps" data-test="flow-row-steps">
-            <span
-              v-for="(cell, i) in flowStepBar(v)"
-              :key="cell.name + i"
-              class="flow-step"
-              :class="`flow-step--${cell.state}`"
-              :data-state="cell.state"
-            >
-              <span class="flow-step-mark" aria-hidden="true">{{ cell.state === 'passed' ? '✓' : cell.state === 'blocked' ? '⏸' : cell.state === 'current' ? '▶' : '·' }}</span>
-              <span>{{ cell.label }}</span>
-            </span>
-          </span>
-          <span class="flow-meta">
-            <span v-if="v.project_key" class="flow-meta-item" lang="en" data-test="flow-row-project">{{ v.project_key }}</span>
-            <span v-if="v.repo" class="flow-meta-item" data-test="flow-row-repo">{{ t('flows.list.repo', { repo: v.repo }) }}</span>
-            <span v-if="v.plan" class="flow-meta-item" data-test="flow-row-plan">
-              {{ flowPlanProgress(v.plan) }} · {{ v.plan.title || v.plan.id }}
-            </span>
-            <span class="flow-meta-item" data-test="flow-row-age">{{ t('work.stage.since', { d: fmtAgo(v.step_entered_at, nowSec) }) }}</span>
-            <span v-if="flowLate(v.step, flowAge(v.step_entered_at, nowSec))" class="flow-late" data-test="flow-row-late">{{ t('flows.list.late') }}</span>
-            <span v-if="v.finished_at" class="flow-meta-item" data-test="flow-row-finished">
-              {{ t('flows.list.finished', { time: fmtDateTime(v.finished_at) }) }}
-            </span>
-          </span>
-        </RouterLink>
-      </li>
+      <FlowRow v-for="v in rows" :key="v.work_item_id" :stage="v" :now-sec="nowSec" />
     </ul>
 
     <div v-if="total > 0" class="pager">
@@ -237,43 +199,18 @@ onUnmounted(() => {
 .empty { border: 1px solid var(--line); border-radius: var(--r-panel); color: var(--ink-2); font-size: var(--fs-sm); padding: 28px 14px; text-align: center; }
 .empty-hint { display: block; margin-top: var(--s1); font-size: var(--fs-xs); color: var(--ink-3); }
 
-/* 一行一个流程：桌面是一张横条（标题 / 步骤 / 元信息），手机压成单列卡片。 */
+/* 单列：一行一个流程，窄屏也是单列卡片（行自己的样式在 components/FlowRow.vue）。 */
 .flow-rows { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.flow-row { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
-.flow-main { display: flex; flex-direction: column; gap: 6px; padding: 10px var(--s3); color: inherit; text-decoration: none; border-radius: var(--r-panel); }
-.flow-main:hover { border-color: var(--line-strong); }
-.flow-main:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.flow-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
-.flow-title { min-width: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); word-break: break-word; }
-.flow-status { padding: 0 6px; font-size: var(--fs-xs); color: var(--ink-3); border: 1px solid var(--line); border-radius: 999px; }
-.flow-status--blocked { color: var(--fail); border-color: var(--fail); }
-.flow-status--active { color: var(--accent); border-color: var(--accent); }
-.flow-tag { padding: 0 6px; font-size: var(--fs-xs); border-radius: 999px; border: 1px solid var(--line); }
-.flow-tag--waiting { color: var(--run); border-color: var(--run); }
-.flow-tag--blocked { color: var(--fail); border-color: var(--fail); }
-/* 步骤进度条：一行横排，窄屏自己横向滑动（不折行，保持「第几步 / 共几步」的阅读顺序）。 */
-.flow-steps { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
-.flow-step { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; font-size: var(--fs-xs); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
-.flow-step--passed { color: var(--ink-2); }
-.flow-step--current { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-.flow-step--blocked { color: var(--fail); border-color: var(--fail); }
-.flow-step-mark { font-variant-numeric: tabular-nums; }
-.flow-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--fs-xs); color: var(--ink-3); }
-.flow-meta-item { white-space: nowrap; }
-.flow-late { color: var(--run); white-space: nowrap; }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--ink-3); }
 .page-btn { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-chip); padding: 4px 10px; font-size: 12px; }
 .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .page-btn:disabled { opacity: 0.45; cursor: default; }
 
-/* 手机档（断点与 utils/mobileLayout.ts 的 MOBILE_MAX_WIDTH 一致）：列表本来就是单列，
-   这里只把间距收紧、点按目标放大。 */
+/* 手机档（断点与 utils/mobileLayout.ts 的 MOBILE_MAX_WIDTH 一致）：筛选换行、搜索独占一行。 */
 @media (max-width: 900px) {
   .page-head { flex-direction: column; }
   .filter-row { gap: 8px; }
   .search { flex: 1 1 100%; }
-  .flow-main { padding: 10px var(--s2); min-height: 44px; }
-  .flow-title { font-size: var(--fs-md); }
 }
 </style>

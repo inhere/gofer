@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 「流程」详情（设计 2026-12-03 §4.3）：整页看一个流程——页头的可点步骤条 + 按步的主体（设计稿 / 批注、
-// 计划与待办、检查命令、结束信息）+ 门禁与操作区 + 时间线（桌面在右、手机在下）。
+// 计划与待办、检查命令、结束信息）+ 门禁与操作区 + 时间线（桌面在右、手机在下方，见 components/FlowTimeline.vue）。
 //
 // 门禁与操作区直接用 components/WorkStage.vue（工作项抽屉里同一个组件）：指纹、isStaleCard、
 // orphan 的两个出口都在那一份里，这里不复制逻辑，只把动作接到接口上。
@@ -10,6 +10,7 @@ import { t } from '../i18n'
 import { fmtAgo, fmtDateTime } from '../api/time'
 import { ApiError, getPlan, getWorkItem } from '../api/client'
 import { getStageHistory, getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
+import FlowTimeline from '../components/FlowTimeline.vue'
 import WorkStage from '../components/WorkStage.vue'
 import BackLink from '../ui/BackLink.vue'
 import { useListReturn } from '../ui/useListReturn'
@@ -17,7 +18,7 @@ import { createLiveTopic } from '../utils/useLiveTopic'
 import { stageDoneNotice, stageStepLabel } from '../utils/stage'
 import { statusText } from '../utils/statusText'
 import { docReaderHref } from '../utils/docPath'
-import { flowBodyStep, flowEndEvent, flowEventActor, flowEventKind, flowEventText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { flowBodyStep, flowEndEvent, flowStepBar, flowWaitingLabel } from '../utils/flows'
 import { verifyCmdLine, verifyCmdVisible } from '../utils/verifyCmdSource'
 import type { PlanDetail, StageHistoryEvent, StageLevel, WorkDetail, WorkStageView } from '../api/types'
 
@@ -25,6 +26,7 @@ const props = defineProps<{ id: string }>()
 
 // 列表页的返回链接回到原来的筛选与滚动位置。
 useListReturn('flows', '/flows')
+
 const stage = ref<WorkStageView | null>(null)
 const item = ref<WorkDetail | null>(null)
 const plan = ref<PlanDetail | null>(null)
@@ -58,6 +60,8 @@ const docs = computed(() =>
       href: projectKey.value ? docReaderHref({ projectKey: projectKey.value, work: props.id }, l.ref) : '',
     })),
 )
+// 门禁与操作区用同一个组件：文档也要按 WorkStage 的 {role, path} 形状给一份。
+const stageDocs = computed(() => docs.value.map((d) => ({ role: d.role, path: d.path })))
 const verifyCmd = computed(() => (stage.value ? verifyCmdLine(stage.value) : { text: '', muted: true }))
 const verifyShown = computed(() => (stage.value ? verifyCmdVisible(stage.value) : false))
 
@@ -138,6 +142,7 @@ async function advance(kind: 'done' | 'approve'): Promise<void> {
 
 async function backTo(reason: string): Promise<void> {
   if (!stage.value || busy.value) return
+  // review 步有未解决批注时理由可以留空（服务端会把批注汇总接在理由后）。
   if (!reason.trim() && !(stage.value.annotations?.open ?? 0)) return
   busy.value = true
   error.value = ''
@@ -222,9 +227,6 @@ const planLink = computed(() => (stage.value?.plan?.id ? `/plans/${encodeURIComp
 const workLink = computed(() => `/work?id=${encodeURIComponent(props.id)}`)
 const planTodos = computed(() => (plan.value?.todos ?? []).slice(0, 10))
 const planTodoMore = computed(() => Math.max(0, (plan.value?.todos ?? []).length - planTodos.value.length))
-function todoStatus(v: string): string {
-  return statusText(v)
-}
 
 onMounted(() => {
   void load()
@@ -241,7 +243,7 @@ onUnmounted(() => live.stop())
 
     <p v-if="notFound" class="empty" data-test="flow-not-found">{{ t('flows.detail.notFound') }}</p>
     <p v-else-if="!stage && loading" class="empty">{{ t('flows.detail.loading') }}</p>
-    <p v-if="error && stage" class="error" data-test="flow-detail-error">{{ t('flows.detail.err', { reason: error }) }}</p>
+    <p v-if="error && !stage" class="error" data-test="flow-detail-error">{{ t('flows.detail.err', { reason: error }) }}</p>
 
     <template v-if="stage">
       <header class="detail-head">
@@ -267,6 +269,7 @@ onUnmounted(() => live.stop())
       </header>
 
       <p v-if="notice" class="msg msg--ok" data-test="flow-notice">{{ notice }}</p>
+      <p v-if="error" class="error" data-test="flow-detail-error">{{ t('flows.detail.err', { reason: error }) }}</p>
 
       <!-- 可点的步骤条：点某步 = 主体切到那一步的产物（默认当前步）。 -->
       <ol class="step-bar" data-test="flow-step-bar">
@@ -318,7 +321,7 @@ onUnmounted(() => live.stop())
               <h3 class="sub-title">{{ t('flows.detail.planTodos') }}</h3>
               <ul class="todos" data-test="flow-plan-todos">
                 <li v-for="td in planTodos" :key="td.todo_id" class="todo" :data-status="td.status">
-                  <span class="todo-status">{{ todoStatus(td.status) }}</span>
+                  <span class="todo-status">{{ statusText(td.status) }}</span>
                   <span class="todo-title">{{ td.title || td.todo_id }}</span>
                 </li>
               </ul>
@@ -363,7 +366,7 @@ onUnmounted(() => live.stop())
             :busy="busy"
             :now-sec="nowSec"
             :project-key="projectKey"
-            :docs="(item?.links ?? []).filter((l) => l.kind === 'doc' && (l.role === 'design' || l.role === 'plan')).map((l) => ({ role: l.role ?? 'design', path: l.ref }))"
+            :docs="stageDocs"
             @approve="advance('approve')"
             @done="advance('done')"
             @back="backTo"
@@ -373,18 +376,9 @@ onUnmounted(() => live.stop())
           />
         </div>
 
-        <!-- 时间线：桌面在右、手机在主体下方。 -->
-        <aside class="detail-side" data-test="flow-timeline">
-          <h2 class="sec-title">{{ t('flows.detail.timeline') }}</h2>
-          <p v-if="!events.length" class="hint" data-test="flow-timeline-empty">{{ t('flows.detail.timelineEmpty') }}</p>
-          <ol v-else class="timeline">
-            <li v-for="(e, i) in events" :key="`${e.at}-${i}`" class="tl-item" :class="`tl-item--${e.kind}`" :data-kind="e.kind" :data-test="`flow-event-${i}`">
-              <span class="tl-at" :title="fmtDateTime(e.at)">{{ fmtAgo(e.at, nowSec) }}</span>
-              <span class="tl-kind">{{ flowEventKind(e) }}</span>
-              <span class="tl-text">{{ flowEventText(e) }}</span>
-              <span v-if="flowEventActor(e.by)" class="tl-by">{{ flowEventActor(e.by) }}</span>
-            </li>
-          </ol>
+        <!-- 时间线：桌面在右、手机在主体下方（CSS 断点切成一列）。 -->
+        <aside class="detail-side">
+          <FlowTimeline :events="events" :now-sec="nowSec" />
         </aside>
       </div>
     </template>
@@ -437,15 +431,9 @@ onUnmounted(() => live.stop())
 .verify-cmd--none { color: var(--ink-3); }
 .missing { margin: 0; padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
 
-.timeline { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.tl-item { display: grid; grid-template-columns: auto auto; gap: 2px var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
-.tl-at { color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.tl-kind { color: var(--ink-3); }
-.tl-text { grid-column: 1 / -1; color: var(--ink); word-break: break-word; }
-.tl-by { grid-column: 1 / -1; color: var(--ink-3); }
-
 @media (max-width: 900px) {
   .detail-cols { grid-template-columns: minmax(0, 1fr); }
+  .detail-side { order: 2; }
   .step-btn { min-height: 40px; }
   .detail-link { min-height: 40px; display: inline-flex; align-items: center; }
 }
