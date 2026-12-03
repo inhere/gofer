@@ -160,8 +160,8 @@ function kindClass(kind: string | undefined): string {
 
 // ---- 数字键（issue gofer-jlrc ②）----
 //
-// 选项按显示顺序编号：1–9 选中 / 触发对应项。勾选列表模式只勾不交（Enter 提交）；
-// 点一下即作答的按钮与确认卡按键就是同一个动作（与鼠标单击一致，不另造两步）。
+// 选项按显示顺序编号：1–9 选中对应项。勾选列表模式只勾不交（Enter 提交）；
+// 点一下即作答的按钮（审批 / 单选按钮 / 确认卡）按数字只移焦点，Enter 才作答——防误按即批准。
 // 输入框里打字、输入法组字中、带 Ctrl / ⌘ / Alt 一律不接。
 const cardEl = ref<HTMLElement | null>(null)
 // 可按键 = 还在等人答且不是只读身份（submitting 时 submit / togglePick 自己会拦）。
@@ -220,6 +220,13 @@ function isButton(target: EventTarget | null): boolean {
   return ((target as { tagName?: string } | null)?.tagName ?? '').toUpperCase() === 'BUTTON'
 }
 
+// focusOption：把焦点移到编号为 n 的按钮（编号徽标 .icard-n 所在的按钮）。
+function focusOption(n: number): void {
+  const badges = Array.from(cardEl.value?.querySelectorAll('.icard-n') ?? [])
+  const badge = badges.find((b) => (b.textContent ?? '').trim() === String(n))
+  ;(badge?.closest('button') as HTMLButtonElement | null)?.focus()
+}
+
 function onKey(ev: KeyboardEvent): void {
   const ops = keyOps.value
   if (ops.length === 0 || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) {
@@ -232,7 +239,9 @@ function onKey(ev: KeyboardEvent): void {
     if (op.select) {
       togglePick(op.value)
     } else {
-      submit(op.value)
+      // 一次按键不直接作答（审批卡上误按一个数字就等于批准）：只把焦点移到该按钮，
+      // Enter / 空格由按钮自己的点击完成作答。
+      focusOption(i + 1)
     }
     return
   }
