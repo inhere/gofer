@@ -188,7 +188,7 @@ async function submit(): Promise<void> {
         </label>
         <p class="fc-hint mono">{{ t('flows.create.repoHint') }}</p>
 
-        <template v-if="form.source === 'new'">
+        <template v-if="form.source !== 'item'">
           <label class="fc-field mono">
             <span>{{ t('flows.create.tracker') }}</span>
             <select v-model="form.trackerId" class="fc-in mono" data-test="flow-tracker">
@@ -197,6 +197,9 @@ async function submit(): Promise<void> {
             </select>
           </label>
           <p v-if="!usableRepos.length" class="fc-hint mono" data-test="flow-no-tracker">{{ t('flows.create.noTracker') }}</p>
+        </template>
+
+        <template v-if="form.source === 'new'">
           <label class="fc-field mono">
             <span>{{ t('flows.create.titleField') }}</span>
             <input v-model="form.title" class="fc-in mono" type="text" data-test="flow-title" />
