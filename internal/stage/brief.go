@@ -65,9 +65,11 @@ func (s *Service) Brief(id, step string, lang i18n.Lang) (Brief, error) {
 	if err != nil {
 		return Brief{}, err
 	}
-	g, err := s.evalFor(ws, item)
-	if err != nil {
-		return Brief{}, err
+	g := s.evaluate(in)
+	// A person's approval waives a gate this server cannot judge, exactly as `done` does
+	// (service.go evalFor).
+	if !g.OK && g.NeedsHuman && ws.ApprovedStep == ws.Step {
+		g = Gate{Step: g.Step, OK: true, Missing: []string{}}
 	}
 	b := Brief{Step: cur, Gate: g, Expect: Fingerprint(ws)}
 	b.Workflow = in.briefWorkflow(item.ProjectKey, s.codeHead(in))
@@ -198,6 +200,14 @@ func (s *Service) briefText(lang i18n.Lang, ws jobstore.WorkStage, item jobstore
 	}
 	if a := s.annotationCount(ws.WorkItemID); a != nil {
 		line(t("annotations", "round", a.Round, "total", a.Total, "open", a.Open))
+	}
+	// The reviewer reads the round's unresolved annotations here: the same summary `back` sends,
+	// in the form docreview renders it (review.go builds both from one call).
+	if ws.StepName() == StepReview {
+		if summary, round := s.reviewFeedbackIn(lang, ws, item); summary != "" {
+			line(t("annotations_head", "round", round))
+			line(summary)
+		}
 	}
 	if b.Workflow != nil {
 		line(t("workflow_head"))

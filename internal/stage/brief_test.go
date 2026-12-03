@@ -64,6 +64,17 @@ func TestBriefVerifyStepMatchesTheGate(t *testing.T) {
 	if b.Workflow == nil || b.Workflow.Template != builtinVerifyTemplate {
 		t.Fatalf("verify brief workflow = %+v", b.Workflow)
 	}
+	if b.Gate.OK || len(b.Gate.Missing) == 0 {
+		t.Fatalf("the flow has no run yet, gate = %+v", b.Gate)
+	}
+	for _, m := range b.Gate.Missing {
+		if !strings.Contains(b.Text, m) {
+			t.Errorf("the verify brief lacks the gate item %q:\n%s", m, b.Text)
+		}
+	}
+	if !strings.Contains(b.Text, "gofer stage done "+w.id) {
+		t.Errorf("the verify brief lacks the finish command:\n%s", b.Text)
+	}
 	if got, want := b.Workflow.Vars["cmd"], testVerifyCmd; got != want {
 		t.Fatalf("cmd = %q, want the project's check command %q", got, want)
 	}
@@ -80,9 +91,6 @@ func TestBriefVerifyStepMatchesTheGate(t *testing.T) {
 		t.Fatalf("the run the brief asked for does not pass the gate: %+v", g)
 	}
 	// No workflow block outside the verify step.
-	if other := w.briefText(w.id, i18n.EN); other.Workflow == nil {
-		t.Fatal("no workflow on verify")
-	}
 	f := newFix(t)
 	id := f.item(TemplateFeature)
 	if got := f.briefText(id, i18n.EN); got.Workflow != nil {
@@ -108,6 +116,13 @@ func TestBriefCarriesTheBackReasonAndAnnotations(t *testing.T) {
 	}
 	if !strings.Contains(b.Text, "1 annotation(s)") {
 		t.Fatalf("the annotation count is missing:\n%s", b.Text)
+	}
+	// Back at review the annotations to address are spelled out, the same summary `back` sends.
+	f3 := newFix(t)
+	id3, _ := f3.inReview()
+	f3.annotate(id3, 1, jobstore.AnnKindChange, "the store keeps rows", "a table")
+	if got := f3.briefText(id3, i18n.EN); !strings.Contains(got.Text, "The annotations of round 1") || !strings.Contains(got.Text, "a table") {
+		t.Fatalf("the review brief lacks the round's annotations:\n%s", got.Text)
 	}
 	// A flow that never went back has no such section.
 	f2 := newFix(t)
