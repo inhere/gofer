@@ -72,7 +72,9 @@ func (s *Service) Brief(id, step string, lang i18n.Lang) (Brief, error) {
 		g = Gate{Step: g.Step, OK: true, Missing: []string{}}
 	}
 	b := Brief{Step: cur, Gate: g, Expect: Fingerprint(ws)}
-	b.Workflow = in.briefWorkflow(item.ProjectKey, s.codeHead(in))
+	if ws.StepName() == StepVerify {
+		b.Workflow = in.briefWorkflow(item.ProjectKey, s.codeHead(in))
+	}
 	b.Text = s.briefText(lang, ws, item, in, b)
 	return b, nil
 }
