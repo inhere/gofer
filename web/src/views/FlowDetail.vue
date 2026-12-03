@@ -18,9 +18,9 @@ import { createLiveTopic } from '../utils/useLiveTopic'
 import { stageDoneNotice, stageStepLabel } from '../utils/stage'
 import { statusText } from '../utils/statusText'
 import { docReaderHref } from '../utils/docPath'
-import { flowBodyStep, flowEndEvent, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { flowBodyStep, flowEndEvent, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
 import { verifyCmdLine, verifyCmdVisible } from '../utils/verifyCmdSource'
-import type { PlanDetail, StageHistoryEvent, StageLevel, WorkDetail, WorkStageView } from '../api/types'
+import type { PlanDetail, StageHistoryEvent, StageLevel, StagePlanBrief, WorkDetail, WorkStageView } from '../api/types'
 
 const props = defineProps<{ id: string }>()
 
@@ -42,7 +42,7 @@ const picked = ref('')
 
 const title = computed(() => stage.value?.title || item.value?.title || props.id)
 const projectKey = computed(() => stage.value?.project_key || item.value?.project_key || '')
-const statusLabel = computed(() => (stage.value ? t(`flows.status.${stage.value.status}`) : ''))
+const statusLabel = computed(() => flowStatusText(stage.value?.status))
 const steps = computed(() => (stage.value ? flowStepBar(stage.value) : []))
 const bodyStep = computed(() => (stage.value ? flowBodyStep(stage.value, picked.value) : ''))
 const showDocs = computed(() => bodyStep.value === 'design' || bodyStep.value === 'review')
@@ -60,16 +60,33 @@ const docs = computed(() =>
       href: projectKey.value ? docReaderHref({ projectKey: projectKey.value, work: props.id }, l.ref) : '',
     })),
 )
-// 门禁与操作区用同一个组件：文档也要按 WorkStage 的 {role, path} 形状给一份。
-const stageDocs = computed(() => docs.value.map((d) => ({ role: d.role, path: d.path })))
+// 门禁与操作区用同一个组件：文档由上面按步的主体显示，组件那份不再重复给。
 const verifyCmd = computed(() => (stage.value ? verifyCmdLine(stage.value) : { text: '', muted: true }))
 const verifyShown = computed(() => (stage.value ? verifyCmdVisible(stage.value) : false))
+
+// 关联计划摘要：列表接口每行直接给（stage.plan）；详情页的流程视图不带，就用读到的计划详情
+// 拼一个同形状的（进度用 todo 计数，与计划总览同一口径）。
+const planSummary = computed<StagePlanBrief | null>(() => {
+  if (stage.value?.plan) return stage.value.plan
+  const p = plan.value
+  if (!p) return null
+  return {
+    id: p.plan_id,
+    title: p.title ?? '',
+    status: p.status,
+    done: p.todo_counts?.done ?? 0,
+    total: p.todo_counts?.total ?? 0,
+  }
+})
 
 // 时间线：结束原因取自最后一条完成 / 放弃事件；没有结束事件时没有结束原因。
 const endEvent = computed(() => flowEndEvent(events.value))
 
 async function loadPlan(): Promise<void> {
-  const id = stage.value?.plan?.id ?? ''
+  // 详情接口（GET /v1/work-items/{id}/stage）不带计划摘要（那是列表才有的字段）：计划关联取
+  // 工作项 links 里的 plan（plan_flow.go 同一份事实），读不到摘要就只少这一块。
+  const linked = (item.value?.links ?? []).find((l) => l.kind === 'plan')?.ref ?? ''
+  const id = stage.value?.plan?.id || linked
   if (!id) {
     plan.value = null
     return
@@ -223,7 +240,10 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
-const planLink = computed(() => (stage.value?.plan?.id ? `/plans/${encodeURIComponent(stage.value.plan.id)}` : ''))
+const planLink = computed(() => {
+  const id = planSummary.value?.id ?? ''
+  return id ? `/plans/${encodeURIComponent(id)}` : ''
+})
 const workLink = computed(() => `/work?id=${encodeURIComponent(props.id)}`)
 const planTodos = computed(() => (plan.value?.todos ?? []).slice(0, 10))
 const planTodoMore = computed(() => Math.max(0, (plan.value?.todos ?? []).length - planTodos.value.length))
@@ -312,9 +332,9 @@ onUnmounted(() => live.stop())
           <!-- 计划与待办 -->
           <section v-else-if="showPlan" class="sec" data-test="flow-body-plan">
             <h2 class="sec-title">{{ t('flows.detail.plan') }}</h2>
-            <p v-if="stage.plan" class="plan-line" data-test="flow-plan">
-              <RouterLink v-if="planLink" class="doc-link" :to="planLink">{{ stage.plan.title || stage.plan.id }}</RouterLink>
-              <span class="hint">{{ t('flows.list.planProgress', { done: stage.plan.done, total: stage.plan.total }) }}</span>
+            <p v-if="planSummary" class="plan-line" data-test="flow-plan">
+              <RouterLink v-if="planLink" class="doc-link" :to="planLink">{{ planSummary.title || planSummary.id }}</RouterLink>
+              <span class="hint">{{ t('flows.list.planProgress', { done: planSummary.done, total: planSummary.total }) }}</span>
             </p>
             <p v-else class="hint" data-test="flow-plan-empty">{{ t('flows.detail.stepEmpty') }}</p>
             <template v-if="planTodos.length">
@@ -366,7 +386,6 @@ onUnmounted(() => live.stop())
             :busy="busy"
             :now-sec="nowSec"
             :project-key="projectKey"
-            :docs="stageDocs"
             @approve="advance('approve')"
             @done="advance('done')"
             @back="backTo"

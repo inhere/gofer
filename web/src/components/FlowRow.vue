@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { t } from '../i18n'
 import { fmtAgo, fmtDateTime } from '../api/time'
-import { flowAge, flowLate, flowLink, flowPlanProgress, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { flowAge, flowLate, flowLink, flowPlanProgress, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
 import type { WorkStageView } from '../api/types'
 
 const props = defineProps<{
@@ -27,7 +27,7 @@ const late = computed(() => flowLate(props.stage.step, flowAge(props.stage.step_
     >
       <span class="flow-title-row">
         <span class="flow-title" data-test="flow-row-title">{{ stage.title || stage.work_item_id }}</span>
-        <span class="flow-status" :class="`flow-status--${stage.status}`" data-test="flow-row-status">{{ t(`flows.status.${stage.status}`) }}</span>
+        <span class="flow-status" :class="`flow-status--${stage.status}`" data-test="flow-row-status">{{ flowStatusText(stage.status) }}</span>
         <span v-if="stage.waiting" class="flow-tag flow-tag--waiting" data-test="flow-row-waiting">{{ flowWaitingLabel(stage.waiting) }}</span>
         <span v-if="stage.status === 'blocked'" class="flow-tag flow-tag--blocked" data-test="flow-row-blocked">
           {{ t('work.stage.blocked', { reason: stage.blocked_reason || t('work.stage.blockedNoReason') }) }}
