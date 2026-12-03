@@ -245,6 +245,15 @@ func (s *Service) normalTodoRequest(plan jobstore.Plan, todo jobstore.PlanTodo, 
 	} else if todo.Template == "" {
 		req.Prompt = defaultTodoPrompt(s.config().LanguageFor(projectKey), plan, todo)
 	}
+	// gofer-5xuf: a dispatched item's task book closes with what its direct predecessors
+	// concluded and where their output lives (plan_handoff.go). It is added for a task book
+	// too: req.Prompt is what Submit appends AFTER the rendered one, and an exec item's argv
+	// is not a prompt at all.
+	if todo.Assignee != agent.ExecAgentKey {
+		if section := s.todoHandoffSection(s.config().LanguageFor(projectKey), todo); section != "" {
+			req.Prompt = appendPromptSection(req.Prompt, section)
+		}
+	}
 	return req, ""
 }
 
@@ -383,7 +392,9 @@ func notifyTargetForPlan(plan jobstore.Plan) string {
 // defaultTodoPrompt is the prompt of a dispatched item that names no task book: the
 // plan says WHAT the work is and why, the item says which piece of it this run owns.
 // Empty sections are dropped rather than left as blank headings — a plan with no
-// description must not hand the agent an empty paragraph to interpret.
+// description must not hand the agent an empty paragraph to interpret. What the items
+// this one depends on already concluded follows it (plan_handoff.go), for a task book
+// too: normalTodoRequest is where both shapes are put together.
 func defaultTodoPrompt(lang i18n.Lang, plan jobstore.Plan, todo jobstore.PlanTodo) string {
 	var b strings.Builder
 	b.WriteString("# " + plan.Title)
