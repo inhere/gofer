@@ -104,3 +104,60 @@ describe('InteractionCard choices', () => {
     expect(withSlot).toContain('交给它决定')
   })
 })
+
+// 数字键（issue gofer-jlrc ②）：选项按显示顺序编号，推荐项排第一并拿到 1。
+describe('InteractionCard number keys', () => {
+  function numbers(html: string): string[] {
+    return [...html.matchAll(/class="icard-n mono[^"]*"[^>]*>(\d+)</g)].map((m) => m[1])
+  }
+
+  it('numbers the click-to-answer buttons in display order', async () => {
+    const html = await render({ interaction: { ...choice, options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] } })
+    expect(numbers(html)).toEqual(['1', '2'])
+    // 卡片本身可聚焦（数字键要能收到 keydown）
+    expect(html).toMatch(/<div[^>]*class="icard msg-body[^"]*"[^>]*tabindex="0"/)
+  })
+
+  it('puts the recommended option first, so key 1 is the recommendation', async () => {
+    const html = await render({ interaction: { ...choice, recommended: 'SQLite' } })
+    // 推荐项（单选 + 推荐 ⇒ 勾选列表）排在第一行，编号 1，且默认勾上
+    const firstRadio = html.slice(html.indexOf('type="radio"'))
+    expect(html.indexOf('value="sqlite"')).toBeLessThan(html.indexOf('value="pg"'))
+    expect(html.indexOf('value="sqlite"')).toBeLessThan(html.indexOf('value="mysql"'))
+    expect(numbers(html)).toEqual(['1', '2', '3'])
+    expect(firstRadio.length).toBeGreaterThan(0)
+    expect(html).toContain('按 1–9 选中，Enter 提交')
+  })
+
+  it('numbers a confirmation card yes then no', async () => {
+    const html = await render({ interaction: { ...choice, type: 'confirmation', options: undefined } })
+    expect(numbers(html)).toEqual(['1', '2'])
+    expect(html).toContain('确认')
+  })
+
+  it('numbers the permission actions across the allow / reject groups', async () => {
+    const html = await render({
+      interaction: {
+        ...choice,
+        type: 'permission',
+        recommended: undefined,
+        options: [
+          { value: 'allow_once', label: '允许一次', kind: 'allow_once' },
+          { value: 'allow_always', label: '总是允许', kind: 'allow_always' },
+          { value: 'reject_once', label: '拒绝', kind: 'reject_once' },
+        ],
+      },
+    })
+    expect(numbers(html)).toEqual(['1', '2', '3'])
+  })
+
+  it('shows no numbers once answered, read-only or expired', async () => {
+    expect(numbers(await render({ interaction: { ...choice, status: 'answered', answer: 'SQLite' } }))).toEqual([])
+    expect(numbers(await render({ interaction: choice })).length).toBe(3)
+    const readonly = await renderToString(
+      createSSRApp({ render: () => h(InteractionCard, { interaction: choice, readonly: true }) }),
+    )
+    expect(numbers(readonly)).toEqual([])
+    expect(readonly).not.toContain('tabindex="0"')
+  })
+})

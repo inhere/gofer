@@ -8,10 +8,12 @@
 // isDecision：decision 投影卡（T4）恒无 punt（无 job 可 punt）。
 // 视觉：--panel 底 + --line 边 + --phosphor 强调标题；id/type mono 小字。
 // 一次性滑入动画，prefers-reduced-motion 下关闭。
+// 统一交互卡片（InteractionCard.vue）只做展示与作答，按键（数字键 1–9）见下方 onKey。
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { Interaction, InteractionOption } from '../api/types'
 import { t } from '../i18n'
-import { choiceAnswer, initialPicks, interactionAnswerText, isRecommended } from '../utils/interactionCard'
+import { choiceAnswer, initialPicks, interactionAnswerText, isRecommended, orderedOptions } from '../utils/interactionCard'
+import { optionIndex } from '../utils/interactionKeys'
 
 const props = defineProps<{
   interaction: Interaction
@@ -75,7 +77,8 @@ function submit(value: string): void {
 
 const multi = computed(() => props.interaction.multi === true)
 const allowOther = computed(() => props.interaction.allow_other === true)
-const choiceOptions = computed(() => props.interaction.options ?? [])
+// 展示顺序（issue gofer-jlrc ②）：推荐项排第一，数字键按这个顺序编号（见 orderedOptions）。
+const choiceOptions = computed(() => orderedOptions(props.interaction))
 // 列表模式：多选、有推荐项或选项带说明时改用「勾选 + 统一提交」——按钮里塞不下说明与
 // 推荐徽标；普通 choice（无这些字段）保持点一下即作答的老样子。
 const listChoice = computed(
@@ -155,6 +158,106 @@ function kindClass(kind: string | undefined): string {
   return ''
 }
 
+// ---- 数字键（issue gofer-jlrc ②）----
+//
+// 选项按显示顺序编号：1–9 选中 / 触发对应项。勾选列表模式只勾不交（Enter 提交）；
+// 点一下即作答的按钮与确认卡按键就是同一个动作（与鼠标单击一致，不另造两步）。
+// 输入框里打字、输入法组字中、带 Ctrl / ⌘ / Alt 一律不接。
+const cardEl = ref<HTMLElement | null>(null)
+// 可按键 = 还在等人答且不是只读身份（submitting 时 submit / togglePick 自己会拦）。
+const keyable = computed(() => pending.value && !props.readonly)
+
+interface KeyOp {
+  value: string
+  // true = 只选中不提交（勾选列表），false = 与单击按钮同一个动作
+  select: boolean
+}
+
+// 键位目标：编号顺序与卡上的渲染顺序一致（审批卡：允许 → 拒绝 → 其他）。
+const keyOps = computed<KeyOp[]>(() => {
+  if (!keyable.value) {
+    return []
+  }
+  if (isPermission.value) {
+    return [...allowOptions.value, ...rejectOptions.value, ...otherOptions.value].map((o) => ({ value: o.value, select: false }))
+  }
+  if (props.interaction.type === 'choice') {
+    return choiceOptions.value.map((o) => ({ value: o.value, select: listChoice.value }))
+  }
+  if (props.interaction.type === 'question') {
+    return []
+  }
+  // confirmation：options 非空时取前两个 value，否则 yes / no（与按钮同源）
+  return [
+    { value: confirmYes.value, select: false },
+    { value: confirmNo.value, select: false },
+  ]
+})
+
+// keyIndex：某个选项的编号（1 起）；不作为按键目标时是 0（不画编号）。
+function keyIndex(value: string): number {
+  const i = keyOps.value.findIndex((op) => op.value === value)
+  return i < 0 ? 0 : i + 1
+}
+
+// 文字输入控件：里面的按键归输入框（数字照常打字，Enter 归输入框自己的提交）。
+// 不能直接用 utils/today 的 isTypingTarget：它把勾选框 / 单选也当输入，而那里的数字键
+// 正是要用的（点完一项接着按另一个数字）。
+function isTextEntry(target: EventTarget | null): boolean {
+  const el = target as { tagName?: string; type?: string } | null
+  const tag = (el?.tagName ?? '').toUpperCase()
+  if (tag === 'TEXTAREA' || tag === 'SELECT') {
+    return true
+  }
+  if (tag !== 'INPUT') {
+    return false
+  }
+  const type = (el?.type ?? 'text').toLowerCase()
+  return type !== 'checkbox' && type !== 'radio' && type !== 'button' && type !== 'submit'
+}
+
+function isButton(target: EventTarget | null): boolean {
+  return ((target as { tagName?: string } | null)?.tagName ?? '').toUpperCase() === 'BUTTON'
+}
+
+function onKey(ev: KeyboardEvent): void {
+  const ops = keyOps.value
+  if (ops.length === 0 || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) {
+    return
+  }
+  const i = optionIndex(ev.key, ops.length, { typing: isTextEntry(ev.target) })
+  if (i !== null) {
+    const op = ops[i]
+    ev.preventDefault()
+    if (op.select) {
+      togglePick(op.value)
+    } else {
+      submit(op.value)
+    }
+    return
+  }
+  // Enter 提交勾选列表（输入框与按钮自己的 Enter 已有处理，不重复提交）。
+  if (ev.key === 'Enter' && listChoice.value && canSubmitChoice.value) {
+    if (isTextEntry(ev.target) || isButton(ev.target)) {
+      return
+    }
+    ev.preventDefault()
+    submitChoice()
+  }
+}
+
+// 挂载时没人占着焦点（刚打开的 job / 计划页）就把焦点给卡片：不必先点一下才能按数字键。
+// 有输入框正在用（会话输入框、其他卡片的输入）绝不抢。
+onMounted(() => {
+  if (!keyable.value || typeof document === 'undefined') {
+    return
+  }
+  const active = document.activeElement
+  if (!active || active === document.body) {
+    cardEl.value?.focus?.({ preventScroll: true })
+  }
+})
+
 // 倒计时：后端 expires_at 是审批门放弃等待的时刻；到期后清空（答案是权威，超时由
 // 后端兜底），不做本地推断。
 const now = ref(Math.floor(Date.now() / 1000))
@@ -214,7 +317,7 @@ function fmtTime(v: number | undefined): string {
 </script>
 
 <template>
-  <div class="icard msg-body" :class="{ 'icard--answered': answered || expired }">
+  <div ref="cardEl" class="icard msg-body" :class="{ 'icard--answered': answered || expired }" :tabindex="keyable ? 0 : undefined" @keydown="onKey">
     <div class="icard-head mono">
       <span class="icard-type">{{ interaction.type }}</span>
       <span class="icard-id">{{ interaction.id }}</span>
@@ -277,6 +380,7 @@ function fmtTime(v: number | undefined): string {
           :disabled="disabled"
           @click="submit(opt.value)"
         >
+          <span v-if="keyIndex(opt.value) > 0" class="icard-n mono">{{ keyIndex(opt.value) }}</span>
           {{ optLabel(opt) }}
         </button>
       </div>
@@ -289,6 +393,7 @@ function fmtTime(v: number | undefined): string {
           :disabled="disabled"
           @click="submit(opt.value)"
         >
+          <span v-if="keyIndex(opt.value) > 0" class="icard-n mono">{{ keyIndex(opt.value) }}</span>
           {{ optLabel(opt) }}
         </button>
         <button
@@ -299,6 +404,7 @@ function fmtTime(v: number | undefined): string {
           :disabled="disabled"
           @click="submit(opt.value)"
         >
+          <span v-if="keyIndex(opt.value) > 0" class="icard-n mono">{{ keyIndex(opt.value) }}</span>
           {{ optLabel(opt) }}
         </button>
       </div>
@@ -367,6 +473,7 @@ function fmtTime(v: number | undefined): string {
           />
           <span class="icard-opt-text">
             <span class="icard-opt-head">
+              <span v-if="keyIndex(opt.value) > 0" class="icard-n mono">{{ keyIndex(opt.value) }}</span>
               <span class="icard-opt-label">{{ optLabel(opt) }}</span>
               <span v-if="isReco(opt)" class="icard-reco mono">{{ t('util.icard.recommended') }}</span>
             </span>
@@ -383,6 +490,7 @@ function fmtTime(v: number | undefined): string {
           :disabled="disabled"
           @click="submit(opt.value)"
         >
+          <span v-if="keyIndex(opt.value) > 0" class="icard-n mono">{{ keyIndex(opt.value) }}</span>
           {{ optLabel(opt) }}
           <span v-if="isReco(opt)" class="icard-reco mono">{{ t('util.icard.recommended') }}</span>
         </button>
@@ -419,6 +527,8 @@ function fmtTime(v: number | undefined): string {
         >
           {{ t('util.icard.submit') }}
         </button>
+        <!-- 数字键两步：按序号勾选，Enter 提交（只提示一种模式，不堆按键说明） -->
+        <span v-if="keyable" class="icard-keys mono" data-test="icard-keys-hint">{{ t('util.icard.keysHint') }}</span>
       </div>
     </div>
 
@@ -430,6 +540,7 @@ function fmtTime(v: number | undefined): string {
         :disabled="disabled"
         @click="submit(confirmYes)"
       >
+        <span v-if="keyIndex(confirmYes) > 0" class="icard-n mono">{{ keyIndex(confirmYes) }}</span>
         {{ confirmYesLabel }}
       </button>
       <button
@@ -438,6 +549,7 @@ function fmtTime(v: number | undefined): string {
         :disabled="disabled"
         @click="submit(confirmNo)"
       >
+        <span v-if="keyIndex(confirmNo) > 0" class="icard-n mono">{{ keyIndex(confirmNo) }}</span>
         {{ confirmNoLabel }}
       </button>
     </div>
@@ -471,6 +583,27 @@ function fmtTime(v: number | undefined): string {
 .icard--answered {
   opacity: 0.6;
   border-left-color: var(--ink-3);
+}
+/* 数字键序号（issue gofer-jlrc ②）：小号等宽，跟在按钮 / 选项文本前，不抢主色。 */
+.icard-n {
+  display: inline-flex;
+  min-width: 14px;
+  justify-content: center;
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+  color: var(--ink-3);
+  font-size: 10px;
+}
+/* 卡片本身可聚焦（数字键 1–9）：给一圈明确的焦点描边 */
+.icard:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.icard-keys {
+  color: var(--ink-3);
+  font-size: 11px;
 }
 
 .icard-head {

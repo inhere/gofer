@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Interaction } from '../api/types'
-import { choiceAnswer, initialPicks, interactionAnswerText, isRecommended, optionLabel } from './interactionCard'
+import { choiceAnswer, initialPicks, interactionAnswerText, isRecommended, optionLabel, orderedOptions } from './interactionCard'
 
 const base: Interaction = {
   id: 'i1',
@@ -35,6 +35,15 @@ describe('interaction card choices', () => {
     expect(initialPicks(base)).toEqual([])
     // 推荐项不在选项里（后端会拒，但前端不该因此预选错东西）
     expect(initialPicks({ ...base, recommended: 'redis' })).toEqual([])
+  })
+
+  it('shows the recommended option first and keeps the server order for the rest', () => {
+    expect(orderedOptions(base).map((o) => o.value)).toEqual(['pg', 'sqlite', 'mysql'])
+    expect(orderedOptions({ ...base, recommended: 'mysql' }).map((o) => o.value)).toEqual(['mysql', 'pg', 'sqlite'])
+    // 推荐项可以用 label 指定，也不在选项里时（后端拒）不挪任何一项
+    expect(orderedOptions({ ...base, recommended: 'SQLite' }).map((o) => o.value)).toEqual(['sqlite', 'pg', 'mysql'])
+    expect(orderedOptions({ ...base, recommended: 'redis' }).map((o) => o.value)).toEqual(['pg', 'sqlite', 'mysql'])
+    expect(orderedOptions({ ...base, options: undefined })).toEqual([])
   })
 
   it('submits a single pick as its label, free text wins', () => {

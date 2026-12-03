@@ -26,6 +26,17 @@ export function initialPicks(it: Interaction): string[] {
   return rec ? [rec.value] : []
 }
 
+// 展示顺序（issue gofer-jlrc ②）：推荐项排到第一，其余保持服务端次序。数字键按这个顺序
+// 编号，所以「1」恒是提问方推荐的那个（没给推荐时就是第一个选项）。
+export function orderedOptions(it: Interaction): InteractionOption[] {
+  const opts = it.options ?? []
+  const rec = opts.filter((o) => isRecommended(it, o))
+  if (rec.length === 0) {
+    return [...opts]
+  }
+  return [...rec, ...opts.filter((o) => !isRecommended(it, o))]
+}
+
 // 勾选后的提交值：多选是选中 label 的 JSON 数组（「其他」的文本作为其中一项），
 // 单选是所选 label 或「其他」文本（填了以它为准，与后端校验一致）；null = 还没选、不许提交。
 export function choiceAnswer(it: Interaction, picks: string[], other: string): string | null {
