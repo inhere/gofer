@@ -392,7 +392,9 @@ func notifyTargetForPlan(plan jobstore.Plan) string {
 // defaultTodoPrompt is the prompt of a dispatched item that names no task book: the
 // plan says WHAT the work is and why, the item says which piece of it this run owns.
 // Empty sections are dropped rather than left as blank headings — a plan with no
-// description must not hand the agent an empty paragraph to interpret.
+// description must not hand the agent an empty paragraph to interpret. What the items
+// this one depends on already concluded follows it (plan_handoff.go), for a task book
+// too: normalTodoRequest is where both shapes are put together.
 func defaultTodoPrompt(lang i18n.Lang, plan jobstore.Plan, todo jobstore.PlanTodo) string {
 	var b strings.Builder
 	b.WriteString("# " + plan.Title)
