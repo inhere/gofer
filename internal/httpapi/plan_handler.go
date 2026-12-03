@@ -889,7 +889,7 @@ func (s *Server) handleUpdatePlan(c *rux.Context) {
 	// operator cannot see coming, so turning the leader on reports how many will wake it.
 	if turningOn {
 		if n := s.livePlanJobs(id); n > 0 {
-			view.Warnings = []string{fmt.Sprintf("%d running job(s) will wake the leader when they finish", n)}
+			view.Warnings = []string{leaderWakeWarning(s.jobs.Config().LeaderConfig(), n)}
 		}
 	}
 	// gofer-3db4: a notify-on plan with nobody to tell is the one state whose promise

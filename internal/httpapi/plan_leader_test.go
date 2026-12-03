@@ -22,6 +22,14 @@ import (
 // plan-level gate to be the one under test.
 func newLeaderPlanServer(t *testing.T) *Server {
 	t.Helper()
+	return newLeaderPlanServerWakeOn(t, "")
+}
+
+// newLeaderPlanServerWakeOn builds the same fixture with `leader.wake_on` resolved to
+// wakeOn ("" = absent, which reads as `all`) — the one knob the leader-on note reads
+// (gofer-wxz1, plan_leader_warning.go).
+func newLeaderPlanServerWakeOn(t *testing.T, wakeOn string) *Server {
+	t.Helper()
 	root := t.TempDir()
 	cfg := &config.Config{
 		Server:  config.ServerConfig{Token: testToken},
@@ -40,6 +48,7 @@ func newLeaderPlanServer(t *testing.T) *Server {
 			Scopes:            []string{config.LeaderPlanScope},
 			WakeDelaySec:      3600,
 			MaxRoundsPerScope: 3,
+			WakeOn:            wakeOn,
 		},
 	}
 	projects := project.NewRegistry(cfg, "")
