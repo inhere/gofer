@@ -54,19 +54,40 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 		return
 	}
 
+	res, async, ok := s.submitJobRequest(c, req)
+	if !ok {
+		return
+	}
+	if async {
+		// Exceeded the server wait cap and still not terminal: fall back to async
+		// semantics (202 + X-Gofer-Async). The job keeps running; the client polls.
+		// A held job (gofer-9b1b) lands here at once: it waits for a person, and the
+		// body says where that person approves it.
+		c.SetHeader("X-Gofer-Async", "1")
+		c.JSON(http.StatusAccepted, s.submitView(res))
+		return
+	}
+	c.JSON(http.StatusOK, s.submitView(res))
+}
+
+// submitJobRequest is the admission-and-submit half of POST /v1/jobs for a parsed request: the
+// scope, ceiling, credential and upload checks, then SubmitSync. It writes the refusal itself
+// and reports ok=false; every route that starts a job on a person's behalf goes through it, so
+// none can skip an admission step.
+func (s *Server) submitJobRequest(c *rux.Context, req job.JobRequest) (res job.JobResult, async, ok bool) {
 	// gofer-81b4: session_approval is decided by the SERVER (a resident 收件会话's
 	// mail.agents.<名字>.approval), never by the submitter: a body that sends it is
 	// REFUSED rather than ignored, so a caller cannot believe its own gate took effect —
 	// and cannot use the field to widen one either.
 	if req.SessionApproval != nil {
 		s.writeErrorKey(c, http.StatusBadRequest, "session_approval is server-internal", "session_approval_internal")
-		return
+		return job.JobResult{}, false, false
 	}
 
 	// A caller with a scope ceiling submits only into its projects; outside is "no such
 	// project" (404, BodyProject). A submit that names no project is outside too.
 	if !s.requireProjectScope(c, req.ProjectKey) {
-		return
+		return job.JobResult{}, false, false
 	}
 
 	// Stamp the authenticated caller id, overriding any client-supplied value
@@ -82,7 +103,7 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 	if req.NoRules && callerKindFromCtx(c) == callerKindJob {
 		writeError(c, http.StatusForbidden, "rules cannot be disabled by a job caller",
 			"a job credential may not submit a job with no_rules; only a user caller may turn the rules off for one job")
-		return
+		return job.JobResult{}, false, false
 	}
 
 	// SEC-01: a job credential may submit only under the narrow rule the design gives
@@ -90,7 +111,7 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 	// submit_agents) — and the accepted request is tagged with its origin. Checked
 	// BEFORE anything is admitted, so a refused submit starts nothing.
 	if !s.jobMaySubmit(c, &req) {
-		return
+		return job.JobResult{}, false, false
 	}
 	// Child receipts (design 2026-11-03): only a RESIDENT job's own credential can be the
 	// parent of a receipt, so the parent id comes from the credential and never from the
@@ -106,14 +127,14 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 			if cfg := s.projects.Config(); cfg != nil {
 				if _, err := cfg.ResolveChildEvents(req.ParentWakeEvents); err != nil {
 					writeError(c, http.StatusBadRequest, "unknown parent wake event", err.Error())
-					return
+					return job.JobResult{}, false, false
 				}
 			}
 		}
 	} else if req.NoParentWake || len(req.ParentWakeEvents) > 0 {
 		writeError(c, http.StatusBadRequest, "parent wake options are for job credentials",
 			"no_parent_wake / parent_wake_events describe the receipt a resident job gets for the jobs it submits; only a job credential's submit can carry them")
-		return
+		return job.JobResult{}, false, false
 	}
 	// A user-identity request that names a terminal agent session (the CLI attaches the header
 	// whenever its environment does) came from that agent, not from the person: stamp it so the
@@ -127,7 +148,7 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 		asking, ok := s.jobs.Get(callerFromCtx(c))
 		if !ok || asking.IssueID != req.IssueID || asking.TrackerID != req.TrackerID {
 			writeError(c, http.StatusForbidden, "issue link denied", "job caller may only link its associated issue")
-			return
+			return job.JobResult{}, false, false
 		}
 	}
 	if req.IssueID != "" && !s.trackerIssueExists(req.TrackerID, req.IssueID) {
@@ -147,7 +168,7 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 	owner, err := s.originCallerFromCtx(c)
 	if err != nil {
 		writeError(c, http.StatusForbidden, "caller ceiling", err.Error())
-		return
+		return job.JobResult{}, false, false
 	}
 	req.OriginCaller = owner
 
@@ -166,7 +187,7 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 	// whose payloads are already here and already verified.
 	if status, msg, detail := s.validateJobUploads(req); status != 0 {
 		writeError(c, status, msg, detail)
-		return
+		return job.JobResult{}, false, false
 	}
 
 	// The wantSync decision (?wait=1 / ?wait=true query param) is an HTTP-transport
@@ -185,11 +206,11 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 	// The parent waited for the result, so it needs no receipt for it. The decision is the
 	// handler's (?wait=1 is a transport detail the job layer never sees).
 	req.ParentWakeSync = sync
-	res, async, err := s.jobs.SubmitSync(req, sync)
+	res, async, err = s.jobs.SubmitSync(req, sync)
 	if err != nil {
 		if errors.Is(err, job.ErrNotifyTargetRejected) {
 			c.JSON(submitStatus(err), errorBody{Error: "job rejected", Detail: err.Error(), Code: job.ErrCodeNotifyTargetRejected})
-			return
+			return job.JobResult{}, false, false
 		}
 		if errors.Is(err, job.ErrCeilingDenied) {
 			// gofer-7798 第二期 E7: a submit refused by the caller's ceiling leaves an auth_audit row —
@@ -197,18 +218,9 @@ func (s *Server) handleCreateJob(c *rux.Context) {
 			s.recordCeilingDenied(c, ceilingDenial{route: "POST /v1/jobs", status: http.StatusForbidden, category: ceilingDenySubmit, text: err.Error()})
 		}
 		writeError(c, submitStatus(err), "job rejected", err.Error())
-		return
+		return job.JobResult{}, false, false
 	}
-	if async {
-		// Exceeded the server wait cap and still not terminal: fall back to async
-		// semantics (202 + X-Gofer-Async). The job keeps running; the client polls.
-		// A held job (gofer-9b1b) lands here at once: it waits for a person, and the
-		// body says where that person approves it.
-		c.SetHeader("X-Gofer-Async", "1")
-		c.JSON(http.StatusAccepted, s.submitView(res))
-		return
-	}
-	c.JSON(http.StatusOK, s.submitView(res))
+	return res, async, true
 }
 
 // submitResponse is the create-job body: the job plus, for a job parked awaiting
