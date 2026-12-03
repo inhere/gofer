@@ -23,6 +23,8 @@ import {
   flowPlanProgress,
   flowRowKey,
   flowRowLink,
+  flowRestartConfirm,
+  flowRestartRequest,
   flowRuns,
   flowRunFromQuery,
   flowRunLabel,
@@ -316,5 +318,19 @@ describe('runs of a flow', () => {
     // 同一轮关联了两个时取最新的那个
     const again = [...links, { kind: 'plan' as const, ref: 'p-newer', created_at: 30, stage_run: 2 }]
     expect(flowPlanLinkOf(again, 2)).toBe('p-newer')
+  })
+
+  it('asks before another run and reuses the template and the repository', () => {
+    const done = stage({ status: 'done', step: 'done', step_index: 5, run: 2, runs: 2, repo: 'inner/app' })
+    const ask = flowRestartConfirm(done)
+    // 说清开的是第几轮（第 3 轮）、第 2 轮完整保留、新一轮要重新关联计划
+    expect(ask).toContain('第 3 轮')
+    expect(ask).toContain('第 2 轮完整保留')
+    expect(ask).toContain('重新关联')
+    expect(flowRestartRequest(done)).toEqual({ template: 'feature', repo: 'inner/app' })
+    // 项目根仓库（没有 repo）时留空，不把 undefined 发出去
+    expect(flowRestartRequest({ template: 'small' })).toEqual({ template: 'small', repo: '' })
+    setLocale('en-US')
+    expect(flowRestartConfirm(done)).toContain('run 3')
   })
 })

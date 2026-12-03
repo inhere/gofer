@@ -20,7 +20,7 @@ import { createLiveTopic } from '../utils/useLiveTopic'
 import { stageDoneNotice, stageFinished, stageStepLabel } from '../utils/stage'
 import { statusText } from '../utils/statusText'
 import { docReaderHref } from '../utils/docPath'
-import { flowBodyStep, flowEndEvent, flowHistoricRun, flowLink, flowPlanLinkOf, flowRuns, flowRunFromQuery, flowRunMatches, flowRunOf, flowRunOptionLabel, flowRunQueryValue, flowRunsOf, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { flowBodyStep, flowEndEvent, flowHistoricRun, flowLink, flowPlanLinkOf, flowRestartConfirm, flowRestartRequest, flowRuns, flowRunFromQuery, flowRunMatches, flowRunOf, flowRunOptionLabel, flowRunQueryValue, flowRunsOf, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
 import { pageWriteBlock } from '../utils/pageGate'
 import { dispatchVisibility } from '../utils/dispatch'
 import { useWhoami } from '../store/whoami'
@@ -326,16 +326,12 @@ const canRestart = computed(
 async function restartFlow(): Promise<void> {
   const ws = stage.value
   if (!ws || busy.value) return
-  const next = flowRunsOf(ws) + 1
-  const ok = window.confirm(
-    t('flows.detail.restartConfirm', { run: next, run0: flowRunOf(ws) }),
-  )
-  if (!ok) return
+  if (!window.confirm(flowRestartConfirm(ws))) return
   busy.value = true
   error.value = ''
   notice.value = ''
   try {
-    const v = await startFlowOnItem(props.id, { template: ws.template, repo: ws.repo ?? '' })
+    const v = await startFlowOnItem(props.id, flowRestartRequest(ws))
     stage.value = v
     notice.value = t('flows.detail.restartDone', { run: flowRunOf(v) })
     await router.replace({ path: `/flows/${encodeURIComponent(props.id)}`, query: {} })

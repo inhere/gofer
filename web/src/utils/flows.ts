@@ -5,6 +5,7 @@
 // 请求仍按 open 发（不分页），结果在本地再收一次——与计划页「观察中」同一个做法。
 import { t } from '../i18n'
 import type { StageHistoryEvent, StagePlanBrief, StageStatus, WorkLink, WorkStageView } from '../api/types'
+import type { StartFlowOnItemRequest } from '../api/stage'
 import { flowAgeSec, flowOverdue } from './flowBoard'
 import { stageStepLabel } from './stage'
 
@@ -188,6 +189,21 @@ export function flowPlanLinkOf(links: readonly WorkLink[] | undefined, run: numb
     }
   }
   return best
+}
+
+/**
+ * flowRestartConfirm：再开一轮的二次确认文案——说清会开出第几轮、旧轮保留可查、新一轮要重新关联计划。
+ */
+export function flowRestartConfirm(v: { run?: number; runs?: number }): string {
+  const run0 = flowRunOf(v)
+  return t('flows.detail.restartConfirm', { run: flowRunsOf(v) + 1, run0 })
+}
+
+/**
+ * flowRestartRequest：再开一轮的请求体——模板与仓库沿用上一轮（不给就回到模板默认，结果不可预期）。
+ */
+export function flowRestartRequest(v: Pick<WorkStageView, 'template' | 'repo'>): StartFlowOnItemRequest {
+  return { template: v.template, repo: v.repo ?? '' }
 }
 
 /** flowWaitingLabel：等我的种类（评审等我批准 / 判不了 / 验证失败 / 批注待转交 / issue 已关）。 */

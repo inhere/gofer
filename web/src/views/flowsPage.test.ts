@@ -301,12 +301,10 @@ describe('flow runs in the list and the detail (design 2026-12-03-stage-runs §7
     expect(detail).toContain('const canRestart = computed(')
     expect(detail).toContain('stageFinished(stage.value) && !writeBlock.value')
     expect(detail).toContain('data-test="flow-restart"')
-    // 二次确认说清第几轮、旧轮保留、要重新关联计划
-    expect(detail).toContain("window.confirm(")
-    expect(detail).toContain("t('flows.detail.restartConfirm', { run: next, run0: flowRunOf(ws) })")
-    expect(detail).toContain('const next = flowRunsOf(ws) + 1')
+    // 二次确认说清第几轮、旧轮保留、要重新关联计划；确认与请求体都是纯函数（单测在 utils/flows.test.ts）
+    expect(detail).toContain('if (!window.confirm(flowRestartConfirm(ws))) return')
     // 沿用这一轮的模板与仓库，调现有的开流程接口，成功后回当前轮（不带 ?run=）
-    expect(detail).toContain('await startFlowOnItem(props.id, { template: ws.template, repo: ws.repo ?? \'\' })')
+    expect(detail).toContain('await startFlowOnItem(props.id, flowRestartRequest(ws))')
     expect(detail).toContain('await router.replace({ path: `/flows/${encodeURIComponent(props.id)}`, query: {} })')
     expect(detail).toContain("t('flows.detail.restartDone', { run: flowRunOf(v) })")
   })
