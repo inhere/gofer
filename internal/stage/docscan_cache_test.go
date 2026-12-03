@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -170,5 +171,13 @@ func TestRepoHead(t *testing.T) {
 	}
 	if got := repoHead(t.TempDir()); got != "" {
 		t.Fatalf("not a repository: %q", got)
+	}
+}
+
+func TestSkipTempReposLeavesOutScratchCopies(t *testing.T) {
+	got := skipTempRepos([]string{"app", "tmp/wt/a", "lib/tmp/b", "group/sub", ".worktrees/x", "tmpl/c"})
+	want := []string{"app", "group/sub", "tmpl/c"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("skipTempRepos = %v, want %v", got, want)
 	}
 }

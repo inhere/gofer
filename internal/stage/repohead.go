@@ -15,9 +15,32 @@ func (s *Service) nestedReposOf(root string) []string {
 	if v, ok := s.nested.get(root, now, factTTL); ok {
 		return v
 	}
-	v := nestedRepos(root, "", 1)
+	v := skipTempRepos(nestedRepos(root, "", 1))
 	s.nested.put(root, v, now)
 	return v
+}
+
+// autoLinkSkipDirs are directory names whose repositories the doc auto-link scan leaves out:
+// scratch copies and worktrees (`.worktrees` is already never entered by nestedRepos). A project
+// root keeping dozens of them made every cold scan start dozens of git processes.
+var autoLinkSkipDirs = map[string]bool{"tmp": true, ".worktrees": true}
+
+// skipTempRepos drops the repositories that sit under an autoLinkSkipDirs directory.
+func skipTempRepos(rels []string) []string {
+	out := rels[:0:0]
+	for _, rel := range rels {
+		skip := false
+		for _, seg := range strings.Split(rel, "/") {
+			if autoLinkSkipDirs[seg] {
+				skip = true
+				break
+			}
+		}
+		if !skip {
+			out = append(out, rel)
+		}
+	}
+	return out
 }
 
 // repoHead is the commit the work tree at dir has checked out, read from the repository's files
