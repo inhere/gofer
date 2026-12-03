@@ -2,7 +2,7 @@
 // GET 一个工作项的流程（当前步的门禁实时求值），以及 done / back / approve / level 四个写接口。
 // 开始 / 放弃流程由命令行做（`gofer stage start` / `drop`），控制台只显示与推进已有的流程。
 import { request } from './client'
-import type { StageActionResult, StageFeedbackResult, StageHistoryResp, StageLevel, WorkStageView, WorkStagesResp } from './types'
+import type { StageActionResult, StageFeedbackResult, StageGate, StageHistoryResp, StageLevel, WorkStageView, WorkStagesResp } from './types'
 
 const base = (id: string): string => `/v1/work-items/${encodeURIComponent(id)}/stage`
 
@@ -138,6 +138,69 @@ export interface StartFlowOnItemRequest {
 // startFlowOnItem 在已有工作项上开流程。
 export function startFlowOnItem(id: string, req: StartFlowOnItemRequest = {}): Promise<WorkStageView> {
   return request<WorkStageView>(`/v1/work-items/${encodeURIComponent(id)}/stage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  })
+}
+
+// StageBriefWorkflow 是 verify 步建议跑的那次验证运行：模板与变量由服务端按门禁的口径给，
+// 前端原样带给 POST /v1/workflows（不自己拼参数）。
+export interface StageBriefWorkflow {
+  template: string
+  vars: Record<string, string>
+}
+
+// StageBrief 是当前步的任务书（设计 2026-12-03-flows-page-phase2 §6.1）：text 是要交给 agent 的
+// 全文（可编辑），expect 是流程指纹（派发时带回，流程变了就 409）。
+export interface StageBrief {
+  step: string
+  text: string
+  gate: StageGate
+  expect: string
+  workflow?: StageBriefWorkflow
+}
+
+// getStageBrief 取当前步的任务书；step 缺省为当前步，别的步 409（不要给过期步骤派活）。
+export function getStageBrief(id: string, step = ''): Promise<StageBrief> {
+  const qs = step ? `?step=${encodeURIComponent(step)}` : ''
+  return request<StageBrief>(`${base(id)}/brief${qs}`)
+}
+
+// StageDispatchJob 是 to=job 时新建 job 的可选项（agent 必选，其余可留空）。
+export interface StageDispatchJob {
+  agent: string
+  model?: string
+  runner?: string
+  timeout_sec?: number
+  worktree?: boolean
+}
+
+// StageDispatchRequest 是 POST /v1/work-items/{id}/stage/dispatch 的请求体（§6.2）。
+export interface StageDispatchRequest {
+  step: string
+  expect?: string
+  text: string
+  to: 'job' | 'session'
+  job?: StageDispatchJob
+  session_id?: string
+  again?: boolean
+}
+
+// StageDispatchResult：to=job 给 job_id，to=session 给 session_id 与信件号。
+export interface StageDispatchResult {
+  step: string
+  to: 'job' | 'session'
+  job_id?: string
+  session_id?: string
+  delivery?: string
+  mail_id?: number
+}
+
+// dispatchStage 把当前步交给一个 job 或一个会话。409 时：body 里有 job_id = 该步已有未结束的
+// 派发（要 again），errCode stale_card = 流程已变（重新取 brief）。
+export function dispatchStage(id: string, req: StageDispatchRequest): Promise<StageDispatchResult> {
+  return request<StageDispatchResult>(`${base(id)}/dispatch`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(req),

@@ -207,6 +207,8 @@ export function flowEventText(e: StageHistoryEvent): string {
       return e.text || t('flows.event.docLinked')
     case 'feedback':
       return e.text || t('flows.event.feedback')
+    case 'dispatch':
+      return e.job ? t('flows.event.dispatchJob', { job: e.job }) : t('flows.event.dispatchSession', { session: e.session ?? '' })
     default:
       return e.text || t('flows.event.other')
   }
@@ -215,6 +217,13 @@ export function flowEventText(e: StageHistoryEvent): string {
 /** flowEventKind：时间线每条的类别标签（门禁 / 退回 / 批准…）。 */
 export function flowEventKind(e: StageHistoryEvent): string {
   return t(`flows.event.kind.${e.kind}`)
+}
+
+/** flowEventLink：事件可以点开时的目标（派活：job 详情 / 会话）；其余为空串。 */
+export function flowEventLink(e: StageHistoryEvent): string {
+  if (e.kind !== 'dispatch') return ''
+  if (e.job) return `/jobs/${encodeURIComponent(e.job)}`
+  return e.session ? `/sessions?sid=${encodeURIComponent(e.session)}` : ''
 }
 
 /** flowEndEvent：流程结束的那条（直接完成 / 放弃），详情页的「结束原因」取自它。 */
