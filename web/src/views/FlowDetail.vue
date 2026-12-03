@@ -316,7 +316,7 @@ onUnmounted(() => live.stop())
       <!-- 已有产物：不论点到哪一步都常驻显示（设计稿、计划文档、关联计划）。 -->
       <p v-if="docs.length || planSummary" class="docs artifacts" data-test="flow-artifacts">
         <span class="hint">{{ t('flows.detail.artifacts') }}</span>
-        <a v-for="d in docs" :key="d.path" class="doc-link" :href="d.href">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+        <RouterLink v-for="d in docs" :key="d.path" class="doc-link" :to="d.href">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</RouterLink>
         <RouterLink v-if="planSummary && planLink" class="doc-link" :to="planLink" data-test="flow-artifacts-plan">
           {{ t('flows.detail.plan') }}: {{ planSummary.title || planSummary.id }}
           ({{ t('flows.list.planProgress', { done: planSummary.done, total: planSummary.total }) }})
@@ -334,7 +334,7 @@ onUnmounted(() => live.stop())
             </p>
             <p v-if="docs.length" class="docs" data-test="flow-docs">
               <span class="hint">{{ t('flows.detail.docs') }}</span>
-              <a v-for="d in docs" :key="d.path" class="doc-link" :href="d.href">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+              <RouterLink v-for="d in docs" :key="d.path" class="doc-link" :to="d.href">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</RouterLink>
             </p>
             <p v-else class="hint" data-test="flow-docs-empty">{{ t('flows.detail.stepEmpty') }}</p>
           </section>

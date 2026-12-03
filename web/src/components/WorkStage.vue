@@ -122,7 +122,7 @@ const LEVELS: StageLevel[] = ['record', 'remind']
     </p>
     <p v-if="docLinks.length" class="stage-ann stage-docs" data-test="stage-docs">
       <span class="stage-hint">{{ t('work.stage.docs') }}</span>
-      <a v-for="d in docLinks" :key="d.path" :href="d.href" class="stage-doc-link">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+      <RouterLink v-for="d in docLinks" :key="d.path" :to="d.href" class="stage-doc-link">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</RouterLink>
     </p>
 
     <div v-if="current && (current.missing.length || current.needsHuman)" class="stage-gate" data-test="stage-gate">

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '../store/locale'
 import type { StageGate, WorkStageView } from '../api/types'
 import WorkStage from './WorkStage.vue'
@@ -23,7 +24,10 @@ function stage(over: Partial<WorkStageView> = {}, gate?: StageGate): WorkStageVi
 }
 
 function render(s: WorkStageView, props: Record<string, unknown> = {}): Promise<string> {
-  return renderToString(createSSRApp({ render: () => h(WorkStage as any, { stage: s, nowSec: 1060, ...props }) }))
+  // 文档链接是 RouterLink（站内跳转，阅读页的返回才有来处），渲染要挂路由。
+  const app = createSSRApp({ render: () => h(WorkStage as any, { stage: s, nowSec: 1060, ...props }) })
+  app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { render: () => null } }] }))
+  return renderToString(app)
 }
 
 function tag(html: string, hook: string): string {

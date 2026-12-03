@@ -311,7 +311,7 @@ function linkFor(a: TodayAction): string {
         <b>{{ t('today.card.docs') }}</b>
         <template v-for="(d, i) in docLinks" :key="d.role + ':' + d.path">
           <template v-if="i"> · </template>
-          <a v-if="docHref(d)" :href="docHref(d)" :data-test="`dc-doc-${d.role}`">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+          <RouterLink v-if="docHref(d)" :to="docHref(d)" :data-test="`dc-doc-${d.role}`">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</RouterLink>
           <span v-else>{{ d.path }}</span>
         </template>
       </p>

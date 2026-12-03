@@ -31,6 +31,13 @@ async function render(route: string): Promise<string> {
 }
 
 describe('docBackAction', () => {
+  it('falls back to the flow page when the reader was opened for a flow (work=<id>)', () => {
+    expect(docBackAction(null, 'w-1')).toEqual({ kind: 'project', to: '/flows/w-1' })
+    expect(docBackAction('/flows/w-1', 'w-1')).toEqual({ kind: 'back' })
+    expect(docBackAction(undefined, '  ')).toEqual({ kind: 'project', to: '/projects' })
+  })
+
+
   it('goes back when the reader was opened from inside the app', () => {
     expect(docBackAction('/plans/p-1')).toEqual({ kind: 'back' })
     expect(docBackAction('http://localhost:8080/plans/p-1?tab=handoff')).toEqual({ kind: 'back' })
@@ -58,6 +65,6 @@ describe('DocReader 的返回按钮', () => {
 
   it('wires both branches through router.back / router.push', () => {
     expect(source).toContain("import { docBackAction } from '../utils/docBack'")
-    expect(source).toMatch(/function goBack\(\): void \{\n\s*const action = docBackAction\(window\.history\.state\?\.back\)\n\s*if \(action\.kind === 'back'\) router\.back\(\)\n\s*else void router\.push\(action\.to\)/)
+    expect(source).toMatch(/function goBack\(\): void \{\n\s*const action = docBackAction\(window\.history\.state\?\.back, workItemId\.value\)\n\s*if \(action\.kind === 'back'\) router\.back\(\)\n\s*else void router\.push\(action\.to\)/)
   })
 })

@@ -126,7 +126,7 @@ function readerUrl(): string {
 
 // 返回：站内点进来（计划 / 待办里的 docs/... 链接）时回到来处，否则回项目页。
 function goBack(): void {
-  const action = docBackAction(window.history.state?.back)
+  const action = docBackAction(window.history.state?.back, workItemId.value)
   if (action.kind === 'back') router.back()
   else void router.push(action.to)
 }
