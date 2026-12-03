@@ -91,6 +91,7 @@ gofer plan set-todo <todo> --status skipped --note "原因"      # 某步不做
 
 - 触发点只有写入：`--status ready`、设置 / 修改 assignee、`plan dispatch`（MCP `gofer_update_todo` / `gofer_dispatch_todo` 同）。
 - 无模板时的默认 prompt = plan 标题与描述 + 「## 本任务」+ todo 标题与备注；有模板时一份模板可服务整个 plan。
+- 有前置依赖（`--after` / `--continue`）的项，任务书**末尾**多一段「## 上游交接」（默认 prompt 与模板两条路径都有）：每个**直接**前置项一小节，写它的标题与状态、结论（该前置项最近一个正常结束的 job 自报的结果摘要，超长截到 600 字并注明）、位置（job id、worktree 分支、采集到的提交、交付方式、`result_dir` 下的汇报文件）。只给结论与位置、不贴前一项的汇报全文；前置项都还没有正常结束的 job 时不加这一段。
 - 再跑 / 换人：`doing` / `done` 的项再置 `ready` = 重跑（前一个 job 须已终态）；改 `--assign` 再置 ready = 换人。
 - job 失败不自动重派：todo 保持 `doing` 并在备注写原因。派发本身失败（无项目 / agent 不允许 / 项目不在 worker 上）→ todo 保持 `ready`，原因显示为派发错误（`plan show` 与 web 红字）。
 - 派出去的就是普通 job：`gofer job list --plan <id>` 能看到。

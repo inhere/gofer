@@ -245,6 +245,15 @@ func (s *Service) normalTodoRequest(plan jobstore.Plan, todo jobstore.PlanTodo, 
 	} else if todo.Template == "" {
 		req.Prompt = defaultTodoPrompt(s.config().LanguageFor(projectKey), plan, todo)
 	}
+	// gofer-5xuf: a dispatched item's task book closes with what its direct predecessors
+	// concluded and where their output lives (plan_handoff.go). It is added for a task book
+	// too: req.Prompt is what Submit appends AFTER the rendered one, and an exec item's argv
+	// is not a prompt at all.
+	if todo.Assignee != agent.ExecAgentKey {
+		if section := s.todoHandoffSection(s.config().LanguageFor(projectKey), todo); section != "" {
+			req.Prompt = appendPromptSection(req.Prompt, section)
+		}
+	}
 	return req, ""
 }
 
