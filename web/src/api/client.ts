@@ -1513,8 +1513,8 @@ export function listPlans(opts?: {
   return request<PlansResp>(`/v1/plans${suffix}`)
 }
 
-export function listTrackerIssues(trackerId: string, opts?: { project?: string; repo?: string }): Promise<import('./types').TrackerIssuesResp> {
-  const qs=new URLSearchParams({tracker_id:trackerId}); if(opts?.project)qs.set('project',opts.project); if(opts?.repo)qs.set('repo',opts.repo)
+export function listTrackerIssues(trackerId: string, opts?: { project?: string; repo?: string; q?: string }): Promise<import('./types').TrackerIssuesResp> {
+  const qs=new URLSearchParams({tracker_id:trackerId}); if(opts?.project)qs.set('project',opts.project); if(opts?.repo)qs.set('repo',opts.repo); if(opts?.q)qs.set('q',opts.q)
   return request<import('./types').TrackerIssuesResp>(`/v1/tracker/issues?${qs}`)
 }
 export function batchTrackerIssues(trackerId: string, ids: string[], set: import('./types').TrackerBatchSet): Promise<import('./types').TrackerBatchResp> {
