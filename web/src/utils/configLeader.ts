@@ -12,6 +12,7 @@ export function leaderRows(leader?: LeaderView | null): Array<[string, string]> 
     ['max_rounds_per_scope', String(leader.max_rounds_per_scope)],
     ['wake_delay_sec', `${leader.wake_delay_sec}s`],
     ['on_member_done', leader.on_member_done ? 'on' : 'off'],
+    ['wake_on', leader.wake_on || 'all'],
   ]
 }
 

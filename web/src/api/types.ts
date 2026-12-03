@@ -1482,6 +1482,8 @@ export interface LeaderView {
   max_rounds_per_scope: number
   wake_delay_sec: number
   on_member_done: boolean
+  // 哪些成员终态唤醒 leader：all（默认）/ exceptions（只在失败、待复核或计划末项时）
+  wake_on: string
 }
 
 export interface ConfigScheduleView {

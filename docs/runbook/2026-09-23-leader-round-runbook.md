@@ -34,6 +34,7 @@ leader:
   scopes: [plan]           # 目前只实现 plan（写别的值 config validate 直接报错）
   max_rounds_per_scope: 6  # 不写=6；到上限即停止唤醒并升级给人
   on_member_done: true     # 不写=true（enabled 打开即按成员终态唤醒）；显式 false 关掉触发
+  wake_on: all             # 不写=all：每个成员终态都唤醒；exceptions：只有失败 / 待复核或计划末项才唤醒
   wake_delay_sec: 30       # 不写=30；这是留给人插话的窗口
 ```
 
@@ -81,6 +82,7 @@ tags：`leader`、`leader_of:<成员 job id>`、`leader_round:<N>`；`channel: l
 | 总闸（全局） | 没配 `leader` / `enabled: false` → 什么都不发生。plan 开了也没用：记 `plan.leader_skipped{reason:"global_off"}`（这个是要记的——有人把 plan 打开了，得知道为什么没动静） |
 | plan 开关 | `plans.leader != on` → 什么都不发生，且**不记事件**（默认路径；每个成员终态记一条 skip 是噪音）。窗口内被 `--leader off` 关掉 → 取消该轮并记 `plan.leader_skipped{reason:"plan_off"}` |
 | 只认成员终态 | `plan_id` 非空、**非** leader job（行上 `leader_of_plan` 为空）、tags 里**没有** `leader`、状态 ∈ {done, failed, needs_review}；`cancelled`/`timeout` 等人为终止不唤醒 |
+| 唤醒时机（`wake_on`） | `all`（不写就是它）：上面三种终态都唤醒。`exceptions`：成员 `done` 且计划里还有未结束（非 done / skipped）的待办时不唤醒——链自己派下一项——记 `plan.leader_skipped{reason:"wake_on=exceptions"}`；失败 / 待复核照常唤醒；计划再没有未结束的待办（末项做完，或计划本来就没有待办）照常唤醒。`on_member_done: false` 仍是总关，优先于 `wake_on` |
 | 一轮一条 | 同一个成员 job 只会留一条未取消的唤醒记录（重复走进终态不重复记） |
 | plan 暂停 | `plan pause` 之后：唤醒时直接跳过（记 `plan.leader_skipped{reason:"paused"}`）；若在窗口内被暂停，到点那一刻取消该轮并记同一个事件 |
 | plan 已完成 | 成员终态时 plan 已是 `done`（所有待办 done/skipped —— `advancePlan` 在这条 hook 之前就已经把 plan 收尾）→ 不记唤醒行，记 `plan.leader_skipped{reason:"plan_done"}`。链都完了，一轮 leader 没有可决定的事 |

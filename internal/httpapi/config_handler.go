@@ -503,6 +503,8 @@ type leaderView struct {
 	MaxRoundsPerScope int      `json:"max_rounds_per_scope"`
 	WakeDelaySec      int      `json:"wake_delay_sec"`
 	OnMemberDone      bool     `json:"on_member_done"`
+	// WakeOn is the RESOLVED mode (`all` when unset) — gofer-wxz1.
+	WakeOn string `json:"wake_on"`
 }
 
 type scheduleConfigView struct {
@@ -922,6 +924,7 @@ func buildLeaderView(lc *config.LeaderConfig) *leaderView {
 		MaxRoundsPerScope: lc.MaxRounds(),
 		WakeDelaySec:      int(lc.WakeDelay().Seconds()),
 		OnMemberDone:      lc.MemberDoneWakes(),
+		WakeOn:            lc.WakeOnMode(),
 	}
 }
 

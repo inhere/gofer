@@ -20,6 +20,8 @@ package job
 //	member        a plan-attached job, NOT a leader job, NOT carrying the `leader` tag
 //	state         done / failed / needs_review — the three endings a human would react to
 //	paused        a paused plan is a 一键叫停: nothing is even armed (`plan.leader_skipped`)
+//	wake_on       `exceptions` hands a chain's middle items back to the chain: a done
+//	              member with items left records `plan.leader_skipped` and arms nothing
 //	budget        max_rounds_per_scope, counted from the rows that actually started a
 //	              leader job; a spent budget escalates to a human instead
 //
@@ -78,6 +80,10 @@ const (
 	// leaderSkipDone: the plan already reached `done` (every item finished) — the chain
 	// is over, so a round would only spend money on work nobody is doing.
 	leaderSkipDone = "plan_done"
+	// leaderSkipWakeOn: `wake_on: exceptions` and this member simply finished its own
+	// item while the plan still has unfinished ones — the chain hands the next step over
+	// itself, so no round is armed (gofer-wxz1).
+	leaderSkipWakeOn = "wake_on=exceptions"
 )
 
 // maybeWakeLeader arms a leader round for a job that just reached a FINISHED state
@@ -152,6 +158,19 @@ func (s *Service) maybeWakeLeader(snap JobResult) {
 		// The one-click stop: a plan held by a human does not summon a leader.
 		s.RecordScopedEvent(scope, EventPlanLeaderSkipped, plan.ProjectKey, map[string]any{
 			"plan_id": plan.PlanID, "job": snap.ID, "reason": leaderSkipPause,
+		})
+		return
+	}
+	// gofer-wxz1 (`wake_on: exceptions`): a member that ended NORMALLY in the middle of a
+	// chain does not summon a leader — the plan advance dispatches the next item itself,
+	// and a round here would only pay a leader to watch the chain work. An anomaly (failed
+	// / needs_review) and the plan's last item still wake it. The check sits BEFORE the
+	// budget: a middle item must neither spend a round nor escalate a spent budget to a
+	// human. Skipped rounds are recorded (the LEAD-02 rule: a plan that IS switched on must
+	// be able to answer "why did no leader show up").
+	if leader.WakeOnExceptions() && snap.Status == StatusDone && s.leaderHasOpenItems(plan.PlanID, snap.TodoID) {
+		s.RecordScopedEvent(scope, EventPlanLeaderSkipped, plan.ProjectKey, map[string]any{
+			"plan_id": plan.PlanID, "job": snap.ID, "reason": leaderSkipWakeOn,
 		})
 		return
 	}

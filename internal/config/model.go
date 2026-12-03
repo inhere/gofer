@@ -622,6 +622,12 @@ type LeaderConfig struct {
 	// "unset" can default to true: `enabled: true` alone must wake on reports, and an
 	// explicit `on_member_done: false` is what turns the trigger off.
 	OnMemberDone *bool `yaml:"on_member_done,omitempty"`
+	// WakeOn selects WHICH member endings arm a wake: `all` (the default, absent = all)
+	// wakes on every done / failed / needs_review, `exceptions` only on an anomaly (a
+	// failed / needs_review member) or on the plan's LAST item (a done member with no
+	// unfinished todo left). `on_member_done: false` stays the master off switch and wins
+	// over this setting.
+	WakeOn string `yaml:"wake_on,omitempty"`
 	// WakeDelaySec is the window between a member's terminal state and the leader job
 	// starting: the time a human gets to step in (a user comment inside it cancels the
 	// round). Unset/<=0 => DefaultLeaderWakeDelaySec (30s).
@@ -640,6 +646,18 @@ const (
 	DefaultLeaderWakeDelaySec = 30
 	// DefaultLeaderMaxRounds is the per-plan round budget when max_rounds_per_scope is unset.
 	DefaultLeaderMaxRounds = 6
+)
+
+// leader.wake_on values. `all` is the default and the behaviour before the setting
+// existed (every member ending arms a round); `exceptions` leaves the handoff of a
+// chain's middle items to the chain itself and wakes the leader only when something
+// went wrong or when there is nothing left to advance.
+const (
+	// LeaderWakeOnAll arms a wake on every member ending (absent = all).
+	LeaderWakeOnAll = "all"
+	// LeaderWakeOnExceptions arms a wake only on an anomaly (a failed / needs_review
+	// member) or on the plan's last unfinished item.
+	LeaderWakeOnExceptions = "exceptions"
 )
 
 // LeaderPlanScope is the only scope the leader round implements in this phase.
@@ -664,6 +682,22 @@ func (c *Config) LeaderEnabled() bool {
 // on_member_done trigger; unset means yes).
 func (l *LeaderConfig) MemberDoneWakes() bool {
 	return l != nil && (l.OnMemberDone == nil || *l.OnMemberDone)
+}
+
+// WakeOnMode resolves wake_on (absent => `all`): the value in effect, which is what the
+// config view publishes.
+func (l *LeaderConfig) WakeOnMode() string {
+	if l == nil || l.WakeOn == "" {
+		return LeaderWakeOnAll
+	}
+	return l.WakeOn
+}
+
+// WakeOnExceptions reports whether wake_on selects the `exceptions` mode: the leader is
+// woken by a failed / needs_review member, or by a done member that closed the plan's
+// last unfinished item — never by the middle of a chain.
+func (l *LeaderConfig) WakeOnExceptions() bool {
+	return l != nil && l.WakeOn == LeaderWakeOnExceptions
 }
 
 // WakeDelay resolves wake_delay_sec (<=0/absent => the 30s default).

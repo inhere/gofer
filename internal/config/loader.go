@@ -1081,6 +1081,13 @@ func validateWith(cfg *Config, refs bool) error {
 		if l.MaxRoundsPerScope < 0 {
 			return fmt.Errorf("leader.max_rounds_per_scope must be >= 0")
 		}
+		// gofer-wxz1: wake_on is an enum, not free text — a typo (`exeptions`) would
+		// silently read as the default `all` and hide the operator's intent.
+		switch l.WakeOn {
+		case "", LeaderWakeOnAll, LeaderWakeOnExceptions:
+		default:
+			return fmt.Errorf("leader.wake_on %q is not supported (want %s|%s)", l.WakeOn, LeaderWakeOnAll, LeaderWakeOnExceptions)
+		}
 		for _, scope := range l.Scopes {
 			if scope != LeaderPlanScope {
 				return fmt.Errorf("leader.scopes: %q is not supported yet (only %q)", scope, LeaderPlanScope)
