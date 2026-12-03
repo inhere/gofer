@@ -106,6 +106,44 @@ export function stageSetLevel(id: string, level: StageLevel): Promise<WorkStageV
   })
 }
 
+// StartFlowRequest 是按 issue 开流程的请求体（POST /v1/work-items/stage，设计 2026-12-03 §3.2）：
+// 该 issue 已关联的工作项优先，否则新建一个工作项并关联它。project / title 只影响新建的工作项。
+export interface StartFlowRequest {
+  issue: string
+  /** feature（默认，六步）/ small（三步） */
+  template?: string
+  project?: string
+  title?: string
+  /** 流程代码所在的仓库子目录（项目根的相对路径）；项目根仓库时留空 */
+  repo?: string
+}
+
+// startFlowByIssue 从 issue 开流程（issue 可以是一个刚建好的）。
+export function startFlowByIssue(req: StartFlowRequest): Promise<WorkStageView> {
+  return request<WorkStageView>('/v1/work-items/stage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  })
+}
+
+// StartFlowOnItemRequest 是在已有工作项上开流程的请求体（POST /v1/work-items/{id}/stage）：
+// issue 可选（给了就把它关联到该工作项）。项目取自工作项本身。
+export interface StartFlowOnItemRequest {
+  issue?: string
+  template?: string
+  repo?: string
+}
+
+// startFlowOnItem 在已有工作项上开流程。
+export function startFlowOnItem(id: string, req: StartFlowOnItemRequest = {}): Promise<WorkStageView> {
+  return request<WorkStageView>(`/v1/work-items/${encodeURIComponent(id)}/stage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  })
+}
+
 // sendReviewFeedback 把本轮未解决的批注按「退回」的同一格式发给 agent（当前会话，没有则
 // 给评审 job），流程步与轮次都不变。失败原因里最常见的是 409（本轮没有未解决批注）。
 export function sendReviewFeedback(id: string): Promise<StageFeedbackResult> {

@@ -10,6 +10,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { t } from '../i18n'
 import { listWorkStages } from '../api/stage'
+import FlowCreateDialog from '../components/FlowCreateDialog.vue'
 import FlowRow from '../components/FlowRow.vue'
 import FilterChips from '../ui/FilterChips.vue'
 import ProjectFilter from '../ui/ProjectFilter.vue'
@@ -34,6 +35,8 @@ const router = useRouter()
 const PAGE_SIZE = 50
 
 const rows = ref<WorkStageView[]>([])
+// 新建流程对话框（设计 2026-12-03 §3.1）：右上角按钮与空状态按钮都开它。
+const showCreate = ref(false)
 // total 是同条件下的总条数（服务端给的，不是本页条数）：翻页按钮据此判断有没有下一页。
 const total = ref(0)
 const loading = ref(false)
@@ -147,6 +150,7 @@ onUnmounted(() => {
         <p class="page-sub" data-test="flow-summary">{{ summary }}</p>
       </div>
       <span class="poll-hint" :class="{ 'poll-hint--on': loading }" aria-hidden="true">●</span>
+      <button class="new-flow mono" type="button" data-test="flow-create" @click="showCreate = true">{{ t('flows.list.create') }}</button>
     </header>
 
     <div class="filter-row">
@@ -166,10 +170,12 @@ onUnmounted(() => {
 
     <p v-if="error" class="error" data-test="flow-error">{{ error }}</p>
 
-    <p v-if="!loading && !error && rows.length === 0" class="empty" data-test="flow-empty">
-      {{ emptyText }}
+    <div v-if="!loading && !error && rows.length === 0" class="empty" data-test="flow-empty">
+      <p class="empty-main">{{ emptyText }}</p>
+      <button class="new-flow mono" type="button" data-test="flow-empty-create" @click="showCreate = true">{{ t('flows.list.create') }}</button>
       <span class="empty-hint">{{ t('flows.list.emptyHint') }}</span>
-    </p>
+      <span class="empty-hint mono">{{ t('flows.list.emptyHintCmd') }}</span>
+    </div>
 
     <ul v-else class="flow-rows" data-test="flow-rows">
       <FlowRow v-for="v in rows" :key="v.work_item_id" :stage="v" :now-sec="nowSec" />
@@ -184,6 +190,8 @@ onUnmounted(() => {
         {{ t('flows.list.next') }}
       </button>
     </div>
+
+    <FlowCreateDialog v-if="showCreate" :project="project" @close="showCreate = false" />
   </div>
 </template>
 
@@ -198,7 +206,10 @@ onUnmounted(() => {
 .search::placeholder { color: var(--ink-3); }
 .error { color: var(--fail); font-size: var(--fs-sm); border: 1px solid var(--fail); border-radius: var(--r-ctl); padding: 8px 10px; margin: 0 0 var(--s3); word-break: break-word; }
 .empty { border: 1px solid var(--line); border-radius: var(--r-panel); color: var(--ink-2); font-size: var(--fs-sm); padding: 28px 14px; text-align: center; }
+.empty-main { margin: 0 0 var(--s2); }
 .empty-hint { display: block; margin-top: var(--s1); font-size: var(--fs-xs); color: var(--ink-3); }
+.new-flow { padding: 4px 12px; font-size: 12px; color: var(--accent); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-chip); cursor: pointer; }
+.new-flow:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
 /* 单列：一行一个流程，窄屏也是单列卡片（行自己的样式在 components/FlowRow.vue）。 */
 .flow-rows { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
