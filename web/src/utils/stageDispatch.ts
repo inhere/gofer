@@ -3,7 +3,6 @@
 // 当前步的主按钮、进行中的派发小卡怎么筛、「?dispatch=1」要不要自动开对话框。
 // 组件只管渲染与调接口；服务端仍是唯一权威（这里只提前给出可读的提示与注定被拒的按钮）。
 import { t } from '../i18n'
-import { isStaleCard } from '../api/stage'
 import type { StageBrief } from '../api/stage'
 import type { Job, MetaAgent, MetaProject, WorkLink, WorkStageView } from '../api/types'
 import { isTerminalStatus } from './compare'
@@ -153,16 +152,17 @@ function jobIdOfBody(body: unknown): string {
 }
 
 /**
- * stageDispatchErrorView：把派发的失败翻成界面上的三种出路——
- * 409 带 job_id：已有 job 在做这一步（显示它 + 「再派一个」）；409 stale_card：流程变了（重新取任务书）；
- * 其余用服务端的 detail / message。
+ * stageDispatchErrorView：把派发的失败翻成界面上的几种出路——
+ * 409 带 job_id：已有 job 在做这一步（显示它 + 「再派一个」）；
+ * 其余 409：流程变了（stale_card 指纹过期、该步已不是当前步、流程已结束），一律提示重新取任务书；
+ * 403：没有派活的权限；其余用服务端的 detail / message。
  */
 export function stageDispatchErrorView(e: unknown): StageDispatchErrorView {
   const x = (e ?? {}) as StageDispatchErrorLike
   if (x.status === 409) {
     const jobId = jobIdOfBody(x.body)
     if (jobId) return { kind: 'busy', text: t('flows.dispatch.busy', { job: jobId }), jobId }
-    if (isStaleCard(x)) return { kind: 'stale', text: t('flows.dispatch.stale'), jobId: '' }
+    return { kind: 'stale', text: t('flows.dispatch.stale'), jobId: '' }
   }
   if (x.status === 403) return { kind: 'forbidden', text: t('flows.dispatch.err.forbidden'), jobId: '' }
   const detail = (x.detail ?? '').trim()

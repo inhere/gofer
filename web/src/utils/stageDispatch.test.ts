@@ -158,6 +158,8 @@ describe('the two 409 answers', () => {
   it('tells a stale flow apart and asks for a fresh task book', () => {
     const v = stageDispatchErrorView({ status: 409, errCode: 'stale_card', message: 'stage dispatch failed - stale' })
     expect(v).toEqual({ kind: 'stale', text: zh('flows.dispatch.stale'), jobId: '' })
+    // 该步已不是当前步 / 流程已结束也是 409（没有 job_id）：同样当作流程变了，重新取任务书
+    expect(stageDispatchErrorView({ status: 409, detail: 'the flow is at plan, not design' }).kind).toBe('stale')
   })
 
   it('falls back to the server detail, and to the permission hint on 403', () => {
