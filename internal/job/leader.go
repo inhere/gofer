@@ -20,6 +20,8 @@ package job
 //	member        a plan-attached job, NOT a leader job, NOT carrying the `leader` tag
 //	state         done / failed / needs_review — the three endings a human would react to
 //	paused        a paused plan is a 一键叫停: nothing is even armed (`plan.leader_skipped`)
+//	wake_on       `exceptions` hands a chain's middle items back to the chain: a done
+//	              member with items left records `plan.leader_skipped` and arms nothing
 //	budget        max_rounds_per_scope, counted from the rows that actually started a
 //	              leader job; a spent budget escalates to a human instead
 //
