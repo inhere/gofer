@@ -131,6 +131,7 @@ func (s *Service) ListFlows(q FlowQuery) (FlowList, error) {
 	for _, r := range page {
 		it := FlowItem{View: s.viewOf(r.WorkStage, r.ProjectKey), Title: r.Title, CreatedAt: r.CreatedAt, Waiting: waiting[r.WorkItemID]}
 		if !r.Open() {
+			it.Waiting = ""
 			it.FinishedAt = r.UpdatedAt
 		}
 		if p, ok := plans[r.WorkItemID]; ok {

@@ -42,7 +42,7 @@ func (s *Service) reviewDetail(ws jobstore.WorkStage) *ReviewDetail {
 			d.DocLinks = append(d.DocLinks, DocLink{Role: l.Role, Path: l.Ref})
 		case l.Kind == jobstore.WorkLinkIssue:
 			d.Issues = append(d.Issues, l.Ref)
-		case l.Kind == jobstore.WorkLinkJob && l.Role == jobstore.WorkJobRoleReview && l.CreatedAt >= ws.StepEnteredAt:
+		case l.Kind == jobstore.WorkLinkJob && l.Role == jobstore.WorkJobRoleReview && l.CreatedAt >= ws.StepEnteredAt && jobstore.RunMatches(l.StageRun, ws.Run):
 			rounds++
 		}
 	}

@@ -42,6 +42,7 @@ func (s *Service) FinishIf(id, reason, by, expect string) (View, error) {
 	}
 	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageDone, Journal: text, By: by, ExpectRev: rev,
+		Event: jobstore.StageEvent{Kind: HistFinished, Step: ws.StepName(), Reason: strings.TrimSpace(reason)},
 	})
 	if err != nil {
 		return View{}, err

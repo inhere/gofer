@@ -139,7 +139,7 @@ func (s *Service) noteAutoLink(item jobstore.WorkItem, role, ref, issue string) 
 		key = "stage.doc.linked_plan"
 	}
 	text := i18n.T(s.langOf(item.ProjectKey), key, "doc", ref, "issue", issue)
-	if err := s.store.AppendStageJournal(item.ID, text, AutoLinkBy, jobstore.WorkLevelMilestone); err != nil {
+	if err := s.store.AppendStageJournal(item.ID, text, AutoLinkBy, jobstore.WorkLevelMilestone, jobstore.StageEvent{Kind: HistDocLinked}); err != nil {
 		slog.Warn("stage auto link journal", "work_item", item.ID, "err", err)
 	}
 }

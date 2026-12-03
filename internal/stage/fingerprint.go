@@ -15,7 +15,9 @@ import (
 
 // Fingerprint is the fingerprint of the stored flow ws.
 func Fingerprint(ws jobstore.WorkStage) string {
-	return fmt.Sprintf("s%d.r%d", ws.Step, ws.Rev)
+	// r<run>.s<step>.r<rev>: the run first, so a card of an earlier run of the flow is stale,
+	// and an expect without the run prefix (the form before runs) never matches.
+	return fmt.Sprintf("r%d.s%d.r%d", ws.Run, ws.Step, ws.Rev)
 }
 
 // StaleError is the refusal of an action whose expected fingerprint is no longer the flow's:

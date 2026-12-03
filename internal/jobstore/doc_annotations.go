@@ -304,6 +304,9 @@ type ReviewRound struct {
 	// Feedback is how the annotation summary of this round's back was delivered ("" = no
 	// back with annotations yet).
 	Feedback string `json:"feedback,omitempty"`
+	// Run is the run of the flow the round belongs to; Round itself keeps counting up across
+	// the runs of a work item, so annotations never meet another run's round.
+	Run int `json:"run"`
 }
 
 // RecordReviewRound appends the next review round of a flow with the documents' commits.
@@ -323,16 +326,17 @@ func (s *Store) RecordReviewRound(id string, docs map[string]string) (ReviewRoun
 		return ReviewRound{}, fmt.Errorf("jobstore: next review round: %w", err)
 	}
 	now := s.unixNow()
-	if _, err := s.db.Exec(`INSERT INTO stage_review_rounds(work_item_id, round, entered_at, docs_json) VALUES (?,?,?,?)`,
-		id, next, now, string(raw)); err != nil {
+	run := max(stageRunOn(s.db, id), 1)
+	if _, err := s.db.Exec(`INSERT INTO stage_review_rounds(work_item_id, round, entered_at, docs_json, run) VALUES (?,?,?,?,?)`,
+		id, next, now, string(raw), run); err != nil {
 		return ReviewRound{}, fmt.Errorf("jobstore: record review round: %w", err)
 	}
-	return ReviewRound{WorkItemID: id, Round: next, EnteredAt: now, Docs: docs}, nil
+	return ReviewRound{WorkItemID: id, Round: next, EnteredAt: now, Docs: docs, Run: run}, nil
 }
 
 // ListReviewRounds returns the rounds of a flow, first round first.
 func (s *Store) ListReviewRounds(id string) ([]ReviewRound, error) {
-	rows, err := s.db.Query(`SELECT work_item_id, round, entered_at, docs_json, feedback FROM stage_review_rounds
+	rows, err := s.db.Query(`SELECT work_item_id, round, entered_at, docs_json, feedback, run FROM stage_review_rounds
   WHERE work_item_id=? ORDER BY round`, strings.TrimSpace(id))
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list review rounds: %w", err)
@@ -342,7 +346,7 @@ func (s *Store) ListReviewRounds(id string) ([]ReviewRound, error) {
 	for rows.Next() {
 		var r ReviewRound
 		var raw string
-		if err := rows.Scan(&r.WorkItemID, &r.Round, &r.EnteredAt, &raw, &r.Feedback); err != nil {
+		if err := rows.Scan(&r.WorkItemID, &r.Round, &r.EnteredAt, &raw, &r.Feedback, &r.Run); err != nil {
 			return nil, fmt.Errorf("jobstore: scan review round: %w", err)
 		}
 		if json.Unmarshal([]byte(raw), &r.Docs) != nil || r.Docs == nil {
@@ -353,12 +357,24 @@ func (s *Store) ListReviewRounds(id string) ([]ReviewRound, error) {
 	return out, rows.Err()
 }
 
-// LatestReviewRound is the newest round of a flow; ok=false when it never entered review
-// since rounds are recorded.
+// LatestReviewRound is the newest round of a flow's current run; ok=false when that run never
+// entered review since rounds are recorded. An item without a flow reads all its rounds.
 func (s *Store) LatestReviewRound(id string) (ReviewRound, bool, error) {
 	list, err := s.ListReviewRounds(id)
-	if err != nil || len(list) == 0 {
+	if err != nil {
 		return ReviewRound{}, false, err
+	}
+	if run := stageRunOn(s.db, strings.TrimSpace(id)); run > 0 {
+		kept := list[:0]
+		for _, r := range list {
+			if r.Run == run {
+				kept = append(kept, r)
+			}
+		}
+		list = kept
+	}
+	if len(list) == 0 {
+		return ReviewRound{}, false, nil
 	}
 	return list[len(list)-1], true, nil
 }

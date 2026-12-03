@@ -37,8 +37,8 @@ type SelfVerified struct {
 func selfVerifiedLine(text string) string { return selfVerifiedHead + text }
 
 // selfVerifiedOf reads the flow's newest self verification (nil when it has none).
-func (s *Service) selfVerifiedOf(id string) (*SelfVerified, error) {
-	e, ok, err := s.store.LatestWorkJournalLike(id, jobstore.WorkJournalStage, selfVerifiedHead)
+func (s *Service) selfVerifiedOf(id string, run int) (*SelfVerified, error) {
+	e, ok, err := s.store.LatestWorkJournalLike(id, jobstore.WorkJournalStage, selfVerifiedHead, run)
 	if err != nil || !ok {
 		return nil, err
 	}

@@ -75,7 +75,7 @@ func (s *Service) SendFeedback(id, by string) (FeedbackResult, error) {
 	if target != "" {
 		line += " " + target
 	}
-	if err := s.store.AppendStageJournal(ws.WorkItemID, line, by, jobstore.WorkLevelDetail); err != nil {
+	if err := s.store.AppendStageJournal(ws.WorkItemID, line, by, jobstore.WorkLevelDetail, jobstore.StageEvent{Kind: HistFeedback}); err != nil {
 		return FeedbackResult{}, err
 	}
 	return FeedbackResult{

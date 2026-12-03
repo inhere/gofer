@@ -3,6 +3,7 @@ package client
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/inhere/gofer/internal/stage"
@@ -61,8 +62,18 @@ func (c *Client) StageStartByIssue(issue, template, projectKey, title, sessionID
 
 // GetStage reads a work item's flow with the current step's gate evaluated.
 func (c *Client) GetStage(workItemID string) (stage.View, error) {
+	return c.GetStageRun(workItemID, 0)
+}
+
+// GetStageRun is GetStage for run `run` of the flow (<= 0 = the current one); an earlier run
+// is a read-only view without a gate.
+func (c *Client) GetStageRun(workItemID string, run int) (stage.View, error) {
+	p := stagePath(workItemID)
+	if run > 0 {
+		p += "?run=" + strconv.Itoa(run)
+	}
 	var out stage.View
-	err := c.doJSON(http.MethodGet, stagePath(workItemID), nil, &out)
+	err := c.doJSON(http.MethodGet, p, nil, &out)
 	return out, err
 }
 
@@ -166,10 +177,21 @@ func (c *Client) stageWithReason(workItemID, action, reason string) (stage.View,
 
 // ListOpenStages lists the flows in progress (project "" = every project the caller sees).
 func (c *Client) ListOpenStages(projectKey string) ([]stage.View, error) {
+	return c.ListStages(projectKey, "")
+}
+
+// ListStages lists flows by status (open | done | dropped | all, "" = open); a finished status
+// includes the earlier runs of flows that were started again, each row with its run.
+func (c *Client) ListStages(projectKey, status string) ([]stage.View, error) {
 	path := "/v1/work-items/stages"
+	q := url.Values{}
 	if k := strings.TrimSpace(projectKey); k != "" {
-		q := url.Values{}
 		q.Set("project", k)
+	}
+	if st := strings.TrimSpace(status); st != "" {
+		q.Set("status", st)
+	}
+	if len(q) > 0 {
 		path += "?" + q.Encode()
 	}
 	var out struct {

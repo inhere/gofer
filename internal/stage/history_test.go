@@ -46,7 +46,7 @@ func TestHistoryFullSequence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h, err := f.svc.History(id)
+	h, err := f.svc.History(id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestHistoryFinishedByLastStepAndByAPerson(t *testing.T) {
 	if res, err := f.svc.Done(id, "session:s"); err != nil || !res.Advanced {
 		t.Fatalf("verify done = %+v %v", res, err)
 	}
-	h, err := f.svc.History(id)
+	h, err := f.svc.History(id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestHistoryFinishedByLastStepAndByAPerson(t *testing.T) {
 	if _, err := f.svc.Finish(id2, "issue closed", "human:a"); err != nil {
 		t.Fatal(err)
 	}
-	h, _ = f.svc.History(id2)
+	h, _ = f.svc.History(id2, 0)
 	last = h.Events[len(h.Events)-1]
 	if last.Kind != HistFinished || last.Step != StepDoing || last.Reason != "issue closed" || last.By != "human:a" {
 		t.Fatalf("finish = %+v", last)
@@ -146,7 +146,7 @@ func TestHistoryRestartedFlowStartsOver(t *testing.T) {
 	if _, err := f.svc.Start(StartInput{WorkItemID: id, Template: TemplateSmall, By: "human:a"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := f.svc.History(id)
+	h, err := f.svc.History(id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestHistoryRestartedFlowStartsOver(t *testing.T) {
 
 func TestHistoryNoFlow(t *testing.T) {
 	f := newFix(t)
-	if _, err := f.svc.History("w-nope"); !errors.Is(err, jobstore.ErrStageNotFound) {
+	if _, err := f.svc.History("w-nope", 0); !errors.Is(err, jobstore.ErrStageNotFound) {
 		t.Fatalf("no flow err = %v", err)
 	}
 }

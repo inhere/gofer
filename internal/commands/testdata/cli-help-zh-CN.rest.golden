@@ -1144,13 +1144,14 @@ stage level	flag json	print JSON
 stage level	flag server	server address (overrides config server.addr)
 stage level	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage level	flag work	work item id (default: the flow of this session's work item)
-stage ls	desc	List the flows in progress
+stage ls	desc	List the flows in progress (--status done|dropped|all lists finished ones, earlier runs included)
 stage ls	help	
 stage ls	examples	
 stage ls	flag config	path to the gofer config file
 stage ls	flag json	print JSON
 stage ls	flag project	only this project key
 stage ls	flag server	server address (overrides config server.addr)
+stage ls	flag status	open (default) | done | dropped | all
 stage ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage report	desc	How often what a level would have done matched what happened next (per action and per rule; newest 20 resolved)
 stage report	help	
@@ -1177,6 +1178,7 @@ stage status	help
 stage status	examples	
 stage status	flag config	path to the gofer config file
 stage status	flag json	print JSON
+stage status	flag run	show this run of the flow (default: the current run; an earlier run is read only)
 stage status	flag server	server address (overrides config server.addr)
 stage status	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage status	flag work	work item id (default: the flow of this session's work item)

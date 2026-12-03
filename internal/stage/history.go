@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -49,6 +50,9 @@ type HistoryEvent struct {
 type History struct {
 	WorkItemID string         `json:"work_item_id"`
 	Events     []HistoryEvent `json:"events"`
+	// Run is the run the events belong to and Runs how many runs the flow has had.
+	Run  int `json:"run"`
+	Runs int `json:"runs"`
 }
 
 var (
@@ -129,20 +133,34 @@ func ParseHistoryLine(l jobstore.StageJournalLine) HistoryEvent {
 // History is the timeline of the flow of a work item, oldest first. A flow restarted after it
 // finished starts over: only the lines from its latest start on belong to it. The first event
 // is always the start (made from the flow's own start time when its line is missing).
-func (s *Service) History(id string) (History, error) {
+//
+// Since runs exist the timeline is the one of run `run` (<= 0 = the current run; an earlier run
+// is read from the archive, ErrRunNotFound when there is none). A line that carries its
+// structured event is read from it, an older line from its text (ParseHistoryLine). Lines
+// written before runs existed belong to run 1, where the latest-start rule above still applies.
+func (s *Service) History(id string, run int) (History, error) {
 	id = strings.TrimSpace(id)
-	ws, ok, err := s.store.GetWorkStage(id)
+	cur, ok, err := s.store.GetWorkStage(id)
 	if err != nil {
 		return History{}, err
 	}
 	if !ok {
 		return History{}, jobstore.ErrStageNotFound
 	}
-	lines, err := s.store.StageHistoryLines(id)
+	ws := cur
+	if run > 0 && run != cur.Run {
+		var found bool
+		if ws, found, err = s.store.GetWorkStageRun(id, run); err != nil {
+			return History{}, err
+		} else if !found {
+			return History{}, fmt.Errorf("%w: run %d", ErrRunNotFound, run)
+		}
+	}
+	lines, err := s.store.StageHistoryLines(id, ws.Run)
 	if err != nil {
 		return History{}, err
 	}
-	for i := len(lines) - 1; i >= 0; i-- {
+	for i := len(lines) - 1; ws.Run == 1 && i >= 0; i-- {
 		if strings.HasPrefix(lines[i].Text, prefixStart) {
 			lines = lines[i:]
 			break
@@ -150,6 +168,10 @@ func (s *Service) History(id string) (History, error) {
 	}
 	events := make([]HistoryEvent, 0, len(lines)+1)
 	for _, l := range lines {
+		if ev, ok := jobstore.DecodeStageEvent(l.Data); ok {
+			events = append(events, historyEventOf(l, ev))
+			continue
+		}
 		events = append(events, ParseHistoryLine(l))
 	}
 	if len(events) == 0 || events[0].Kind != HistStart {
@@ -159,5 +181,5 @@ func (s *Service) History(id string) (History, error) {
 		}
 		events = append([]HistoryEvent{{At: ws.CreatedAt, Kind: HistStart, To: first, Step: first}}, events...)
 	}
-	return History{WorkItemID: id, Events: events}, nil
+	return History{WorkItemID: id, Run: ws.Run, Runs: s.runCount(cur), Events: events}, nil
 }

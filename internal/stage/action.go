@@ -189,8 +189,11 @@ func (s *Service) remind(item jobstore.WorkItem, step string) {
 	}
 }
 
-func (s *Service) noteRemind(id, text string) {
-	if err := s.store.AppendStageJournal(id, text, "system", jobstore.WorkLevelDetail); err != nil {
+func (s *Service) noteRemind(id, text string) { s.noteStage(id, text, HistOther) }
+
+// noteStage journals a note of the flow under the history kind ev.
+func (s *Service) noteStage(id, text, ev string) {
+	if err := s.store.AppendStageJournal(id, text, "system", jobstore.WorkLevelDetail, jobstore.StageEvent{Kind: ev}); err != nil {
 		slog.Warn("stage remind journal", "work_item", id, "err", err)
 	}
 }
