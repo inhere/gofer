@@ -859,8 +859,10 @@ func scheduleTypeOrDefault(t string) string {
 	return t
 }
 
+// newScheduleID returns sch-<yymmddHHMM>-<6 hex>: short enough for a list column to show
+// whole (the old nanosecond form was cut off by the CLI table), readable as a creation time.
 func newScheduleID(now time.Time) string {
-	return fmt.Sprintf("sch-%d-%s", now.UnixNano(), job.RandomSuffix())
+	return fmt.Sprintf("sch-%s-%s", now.Format("0601021504"), job.RandomSuffix()[:6])
 }
 
 func scheduleStatus(err error) int {
