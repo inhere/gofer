@@ -136,21 +136,21 @@ func transitionOf(l jobstore.StageJournalLine) string {
 		return ""
 	}
 	switch {
-	case strings.HasPrefix(l.Text, "stage step:"):
+	case strings.HasPrefix(l.Text, prefixStep):
 		if isHuman(l.By) {
 			return observedHumanAdvance
 		}
 		return observedAgentAdvance
-	case strings.HasPrefix(l.Text, "stage approve:"):
+	case strings.HasPrefix(l.Text, prefixApprove):
 		return observedHumanApprove
-	case strings.HasPrefix(l.Text, "stage back:"):
+	case strings.HasPrefix(l.Text, prefixBack):
 		if isHuman(l.By) {
 			return observedHumanBack
 		}
 		return observedAgentBack
-	case strings.HasPrefix(l.Text, "stage blocked"):
+	case strings.HasPrefix(l.Text, prefixBlocked):
 		return observedBlocked
-	case strings.HasPrefix(l.Text, "stage dropped"):
+	case strings.HasPrefix(l.Text, prefixDropped):
 		return observedDropped
 	}
 	return ""
