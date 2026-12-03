@@ -48,7 +48,7 @@ gofer worker reload --local [<id>] [--timeout 秒]                       # 本�
 gofer serve reload -c <config> [--timeout 秒]                           # 本机 server 重读配置
 ```
 
-- `serve reload` 先按 pidfile（`<config-dir>/run/serve.pid`）发信号；pidfile 缺失 / 读不了 / 指向的进程已不在（崩溃或受管服务重启后留下的过期 pidfile）时，改走 `POST /v1/config/reload`（用配置里的 server 地址与 token）并打印同样的回执。两条路都不通才报错，报错里说明 pidfile 已过期，并给出替代 `gofer tool api config/reload -X POST`。
+- `serve reload` 先按 pidfile（`<config-dir>/run/serve.pid`）发信号；pidfile 缺失 / 读不了 / 指向的进程已不在（崩溃或受管服务重启后留下的过期 pidfile）时，改走 `POST /v1/config/reload`（用配置里的 server 地址与 token）并打印同样的回执。两条路都不通才报错，报错里说明 pidfile 缺失还是已过期、读的是哪个配置目录，并给出替代 `gofer tool api config/reload -X POST`。在 gofer job 里运行时环境没有 `$GOFER_CONFIG_DIR`，要带 `-c <server 的 config.yaml>`，否则读的是默认配置目录。
 
 - worker 热生效：agents / roots / guards / labels / tools / max_concurrent / 隧道白名单；`worker_id`、`server_link`、storage、`xfer_timeout_sec` 要重启。结果：成功（打印新能力摘要）/ worker 的拒绝原因 / `offline` / 版本太旧（需升级重启）/ 超时（可能已应用，稍后 `worker show`）。
 - server 也可 Unix `SIGHUP` 或 web 设置页「重新读取文件」。`server.workers` 与 type=worker 的 runner 增删改热生效；`server.addr`、token、tls、callers、session_messaging、agent_fallback、xfer 等改动列在 `restart_required` 里，需要重启。
