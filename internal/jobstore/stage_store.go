@@ -34,6 +34,9 @@ const (
 	WorkDocRoleDesign = "design"
 	WorkDocRolePlan   = "plan"
 	WorkJobRoleReview = "review"
+	// WorkJobRoleDoing joins design and plan as a job role: a job a flow step was handed to
+	// (stage dispatch) is linked under the name of that step.
+	WorkJobRoleDoing = "doing"
 )
 
 // Stage errors surfaced to the entry layers.
@@ -372,13 +375,14 @@ func (s *Store) migrateWorkLinkRole() error {
 }
 
 // ValidWorkLinkRole reports whether role is acceptable for a link of kind: a doc link needs
-// design or plan, a job link may carry review, every other kind carries none.
+// design or plan, a job link may carry review or the name of an agent step (design, plan,
+// doing: a job the flow handed that step to), every other kind carries none.
 func ValidWorkLinkRole(kind, role string) bool {
 	switch kind {
 	case WorkLinkDoc:
 		return role == WorkDocRoleDesign || role == WorkDocRolePlan
 	case WorkLinkJob:
-		return role == "" || role == WorkJobRoleReview
+		return role == "" || role == WorkJobRoleReview || role == WorkDocRoleDesign || role == WorkDocRolePlan || role == WorkJobRoleDoing
 	}
 	return role == ""
 }
@@ -392,7 +396,7 @@ func (s *Store) AddWorkLinkRole(id, kind, ref, role, by string) (WorkLink, error
 		return WorkLink{}, fmt.Errorf("%w: link needs kind issue|plan|todo|job|doc and a ref", ErrWorkInvalid)
 	}
 	if !ValidWorkLinkRole(kind, role) {
-		return WorkLink{}, fmt.Errorf("%w: a %s link cannot have role %q (doc: design|plan, job: review)", ErrWorkInvalid, kind, role)
+		return WorkLink{}, fmt.Errorf("%w: a %s link cannot have role %q (doc: design|plan, job: review|design|plan|doing)", ErrWorkInvalid, kind, role)
 	}
 	if role == "" {
 		return s.AddWorkLink(id, kind, ref, by)
@@ -475,3 +479,8 @@ func (s *Store) WorkItemsLinkedToIssue(issueID string) ([]WorkItem, error) {
 	}
 	return out, rows.Err()
 }
+
+// IsTerminalJobStatus reports whether a job status is an end state (done, failed, cancelled,
+// timeout, rejected): the same set the job package calls terminal, kept here because the
+// stage flow reads job rows without importing the job package.
+func IsTerminalJobStatus(status string) bool { return isTerminalJobStatus(status) }

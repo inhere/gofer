@@ -13,6 +13,7 @@ const (
 	prefixFinish   = "stage finish:"
 	prefixLevel    = "stage level:"
 	prefixFeedback = "stage feedback:"
+	prefixDispatch = "stage dispatch:"
 	// The two heads of a gate that did not let the step go (gateJournal).
 	prefixGateNot   = "stage gate not passed"
 	prefixGateHuman = "stage gate needs a person"

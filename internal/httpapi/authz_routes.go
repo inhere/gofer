@@ -622,6 +622,7 @@ var routeDecls = map[string]routeDecl{
 	"GET /v1/work-items/{id}/stage/report":                 {user: Public(), scope: Resource("work_item")},
 	"GET /v1/work-items/{id}/stage/history":                {user: Public(), scope: Resource("work_item")},
 	"GET /v1/work-items/{id}/stage/brief":                  {user: Public(), jobCred: "GET /v1/work-items/*/stage/brief", scope: Resource("work_item")}, // the task book of the current step (design 2026-12-03-flows-page-phase2 §6.1)
+	"POST /v1/work-items/{id}/stage/dispatch":              {user: InHandler(permDeny, authz.PermJobSubmit, authz.PermSessionReplyOthers), scope: Resource("work_item")},
 	"GET /v1/work-items/stages/report":                     {user: Public(), scope: Filter()},
 	"POST /v1/work-items":                                  {user: Public(), scope: BodyProject()},
 	"POST /v1/work-items/delete":                           {user: Public(), scope: Resource("work_item")},
