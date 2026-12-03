@@ -9,7 +9,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { t } from '../i18n'
 import { fmtAgo, fmtDateTime } from '../api/time'
 import { ApiError, getJob, getPlan, getWorkItem, planRun, submitWorkflowFromTemplate } from '../api/client'
-import { getStageBrief, getStageHistory, getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
+import { getStageBrief, getStageHistory, getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel, startFlowOnItem } from '../api/stage'
 import FlowTimeline from '../components/FlowTimeline.vue'
 import StageDispatchDialog from '../components/StageDispatchDialog.vue'
 import WorkStage from '../components/WorkStage.vue'
@@ -20,7 +20,8 @@ import { createLiveTopic } from '../utils/useLiveTopic'
 import { stageDoneNotice, stageFinished, stageStepLabel } from '../utils/stage'
 import { statusText } from '../utils/statusText'
 import { docReaderHref } from '../utils/docPath'
-import { flowBodyStep, flowEndEvent, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { flowBodyStep, flowEndEvent, flowHistoricRun, flowLink, flowPlanLinkOf, flowRuns, flowRunFromQuery, flowRunMatches, flowRunOf, flowRunOptionLabel, flowRunQueryValue, flowRunsOf, flowStatusText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { pageWriteBlock } from '../utils/pageGate'
 import { dispatchVisibility } from '../utils/dispatch'
 import { useWhoami } from '../store/whoami'
 import {
@@ -64,6 +65,18 @@ const title = computed(() => stage.value?.title || item.value?.title || props.id
 const projectKey = computed(() => stage.value?.project_key || item.value?.project_key || '')
 const statusLabel = computed(() => flowStatusText(stage.value?.status))
 const steps = computed(() => (stage.value ? flowStepBar(stage.value) : []))
+
+// ---------------- 轮次（设计 2026-12-03-stage-runs §7） ----------------
+// 一个工作项的流程可以开好几轮：URL 的 ?run= 选看某一轮（不带 = 当前轮），历史轮是只读记录
+// （服务端给归档行，没有 gate、任何写接口都 409 过期）。轮次与总轮数都由服务端给，前端只透传。
+const wantRun = computed(() => flowRunFromQuery(route.query.run))
+const runNow = computed(() => (stage.value ? flowRunOf(stage.value) : 1))
+const totalRuns = computed(() => (stage.value ? flowRunsOf(stage.value) : 1))
+const historic = computed(() => !!stage.value && flowHistoricRun(stage.value))
+// 当前轮永远是最后一轮（归档轮一律比它早）。
+const currentRun = computed(() => totalRuns.value)
+// 写入口的灰显理由（只读上限；这些路由是 Public，不要权限）：空串 = 可以写。
+const writeBlock = computed(() => pageWriteBlock(whoami.value))
 const bodyStep = computed(() => (stage.value ? flowBodyStep(stage.value, picked.value) : ''))
 const showDocs = computed(() => bodyStep.value === 'design' || bodyStep.value === 'review')
 const showPlan = computed(() => bodyStep.value === 'plan' || bodyStep.value === 'doing')
@@ -85,7 +98,8 @@ const verifyCmd = computed(() => (stage.value ? verifyCmdLine(stage.value) : { t
 const verifyShown = computed(() => (stage.value ? verifyCmdVisible(stage.value) : false))
 
 // 关联计划摘要：列表接口每行直接给（stage.plan）；详情页的流程视图不带，就用读到的计划详情
-// 拼一个同形状的（进度用 todo 计数，与计划总览同一口径）。
+// 拼一个同形状的（进度用 todo 计数，与计划总览同一口径）。只认本轮关联的计划——旧轮的计划不是
+// 本轮的产物（设计 2026-12-03-stage-runs §5），取不到就不显示。
 const planSummary = computed<StagePlanBrief | null>(() => {
   if (stage.value?.plan) return stage.value.plan
   const p = plan.value
@@ -112,7 +126,7 @@ const dispatchOpened = ref(false)
 const inflight = ref<StageDispatchJobRow[]>([])
 const doingPlans = ref<Array<{ id: string; title?: string }>>([])
 
-const atCurrentStep = computed(() => !!stage.value && !stageFinished(stage.value) && bodyStep.value === stage.value.step)
+const atCurrentStep = computed(() => !!stage.value && !historic.value && !stageFinished(stage.value) && bodyStep.value === stage.value.step)
 // 无 job.submit 权限时，派活的入口（主按钮与对话框）一律不摆出来——与收集箱分派同一个口径
 // （dispatchVisibility）；verify 的运行 / 计划派发不需要这项权限，照常给。
 const canDispatch = computed(() => dispatchVisibility(whoami.value).job)
@@ -122,7 +136,7 @@ const actions = computed<StageActionSet>(() => {
 })
 
 async function loadBrief(): Promise<void> {
-  if (!stage.value || stageFinished(stage.value)) {
+  if (!stage.value || historic.value || stageFinished(stage.value)) {
     brief.value = null
     briefLoaded.value = false
     return
@@ -136,13 +150,15 @@ async function loadBrief(): Promise<void> {
   }
 }
 
-// doing 步「每个关联计划一个派发按钮」：工作项里的 plan 链接（与阶段门禁同一份事实）。
+// doing 步「每个关联计划一个派发按钮」：工作项里的 plan 链接（与阶段门禁同一份事实），
+// 只取本轮关联的那几个（设计 2026-12-03-stage-runs §5）。
 async function loadDoingPlans(): Promise<void> {
-  if (stage.value?.step !== 'doing') {
+  if (stage.value?.step !== 'doing' || historic.value) {
     doingPlans.value = []
     return
   }
-  const ids = (item.value?.links ?? []).filter((l) => l.kind === 'plan').map((l) => l.ref).filter(Boolean)
+  const run = runNow.value
+  const ids = (item.value?.links ?? []).filter((l) => l.kind === 'plan' && flowRunMatches(l.stage_run, run)).map((l) => l.ref).filter(Boolean)
   const rows = await Promise.all(
     ids.map(async (id) => {
       try {
@@ -160,7 +176,7 @@ async function loadDoingPlans(): Promise<void> {
 // 状态跟着 `jobs` 主题实时刷新（小卡与下次判重复派发都用这份）。
 async function loadInflight(): Promise<void> {
   const ws = stage.value
-  if (!ws || stageFinished(ws)) {
+  if (!ws || historic.value || stageFinished(ws)) {
     inflight.value = []
     return
   }
@@ -233,8 +249,9 @@ async function act(a: StageAction): Promise<void> {
 
 async function loadPlan(): Promise<void> {
   // 详情接口（GET /v1/work-items/{id}/stage）不带计划摘要（那是列表才有的字段）：计划关联取
-  // 工作项 links 里的 plan（plan_flow.go 同一份事实），读不到摘要就只少这一块。
-  const linked = (item.value?.links ?? []).find((l) => l.kind === 'plan')?.ref ?? ''
+  // 工作项 links 里本轮的 plan（plan_flow.go 同一份事实，轮次戳见 work_links.stage_run），
+  // 读不到摘要就只少这一块——旧轮的计划不算本轮的产物。
+  const linked = flowPlanLinkOf(item.value?.links, runNow.value)
   const id = stage.value?.plan?.id || linked
   if (!id) {
     plan.value = null
@@ -251,12 +268,14 @@ async function load(opts?: { silent?: boolean }): Promise<void> {
   if (!opts?.silent) loading.value = true
   nowSec.value = Math.floor(Date.now() / 1000)
   try {
-    stage.value = await getWorkStage(props.id)
+    // ?run= 指定轮次（不带 = 当前轮）：历史轮服务端回归档行的只读视图。
+    stage.value = await getWorkStage(props.id, wantRun.value)
     notFound.value = false
     // 工作项详情给标题与文档链接（流程视图里没有文档）；读不到时只少这两块，不影响流程本身。
     item.value = await getWorkItem(props.id).catch(() => null)
     await loadPlan()
-    events.value = (await getStageHistory(props.id).catch(() => ({ work_item_id: props.id, events: [] }))).events ?? []
+    const run = runNow.value
+    events.value = (await getStageHistory(props.id, run).catch(() => ({ work_item_id: props.id, events: [] }))).events ?? []
     // 当前步的任务书（按钮与派活对话框都要）与进行中的派发小卡
     await loadBrief()
     await loadDoingPlans()
@@ -286,12 +305,63 @@ function pickStep(name: string): void {
   picked.value = picked.value === name ? '' : name
 }
 
+// ---------------- 轮次切换与再开一轮（设计 2026-12-03-stage-runs §7） ----------------
+// 切换只改 URL 的 ?run=（当前轮不带），由 watch 重拉那一轮的视图、时间线与产物。
+function switchRun(run: number): void {
+  const q = flowRunQueryValue(run, totalRuns.value)
+  const query: Record<string, string> = {}
+  for (const [k, v] of Object.entries(route.query)) {
+    if (typeof v === 'string' && v && k !== 'run') query[k] = v
+  }
+  if (q) query.run = q
+  void router.push({ path: `/flows/${encodeURIComponent(props.id)}`, query })
+}
+
+// 已结束的流程且看得就是当前轮：给「再开一轮」。历史轮不给（先回当前轮）；只读上限下不摆。
+const canRestart = computed(
+  () => !!stage.value && !historic.value && stageFinished(stage.value) && !writeBlock.value,
+)
+
+// 再开一轮：沿用这一轮的模板与仓库，调现有的开流程接口（服务端归档上一轮、开出下一轮），
+// 成功后跳到新一轮（URL 不带 ?run= 就是当前轮）。
+async function restartFlow(): Promise<void> {
+  const ws = stage.value
+  if (!ws || busy.value) return
+  const next = flowRunsOf(ws) + 1
+  const ok = window.confirm(
+    t('flows.detail.restartConfirm', { run: next, run0: flowRunOf(ws) }),
+  )
+  if (!ok) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const v = await startFlowOnItem(props.id, { template: ws.template, repo: ws.repo ?? '' })
+    stage.value = v
+    notice.value = t('flows.detail.restartDone', { run: flowRunOf(v) })
+    await router.replace({ path: `/flows/${encodeURIComponent(props.id)}`, query: {} })
+    await load({ silent: true })
+  } catch (e) {
+    error.value = t('flows.detail.restartErr', { reason: errText(e) })
+  } finally {
+    busy.value = false
+  }
+}
+
 // 流程变化（别处推进 / 批准 / 退回）触发重拉。
 const live = createLiveTopic('work', { initial: false, fetch: () => load({ silent: true }) })
 // 派出去的 job 状态变化（排队 → 运行 → 终态）：只重拉小卡，不重拉整页。
 const liveJobs = createLiveTopic('jobs', { initial: false, fetch: () => loadInflight() })
 
 watch(() => props.id, () => {
+  picked.value = ''
+  dispatchOpened.value = false
+  void load()
+})
+
+// ?run= 变了（轮次切换 / 跳到当前轮）：重新取那一轮的视图、时间线与产物；点过的步回到默认。
+watch(wantRun, (next, prev) => {
+  if (next === prev) return
   picked.value = ''
   dispatchOpened.value = false
   void load()
@@ -439,6 +509,19 @@ onUnmounted(() => {
       <header class="detail-head">
         <div class="head-text">
           <h1 class="detail-title" data-test="flow-title">{{ title }}</h1>
+          <!-- 轮次切换（设计 2026-12-03-stage-runs §7）：只重开过时才给，选中项进 URL 的 ?run=。 -->
+          <nav v-if="totalRuns > 1" class="run-switch" :aria-label="t('flows.detail.runSwitch')" data-test="flow-run-switch">
+            <button
+              v-for="n in flowRuns(totalRuns)"
+              :key="n"
+              type="button"
+              class="run-btn"
+              :class="{ on: n === runNow }"
+              :aria-pressed="n === runNow"
+              :data-test="`flow-run-${n}`"
+              @click="switchRun(n)"
+            >{{ flowRunOptionLabel(n, totalRuns) }}</button>
+          </nav>
           <p class="detail-sub">
             <span v-if="projectKey" class="chip" lang="en" data-test="flow-project">{{ projectKey }}</span>
             <span class="chip" data-test="flow-template">{{ t('flows.detail.template', { template: stage.template }) }}</span>
@@ -455,8 +538,21 @@ onUnmounted(() => {
         <div class="head-actions">
           <RouterLink class="detail-link" :to="workLink" data-test="flow-work-item">{{ t('flows.detail.workItem') }}</RouterLink>
           <RouterLink v-if="planLink" class="detail-link" :to="planLink" data-test="flow-plan-link">{{ t('flows.detail.planOpen') }}</RouterLink>
+          <Button
+            v-if="canRestart"
+            size="sm"
+            :disabled="busy"
+            data-test="flow-restart"
+            @click="restartFlow"
+          >{{ t('flows.detail.restart') }}</Button>
         </div>
       </header>
+
+      <!-- 历史轮是只读记录：上面一行说清它是第几轮、当前是第几轮，并给回当前轮的链接。 -->
+      <p v-if="historic" class="run-notice" data-test="flow-run-notice">
+        {{ t('flows.detail.historic', { run: runNow, current: currentRun }) }}
+        <RouterLink class="detail-link" :to="flowLink(props.id)" data-test="flow-run-current-link">{{ t('flows.detail.historicLink') }}</RouterLink>
+      </p>
 
       <p v-if="notice" class="msg msg--ok" data-test="flow-notice">{{ notice }}</p>
       <p v-if="error" class="error" data-test="flow-detail-error">{{ t('flows.detail.err', { reason: error }) }}</p>
@@ -577,8 +673,9 @@ onUnmounted(() => {
             <p v-if="actions.note" class="hint" data-test="flow-action-note">{{ actions.note }}</p>
           </section>
 
-          <!-- 进行中的派发（§5）：当前步里未到终态的 job，状态跟着 jobs 主题实时刷新。 -->
-          <section v-if="inflight.length" class="sec inflight" data-test="flow-inflight">
+          <!-- 进行中的派发（§5）：当前步里未到终态的 job，状态跟着 jobs 主题实时刷新。
+               历史轮没有进行中的派发（旧 job 早已结束，也不是现行的一轮）。 -->
+          <section v-if="!historic && inflight.length" class="sec inflight" data-test="flow-inflight">
             <h3 class="sub-title">{{ t('flows.dispatch.running') }}</h3>
             <ul class="inflight-list">
               <li v-for="row in inflight" :key="row.id" class="inflight-row" :data-status="row.status" data-test="flow-inflight-row">
@@ -590,8 +687,10 @@ onUnmounted(() => {
             </ul>
           </section>
 
-          <!-- 门禁与操作区：与工作项抽屉同一个组件（指纹 / isStaleCard / orphan 都在那一份里）。 -->
+          <!-- 门禁与操作区：与工作项抽屉同一个组件（指纹 / isStaleCard / orphan 都在那一份里）。
+               历史轮一律不渲染：归档行没有 gate，任何写接口都是 409 过期（只读记录）。 -->
           <WorkStage
+            v-if="!historic"
             :stage="stage"
             :busy="busy"
             :now-sec="nowSec"
@@ -643,6 +742,14 @@ onUnmounted(() => {
 .detail-link { font-size: var(--fs-xs); color: var(--accent); }
 .msg--ok { margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--accent); }
 
+/* 轮次切换（重开过才出现）：分段按钮，选中项即 URL 的 ?run=。 */
+.run-switch { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
+.run-btn { padding: 1px 10px; font: inherit; font-size: var(--fs-xs); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.run-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.run-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* 历史轮的只读提示：一行，带回当前轮的链接。 */
+.run-notice { margin: 0 0 var(--s2); padding: 6px 10px; font-size: var(--fs-sm); color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--ink-3); border-radius: var(--r-ctl); }
+
 /* 可点步骤条：一行横排，窄屏横向滚动（手机上手指滑）。 */
 .step-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s3); padding: 0; list-style: none; overflow-x: auto; }
 .step-cell { flex: none; }
@@ -683,5 +790,6 @@ onUnmounted(() => {
   .detail-side { order: 2; }
   .step-btn { min-height: 40px; }
   .detail-link { min-height: 40px; display: inline-flex; align-items: center; }
+  .run-btn { min-height: 32px; }
 }
 </style>

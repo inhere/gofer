@@ -198,9 +198,9 @@ describe('flow detail wiring', () => {
     expect(detail).toContain("const fp = stage.value.fingerprint ?? ''")
     expect(detail).toContain('else if (isStaleCard(e)) await staleRefresh()')
     expect(detail).toContain("notice.value = t('today.card.stale')")
-    // 读三个接口：流程、时间线、关联计划
-    expect(detail).toContain('getWorkStage(props.id)')
-    expect(detail).toContain('getStageHistory(props.id)')
+    // 读三个接口：流程、时间线、关联计划（轮次由 ?run= 指定）
+    expect(detail).toContain('getWorkStage(props.id, wantRun.value)')
+    expect(detail).toContain('getStageHistory(props.id, run)')
     expect(detail).toContain('getPlan(id)')
     expect(detail).toContain("createLiveTopic('work'")
     expect(detail).toContain("useListReturn('flows', '/flows')")

@@ -4,7 +4,7 @@
 // 筛选口径：后台只认 status=open / done / dropped / all；「等我」「卡住」是进行中的两个子集，
 // 请求仍按 open 发（不分页），结果在本地再收一次——与计划页「观察中」同一个做法。
 import { t } from '../i18n'
-import type { StageHistoryEvent, StagePlanBrief, StageStatus, WorkStageView } from '../api/types'
+import type { StageHistoryEvent, StagePlanBrief, StageStatus, WorkLink, WorkStageView } from '../api/types'
 import { flowAgeSec, flowOverdue } from './flowBoard'
 import { stageStepLabel } from './stage'
 
@@ -93,6 +93,108 @@ export function flowWaitingCount(stages: readonly WorkStageView[]): number {
 export function flowLink(id: string | undefined | null): string {
   const v = (id ?? '').trim()
   return v ? `/flows/${encodeURIComponent(v)}` : ''
+}
+
+// ---------------- 轮次（设计 2026-12-03-stage-runs §7） ----------------
+// 一个工作项的流程可以开多轮：列表里同一工作项是几行（每行带 run），详情页 ?run= 选看某一轮，
+// 历史轮是只读记录（没有门禁、没有操作）。run / runs 由服务端给，前端只透传、不解析指纹。
+
+/** flowRunOf：这一行 / 这一视图是第几轮（旧服务端没有 run 时按第 1 轮）。 */
+export function flowRunOf(v: { run?: number }): number {
+  const n = Math.floor(Number(v.run ?? 1))
+  return Number.isFinite(n) && n > 0 ? n : 1
+}
+
+/** flowRunsOf：这个工作项共开过几轮（历史轮视图也带 runs；都没有时按当前轮）。 */
+export function flowRunsOf(v: { run?: number; runs?: number }): number {
+  const n = Math.floor(Number(v.runs ?? 0))
+  const run = flowRunOf(v)
+  return Number.isFinite(n) && n > run ? n : run
+}
+
+/** flowRunFromQuery：URL 的 ?run= → 轮次；缺省 / 非法 / 0 是当前轮（0）。 */
+export function flowRunFromQuery(raw: unknown): number {
+  const v = Array.isArray(raw) ? raw[0] : raw
+  const n = Math.floor(Number(typeof v === 'string' ? v.trim() : v))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/** flowRunLabel：列表行上的轮次标签（第 1 轮不标，否则每行都多一个没信息的标签）。 */
+export function flowRunLabel(run: number): string {
+  return flowRunOf({ run }) > 1 ? t('flows.list.run', { run: flowRunOf({ run }) }) : ''
+}
+
+/** flowRuns：轮次切换里的全部轮次 1..runs。 */
+export function flowRuns(runs: number): number[] {
+  const n = Math.max(1, Math.floor(Number(runs) || 1))
+  return Array.from({ length: n }, (_, i) => i + 1)
+}
+
+/** flowRunOptionLabel：切换里的一项（当前轮括注）。 */
+export function flowRunOptionLabel(run: number, runs: number): string {
+  return run >= runs ? t('flows.detail.runCurrent', { run }) : t('flows.detail.runOption', { run })
+}
+
+/** flowRunQueryValue：切到某轮时 URL 的 ?run= 值；当前轮不带（空串）。 */
+export function flowRunQueryValue(run: number, runs: number): string {
+  const n = Math.floor(Number(run) || 0)
+  if (!Number.isFinite(n) || n <= 0 || n >= runs) return ''
+  return String(n)
+}
+
+/** flowRunLink：打开某一轮（当前轮不带 ?run=）。 */
+export function flowRunLink(id: string | undefined | null, run: number, runs: number): string {
+  const base = flowLink(id)
+  if (!base) return ''
+  const q = flowRunQueryValue(run, runs)
+  return q ? `${base}?run=${q}` : base
+}
+
+/**
+ * flowRowLink：列表行 → 详情。已结束的行带上它自己那一轮（归档的更早几轮与当前轮是同一个工作项，
+ * 不带 ?run= 会看到别的轮次）；进行中的行就是当前轮，不带参数。
+ */
+export function flowRowLink(v: Pick<WorkStageView, 'work_item_id' | 'run' | 'status'>): string {
+  const base = flowLink(v.work_item_id)
+  if (!base) return ''
+  const finished = v.status === 'done' || v.status === 'dropped'
+  return finished ? `${base}?run=${flowRunOf(v)}` : base
+}
+
+/** flowRowKey：列表行的 key——同一工作项重开过流程时是几行，必须带上轮次。 */
+export function flowRowKey(v: Pick<WorkStageView, 'work_item_id' | 'run'>): string {
+  return `${v.work_item_id}#${flowRunOf(v)}`
+}
+
+/** flowHistoricRun：这一轮已经归档（有比它新的轮次）→ 只读查看。 */
+export function flowHistoricRun(v: { run?: number; runs?: number }): boolean {
+  return flowRunOf(v) < flowRunsOf(v)
+}
+
+/**
+ * flowRunMatches：链接上的轮次戳（work_links.stage_run）是不是属于这一轮——与服务端
+ * jobstore.RunMatches 同一口径：0 是轮次出现之前写的，只算第 1 轮。
+ */
+export function flowRunMatches(stamp: number | undefined, run: number): boolean {
+  const s = Math.floor(Number(stamp ?? 0))
+  return s === run || (s === 0 && run === 1)
+}
+
+/** flowPlanLinkOf：这一轮的关联计划 id（工作项的 plan 链接里属于该轮的最新一条）；没有时空串。 */
+export function flowPlanLinkOf(links: readonly WorkLink[] | undefined, run: number): string {
+  let best = ''
+  let at = -1
+  for (const l of links ?? []) {
+    if (l.kind !== 'plan') continue
+    const ref = (l.ref ?? '').trim()
+    if (!ref || !flowRunMatches(l.stage_run, run)) continue
+    const ts = l.created_at ?? 0
+    if (ts >= at) {
+      at = ts
+      best = ref
+    }
+  }
+  return best
 }
 
 /** flowWaitingLabel：等我的种类（评审等我批准 / 判不了 / 验证失败 / 批注待转交 / issue 已关）。 */
