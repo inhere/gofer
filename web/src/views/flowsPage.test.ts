@@ -10,6 +10,8 @@ import { renderToString } from 'vue/server-renderer'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '../store/locale'
 import { dicts } from '../i18n'
+import { cardLink } from '../utils/today'
+import { flowWaitingCount } from '../utils/flows'
 import type { StageHistoryEvent, WorkStageView } from '../api/types'
 import FlowRow from '../components/FlowRow.vue'
 import FlowTimeline from '../components/FlowTimeline.vue'
@@ -25,6 +27,8 @@ const row = raw(import.meta.glob('../components/FlowRow.vue', { eager: true, que
 const timeline = raw(import.meta.glob('../components/FlowTimeline.vue', { eager: true, query: '?raw', import: 'default' }))
 const drawer = raw(import.meta.glob('../components/WorkDrawer.vue', { eager: true, query: '?raw', import: 'default' }))
 const work = raw(import.meta.glob('./Work.vue', { eager: true, query: '?raw', import: 'default' }))
+const shell = raw(import.meta.glob('../ui/AppShell.vue', { eager: true, query: '?raw', import: 'default' }))
+const app = raw(import.meta.glob('../App.vue', { eager: true, query: '?raw', import: 'default' }))
 const routes = raw(import.meta.glob('../router.routes.ts', { eager: true, query: '?raw', import: 'default' }))
 const flowsDict = raw(import.meta.glob('../i18n/pages/flows.ts', { eager: true, query: '?raw', import: 'default' })) as string
 
@@ -283,5 +287,18 @@ describe('entry links to the flow page', () => {
   it('opens the flow page from the work board and from the needs-me card', () => {
     expect(work).toContain('router.push(flowLink(card.id))')
     expect(work).toContain("import { flowLink } from '../utils/flows'")
+    // 「等我」里的流程卡点标题进流程页（没有工作项 id 时才回落到 /today）
+    expect(cardLink({ kind: 'stage', refs: { work_item_id: 'w-1' } } as never)).toBe('/flows/w-1')
+    expect(cardLink({ kind: 'stage', refs: {} } as never)).toBe('/today')
+  })
+
+  it('keeps the sidebar badge on the waiting count', () => {
+    expect(shell).toContain("item.to === '/flows'")
+    expect(shell).toContain('data-testid="flows-waiting-badge"')
+    expect(shell).toContain('shouldShowFlowBadge(flowWaitingBadge)')
+    expect(app).toContain('startFlowBadge()')
+    expect(app).toContain('stopFlowBadge()')
+    // 计数口径：等我的流程数（waiting 非空），不是全部流程数
+    expect(flowWaitingCount([stage({ waiting: 'review' }), stage({ work_item_id: 'w-2' })])).toBe(1)
   })
 })
