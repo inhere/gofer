@@ -20,6 +20,7 @@ const (
 	HistLevel     = "level"
 	HistDocLinked = "doc_linked"
 	HistFeedback  = "feedback"
+	HistDispatch  = "dispatch"
 	// HistOther is every line this reader cannot place; Text keeps it whole.
 	HistOther = "other"
 )
@@ -30,11 +31,14 @@ type HistoryEvent struct {
 	Kind string `json:"kind"`
 	// From / To are the two steps of a step change, a back, or the two levels of a level change
 	// (a start: To is the first step). Step is the step the event happened at.
-	From   string `json:"from,omitempty"`
-	To     string `json:"to,omitempty"`
-	Step   string `json:"step,omitempty"`
-	By     string `json:"by,omitempty"`
-	Reason string `json:"reason,omitempty"`
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
+	Step string `json:"step,omitempty"`
+	By   string `json:"by,omitempty"`
+	// Job / Session are what a dispatch event handed the step to (one of them).
+	Job     string `json:"job,omitempty"`
+	Session string `json:"session,omitempty"`
+	Reason  string `json:"reason,omitempty"`
 	// OK is set on a gate event only (always false: a pass is the step line itself).
 	OK *bool `json:"ok,omitempty"`
 	// Text is the line as written, except on a gate event: the missing items.
@@ -54,6 +58,7 @@ var (
 	approveRe   = regexp.MustCompile(`^ ?(\S+) approved by`)
 	finishRe    = regexp.MustCompile(`(?s)^ ?(\S+) finished by a person(?:: (.*))?$`)
 	gateRe      = regexp.MustCompile(`(?s)^ at (\S+): (.*)$`)
+	dispatchRe  = regexp.MustCompile(`^ ?(\S+) (job|session) (\S+)`)
 	startRe     = regexp.MustCompile(`^ ?\S+ \[.*\] at (\S+)`)
 )
 
@@ -97,6 +102,15 @@ func ParseHistoryLine(l jobstore.StageJournalLine) HistoryEvent {
 	case strings.HasPrefix(t, prefixLevel):
 		if m := stepArrowRe.FindStringSubmatch(strings.TrimSpace(strings.TrimPrefix(t, prefixLevel))); m != nil {
 			e.Kind, e.From, e.To = HistLevel, m[1], m[2]
+		}
+	case strings.HasPrefix(t, prefixDispatch):
+		if m := dispatchRe.FindStringSubmatch(strings.TrimPrefix(t, prefixDispatch)); m != nil {
+			e.Kind, e.Step = HistDispatch, m[1]
+			if m[2] == "job" {
+				e.Job = m[3]
+			} else {
+				e.Session = m[3]
+			}
 		}
 	case strings.HasPrefix(t, prefixFeedback):
 		e.Kind = HistFeedback
