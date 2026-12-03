@@ -77,6 +77,9 @@ type WorkStage struct {
 	// what a card's fingerprint stands on: a card read at one revision no longer applies once
 	// the flow moved on.
 	Rev int64 `json:"rev"`
+	// Run is which start of the flow on the work item this is (1 = the first). The row of
+	// work_stages is the current run; finished ones live in work_stage_runs.
+	Run int `json:"run"`
 }
 
 // StepName is the name of the current step ("" when Step is out of range).
@@ -91,14 +94,14 @@ func (w WorkStage) StepName() string {
 func (w WorkStage) Open() bool { return w.Status == StageActive || w.Status == StageBlocked }
 
 const selectStageCols = `SELECT work_item_id, template, steps_json, step, step_entered_at, level, status, blocked_reason,
-  doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at, rev FROM work_stages`
+  doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at, rev, run FROM work_stages`
 
 func scanWorkStage(sc rowScanner) (WorkStage, error) {
 	var w WorkStage
 	var stepsJSON string
 	var planDoc int
 	if err := sc.Scan(&w.WorkItemID, &w.Template, &stepsJSON, &w.Step, &w.StepEnteredAt, &w.Level, &w.Status,
-		&w.BlockedReason, &w.DoingDoneSHA, &w.ApprovedStep, &w.ReviewMax, &planDoc, &w.Repo, &w.StartSHA, &w.CreatedAt, &w.UpdatedAt, &w.Rev); err != nil {
+		&w.BlockedReason, &w.DoingDoneSHA, &w.ApprovedStep, &w.ReviewMax, &planDoc, &w.Repo, &w.StartSHA, &w.CreatedAt, &w.UpdatedAt, &w.Rev, &w.Run); err != nil {
 		return WorkStage{}, err
 	}
 	w.PlanDoc = planDoc != 0
@@ -157,14 +160,23 @@ func (s *Store) StartWorkStage(in WorkStage, by string) (WorkStage, error) {
 	if level == "" {
 		level = StageLevelRecord
 	}
+	// A finished flow is archived as its run and the new one is the next run (rev goes on).
+	run := 1
+	if err == nil {
+		if err := archiveStageRunTx(tx, id); err != nil {
+			return WorkStage{}, err
+		}
+		run = prev.Run + 1
+	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO work_stages(work_item_id, template, steps_json, step, step_entered_at, level,
-  status, blocked_reason, doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at, rev)
-  VALUES (?,?,?,0,?,?,?, '', '', -1, ?,?,?,?,?,?,?)`,
-		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), in.Repo, in.StartSHA, now, now, prev.Rev+1); err != nil {
+  status, blocked_reason, doing_done_sha, approved_step, review_max, plan_doc, repo, start_sha, created_at, updated_at, rev, run)
+  VALUES (?,?,?,0,?,?,?, '', '', -1, ?,?,?,?,?,?,?,?)`,
+		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), in.Repo, in.StartSHA, now, now, prev.Rev+1, run); err != nil {
 		return WorkStage{}, fmt.Errorf("jobstore: start work stage: %w", err)
 	}
 	text := fmt.Sprintf("stage start: %s [%s] at %s", in.Template, strings.Join(in.Steps, " > "), in.Steps[0])
-	if err := s.stageJournalTx(tx, id, text, by, WorkLevelMilestone, now); err != nil {
+	ev := StageEvent{Kind: StageEventStart, To: in.Steps[0], Step: in.Steps[0], Template: in.Template}
+	if err := s.stageJournalTx(tx, id, text, by, WorkLevelMilestone, now, ev); err != nil {
 		return WorkStage{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -191,7 +203,11 @@ type StageTransition struct {
 	ApprovedStep  *int
 	// Journal is the `stage` line written in the same transaction; Level "" = milestone.
 	Journal string
-	Level   string
+	// Event is the structured form of Journal (see StageEvent); SelfVerifiedEvent that of
+	// SelfVerified.
+	Event             StageEvent
+	SelfVerifiedEvent StageEvent
+	Level             string
 	By      string
 	// SelfVerified, when set, is the `stage` line that records an agent's own verification of
 	// the verify step, written in the same transaction right after Journal.
@@ -256,11 +272,11 @@ func (s *Store) TransitionWorkStage(t StageTransition) (applied bool, err error)
 	if level == "" {
 		level = WorkLevelMilestone
 	}
-	if err := s.stageJournalTx(tx, id, t.Journal, t.By, level, now); err != nil {
+	if err := s.stageJournalTx(tx, id, t.Journal, t.By, level, now, t.Event); err != nil {
 		return false, err
 	}
 	if t.SelfVerified != "" {
-		if err := s.stageJournalTx(tx, id, t.SelfVerified, t.By, WorkLevelMilestone, now); err != nil {
+		if err := s.stageJournalTx(tx, id, t.SelfVerified, t.By, WorkLevelMilestone, now, t.SelfVerifiedEvent); err != nil {
 			return false, err
 		}
 	}
@@ -273,8 +289,9 @@ func (s *Store) TransitionWorkStage(t StageTransition) (applied bool, err error)
 	return true, nil
 }
 
-// AppendStageJournal writes a `stage` line that changes no state (a gate result).
-func (s *Store) AppendStageJournal(id, text, by, level string) error {
+// AppendStageJournal writes a `stage` line that changes no state (a gate result); ev is its
+// structured form (zero = none, the line is read back from its text).
+func (s *Store) AppendStageJournal(id, text, by, level string, ev StageEvent) error {
 	id = strings.TrimSpace(id)
 	defer s.emit(Change{Kind: ChangeWork, ID: id})
 	s.writeMu.Lock()
@@ -287,15 +304,20 @@ func (s *Store) AppendStageJournal(id, text, by, level string) error {
 		return fmt.Errorf("jobstore: stage journal: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := s.stageJournalTx(tx, id, text, by, level, s.unixNow()); err != nil {
+	if err := s.stageJournalTx(tx, id, text, by, level, s.unixNow(), ev); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-// stageJournalTx writes one stage line and touches the item's activity time.
-func (s *Store) stageJournalTx(tx *sql.Tx, id, text, by, level string, now int64) error {
-	if _, err := s.appendWorkJournalLvOn(tx, id, WorkJournalStage, level, text, by, now, ""); err != nil {
+// stageJournalTx writes one stage line (stamped with the flow's run and its event) and
+// touches the item's activity time.
+func (s *Store) stageJournalTx(tx *sql.Tx, id, text, by, level string, now int64, ev StageEvent) error {
+	e, err := s.appendWorkJournalLvOn(tx, id, WorkJournalStage, level, text, by, now, "")
+	if err != nil {
+		return err
+	}
+	if err := s.tagStageLine(tx, id, e.ID, ev); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE work_items SET last_activity_at=?, rev=rev+1 WHERE id=?`, now, id); err != nil {
@@ -307,11 +329,14 @@ func (s *Store) stageJournalTx(tx *sql.Tx, id, text, by, level string, now int64
 // LatestWorkJournalLike returns the item's newest journal line of kind whose text starts with
 // prefix; ok=false when it has none. The stage flow reads its own records this way (an agent's
 // self verification of the verify step), without a table of its own.
-func (s *Store) LatestWorkJournalLike(id, kind, prefix string) (WorkJournalEntry, bool, error) {
+//
+// run > 0 keeps the lines of that run of the flow only (see RunMatches); 0 reads them all.
+func (s *Store) LatestWorkJournalLike(id, kind, prefix string, run int) (WorkJournalEntry, bool, error) {
 	var e WorkJournalEntry
 	err := s.db.QueryRow(`SELECT id, work_item_id, kind, text, by, at, origin_item, level FROM work_journal
-  WHERE work_item_id = ? AND kind = ? AND substr(text, 1, ?) = ? ORDER BY id DESC LIMIT 1`,
-		strings.TrimSpace(id), kind, len(prefix), prefix).
+  WHERE work_item_id = ? AND kind = ? AND substr(text, 1, ?) = ? AND (? = 0 OR stage_run = ? OR (? = 1 AND stage_run = 0))
+  ORDER BY id DESC LIMIT 1`,
+		strings.TrimSpace(id), kind, len(prefix), prefix, run, run, run).
 		Scan(&e.ID, &e.WorkItemID, &e.Kind, &e.Text, &e.By, &e.At, &e.OriginItem, &e.Level)
 	if errors.Is(err, sql.ErrNoRows) {
 		return WorkJournalEntry{}, false, nil
@@ -420,7 +445,7 @@ func (s *Store) AddWorkLinkRole(id, kind, ref, role, by string) (WorkLink, error
 			return WorkLink{}, fmt.Errorf("jobstore: set work link role: %w", err)
 		}
 	case errors.Is(err, sql.ErrNoRows):
-		if _, err := s.db.Exec(`INSERT INTO work_links(work_item_id, kind, ref, created_at, role) VALUES (?,?,?,?,?)`, id, kind, ref, now, role); err != nil {
+		if _, err := s.db.Exec(`INSERT INTO work_links(work_item_id, kind, ref, created_at, role, stage_run) VALUES (?,?,?,?,?,?)`, id, kind, ref, now, role, openStageRunOn(s.db, id)); err != nil {
 			return WorkLink{}, fmt.Errorf("jobstore: add work link: %w", err)
 		}
 	default:
@@ -438,7 +463,7 @@ func (s *Store) AddWorkLinkRole(id, kind, ref, role, by string) (WorkLink, error
 // ListWorkLinksRole is ListWorkLinks with each link's role (and, optionally, only links of
 // one kind: kind "" = every kind).
 func (s *Store) ListWorkLinksRole(id, kind string) ([]WorkLink, error) {
-	q := `SELECT work_item_id, kind, ref, created_at, role FROM work_links WHERE work_item_id=?`
+	q := `SELECT work_item_id, kind, ref, created_at, role, stage_run FROM work_links WHERE work_item_id=?`
 	args := []any{strings.TrimSpace(id)}
 	if kind != "" {
 		q += ` AND kind=?`
@@ -452,7 +477,7 @@ func (s *Store) ListWorkLinksRole(id, kind string) ([]WorkLink, error) {
 	out := make([]WorkLink, 0)
 	for rows.Next() {
 		var l WorkLink
-		if err := rows.Scan(&l.WorkItemID, &l.Kind, &l.Ref, &l.CreatedAt, &l.Role); err != nil {
+		if err := rows.Scan(&l.WorkItemID, &l.Kind, &l.Ref, &l.CreatedAt, &l.Role, &l.StageRun); err != nil {
 			return nil, err
 		}
 		out = append(out, l)

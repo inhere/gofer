@@ -199,6 +199,9 @@ type WorkLink struct {
 	CreatedAt  int64  `json:"created_at,omitempty"`
 	// Role qualifies a doc link (design | plan) and a job link (review); empty otherwise.
 	Role string `json:"role,omitempty"`
+	// StageRun is the run of the work item's flow the link was made in (0 = made while the
+	// item had no flow in progress); see RunMatches.
+	StageRun int `json:"stage_run,omitempty"`
 	// PendingSync is set on an issue link whose issue the server created and no
 	// repository has pulled yet (the web shows 「待同步」).
 	PendingSync bool `json:"pending_sync,omitempty"`
@@ -932,9 +935,13 @@ func (s *Store) AddWorkLink(id, kind, ref, by string) (WorkLink, error) {
 		return WorkLink{}, ErrWorkItemNotFound
 	}
 	now := s.unixNow()
-	res, err := s.db.Exec(`INSERT INTO work_links(work_item_id, kind, ref, created_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING`, id, kind, ref, now)
+	run := openStageRunOn(s.db, id)
+	res, err := s.db.Exec(`INSERT INTO work_links(work_item_id, kind, ref, created_at, stage_run) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING`, id, kind, ref, now, run)
 	if err != nil {
 		return WorkLink{}, fmt.Errorf("jobstore: add work link: %w", err)
+	}
+	if err := s.relinkPlanRun(id, kind, ref, run); err != nil {
+		return WorkLink{}, err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
 		if _, err := s.appendWorkJournalOn(s.db, id, WorkJournalLink, i18n.T(s.workLang(id), "jobstore.work.journal.link", "kind", kind, "ref", ref), by, now, ""); err != nil {

@@ -121,6 +121,11 @@ type View struct {
 
 	// Fingerprint is the opaque state mark a write may send back as `expect` (see fingerprint.go).
 	Fingerprint string `json:"fingerprint"`
+
+	// Run is which start of the flow on the work item this view is (1 = the first); Runs how
+	// many starts the work item has had (set by Status / StatusRun).
+	Run  int `json:"run"`
+	Runs int `json:"runs,omitempty"`
 }
 
 // Result is the answer of an action that may advance the flow. Advanced is false when the
@@ -157,7 +162,7 @@ func (s *Service) viewOf(ws jobstore.WorkStage, projectKey string) View {
 		WorkItemID: ws.WorkItemID, ProjectKey: projectKey, Template: ws.Template, Steps: ws.Steps,
 		Step: ws.StepName(), StepIndex: ws.Step, StepEnteredAt: ws.StepEnteredAt, Fingerprint: Fingerprint(ws), Status: ws.Status,
 		Level: ws.Level, BlockedReason: ws.BlockedReason, DoingDoneSHA: ws.DoingDoneSHA, ReviewMax: ws.ReviewMax,
-		Repo: ws.Repo, Approved: ws.ApprovedStep == ws.Step,
+		Repo: ws.Repo, Approved: ws.ApprovedStep == ws.Step, Run: ws.Run,
 	}
 }
 
@@ -209,10 +214,11 @@ func (s *Service) Status(id string) (View, error) {
 		v.VerifyCmdSource = in.verifyCmdSource
 	}
 	v.Annotations = s.annotationCount(ws.WorkItemID)
+	v.Runs = s.runCount(ws)
 	if issues, all := s.store.AllLinkedIssuesClosed(ws.WorkItemID); all && len(issues) > 0 {
 		v.IssuesClosed = true
 	}
-	if sv, err := s.selfVerifiedOf(ws.WorkItemID); err == nil {
+	if sv, err := s.selfVerifiedOf(ws.WorkItemID, ws.Run); err == nil {
 		v.SelfVerified = sv
 	}
 	if ws.Open() {
@@ -432,7 +438,7 @@ func (s *Service) ApproveIf(id, by, expect string) (Result, error) {
 	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageActive,
 		ApprovedStep: &step, Journal: fmt.Sprintf("stage approve: %s approved by %s", ws.StepName(), by), By: by,
-		ExpectRev: rev,
+		Event: jobstore.StageEvent{Kind: HistApprove, Step: ws.StepName()}, ExpectRev: rev,
 	})
 	if err != nil {
 		return Result{}, err
@@ -479,6 +485,7 @@ func (s *Service) advance(id, by, trigger, verified, expect string) (Result, err
 		applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
 			WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageActive,
 			Statuses: []string{jobstore.StageBlocked}, Journal: text, By: by, ExpectRev: rev,
+			Event: jobstore.StageEvent{Kind: HistOther},
 		})
 		if err != nil {
 			return Result{}, err
@@ -505,7 +512,7 @@ func (s *Service) advance(id, by, trigger, verified, expect string) (Result, err
 		return Result{}, err
 	}
 	if !gate.OK {
-		if err := s.store.AppendStageJournal(ws.WorkItemID, gateJournal(gate), by, jobstore.WorkLevelDetail); err != nil {
+		if err := s.store.AppendStageJournal(ws.WorkItemID, gateJournal(gate), by, jobstore.WorkLevelDetail, gateEvent(gate)); err != nil {
 			return Result{}, err
 		}
 		v := s.viewOf(ws, item.ProjectKey)
@@ -524,11 +531,12 @@ func (s *Service) advance(id, by, trigger, verified, expect string) (Result, err
 	tr := jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: next, ToStatus: toStatus,
 		Journal: fmt.Sprintf("stage step: %s > %s (gate passed)", from, ws.Steps[next]), By: by,
-		ExpectRev: rev,
+		Event: stepEvent(from, ws.Steps[next]), ExpectRev: rev,
 	}
 	if selfVerified != "" {
 		tr.Journal = fmt.Sprintf("stage step: %s > %s (self-verified)", from, ws.Steps[next])
 		tr.SelfVerified = selfVerified
+		tr.SelfVerifiedEvent = jobstore.StageEvent{Kind: HistOther}
 	}
 	if from == StepDoing {
 		sha := s.headSHA(ws, item)
@@ -560,7 +568,7 @@ func (s *Service) advance(id, by, trigger, verified, expect string) (Result, err
 	}
 	v := s.viewOf(cur, item.ProjectKey)
 	if selfVerified != "" {
-		if sv, err := s.selfVerifiedOf(ws.WorkItemID); err == nil {
+		if sv, err := s.selfVerifiedOf(ws.WorkItemID, ws.Run); err == nil {
 			v.SelfVerified = sv
 		}
 	}
@@ -628,6 +636,7 @@ func (s *Service) BackIf(id, reason, by, expect string) (View, error) {
 	tr := jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step - 1, ToStatus: jobstore.StageActive,
 		Journal: fmt.Sprintf("stage back: %s > %s: %s", ws.StepName(), ws.Steps[ws.Step-1], reason), By: by,
+		Event: jobstore.StageEvent{Kind: HistBack, From: ws.StepName(), To: ws.Steps[ws.Step-1], Step: ws.StepName(), Reason: strings.TrimSpace(reason)},
 		ExpectRev: rev,
 	}
 	would, wouldOK := wouldAfter(triggerBack, ws.Steps[ws.Step-1])
@@ -673,6 +682,7 @@ func (s *Service) Blocked(id, reason, by string) (View, error) {
 	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageBlocked,
 		BlockedReason: reason, Journal: fmt.Sprintf("stage blocked at %s: %s", ws.StepName(), reason), By: by,
+		Event: jobstore.StageEvent{Kind: HistBlocked, Step: ws.StepName(), Reason: reason},
 	})
 	if err != nil {
 		return View{}, err
@@ -705,6 +715,7 @@ func (s *Service) DropIf(id, reason, by, expect string) (View, error) {
 	}
 	applied, err := s.store.TransitionWorkStage(jobstore.StageTransition{
 		WorkItemID: ws.WorkItemID, FromStep: ws.Step, ToStep: ws.Step, ToStatus: jobstore.StageDropped, Journal: text, By: by, ExpectRev: rev,
+		Event: jobstore.StageEvent{Kind: HistDropped, Step: ws.StepName(), Reason: strings.TrimSpace(reason)},
 	})
 	if err != nil {
 		return View{}, err

@@ -133,7 +133,7 @@ func (s *Server) writeStageError(c *rux.Context, err error, what string) {
 
 func writeStageError(c *rux.Context, err error, what string) {
 	switch {
-	case errors.Is(err, jobstore.ErrStageNotFound), errors.Is(err, jobstore.ErrWorkItemNotFound):
+	case errors.Is(err, jobstore.ErrStageNotFound), errors.Is(err, jobstore.ErrWorkItemNotFound), errors.Is(err, stage.ErrRunNotFound):
 		writeError(c, http.StatusNotFound, what+" failed", err.Error())
 	case errors.Is(err, jobstore.ErrStageActive), errors.Is(err, jobstore.ErrStageClosed), errors.Is(err, stage.ErrMoved):
 		writeError(c, http.StatusConflict, what+" failed", err.Error())
@@ -218,7 +218,17 @@ func optionalNonNegInt(v string) (int, error) {
 	return n, err
 }
 
-// GET /v1/work-items/{id}/stage/history
+// stageRunQuery reads ?run= (the run of the flow to read; absent = the current one).
+func stageRunQuery(c *rux.Context, what string) (int, bool) {
+	run, err := optionalNonNegInt(c.Query("run"))
+	if err != nil {
+		writeError(c, http.StatusBadRequest, what+" failed", "run must be a non-negative integer")
+		return 0, false
+	}
+	return run, true
+}
+
+// GET /v1/work-items/{id}/stage/history?run=
 //
 // The flow's timeline, oldest first (start, step changes, backs with their reasons,
 // approvals, gate failures, blockage, the end), read back from the work item's journal.
@@ -227,7 +237,11 @@ func (s *Server) handleStageHistory(c *rux.Context) {
 	if !ok {
 		return
 	}
-	h, err := svc.History(c.Param("id"))
+	run, ok := stageRunQuery(c, "stage history")
+	if !ok {
+		return
+	}
+	h, err := svc.History(c.Param("id"), run)
 	if err != nil {
 		writeStageError(c, err, "stage history")
 		return
@@ -259,13 +273,19 @@ func (s *Server) handleStageBrief(c *rux.Context) {
 	c.JSON(http.StatusOK, b)
 }
 
-// GET /v1/work-items/{id}/stage
+// GET /v1/work-items/{id}/stage?run=
+//
+// run names an earlier run of the flow: its archived row as a read-only view (no gate).
 func (s *Server) handleGetStage(c *rux.Context) {
 	svc, ok := s.stageReady(c)
 	if !ok {
 		return
 	}
-	v, err := svc.Status(c.Param("id"))
+	run, ok := stageRunQuery(c, "get stage")
+	if !ok {
+		return
+	}
+	v, err := svc.StatusRun(c.Param("id"), run)
 	if err != nil {
 		writeStageError(c, err, "get stage")
 		return

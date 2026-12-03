@@ -31,10 +31,11 @@ func (s *Store) stageActionTx(tx *sql.Tx, id, text, by string, now int64) error 
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	if _, err := s.appendWorkJournalLvOn(tx, id, WorkJournalStageAction, WorkLevelDetail, text, by, now, ""); err != nil {
+	e, err := s.appendWorkJournalLvOn(tx, id, WorkJournalStageAction, WorkLevelDetail, text, by, now, "")
+	if err != nil {
 		return err
 	}
-	return nil
+	return s.tagStageLine(tx, id, e.ID, StageEvent{})
 }
 
 // SetWorkStageLevel sets the autonomy level of a flow in progress and journals the change.
@@ -66,7 +67,8 @@ func (s *Store) SetWorkStageLevel(id, level, by string) (WorkStage, error) {
 		if _, err := tx.Exec(`UPDATE work_stages SET level = ?, updated_at = ?, rev = rev + 1 WHERE work_item_id = ?`, level, now, id); err != nil {
 			return WorkStage{}, fmt.Errorf("jobstore: set stage level: %w", err)
 		}
-		if err := s.stageJournalTx(tx, id, fmt.Sprintf("stage level: %s > %s", prev.Level, level), by, WorkLevelMilestone, now); err != nil {
+		if err := s.stageJournalTx(tx, id, fmt.Sprintf("stage level: %s > %s", prev.Level, level), by, WorkLevelMilestone, now,
+			StageEvent{Kind: StageEventLevel, From: prev.Level, To: level, Level: level}); err != nil {
 			return WorkStage{}, err
 		}
 	}
@@ -87,6 +89,8 @@ type StageJournalLine struct {
 	Text       string
 	By         string
 	At         int64
+	// Data is the line's structured event (work_journal.data); "" = none was written.
+	Data string
 }
 
 // ListStageJournal returns the stage and stage_action lines of one work item (workItemID !=

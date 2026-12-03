@@ -123,7 +123,7 @@ func (in evalInput) briefWorkflow(projectKey, commit string) *BriefWorkflow {
 // lastBackReason is the reason the flow was last sent back to its current step ("" when it
 // never was): the newest `stage back:` line of its journal that ended on this step.
 func (s *Service) lastBackReason(ws jobstore.WorkStage) string {
-	lines, err := s.store.StageHistoryLines(ws.WorkItemID)
+	lines, err := s.store.StageHistoryLines(ws.WorkItemID, ws.Run)
 	if err != nil {
 		return ""
 	}
@@ -243,7 +243,7 @@ func (s *Service) briefLinks(lang i18n.Lang, in evalInput) []string {
 	}
 	sort.Strings(out)
 	plans := make([]string, 0, 2)
-	for _, l := range in.linksOf(jobstore.WorkLinkPlan, "") {
+	for _, l := range in.runLinksOf(jobstore.WorkLinkPlan, "") {
 		line := t("plan_link_bare", "plan", l.Ref)
 		if p, ok, err := s.store.GetPlan(l.Ref); err == nil && ok && strings.TrimSpace(p.Title) != "" {
 			line = t("plan_link", "plan", l.Ref, "title", strings.TrimSpace(p.Title))

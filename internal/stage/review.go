@@ -152,27 +152,27 @@ func (s *Service) sendFeedback(item jobstore.WorkItem, round int, toStep, summar
 		short := jobstore.SessionLabel(sid)
 		switch {
 		case err != nil:
-			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations not delivered to session %s: %v", short, err))
+			s.noteStage(item.ID, fmt.Sprintf("stage feedback: review annotations not delivered to session %s: %v", short, err), HistFeedback)
 		case out == DeliveredNow:
 			state, target = jobstore.FeedbackSession, short
-			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations sent to session %s", short))
+			s.noteStage(item.ID, fmt.Sprintf("stage feedback: review annotations sent to session %s", short), HistFeedback)
 		case out == DeliveredQueued:
 			state, target = jobstore.FeedbackSession, short
-			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations queued for session %s", short))
+			s.noteStage(item.ID, fmt.Sprintf("stage feedback: review annotations queued for session %s", short), HistFeedback)
 		default:
-			s.noteRemind(item.ID, fmt.Sprintf("stage feedback: review annotations not delivered, session %s is offline", short))
+			s.noteStage(item.ID, fmt.Sprintf("stage feedback: review annotations not delivered, session %s is offline", short), HistFeedback)
 		}
 	}
 	if state == jobstore.FeedbackNone && s.say != nil {
 		if jobID := s.reviewJobOf(item.ID); jobID != "" {
 			if err := s.say(jobID, text); err == nil {
 				state, target = jobstore.FeedbackJob, jobID
-				s.noteRemind(item.ID, "stage feedback: review annotations sent to review job "+jobID)
+				s.noteStage(item.ID, "stage feedback: review annotations sent to review job "+jobID, HistFeedback)
 			}
 		}
 	}
 	if state == jobstore.FeedbackNone {
-		s.noteRemind(item.ID, "stage feedback: nobody could take the review annotations; they wait for a person")
+		s.noteStage(item.ID, "stage feedback: nobody could take the review annotations; they wait for a person", HistFeedback)
 	}
 	if err := s.store.SetReviewRoundFeedback(item.ID, round, state); err != nil {
 		slog.Warn("stage review feedback", "work_item", item.ID, "err", err)
@@ -201,8 +201,12 @@ func (s *Service) reviewJobOf(id string) string {
 		return ""
 	}
 	best := jobstore.WorkLink{}
+	run := 0
+	if ws, ok, err := s.store.GetWorkStage(id); err == nil && ok {
+		run = ws.Run
+	}
 	for _, l := range links {
-		if l.Role == jobstore.WorkJobRoleReview && l.CreatedAt >= best.CreatedAt {
+		if l.Role == jobstore.WorkJobRoleReview && l.CreatedAt >= best.CreatedAt && (run == 0 || jobstore.RunMatches(l.StageRun, run)) {
 			best = l
 		}
 	}

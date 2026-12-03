@@ -96,6 +96,18 @@ func (in evalInput) linksOf(kind, role string) []jobstore.WorkLink {
 	return out
 }
 
+// runLinksOf is linksOf limited to the links the flow's current run made (a plan or a job
+// belongs to one run; documents and issues are the work item's and use linksOf).
+func (in evalInput) runLinksOf(kind, role string) []jobstore.WorkLink {
+	var out []jobstore.WorkLink
+	for _, l := range in.linksOf(kind, role) {
+		if jobstore.RunMatches(l.StageRun, in.ws.Run) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 func (in evalInput) hasStep(name string) bool {
 	for _, s := range in.ws.Steps {
 		if s == name {
@@ -281,7 +293,7 @@ func (s *Service) reviewGate(in evalInput, g Gate) Gate {
 		reviewMax = DefaultReviewMax
 	}
 	var rounds []jobstore.WorkLink
-	for _, l := range in.linksOf(jobstore.WorkLinkJob, jobstore.WorkJobRoleReview) {
+	for _, l := range in.runLinksOf(jobstore.WorkLinkJob, jobstore.WorkJobRoleReview) {
 		if l.CreatedAt >= in.ws.StepEnteredAt {
 			rounds = append(rounds, l)
 		}
@@ -328,9 +340,12 @@ func (s *Service) reviewGate(in evalInput, g Gate) Gate {
 }
 
 func (s *Service) planGate(in evalInput, g Gate) Gate {
-	plans := in.linksOf(jobstore.WorkLinkPlan, "")
+	plans := in.runLinksOf(jobstore.WorkLinkPlan, "")
 	if len(plans) == 0 {
 		g = g.fail("link a gofer plan to the work item (create it with gofer plan create, then link it)")
+		if in.ws.Run > 1 {
+			g = g.fail(fmt.Sprintf("this is run %d of the flow: plans linked in an earlier run do not count, create a plan or link the earlier one again", in.ws.Run))
+		}
 	}
 	for _, l := range plans {
 		_, found, err := s.store.GetPlan(l.Ref)
@@ -382,7 +397,7 @@ func (s *Service) planGate(in evalInput, g Gate) Gate {
 }
 
 func (s *Service) doingGate(in evalInput, g Gate) Gate {
-	plans := in.linksOf(jobstore.WorkLinkPlan, "")
+	plans := in.runLinksOf(jobstore.WorkLinkPlan, "")
 	if len(plans) == 0 {
 		if in.hasStep(StepPlan) {
 			g = g.fail("link a gofer plan to the work item: the doing step is judged by its todos")

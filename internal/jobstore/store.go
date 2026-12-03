@@ -2098,6 +2098,9 @@ func (s *Store) migrate() error {
 	if err := s.migrateDocAnnotations(); err != nil {
 		return err
 	}
+	if err := s.migrateStageRuns(); err != nil {
+		return err
+	}
 	if err := s.markProvenanceSince(); err != nil {
 		return err
 	}

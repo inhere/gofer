@@ -33,19 +33,23 @@ type StageListRow struct {
 }
 
 // ListStageRows returns the flows matching f, newest change first. A flow whose work item is
-// gone is not listed.
+// gone is not listed. Finished runs of a work item whose flow was started again are listed
+// too (each with its Run), except in the open listing, which reads the runs in progress.
 func (s *Store) ListStageRows(f StageListFilter) ([]StageListRow, error) {
-	q := `SELECT s.*, i.title, i.project_key FROM (` + selectStageCols + `) s JOIN work_items i ON i.id = s.work_item_id`
+	from := selectStageCols
 	var where []string
 	var args []any
 	switch st := strings.TrimSpace(f.Status); st {
 	case "", StageListOpen:
 		where = append(where, `s.status IN ('active','blocked')`)
 	case StageListAll:
+		from += ` UNION ALL ` + selectStageRunCols
 	default:
+		from += ` UNION ALL ` + selectStageRunCols
 		where = append(where, `s.status = ?`)
 		args = append(args, st)
 	}
+	q := `SELECT s.*, i.title, i.project_key FROM (` + from + `) s JOIN work_items i ON i.id = s.work_item_id`
 	if p := strings.TrimSpace(f.Project); p != "" {
 		where = append(where, `i.project_key = ?`)
 		args = append(args, p)
@@ -96,8 +100,9 @@ type StagePlanRef struct {
 func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error) {
 	out := make(map[string]StagePlanRef)
 	type pick struct {
-		ref StagePlanRef
-		at  int64
+		ref   StagePlanRef
+		at    int64
+		inRun bool
 	}
 	best := make(map[string]pick)
 	for start := 0; start < len(workItemIDs); start += todoCountsChunk {
@@ -107,7 +112,8 @@ func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error
 		for _, id := range chunk {
 			args = append(args, id)
 		}
-		rows, err := s.db.Query(`SELECT l.work_item_id, l.ref, l.created_at, COALESCE(p.title, ''), p.status
+		rows, err := s.db.Query(`SELECT l.work_item_id, l.ref, l.created_at, COALESCE(p.title, ''), p.status,
+  l.stage_run, COALESCE((SELECT run FROM work_stages ws WHERE ws.work_item_id = l.work_item_id), 0)
   FROM work_links l JOIN plans p ON p.plan_id = l.ref
   WHERE l.kind = ? AND l.work_item_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")+`)`, args...)
 		if err != nil {
@@ -117,15 +123,17 @@ func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error
 			var (
 				id, planID, title, status string
 				at                        int64
+				stamp, cur                int
 			)
-			if err := rows.Scan(&id, &planID, &at, &title, &status); err != nil {
+			if err := rows.Scan(&id, &planID, &at, &title, &status, &stamp, &cur); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("jobstore: scan stage plan: %w", err)
 			}
-			if cur, ok := best[id]; ok && (cur.at > at || cur.at == at && cur.ref.PlanID < planID) {
+			inRun := cur > 0 && RunMatches(stamp, cur)
+			if b, ok := best[id]; ok && (b.inRun && !inRun || b.inRun == inRun && (b.at > at || b.at == at && b.ref.PlanID < planID)) {
 				continue
 			}
-			best[id] = pick{ref: StagePlanRef{PlanID: planID, Title: title, Status: status}, at: at}
+			best[id] = pick{ref: StagePlanRef{PlanID: planID, Title: title, Status: status}, at: at, inRun: inRun}
 		}
 		err = rows.Err()
 		_ = rows.Close()
@@ -149,10 +157,13 @@ func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error
 	return out, nil
 }
 
-// StageHistoryLines returns every `stage` line of one work item's journal, oldest first.
-func (s *Store) StageHistoryLines(workItemID string) ([]StageJournalLine, error) {
-	rows, err := s.db.Query(`SELECT j.id, j.work_item_id, '', j.kind, j.text, j.by, j.at FROM work_journal j
-  WHERE j.work_item_id = ? AND j.kind = ? ORDER BY j.id`, strings.TrimSpace(workItemID), WorkJournalStage)
+// StageHistoryLines returns the `stage` lines of run `run` of one work item's flow, oldest
+// first, each with its structured event (Data, "" for a line written before events existed).
+// Lines stamped with no run (written before runs existed) belong to the first run.
+func (s *Store) StageHistoryLines(workItemID string, run int) ([]StageJournalLine, error) {
+	rows, err := s.db.Query(`SELECT j.id, j.work_item_id, '', j.kind, j.text, j.by, j.at, j.data FROM work_journal j
+  WHERE j.work_item_id = ? AND j.kind = ? AND (j.stage_run = ? OR (? = 1 AND j.stage_run = 0)) ORDER BY j.id`,
+		strings.TrimSpace(workItemID), WorkJournalStage, run, run)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: stage history: %w", err)
 	}
@@ -160,7 +171,7 @@ func (s *Store) StageHistoryLines(workItemID string) ([]StageJournalLine, error)
 	out := make([]StageJournalLine, 0)
 	for rows.Next() {
 		var l StageJournalLine
-		if err := rows.Scan(&l.ID, &l.WorkItemID, &l.ProjectKey, &l.Kind, &l.Text, &l.By, &l.At); err != nil {
+		if err := rows.Scan(&l.ID, &l.WorkItemID, &l.ProjectKey, &l.Kind, &l.Text, &l.By, &l.At, &l.Data); err != nil {
 			return nil, fmt.Errorf("jobstore: scan stage history: %w", err)
 		}
 		out = append(out, l)

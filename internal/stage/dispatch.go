@@ -95,7 +95,7 @@ func (s *Service) CheckDispatch(id, step, expect string, toSession, again bool) 
 // step that has not reached an end state ("" = none).
 func (s *Service) unfinishedDispatch(in evalInput, role string) (string, error) {
 	var ids []string
-	for _, l := range in.linksOf(jobstore.WorkLinkJob, role) {
+	for _, l := range in.runLinksOf(jobstore.WorkLinkJob, role) {
 		if l.CreatedAt >= in.ws.StepEnteredAt {
 			ids = append(ids, l.Ref)
 		}
@@ -121,7 +121,8 @@ func (s *Service) RecordDispatchJob(id, step, jobID, by string) error {
 	if _, err := s.store.AddWorkLinkRole(id, jobstore.WorkLinkJob, jobID, step, by); err != nil {
 		return err
 	}
-	return s.store.AppendStageJournal(id, fmt.Sprintf("%s %s job %s", prefixDispatch, step, jobID), by, jobstore.WorkLevelDetail)
+	return s.store.AppendStageJournal(id, fmt.Sprintf("%s %s job %s", prefixDispatch, step, jobID), by, jobstore.WorkLevelDetail,
+		jobstore.StageEvent{Kind: HistDispatch, Step: step, Job: jobID})
 }
 
 // RecordDispatchSession attaches the session the step was handed to and writes the
@@ -130,5 +131,6 @@ func (s *Service) RecordDispatchSession(id, step, sid, by string) error {
 	if err := s.store.AttachWorkSession(id, sid, by); err != nil {
 		return err
 	}
-	return s.store.AppendStageJournal(id, fmt.Sprintf("%s %s session %s", prefixDispatch, step, sid), by, jobstore.WorkLevelDetail)
+	return s.store.AppendStageJournal(id, fmt.Sprintf("%s %s session %s", prefixDispatch, step, sid), by, jobstore.WorkLevelDetail,
+		jobstore.StageEvent{Kind: HistDispatch, Step: step, Session: sid})
 }
