@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/internal/docreview"
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/stagenote"
 )
@@ -93,6 +94,12 @@ func (s *Service) annotationCount(id string) *AnnotationCount {
 // reviewFeedback is the structured summary of the open annotations of the newest round of ws
 // ("" when there is none); round is that round.
 func (s *Service) reviewFeedback(ws jobstore.WorkStage, item jobstore.WorkItem) (summary string, round int) {
+	return s.reviewFeedbackIn(s.langOf(item.ProjectKey), ws, item)
+}
+
+// reviewFeedbackIn is reviewFeedback with the summary's text in lang (the task book of a step
+// is read in the language of the request, not of the project).
+func (s *Service) reviewFeedbackIn(lang i18n.Lang, ws jobstore.WorkStage, item jobstore.WorkItem) (summary string, round int) {
 	round, err := s.CurrentRound(ws.WorkItemID)
 	if err != nil || round == 0 {
 		return "", 0
@@ -123,7 +130,7 @@ func (s *Service) reviewFeedback(ws jobstore.WorkStage, item jobstore.WorkItem) 
 		}
 		return s.docContentAt(dir, sha, relIn)
 	}
-	return docreview.Summary(s.langOf(item.ProjectKey), round, list, content), round
+	return docreview.Summary(lang, round, list, content), round
 }
 
 // sendFeedback hands the summary of a review's annotations to whoever carries the flow on:

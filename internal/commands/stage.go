@@ -31,6 +31,7 @@ type stageOptions struct {
 	size, work, project, reason string
 	repo                        string
 	verified                    string
+	step                        string
 }
 
 var stageOpts stageOptions
@@ -48,7 +49,7 @@ func NewStageCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "stage",
-		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / done / back / feedback / blocked / approve / finish / drop / level / report / ls)",
+		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / brief / done / back / feedback / blocked / approve / finish / drop / level / report / ls)",
 		Subs: []*gcli.Command{
 			{
 				Name: "start", Desc: "Start a flow on the work item of <issue> (the linked one, else a new one); this session becomes a current session of it",
@@ -71,6 +72,16 @@ func NewStageCmd() *gcli.Command {
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
 				},
 				Func: runStageStatus,
+			},
+			{
+				Name: "brief", Desc: "Print the task book of the current step: what it delivers, what the gate still needs, the links, how to finish it",
+				Config: func(c *gcli.Command) {
+					bind(c)
+					c.AddArg("work-id", stageWorkArgDesc, false)
+					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: the flow of this session's work item)")
+					c.StrOpt(&stageOpts.step, "step", "", "", "step the brief is for (default: the current one; any other step is a conflict)")
+				},
+				Func: runStageBrief,
 			},
 			{
 				Name: "done", Desc: "Evaluate the current step's gate and move on when it passes (exit code 2 when it does not; the gate's missing items are printed)",
@@ -395,6 +406,33 @@ func runStageStatus(c *gcli.Command, _ []string) error {
 		return workPrintJSON(c, v)
 	}
 	printStage(c, v)
+	return nil
+}
+
+// runStageBrief prints the task book of the current step — what the flow's gate still needs,
+// the links, the last back reason and how to finish — so an agent does not have to translate
+// `stage status` into work. `--step` names a step: the server refuses any step but the
+// current one (a brief for a step the flow has left would describe work nobody may do).
+func runStageBrief(c *gcli.Command, _ []string) error {
+	if err := mergeStageWorkArg(c); err != nil {
+		return err
+	}
+	cli, err := stageClient()
+	if err != nil {
+		return err
+	}
+	id, err := stageTarget(cli, "brief")
+	if err != nil {
+		return err
+	}
+	b, err := cli.StageBrief(id, stageOpts.step)
+	if err != nil {
+		return err
+	}
+	if stageOpts.asJSON {
+		return workPrintJSON(c, b)
+	}
+	c.Print(strings.TrimRight(b.Text, "\n") + "\n")
 	return nil
 }
 

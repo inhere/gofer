@@ -184,6 +184,9 @@ var jobRouteWords = map[string]bool{
 	// Sending a review round's annotations is a write of the same kind (see the allowlist below);
 	// the literal keeps its refusal wording readable.
 	"review-feedback": true,
+	// The task book of a step (design 2026-12-03-flows-page-phase2 §6.1) is a literal too, so its
+	// read keeps a key of its own in the steward's list below.
+	"brief": true,
 }
 
 // jobRouteKey reduces a request to the `<METHOD> <collapsed path>` key the SEC-01 tables
@@ -597,6 +600,7 @@ var stewardReadAllow = map[string]bool{
 	"GET /v1/work-items/*/requests":        true,
 	"GET /v1/work-items/requests":          true,
 	"GET /v1/work-items/merge-suggestions": true,
+	"GET /v1/work-items/*/stage/brief":     true, // the task book of the current step (design 2026-12-03-flows-page-phase2 §6.1)
 	"GET /v1/sessions":                     true,
 	"GET /v1/sessions/*":                   true,
 	"GET /v1/sessions/*/tail":              true,

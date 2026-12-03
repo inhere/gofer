@@ -5,6 +5,7 @@
 ```bash
 gofer stage start <issue> [--size feature|small] [--work <id>] [-p <项目>] [--repo <子目录>]
 gofer stage status [<work-id>]        # 当前步、步骤条、门禁缺项
+gofer stage brief [<work-id>] [--step <步>] [--json] # 这一步的任务书：交付什么、门禁缺什么、关联了什么、怎么收尾
 gofer stage done [<work-id>]            # 门禁过了进下一步；没过退出码 2，并列出缺什么
 gofer stage done --verified "<跑了什么、结果如何>" [<work-id>] # 自证完成 small 流程的验证步
 gofer stage back [<work-id>] --reason "…" # 退一步（评审打回；review 步会把本轮未解决批注并入理由）
@@ -19,6 +20,7 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 ```
 
 - 模板：`feature` = design → review → plan → doing → verify → done（默认）；`small` = doing → verify → done。
+- `stage brief` 打印**这一步的任务书**，与控制台「交给 agent」派活时用的、`GET /v1/work-items/{id}/stage/brief` 返回的是同一份措辞：工作项与 issue、项目与代码仓库子目录、模板与第几步、这一步要交付什么、门禁缺项（`stage status` 里那几条原文）、已关联的文档与计划、上一次退回原因与本轮评审批注计数（有才写；review 步还把这轮未解决批注逐条列出）、verify 步要跑的验证运行参数，最后是收尾要求（普通步是 `gofer stage done <id>`；review 步要求以结构化结果回报 `decision=pass|fail`，别自己 `done`）。把这段当任务书派给人或 agent 就行，不必自己翻译门禁。`--step` 只能是当前步（别的步服务端拒绝：拿过期步骤的任务书派活容易白干），`--json` 给结构（`step` / `text` / `gate` / `expect` / verify 步的 `workflow`）。
 - 不带 `<work-id>`（位置参数，与 `--work` 等价，两者给得不一致会报错）时作用于当前会话工作项的流程；没有进行中的流程会提示用 `--work`。
 - `start` 会把 tracker 里该 issue 的标题作为工作项标题：命令行在本地 tracker 里读（并发上去），server 在镜像里找不到时读项目执行根及其下嵌套仓库的 tracker；都读不到时标题用 issue id。
 - `gofer plan create --issue <id>`（或 `--work <工作项>`）会在建完计划后自动做 `work link --plan`；流程还在 design / review 步时只提示不拦。不带这两项时，描述里出现有进行中流程的 issue id 会提示建议的关联命令，项目开了流程而这项工作没有流程会提示先 `gofer stage start`（`--no-stage-hint` 关闭）。

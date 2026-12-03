@@ -235,6 +235,30 @@ func (s *Server) handleStageHistory(c *rux.Context) {
 	c.JSON(http.StatusOK, h)
 }
 
+// GET /v1/work-items/{id}/stage/brief?step=
+//
+// The task book of the flow's current step (design 2026-12-03-flows-page-phase2 §6.1): what
+// the step delivers, what its gate still needs, the links, the last back reason and the finish
+// command. A step that is not the current one is 409 — a task book handed out for a step the
+// flow has left would describe work nobody may do any more. The text follows the request
+// language; the workflow block of the verify step is what a run has to use to be counted.
+func (s *Server) handleStageBrief(c *rux.Context) {
+	svc, ok := s.stageReady(c)
+	if !ok {
+		return
+	}
+	b, err := svc.Brief(c.Param("id"), c.Query("step"), s.requestLang(c))
+	if err != nil {
+		if errors.Is(err, stage.ErrNotCurrentStep) {
+			writeError(c, http.StatusConflict, "stage brief failed", err.Error())
+			return
+		}
+		writeStageError(c, err, "stage brief")
+		return
+	}
+	c.JSON(http.StatusOK, b)
+}
+
 // GET /v1/work-items/{id}/stage
 func (s *Server) handleGetStage(c *rux.Context) {
 	svc, ok := s.stageReady(c)
