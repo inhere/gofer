@@ -136,6 +136,7 @@ func TestConfigViewShowsLeader(t *testing.T) {
 			MaxRoundsPerScope int      `json:"max_rounds_per_scope"`
 			WakeDelaySec      int      `json:"wake_delay_sec"`
 			OnMemberDone      bool     `json:"on_member_done"`
+			WakeOn            string   `json:"wake_on"`
 		} `json:"leader"`
 	}
 	decode(t, resp, &view)
@@ -151,6 +152,10 @@ func TestConfigViewShowsLeader(t *testing.T) {
 	}
 	if l.MaxRoundsPerScope != 3 || l.WakeDelaySec != 3600 || !l.OnMemberDone {
 		t.Fatalf("leader params = %+v, want rounds=3 delay=3600 on_member_done=true", l)
+	}
+	// gofer-wxz1: wake_on is RESOLVED, so a config without it reads as the default `all`.
+	if l.WakeOn != config.LeaderWakeOnAll {
+		t.Fatalf("leader wake_on = %q, want %q", l.WakeOn, config.LeaderWakeOnAll)
 	}
 }
 

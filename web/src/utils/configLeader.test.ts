@@ -17,6 +17,7 @@ describe('config leader block', () => {
       max_rounds_per_scope: 6,
       wake_delay_sec: 30,
       on_member_done: true,
+      wake_on: 'all',
     })
     expect(rows).toEqual([
       ['enabled', 'enabled'],
@@ -25,6 +26,7 @@ describe('config leader block', () => {
       ['max_rounds_per_scope', '6'],
       ['wake_delay_sec', '30s'],
       ['on_member_done', 'on'],
+      ['wake_on', 'all'],
     ])
   })
 

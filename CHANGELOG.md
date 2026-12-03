@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **leader 只在异常或计划末项时唤醒（`leader.wake_on`）**：plan leader 之前是成员 job 一结束就唤醒（`done` / `failed` / `needs_review` 都算）。新的顶层 `leader.wake_on` 可选 `all`（默认，不写即它，行为与以前完全一致）与 `exceptions`：成员正常做完自己的一项、而计划里还有没结束的待办时不唤醒，链自己接下一项——计划的事件流记一条 `plan.leader_skipped`（`reason` 为 `wake_on=exceptions`）；成员失败或待复核照常唤醒，计划再没有未结束的待办（末项做完，或计划本来就没有待办）也照常唤醒。`on_member_done: false` 仍是总关，优先于 `wake_on`。其他取值加载 / `config validate` 直接报错。`GET /v1/config` 的 `leader` 块多一个已解析的 `wake_on`，控制台配置页的 leader 区块也显示它。
+
 ## [0.228.0] - 2026-12-03
 
 ### 新增

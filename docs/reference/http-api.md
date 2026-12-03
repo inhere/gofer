@@ -206,7 +206,7 @@ Restart the managed serve without downloading anything — the one-click update'
 
 ## Config view: `leader` and `warnings`
 
-- `GET /v1/config` reports the plan leader block as a top-level `leader` (`{enabled, agent?, scopes[], max_rounds_per_scope, wake_delay_sec, on_member_done}`, resolved values with defaults applied; absent when the config has no `leader:` section). The view no longer has `supervisor` or `presence`.
+- `GET /v1/config` reports the plan leader block as a top-level `leader` (`{enabled, agent?, scopes[], max_rounds_per_scope, wake_delay_sec, on_member_done, wake_on}`, resolved values with defaults applied — `wake_on` is `all` when unset; absent when the config has no `leader:` section). The view no longer has `supervisor` or `presence`.
 - `warnings` (omitted when empty): load-time notices (for example caller ceiling notices). The same list is returned on `PUT /v1/config/server`, `PUT /v1/config/agents/{key}` and `DELETE /v1/config/agents/{key}` responses, printed in the `serve` log and by `gofer config validate`.
 - The plan leader setting is read **only** from top-level `leader:`; the old `leader` block nested under `supervisor:` is not read, so a deployment that had the leader enabled must move the block.
 - A config that still has a top-level `supervisor:` or `presence:` section fails to load (the error names what to change); both sections were removed.
