@@ -86,9 +86,10 @@ describe('texts and links', () => {
     expect(planFlowHasSteps(null)).toBe(false)
   })
 
-  it('links to the work item drawer', () => {
-    expect(workItemLink(item())).toBe('/work?id=w-1')
-    expect(workItemLink(item({ id: 'w/1' }))).toBe('/work?id=w%2F1')
+  it('links to the flow page', () => {
+    // 设计 2026-12-03 §4.4：所属流程有独立页，计划页的链接指到 /flows/:id
+    expect(workItemLink(item())).toBe('/flows/w-1')
+    expect(workItemLink(item({ id: 'w/1' }))).toBe('/flows/w%2F1')
     expect(workItemLink(null)).toBe('')
   })
 

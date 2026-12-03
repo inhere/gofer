@@ -61,6 +61,15 @@ export const routes: RouteRecordRaw[] = [
     props: true,
   },
   { path: '/plans', name: 'plans', component: () => import('./views/Plans.vue') },
+  // 流程（设计 2026-12-03）：「流程」侧栏一级入口，列表（含已结束）+ 整页详情与时间线。
+  // 数据仍是工作项的一部分，流程 id 就是工作项 id。
+  { path: '/flows', name: 'flows', component: () => import('./views/Flows.vue') },
+  {
+    path: '/flows/:id',
+    name: 'flow-detail',
+    component: () => import('./views/FlowDetail.vue'),
+    props: true,
+  },
   {
     path: '/issues',
     name: 'issues',

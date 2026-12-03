@@ -42,6 +42,8 @@ const PAGE_ROOTS: Record<string, string> = {
   './NewWorkflow.vue': 'page',
   './WorkflowDetail.vue': 'page',
   './Plans.vue': 'page',
+  './Flows.vue': 'page',
+  './FlowDetail.vue': 'page',
   './Issues.vue': 'page',
   './Memory.vue': 'page',
   './PlanDetail.vue': 'page',

@@ -5,6 +5,7 @@
 import { t } from '../i18n'
 import type { PlanWorkItem } from '../api/types'
 import { stageStepLabel, type StageStepState } from './stage'
+import { flowLink } from './flows'
 
 /** 流程条上的一格：已过的步打勾、当前步高亮、后面的步灰着。 */
 export interface PlanFlowStep {
@@ -58,8 +59,8 @@ export function planFlowBadge(item: PlanWorkItem | undefined | null): string {
   return name ? t('plans.list.flowStep', { step: name }) : ''
 }
 
-/** workItemLink：流程 / 工作项链接跳到哪里（工作项抽屉由 ?id= 打开）。 */
+/** workItemLink：计划所属流程 / 工作项的链接——流程有独立页（设计 2026-12-03 §4.4），指到
+ * `/flows/:id`（流程 id 就是工作项 id）；没有 id 时为空串（不渲染链接）。 */
 export function workItemLink(item: Pick<PlanWorkItem, 'id'> | undefined | null): string {
-  const id = item?.id ?? ''
-  return id ? `/work?id=${encodeURIComponent(id)}` : ''
+  return flowLink(item?.id)
 }

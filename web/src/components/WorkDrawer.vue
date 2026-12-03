@@ -38,6 +38,7 @@ import {
 import { fmtAgo, fmtDateTime } from '../api/time'
 import { getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
 import WorkStage from './WorkStage.vue'
+import { flowLink } from '../utils/flows'
 import { stageDoneNotice, stageStepLabel } from '../utils/stage'
 import { runnerLabel } from '../utils/runnerDisplay'
 import { agentStateLabel } from '../utils/sessionState'
@@ -777,6 +778,9 @@ onUnmounted(() => live.stop())
         </section>
 
         <!-- 流程（stage）：有流程才显示；模板名、步骤条、门禁缺项、等级与三个动作。 -->
+        <p v-if="stage" class="stage-open-row" data-test="stage-open-flow">
+          <RouterLink class="stage-open-link" :to="flowLink(stage.work_item_id)">{{ t('work.stage.openFlow') }}</RouterLink>
+        </p>
         <WorkStage
           v-if="stage"
           :stage="stage"

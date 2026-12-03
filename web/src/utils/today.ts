@@ -25,6 +25,7 @@ import { stageApprove, stageBack, stageDrop, stageFinish } from '../api/stage'
 import { acceptMergeSuggestion, dismissMergeSuggestion } from '../api/steward'
 import { CAPTURE_BOX_LINK } from './capture'
 import { ENROLLMENTS_LINK } from './enrollments'
+import { flowLink } from './flows'
 import { MAIL_HELD_LINK } from './mail'
 import type { TodayAction, TodayCard } from '../api/today'
 import { t } from '../i18n'
@@ -203,8 +204,9 @@ export function cardLink(card: TodayCard): string {
       if (r.work_item_id) return `/work?id=${encodeURIComponent(r.work_item_id)}`
       break
     case 'stage':
-      // 流程「等我」卡（评审等人批准 / 门禁判不了 / 验证失败）：都指向工作项详情
-      if (r.work_item_id) return `/work?id=${encodeURIComponent(r.work_item_id)}`
+      // 流程「等我」卡（评审等人批准 / 门禁判不了 / 验证失败）：点标题进流程详情页（设计 2026-12-03 §4.4）；
+      // 没有流程 id（老服务端 / 异常卡）时退回工作项抽屉。
+      if (r.work_item_id) return flowLink(r.work_item_id)
       break
     case 'team':
       // 团队「等我」卡（计划 2026-11-26 §2.6）：三种 subtype 都打开这个团队的时间线

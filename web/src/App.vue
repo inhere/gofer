@@ -10,6 +10,7 @@ import UndoToast from './components/today/UndoToast.vue'
 import { installTodayGlobals, startToday, stopToday } from './store/today'
 import { startInbox, stopInbox } from './store/inbox'
 import { startWorkNeedsMe, stopWorkNeedsMe } from './store/workNeedsMe'
+import { startFlowBadge, stopFlowBadge } from './store/flowsBadge'
 import { startUpdateAvailable, stopUpdateAvailable } from './store/updateAvailable'
 import { startWaitingNotifier, stopWaitingNotifier } from './composables/useWaitingNotifier'
 
@@ -25,6 +26,7 @@ watch(
   (on) => {
     if (on) {
       startWorkNeedsMe()
+      startFlowBadge()
       startToday()
       startInbox()
       startUpdateAvailable()
@@ -33,6 +35,7 @@ watch(
       startWaitingNotifier(router)
     } else {
       stopWorkNeedsMe()
+      stopFlowBadge()
       stopToday()
       stopInbox()
       stopUpdateAvailable()

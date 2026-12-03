@@ -1,0 +1,452 @@
+<script setup lang="ts">
+// 「流程」详情（设计 2026-12-03 §4.3）：整页看一个流程——页头的可点步骤条 + 按步的主体（设计稿 / 批注、
+// 计划与待办、检查命令、结束信息）+ 门禁与操作区 + 时间线（桌面在右、手机在下）。
+//
+// 门禁与操作区直接用 components/WorkStage.vue（工作项抽屉里同一个组件）：指纹、isStaleCard、
+// orphan 的两个出口都在那一份里，这里不复制逻辑，只把动作接到接口上。
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { t } from '../i18n'
+import { fmtAgo, fmtDateTime } from '../api/time'
+import { ApiError, getPlan, getWorkItem } from '../api/client'
+import { getStageHistory, getWorkStage, isStaleCard, stageApprove, stageBack, stageDone, stageDrop, stageFinish, stageSetLevel } from '../api/stage'
+import WorkStage from '../components/WorkStage.vue'
+import BackLink from '../ui/BackLink.vue'
+import { useListReturn } from '../ui/useListReturn'
+import { createLiveTopic } from '../utils/useLiveTopic'
+import { stageDoneNotice, stageStepLabel } from '../utils/stage'
+import { statusText } from '../utils/statusText'
+import { docReaderHref } from '../utils/docPath'
+import { flowBodyStep, flowEndEvent, flowEventActor, flowEventKind, flowEventText, flowStepBar, flowWaitingLabel } from '../utils/flows'
+import { verifyCmdLine, verifyCmdVisible } from '../utils/verifyCmdSource'
+import type { PlanDetail, StageHistoryEvent, StageLevel, WorkDetail, WorkStageView } from '../api/types'
+
+const props = defineProps<{ id: string }>()
+
+// 列表页的返回链接回到原来的筛选与滚动位置。
+useListReturn('flows', '/flows')
+const stage = ref<WorkStageView | null>(null)
+const item = ref<WorkDetail | null>(null)
+const plan = ref<PlanDetail | null>(null)
+const events = ref<StageHistoryEvent[]>([])
+const loading = ref(false)
+const busy = ref(false)
+const notFound = ref(false)
+const error = ref('')
+const notice = ref('')
+const nowSec = ref(Math.floor(Date.now() / 1000))
+// 步骤条上点过的步（主体切到那一步的产物；默认当前步）。
+const picked = ref('')
+
+const title = computed(() => stage.value?.title || item.value?.title || props.id)
+const projectKey = computed(() => stage.value?.project_key || item.value?.project_key || '')
+const statusLabel = computed(() => (stage.value ? t(`flows.status.${stage.value.status}`) : ''))
+const steps = computed(() => (stage.value ? flowStepBar(stage.value) : []))
+const bodyStep = computed(() => (stage.value ? flowBodyStep(stage.value, picked.value) : ''))
+const showDocs = computed(() => bodyStep.value === 'design' || bodyStep.value === 'review')
+const showPlan = computed(() => bodyStep.value === 'plan' || bodyStep.value === 'doing')
+const showVerify = computed(() => bodyStep.value === 'verify')
+const showDone = computed(() => bodyStep.value === 'done')
+
+// 关联的设计 / 计划文档（工作项的 doc 链接）：带上 work=<id> 打开阅读页，批注挂到本流程的轮次。
+const docs = computed(() =>
+  (item.value?.links ?? [])
+    .filter((l) => l.kind === 'doc' && (l.role === 'design' || l.role === 'plan'))
+    .map((l) => ({
+      role: l.role ?? 'design',
+      path: l.ref,
+      href: projectKey.value ? docReaderHref({ projectKey: projectKey.value, work: props.id }, l.ref) : '',
+    })),
+)
+const verifyCmd = computed(() => (stage.value ? verifyCmdLine(stage.value) : { text: '', muted: true }))
+const verifyShown = computed(() => (stage.value ? verifyCmdVisible(stage.value) : false))
+
+// 时间线：结束原因取自最后一条完成 / 放弃事件；没有结束事件时没有结束原因。
+const endEvent = computed(() => flowEndEvent(events.value))
+
+async function loadPlan(): Promise<void> {
+  const id = stage.value?.plan?.id ?? ''
+  if (!id) {
+    plan.value = null
+    return
+  }
+  try {
+    plan.value = await getPlan(id)
+  } catch {
+    plan.value = null
+  }
+}
+
+async function load(opts?: { silent?: boolean }): Promise<void> {
+  if (!opts?.silent) loading.value = true
+  nowSec.value = Math.floor(Date.now() / 1000)
+  try {
+    stage.value = await getWorkStage(props.id)
+    notFound.value = false
+    // 工作项详情给标题与文档链接（流程视图里没有文档）；读不到时只少这两块，不影响流程本身。
+    item.value = await getWorkItem(props.id).catch(() => null)
+    await loadPlan()
+    events.value = (await getStageHistory(props.id).catch(() => ({ work_item_id: props.id, events: [] }))).events ?? []
+    error.value = ''
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) notFound.value = true
+    stage.value = null
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+// 点步骤条上的一步：主体切到那一步的产物（再点当前步回到默认）。
+function pickStep(name: string): void {
+  picked.value = picked.value === name ? '' : name
+}
+
+// 流程变化（别处推进 / 批准 / 退回）触发重拉。
+const live = createLiveTopic('work', { initial: false, fetch: () => load({ silent: true }) })
+
+watch(() => props.id, () => {
+  picked.value = ''
+  void load()
+})
+
+// ---------------- 动作（与工作项抽屉同一口径：带指纹，过期时提示并重拉） ----------------
+async function advance(kind: 'done' | 'approve'): Promise<void> {
+  if (!stage.value || busy.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const fp = stage.value.fingerprint ?? ''
+    const res = kind === 'done' ? await stageDone(props.id, fp) : await stageApprove(props.id, fp)
+    stage.value = res.stage
+    if (res.advanced) {
+      notice.value = t('work.stage.notice.advanced', { step: stageStepLabel(res.stage.step) })
+      await load({ silent: true })
+    } else {
+      notice.value = stageDoneNotice(res.gate)
+      stage.value = await getWorkStage(props.id).catch(() => stage.value)
+    }
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else if (isStaleCard(e)) await staleRefresh()
+    else error.value = errText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function backTo(reason: string): Promise<void> {
+  if (!stage.value || busy.value) return
+  if (!reason.trim() && !(stage.value.annotations?.open ?? 0)) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    stage.value = await stageBack(props.id, reason.trim(), stage.value.fingerprint ?? '')
+    notice.value = t('work.stage.notice.back')
+    await load({ silent: true })
+  } catch (e) {
+    if (isStaleCard(e)) await staleRefresh()
+    else error.value = errText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function finishNow(reason: string): Promise<void> {
+  if (!stage.value || busy.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    stage.value = await stageFinish(props.id, reason.trim(), stage.value.fingerprint ?? '')
+    notice.value = t('work.stage.notice.finishedNow')
+    await load({ silent: true })
+  } catch (e) {
+    if (isStaleCard(e)) await staleRefresh()
+    else if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else error.value = errText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function dropFlow(reason: string): Promise<void> {
+  if (!stage.value || busy.value) return
+  if (!window.confirm(t('work.stage.confirmDrop'))) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    stage.value = await stageDrop(props.id, reason.trim(), stage.value.fingerprint ?? '')
+    notice.value = t('work.stage.notice.dropped')
+    await load({ silent: true })
+  } catch (e) {
+    if (isStaleCard(e)) await staleRefresh()
+    else if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else error.value = errText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function setLevel(level: StageLevel): Promise<void> {
+  if (!stage.value || busy.value || stage.value.level === level) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    stage.value = await stageSetLevel(props.id, level)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) notice.value = t('work.stage.err.forbidden')
+    else error.value = errText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+// 指纹过期（别处已推进）：动作没执行，提示并重拉流程与时间线。
+async function staleRefresh(): Promise<void> {
+  notice.value = t('today.card.stale')
+  stage.value = await getWorkStage(props.id).catch(() => stage.value)
+  await load({ silent: true })
+}
+
+function errText(e: unknown): string {
+  if (e instanceof ApiError) return e.detail ? `${e.message}：${e.detail}` : e.message
+  return e instanceof Error ? e.message : String(e)
+}
+
+const planLink = computed(() => (stage.value?.plan?.id ? `/plans/${encodeURIComponent(stage.value.plan.id)}` : ''))
+const workLink = computed(() => `/work?id=${encodeURIComponent(props.id)}`)
+const planTodos = computed(() => (plan.value?.todos ?? []).slice(0, 10))
+const planTodoMore = computed(() => Math.max(0, (plan.value?.todos ?? []).length - planTodos.value.length))
+function todoStatus(v: string): string {
+  return statusText(v)
+}
+
+onMounted(() => {
+  void load()
+  live.start()
+})
+onUnmounted(() => live.stop())
+</script>
+
+<template>
+  <div class="flow-detail page">
+    <div class="detail-bar">
+      <BackLink list="flows" to="/flows" :label="t('flows.detail.back')" />
+    </div>
+
+    <p v-if="notFound" class="empty" data-test="flow-not-found">{{ t('flows.detail.notFound') }}</p>
+    <p v-else-if="!stage && loading" class="empty">{{ t('flows.detail.loading') }}</p>
+    <p v-if="error && stage" class="error" data-test="flow-detail-error">{{ t('flows.detail.err', { reason: error }) }}</p>
+
+    <template v-if="stage">
+      <header class="detail-head">
+        <div class="head-text">
+          <h1 class="detail-title" data-test="flow-title">{{ title }}</h1>
+          <p class="detail-sub">
+            <span v-if="projectKey" class="chip" lang="en" data-test="flow-project">{{ projectKey }}</span>
+            <span class="chip" data-test="flow-template">{{ t('flows.detail.template', { template: stage.template }) }}</span>
+            <span class="status" :class="`status--${stage.status}`" data-test="flow-status">{{ statusLabel }}</span>
+            <span v-if="stage.waiting" class="tag tag--waiting" data-test="flow-waiting">{{ flowWaitingLabel(stage.waiting) }}</span>
+            <span v-if="stage.repo" class="chip" data-test="flow-repo">{{ t('flows.list.repo', { repo: stage.repo }) }}</span>
+          </p>
+          <p class="detail-sub hint" data-test="flow-since">
+            {{ t('work.stage.since', { d: fmtAgo(stage.step_entered_at, nowSec) }) }}
+            <template v-if="stage.created_at"> · {{ t('flows.detail.startedAt', { time: fmtDateTime(stage.created_at) }) }}</template>
+            <template v-if="stage.finished_at"> · {{ t('flows.detail.finishedAt', { time: fmtDateTime(stage.finished_at) }) }}</template>
+          </p>
+        </div>
+        <div class="head-actions">
+          <RouterLink class="detail-link" :to="workLink" data-test="flow-work-item">{{ t('flows.detail.workItem') }}</RouterLink>
+          <RouterLink v-if="planLink" class="detail-link" :to="planLink" data-test="flow-plan-link">{{ t('flows.detail.planOpen') }}</RouterLink>
+        </div>
+      </header>
+
+      <p v-if="notice" class="msg msg--ok" data-test="flow-notice">{{ notice }}</p>
+
+      <!-- 可点的步骤条：点某步 = 主体切到那一步的产物（默认当前步）。 -->
+      <ol class="step-bar" data-test="flow-step-bar">
+        <li
+          v-for="(cell, i) in steps"
+          :key="cell.name + i"
+          class="step-cell"
+          :class="[`step-cell--${cell.state}`, { 'step-cell--picked': cell.name === bodyStep }]"
+          :data-state="cell.state"
+        >
+          <button
+            type="button"
+            class="step-btn"
+            :aria-pressed="cell.name === bodyStep"
+            :data-test="`flow-step-${i}`"
+            @click="pickStep(cell.name)"
+          >
+            <span class="step-mark" aria-hidden="true">{{ cell.state === 'passed' ? '✓' : cell.state === 'blocked' ? '⏸' : cell.state === 'current' ? '▶' : '·' }}</span>
+            <span>{{ cell.label }}</span>
+          </button>
+        </li>
+      </ol>
+
+      <div class="detail-cols">
+        <div class="detail-main">
+          <!-- 设计 / 评审批次 -->
+          <section v-if="showDocs" class="sec" data-test="flow-body-docs">
+            <h2 class="sec-title">{{ t('flows.detail.body') }} · {{ stageStepLabel(bodyStep) }}</h2>
+            <p v-if="stage.annotations" class="hint" data-test="flow-annotations">
+              {{ t('work.stage.annCount', { open: stage.annotations.open, total: stage.annotations.total }) }}
+              <span v-if="stage.annotations.round"> · {{ t('flows.detail.rounds', { round: stage.annotations.round, max: stage.review_max }) }}</span>
+            </p>
+            <p v-if="docs.length" class="docs" data-test="flow-docs">
+              <span class="hint">{{ t('flows.detail.docs') }}</span>
+              <a v-for="d in docs" :key="d.path" class="doc-link" :href="d.href">{{ t(`work.stage.docRole.${d.role}`) }}: {{ d.path }}</a>
+            </p>
+            <p v-else class="hint" data-test="flow-docs-empty">{{ t('flows.detail.stepEmpty') }}</p>
+          </section>
+
+          <!-- 计划与待办 -->
+          <section v-else-if="showPlan" class="sec" data-test="flow-body-plan">
+            <h2 class="sec-title">{{ t('flows.detail.plan') }}</h2>
+            <p v-if="stage.plan" class="plan-line" data-test="flow-plan">
+              <RouterLink v-if="planLink" class="doc-link" :to="planLink">{{ stage.plan.title || stage.plan.id }}</RouterLink>
+              <span class="hint">{{ t('flows.list.planProgress', { done: stage.plan.done, total: stage.plan.total }) }}</span>
+            </p>
+            <p v-else class="hint" data-test="flow-plan-empty">{{ t('flows.detail.stepEmpty') }}</p>
+            <template v-if="planTodos.length">
+              <h3 class="sub-title">{{ t('flows.detail.planTodos') }}</h3>
+              <ul class="todos" data-test="flow-plan-todos">
+                <li v-for="td in planTodos" :key="td.todo_id" class="todo" :data-status="td.status">
+                  <span class="todo-status">{{ todoStatus(td.status) }}</span>
+                  <span class="todo-title">{{ td.title || td.todo_id }}</span>
+                </li>
+              </ul>
+              <p v-if="planTodoMore" class="hint" data-test="flow-plan-todos-more">{{ t('flows.detail.planTodosMore', { n: planTodoMore }) }}</p>
+            </template>
+          </section>
+
+          <!-- 验证：检查命令来源与门禁缺项 -->
+          <section v-else-if="showVerify" class="sec" data-test="flow-body-verify">
+            <h2 class="sec-title">{{ stageStepLabel(bodyStep) }}</h2>
+            <p v-if="verifyShown" class="verify-cmd" :class="{ 'verify-cmd--none': verifyCmd.muted }" data-test="flow-verify-cmd">
+              {{ verifyCmd.text }}
+            </p>
+            <p v-if="stage.verify_cmd_source" class="hint" data-test="flow-verify-source">
+              {{ t('flows.detail.verifySource', { source: stage.verify_cmd_source }) }}
+            </p>
+            <template v-if="stage.gate?.missing?.length">
+              <h3 class="sub-title">{{ t('flows.detail.missing') }}</h3>
+              <ul class="missing" data-test="flow-missing">
+                <li v-for="(m, i) in stage.gate.missing" :key="i">{{ m }}</li>
+              </ul>
+            </template>
+          </section>
+
+          <!-- 完成：结束时间、提交、结束原因 -->
+          <section v-else-if="showDone" class="sec" data-test="flow-body-done">
+            <h2 class="sec-title">{{ stageStepLabel(bodyStep) }}</h2>
+            <p v-if="stage.finished_at" class="hint" data-test="flow-finished-at">{{ t('flows.detail.finishedAt', { time: fmtDateTime(stage.finished_at) }) }}</p>
+            <p v-if="stage.doing_done_sha" class="hint" data-test="flow-done-sha">{{ t('flows.detail.doingSha', { sha: stage.doing_done_sha }) }}</p>
+            <p v-if="endEvent?.reason" class="hint" data-test="flow-end-reason">{{ t('flows.detail.endReason', { reason: endEvent.reason }) }}</p>
+            <p v-if="!stage.finished_at && !stage.doing_done_sha && !endEvent?.reason" class="hint">{{ t('flows.detail.stepEmpty') }}</p>
+          </section>
+
+          <section v-else class="sec" data-test="flow-body-other">
+            <h2 class="sec-title">{{ stageStepLabel(bodyStep) }}</h2>
+            <p class="hint">{{ t('flows.detail.stepEmpty') }}</p>
+          </section>
+
+          <!-- 门禁与操作区：与工作项抽屉同一个组件（指纹 / isStaleCard / orphan 都在那一份里）。 -->
+          <WorkStage
+            :stage="stage"
+            :busy="busy"
+            :now-sec="nowSec"
+            :project-key="projectKey"
+            :docs="(item?.links ?? []).filter((l) => l.kind === 'doc' && (l.role === 'design' || l.role === 'plan')).map((l) => ({ role: l.role ?? 'design', path: l.ref }))"
+            @approve="advance('approve')"
+            @done="advance('done')"
+            @back="backTo"
+            @finish="finishNow"
+            @drop="dropFlow"
+            @level="setLevel"
+          />
+        </div>
+
+        <!-- 时间线：桌面在右、手机在主体下方。 -->
+        <aside class="detail-side" data-test="flow-timeline">
+          <h2 class="sec-title">{{ t('flows.detail.timeline') }}</h2>
+          <p v-if="!events.length" class="hint" data-test="flow-timeline-empty">{{ t('flows.detail.timelineEmpty') }}</p>
+          <ol v-else class="timeline">
+            <li v-for="(e, i) in events" :key="`${e.at}-${i}`" class="tl-item" :class="`tl-item--${e.kind}`" :data-kind="e.kind" :data-test="`flow-event-${i}`">
+              <span class="tl-at" :title="fmtDateTime(e.at)">{{ fmtAgo(e.at, nowSec) }}</span>
+              <span class="tl-kind">{{ flowEventKind(e) }}</span>
+              <span class="tl-text">{{ flowEventText(e) }}</span>
+              <span v-if="flowEventActor(e.by)" class="tl-by">{{ flowEventActor(e.by) }}</span>
+            </li>
+          </ol>
+        </aside>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.detail-bar { margin-bottom: var(--s2); }
+.empty { border: 1px solid var(--line); border-radius: var(--r-panel); color: var(--ink-2); font-size: var(--fs-sm); padding: 28px 14px; text-align: center; }
+.error { color: var(--fail); font-size: var(--fs-sm); border: 1px solid var(--fail); border-radius: var(--r-ctl); padding: 8px 10px; margin: 0 0 var(--s3); word-break: break-word; }
+.detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
+.head-text { min-width: 0; }
+.detail-title { margin: 0; font-size: var(--fs-xl); font-weight: 600; color: var(--ink); word-break: break-word; }
+.detail-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.chip { padding: 0 6px; font-size: var(--fs-xs); color: var(--ink-3); border: 1px solid var(--line); border-radius: 999px; }
+.status { padding: 0 6px; font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: 999px; color: var(--ink-3); }
+.status--active { color: var(--accent); border-color: var(--accent); }
+.status--blocked { color: var(--fail); border-color: var(--fail); }
+.tag--waiting { padding: 0 6px; font-size: var(--fs-xs); color: var(--run); border: 1px solid var(--run); border-radius: 999px; }
+.head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.detail-link { font-size: var(--fs-xs); color: var(--accent); }
+.msg--ok { margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--accent); }
+
+/* 可点步骤条：一行横排，窄屏横向滚动（手机上手指滑）。 */
+.step-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s3); padding: 0; list-style: none; overflow-x: auto; }
+.step-cell { flex: none; }
+.step-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; font: inherit; font-size: var(--fs-xs); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.step-cell--passed .step-btn { color: var(--ink-2); }
+.step-cell--current .step-btn { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.step-cell--blocked .step-btn { color: var(--fail); border-color: var(--fail); }
+.step-cell--picked .step-btn { border-style: dashed; }
+.step-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.step-mark { font-variant-numeric: tabular-nums; }
+
+/* 两栏：主体 + 时间线；手机（≤900）时间线落到主体下方。 */
+.detail-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); gap: var(--s4); align-items: start; }
+.detail-main { min-width: 0; }
+.detail-side { min-width: 0; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
+.sec { margin-bottom: var(--s4); }
+.sec-title { margin: 0 0 var(--s2); font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.sub-title { margin: var(--s2) 0 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.hint { font-size: var(--fs-xs); color: var(--ink-3); }
+.docs { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); margin: 0; font-size: var(--fs-xs); }
+.doc-link { color: var(--accent); }
+.plan-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--fs-sm); }
+.todos { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.todo { display: flex; align-items: baseline; gap: var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
+.todo-status { flex: none; color: var(--ink-3); }
+.verify-cmd { margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
+.verify-cmd--none { color: var(--ink-3); }
+.missing { margin: 0; padding-left: 16px; font-size: var(--fs-sm); color: var(--ink-2); list-style: disc; }
+
+.timeline { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.tl-item { display: grid; grid-template-columns: auto auto; gap: 2px var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
+.tl-at { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tl-kind { color: var(--ink-3); }
+.tl-text { grid-column: 1 / -1; color: var(--ink); word-break: break-word; }
+.tl-by { grid-column: 1 / -1; color: var(--ink-3); }
+
+@media (max-width: 900px) {
+  .detail-cols { grid-template-columns: minmax(0, 1fr); }
+  .step-btn { min-height: 40px; }
+  .detail-link { min-height: 40px; display: inline-flex; align-items: center; }
+}
+</style>
