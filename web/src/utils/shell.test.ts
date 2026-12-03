@@ -11,6 +11,7 @@ import {
   moreItems,
   navItemActive,
   needsMeBadge,
+  needsMeSplit,
   needsMeTotal,
   paletteHits,
   parsePaletteQuery,
@@ -176,6 +177,29 @@ describe('needs-me count (the one waiting list)', () => {
     expect(needsMeTotal(-3, 2)).toBe(2)
     expect(needsMeTotal(Number.NaN, 1)).toBe(1)
     expect(needsMeTotal(1.7, 2.9)).toBe(3)
+  })
+})
+
+// issue gofer-jlrc ③：两个「需要你」的数字口径不同，分项列出来（今天队列 / 收件箱待处理未读）。
+describe('needs-me split (today queue vs inbox unread)', () => {
+  it('reports both numbers and the difference', () => {
+    expect(needsMeSplit(7, 3)).toEqual({ today: 7, inbox: 3, hidden: 4, inboxAvailable: true })
+    // 相等时差额是 0（界面上不再多解释一句）
+    expect(needsMeSplit(2, 2)).toEqual({ today: 2, inbox: 2, hidden: 0, inboxAvailable: true })
+    // 收件箱比队列多（两边的刷新节奏不同时的瞬间）：差额不报负数
+    expect(needsMeSplit(1, 3)).toEqual({ today: 1, inbox: 3, hidden: 0, inboxAvailable: true })
+  })
+
+  it('reports no inbox number when the inbox is unavailable', () => {
+    expect(needsMeSplit(5, null)).toEqual({ today: 5, inbox: 0, hidden: 0, inboxAvailable: false })
+    expect(needsMeSplit(5, undefined).inboxAvailable).toBe(false)
+    expect(needsMeSplit(5, Number.NaN).inboxAvailable).toBe(false)
+  })
+
+  it('clamps junk values instead of showing negative counts', () => {
+    expect(needsMeSplit(-1, -2)).toEqual({ today: 0, inbox: 0, hidden: 0, inboxAvailable: true })
+    expect(needsMeSplit(Number.NaN, 4)).toEqual({ today: 0, inbox: 4, hidden: 0, inboxAvailable: true })
+    expect(needsMeSplit(3.9, 1.2)).toEqual({ today: 3, inbox: 1, hidden: 2, inboxAvailable: true })
   })
 })
 

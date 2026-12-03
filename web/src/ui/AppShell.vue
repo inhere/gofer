@@ -211,11 +211,13 @@ onUnmounted(() => {
           >
             <Icon :icon="navIcon(item.icon)" size="md" />
             <span v-if="expanded" class="side-label">{{ t(item.key) }}</span>
-            <!-- 黄色徽标只给「需要人」的入口（§6.1）：今天 = 决策队列里要我现在处理的件数。 -->
+            <!-- 黄色徽标只给「需要人」的入口（§6.1）：今天 = 决策队列里要我现在处理的件数。
+                 title 说明它是队列总数（含已看过 / 仅知会），与顶栏「待我决策」的收件箱未读
+                 不是同一个数（issue gofer-jlrc ③）。 -->
             <span
               v-if="expanded && item.to === '/today' && decisionCount > 0"
               class="side-count"
-              :title="t('shell.needsYou', { n: decisionCount })"
+              :title="t('shell.todayBadgeTitle', { n: decisionCount })"
               data-testid="today-needs-badge"
               >{{ decisionCount }}</span
             >

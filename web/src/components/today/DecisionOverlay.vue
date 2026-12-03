@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 全局「待我决策」浮层（design §1 / §6）：任何页面点顶栏或按 g d 打开，复用同一队列组件，
 // 处理完不离开当前页；点卡片标题 / 看 diff 等跳转时自动关闭。
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import DecisionQueue from './DecisionQueue.vue'
 import {
   actOnCard,
@@ -13,6 +14,8 @@ import {
   snoozeCard,
   visibleCards,
 } from '../../store/today'
+import { inboxData } from '../../store/inbox'
+import { needsMeSplit } from '../../utils/shell'
 import { t } from '../../i18n'
 
 const nowSec = ref(Math.floor(Date.now() / 1000))
@@ -42,6 +45,11 @@ function openHandled(): void {
   overlayOpen.value = false
   handledOpen.value = true
 }
+
+// 分项口径（issue gofer-jlrc ③）：顶栏数字是收件箱要处理未读，浮层里列的却是今天队列——
+// 两个数不同时用户会以为哪个错了。这里把三件事写在一行：今天队列 N 件、其中收件箱待处理
+// 未读 M 条（可点去收件箱）、剩下的 R 件已看过 / 仅知会。
+const split = computed(() => needsMeSplit(visibleCards.value.length, inboxData.value?.total_unread))
 </script>
 
 <template>
@@ -59,6 +67,16 @@ function openHandled(): void {
       </label>
       <button class="ov-link" type="button" @click="openHandled">{{ t('today.decision.handled') }}</button>
     </div>
+    <!-- 两个「需要你」的数字（issue gofer-jlrc ③）：本浮层列的是今天队列全部件数，
+         顶栏徽标只算收件箱「要处理」栏的未读。差额用一句话交代，免得口径不明。 -->
+    <p class="ov-split mono" data-test="overlay-split">
+      <span>{{ t('today.decision.splitToday', { n: split.today }) }}</span>
+      <template v-if="split.inboxAvailable">
+        <RouterLink class="ov-split-link" to="/inbox" @click="close">{{ t('today.decision.splitInbox', { n: split.inbox }) }}</RouterLink>
+        <span v-if="split.hidden > 0">{{ t('today.decision.splitHidden', { n: split.hidden }) }}</span>
+      </template>
+      <span v-else>{{ t('today.decision.splitNoInbox') }}</span>
+    </p>
     <div class="ov-body">
       <DecisionQueue
         :cards="visibleCards"
@@ -138,5 +156,22 @@ function openHandled(): void {
   min-height: 0;
   overflow-y: auto;
   padding: 4px 14px 80px;
+}
+/* 分项口径的一行（issue gofer-jlrc ③）：不抢主体，灰字；收件箱那条可点。 */
+.ov-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0 14px 8px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+.ov-split-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+.ov-split-link:hover {
+  text-decoration: underline;
 }
 </style>

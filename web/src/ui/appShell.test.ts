@@ -5,6 +5,7 @@ const raw = (g: Record<string, unknown>): string => Object.values(g)[0] as strin
 const needsMe = raw(import.meta.glob('./NeedsMeButton.vue', { eager: true, query: '?raw', import: 'default' }))
 const shell = raw(import.meta.glob('./AppShell.vue', { eager: true, query: '?raw', import: 'default' }))
 const popCard = raw(import.meta.glob('./WaitingPopCard.vue', { eager: true, query: '?raw', import: 'default' }))
+const overlay = raw(import.meta.glob('../components/today/DecisionOverlay.vue', { eager: true, query: '?raw', import: 'default' }))
 
 describe('NeedsMeButton (waiting-on-me badge)', () => {
   it('counts the unread of the one waiting list, same as the inbox badge', () => {
@@ -28,6 +29,26 @@ describe('NeedsMeButton (waiting-on-me badge)', () => {
     expect(needsMe).not.toContain("from '../utils/pendingAlert'")
     expect(needsMe).not.toContain('<Toast')
     expect(shell).toContain('<WaitingPopCard />')
+  })
+
+  // issue gofer-jlrc ③：顶栏数字（收件箱待处理未读）与侧栏「今天」（队列件数）口径不同，
+  // 两处标题各说各的，浮层里再把两个数分项列出来。
+  it('spells out which number each badge counts', () => {
+    expect(needsMe).toContain("t('shell.needsMeTitle', { inbox: split.value.inbox, today: split.value.today })")
+    expect(needsMe).toContain("t('shell.needsMeTitleNoInbox', { today: split.value.today })")
+    expect(needsMe).toContain('needsMeSplit(decisionCount.value')
+    expect(shell).toContain("t('shell.todayBadgeTitle'")
+    expect(shell).not.toContain("t('shell.needsYou'")
+  })
+
+  it('lists today queue and inbox unread separately in the overlay', () => {
+    expect(overlay).toContain('needsMeSplit(visibleCards.value.length')
+    expect(overlay).toContain('data-test="overlay-split"')
+    expect(overlay).toContain("t('today.decision.splitToday'")
+    expect(overlay).toContain("t('today.decision.splitInbox'")
+    expect(overlay).toContain("t('today.decision.splitHidden'")
+    // 收件箱那条能点过去（关掉浮层再看收件箱）
+    expect(overlay).toContain('to="/inbox"')
   })
 })
 

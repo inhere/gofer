@@ -229,6 +229,29 @@ export function needsMeBadge(inboxUnread: number | null | undefined, listLength:
   return Number.isFinite(pick) && pick > 0 ? Math.floor(pick) : 0
 }
 
+// needsMeSplit：两个「需要你」的数字本来就不同，这里给它们各起一个名字（issue gofer-jlrc ③）：
+//  - today：「今天」队列的件数（侧栏今天徽标 / 今天页）——全部等你处理的卡，含已看过的、
+//    分到收件箱「仅知会」的、以及没被任何收件箱规则分类的；
+//  - inbox：收件箱「要处理」栏的未读（顶栏「待我决策」徽标 / 侧栏收件箱徽标，同一个数）；
+//  - hidden：今天队列里没算进 inbox 的件数（已看过 / 仅知会 / 未分类），用一句话解释差额。
+// 收件箱不可用（关闭 / 无权限）时 inboxAvailable=false、inbox 与 hidden 都是 0：不编数字。
+export interface NeedsMeSplit {
+  today: number
+  inbox: number
+  hidden: number
+  inboxAvailable: boolean
+}
+
+export function needsMeSplit(
+  todayCount: number | null | undefined,
+  inboxUnread: number | null | undefined,
+): NeedsMeSplit {
+  const today = Number.isFinite(todayCount) && (todayCount as number) > 0 ? Math.floor(todayCount as number) : 0
+  const hasInbox = typeof inboxUnread === 'number' && Number.isFinite(inboxUnread)
+  const inbox = hasInbox ? Math.max(0, Math.floor(inboxUnread as number)) : 0
+  return { today, inbox, hidden: hasInbox ? Math.max(0, today - inbox) : 0, inboxAvailable: hasInbox }
+}
+
 export function needsMeTotal(decisions: number, enrollments: number): number {
   const a = Number.isFinite(decisions) && decisions > 0 ? Math.floor(decisions) : 0
   const b = Number.isFinite(enrollments) && enrollments > 0 ? Math.floor(enrollments) : 0

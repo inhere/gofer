@@ -15,7 +15,7 @@ import type { Stats } from '../api/types'
 import { noteServerVersion } from '../store/staleBuild'
 import { decisionCount, overlayOpen, visibleCards } from '../store/today'
 import { t } from '../i18n'
-import { needsMeBadge } from '../utils/shell'
+import { needsMeBadge, needsMeSplit } from '../utils/shell'
 import { inboxData } from '../store/inbox'
 import { useLiveTopic } from '../utils/useLiveTopic'
 import { invalidateMetaCache } from '../api/metaCache'
@@ -46,7 +46,15 @@ useLiveTopic('stats', { fetch: refreshStats, onSnap: onStatsSnap, initial: false
 
 // 徽标 = 「等我」列表的未读数（= 收件箱 total_unread）；worker 申请不在「等我」六类里，不再并入计数。
 const total = computed(() => needsMeBadge(inboxData.value?.total_unread, decisionCount.value))
+// 两个数字口径不同（issue gofer-jlrc ③）：徽标是收件箱要处理未读，点开的是今天队列。
+// title 把两件事都写出来，免得和侧栏「今天」的件数对不上时看不出差在哪。
+const split = computed(() => needsMeSplit(decisionCount.value, inboxData.value?.total_unread))
 const label = computed(() => t('act.needsMe'))
+const title = computed(() =>
+  split.value.inboxAvailable
+    ? t('shell.needsMeTitle', { inbox: split.value.inbox, today: split.value.today })
+    : t('shell.needsMeTitleNoInbox', { today: split.value.today }),
+)
 
 function toggleOpen(): void {
   overlayOpen.value = !overlayOpen.value
@@ -60,7 +68,7 @@ function toggleOpen(): void {
       :class="{ 'nm--hot': hot, 'nm--some': total > 0 }"
       type="button"
       :aria-label="label"
-      :title="`${label}（g d）`"
+      :title="title"
       :aria-expanded="overlayOpen"
       data-test="needs-me"
       @click="toggleOpen"
