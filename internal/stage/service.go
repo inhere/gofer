@@ -69,6 +69,8 @@ type Service struct {
 	waitFlight  flight[[]WaitingFact]
 	gateFlight  flight[Gate]
 	hintFlight  flight[[]docHint]
+	scanFlight  flight[docScanResult]
+	nested      memo[string, []string]
 	// inflight counts the remind turns sent in their own goroutine (Drain waits for them).
 	inflight sync.WaitGroup
 }
