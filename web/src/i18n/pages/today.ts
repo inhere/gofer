@@ -257,6 +257,10 @@ export const today: PageDict = {
     'today.decision.hint': '任何页面按 g d',
     'today.decision.includeExec': '含 exec 待验收',
     'today.decision.handled': '已处理',
+    'today.decision.splitToday': '今天队列 {n} 件',
+    'today.decision.splitInbox': '收件箱待处理未读 {n} 条',
+    'today.decision.splitHidden': '其余 {n} 件已看过 / 仅知会',
+    'today.decision.splitNoInbox': '收件箱未启用：这里按今天队列计',
   },
   en: {
     'today.title.n': '{n} things need you',
@@ -489,5 +493,9 @@ export const today: PageDict = {
     'today.decision.hint': 'Press g d on any page',
     'today.decision.includeExec': 'Include exec jobs awaiting review',
     'today.decision.handled': 'Handled',
+    'today.decision.splitToday': 'Today queue: {n}',
+    'today.decision.splitInbox': '{n} unread to act on in the inbox',
+    'today.decision.splitHidden': 'the other {n} are seen / for-your-info only',
+    'today.decision.splitNoInbox': 'Inbox disabled: counted by the Today queue',
   },
 }
