@@ -115,3 +115,32 @@ func TestServeReloadStalePidfileAndNoServer(t *testing.T) {
 	}
 	assertCodedExit(t, err)
 }
+
+// Neither -c nor $GOFER_CONFIG_DIR (a gofer job's environment): the error names the default
+// directory it read and points at -c, instead of only calling the pidfile stale.
+func TestServeReloadDefaultConfigDirNamesItAndSuggestsConfigFlag(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv(config.EnvConfigDir, "")
+	prev := config.InputCfgFile
+	config.InputCfgFile = ""
+	t.Cleanup(func() { config.InputCfgFile = prev })
+	if err := os.MkdirAll(filepath.Dir(servePIDFile()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := daemon.WritePIDFile(servePIDFile(), 2147483646); err != nil {
+		t.Fatal(err)
+	}
+	err := runServeReload(bindCmd(NewServeReloadCmd()), nil)
+	if err == nil {
+		t.Fatal("want an error with no config and no live pid")
+	}
+	for _, want := range []string{"stale", "default config directory", filepath.Dir(filepath.Dir(servePIDFile())), "-c <the server's config.yaml>", "config/reload -X POST"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+	assertCodedExit(t, err)
+}

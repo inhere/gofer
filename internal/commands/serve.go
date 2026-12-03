@@ -100,10 +100,10 @@ func runServeReload(c *gcli.Command, _ []string) error {
 	resultPath := filepath.Join(filepath.Dir(servePIDFile()), "serve.reload.json")
 	pid, err := daemon.ReadPIDFile(servePIDFile())
 	if err != nil {
-		return reloadServeOverHTTP(c, fmt.Sprintf("pidfile %s is unreadable (%v)", servePIDFile(), err))
+		return reloadServeOverHTTP(c, fmt.Sprintf("pidfile %s is unreadable (%v)", servePIDFile(), err), false)
 	}
 	if !daemon.PIDAlive(pid) {
-		return reloadServeOverHTTP(c, fmt.Sprintf("pidfile %s names pid=%d, which is not running", servePIDFile(), pid))
+		return reloadServeOverHTTP(c, fmt.Sprintf("pidfile %s names pid=%d, which is not running", servePIDFile(), pid), true)
 	}
 	since := time.Now()
 	if err := daemon.RequestReload(pid); err != nil {
@@ -125,19 +125,37 @@ func runServeReload(c *gcli.Command, _ []string) error {
 // (stale after a crash or a managed-service restart, or missing): a server that still
 // answers on the configured address is reloaded through POST /v1/config/reload and
 // the receipt printed like the signal path does. Only when no server answers either
-// is it an error, which says the pidfile is stale and what to try instead.
-func reloadServeOverHTTP(c *gcli.Command, why string) error {
+// is it an error, which says which config directory was read (a default one is the usual
+// cause: a gofer job's environment drops GOFER_CONFIG_DIR) and what to try instead.
+func reloadServeOverHTTP(c *gcli.Command, why string, stale bool) error {
 	cli, err := newClient(config.InputCfgFile, "", "")
 	var res client.ConfigReload
 	if err == nil {
 		res, err = cli.ReloadConfig()
 	}
 	if err != nil {
+		state := "the pidfile is missing"
+		if stale {
+			state = "the pidfile is stale"
+		}
 		return errorx.Failf(serve.ExitErr, "serve reload: %s and the local server did not answer over HTTP either (%v); "+
-			"the pidfile is stale — start the server, or reload a running one with `gofer tool api config/reload -X POST`", why, err)
+			"%s — %s; start the server, or reload a running one with `gofer tool api config/reload -X POST`",
+			why, err, state, reloadConfigDirHint())
 	}
 	printReloadResult(c, config.ReloadResult{Rev: res.Rev, Path: res.Path, Changed: res.Changed, RestartRequired: res.RestartRequired})
 	return nil
+}
+
+// reloadConfigDirHint names the directory `serve reload` read its pidfile and config from.
+// With neither -c nor $GOFER_CONFIG_DIR that is the default directory, which is rarely the
+// running server's: say so and point at -c.
+func reloadConfigDirHint() string {
+	dir := filepath.Dir(filepath.Dir(servePIDFile()))
+	if strings.TrimSpace(config.InputCfgFile) == "" && strings.TrimSpace(os.Getenv(config.EnvConfigDir)) == "" {
+		return fmt.Sprintf("this read the default config directory %s (neither -c nor $%s is set; a gofer job's environment drops $%s), "+
+			"pass -c <the server's config.yaml>", dir, config.EnvConfigDir, config.EnvConfigDir)
+	}
+	return "this read the config directory " + dir
 }
 
 // NewServeStopCmd builds `gofer serve stop`: stop the running serve through its
