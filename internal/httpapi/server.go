@@ -1118,6 +1118,9 @@ func New(serverCfg *config.ServerConfig, token string, allowEmptyToken bool, job
 		// N3 T4: a review also advises on the 「今天」 cards that have no advice yet.
 		s.steward.SetTodayUnadvised(s.today.UnadvisedKeys)
 		s.wireWorkJobOutcomes(jobs) // WORK-06: linked job outcomes on the work journal
+		// An issue written closed in the tracker mirror (repo sync / a person on the server) lets
+		// the items that link it settle at once, instead of at the next sweep.
+		jobs.Meta().SetTrackerIssueClosedHook(s.work.AutoCloseOnIssueClosed)
 	}
 	s.live = s.newPushHub()
 	s.audit = s.newAdminAuditRecorder()

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/stage"
 )
@@ -571,11 +573,50 @@ func (s *Server) personOnlyStageAction(c *rux.Context, verb string) bool {
 		writeError(c, http.StatusForbidden, verb+" not permitted for this caller", "only a person's credential can "+verb+" a stage")
 		return false
 	}
-	if w := s.seatWriter(c); w != jobstore.SeatByUser {
+	if !s.callerIsPerson(c) {
 		writeError(c, http.StatusForbidden, verb+" not permitted for this caller", "a session cannot "+verb+" its own stage: a person does it from the web console or outside the session")
 		return false
 	}
 	return true
+}
+
+// callerIsPerson is the identity rule finish / approve / drop-by-hand share, without writing an
+// answer: a user credential (not a job's, not a worker's) that does not name a registered live
+// session.
+func (s *Server) callerIsPerson(c *rux.Context) bool {
+	return callerKindFromCtx(c) == callerKindUser && s.seatWriter(c) == jobstore.SeatByUser
+}
+
+// settleFlowWithItem ends the work item's flow in progress when a person has just marked the
+// item done (the flow is finished) or dropped (the flow is dropped), by the same service paths
+// as `stage finish` / `stage drop`. A session's or a job's status write leaves the flow alone:
+// only a person ends a flow. A failure is logged — the item's own status write already stands.
+func (s *Server) settleFlowWithItem(c *rux.Context, id, status string) {
+	status = strings.TrimSpace(status)
+	if status != jobstore.WorkDone && status != jobstore.WorkDropped {
+		return
+	}
+	if !s.callerIsPerson(c) {
+		return
+	}
+	svc := s.stages()
+	if svc == nil {
+		return
+	}
+	ws, found, err := s.work.Store().GetWorkStage(id)
+	if err != nil || !found || !ws.Open() {
+		return
+	}
+	item, _, _ := s.work.Store().GetWorkItem(id)
+	lang := s.textLanguage(item.ProjectKey)
+	if status == jobstore.WorkDone {
+		_, err = svc.Finish(id, i18n.T(lang, "work.journal.flow_finish_reason"), workBy(c))
+	} else {
+		_, err = svc.Drop(id, i18n.T(lang, "work.journal.flow_drop_reason"), workBy(c))
+	}
+	if err != nil {
+		slog.Warn("stage.settle_with_item_failed", "event", "stage.settle_with_item_failed", "id", id, "status", status, "err", err)
+	}
 }
 
 // withLinkRoles fills the role of each link (the plain link listing does not carry it).

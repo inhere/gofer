@@ -65,6 +65,8 @@ type Store struct {
 	changeHook atomic.Pointer[ChangeHook]
 	// mailStateHook is the letter transition observer (SetMailStateHook).
 	mailStateHook atomic.Pointer[MailStateHook]
+	// trackerClosedHook is told when a mirrored issue is written closed (SetTrackerIssueClosedHook).
+	trackerClosedHook atomic.Pointer[TrackerIssueClosedHook]
 	// clock overrides unixNow (SetClock; tests).
 	clock atomic.Pointer[func() time.Time]
 	// languageFor picks the language of the text the store writes (SetLanguageFor).

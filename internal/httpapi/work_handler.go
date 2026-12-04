@@ -366,6 +366,9 @@ func (s *Server) handlePatchWorkItem(c *rux.Context) {
 		writeWorkError(c, err, "update work item")
 		return
 	}
+	if body.Status != nil && !archived {
+		s.settleFlowWithItem(c, id, *body.Status)
+	}
 	if archived {
 		item, _, _ := s.work.Store().GetWorkItem(id)
 		if _, jerr := s.work.Store().AppendWorkJournal(id, jobstore.WorkJournalNote, i18n.T(s.textLanguage(item.ProjectKey), "work.journal.archived_from_capture", "status", strings.TrimSpace(*patch.Status)), workBy(c)); jerr != nil {
