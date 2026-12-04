@@ -57,6 +57,8 @@ export const today: PageDict = {
     'today.kind.worker_enroll': 'worker 申请',
     // 设计 2026-11-12 §1：定时任务连续失败被 gofer 自己暂停（internal/inbox/schedule_paused.go）
     'today.kind.schedule.paused': '定时任务已暂停',
+    // 设计 2026-12-04 §R3：巡检连续几轮没报回执（internal/inbox/schedule_receipt.go）
+    'today.kind.schedule.receipt_missing': '巡检没有回执',
     'today.kind.seat_schedule': 'seat 定时消息待送',
     'today.kind.caller.token_expiring': '调用方 token 到期',
     'today.kind.server.health': 'server 自检故障',
@@ -308,6 +310,7 @@ export const today: PageDict = {
     'today.kind.mail_notice': 'System notice',
     'today.kind.worker_enroll': 'Worker request',
     'today.kind.schedule.paused': 'Schedule paused',
+    'today.kind.schedule.receipt_missing': 'No receipt from the runs',
     'today.kind.seat_schedule': 'Seat message waiting',
     'today.kind.caller.token_expiring': 'Caller token expiring',
     'today.kind.server.health': 'Server self-check failing',

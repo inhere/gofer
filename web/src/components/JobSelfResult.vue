@@ -56,6 +56,9 @@ const view = computed(() => selfResultView(props.job))
 .self-decision--rework { color: var(--need-ink); border-color: currentColor; }
 .self-decision--fail { color: var(--fail); border-color: currentColor; }
 .self-decision--human { color: var(--need-ink); border-color: currentColor; }
+/* 巡检自己报跳过（设计 2026-12-04 §R3）：灰显，它不是问题也不是完成。 */
+.self-decision--skip { color: var(--ink-3); border-color: currentColor; }
+.self-result--skip { opacity: 0.85; }
 .self-attempt { font-size: 11px; color: var(--ink-3); }
 .self-reason, .self-action { margin: 8px 0 0; font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
 .self-k { font-size: 11px; color: var(--ink-3); margin-right: 6px; }

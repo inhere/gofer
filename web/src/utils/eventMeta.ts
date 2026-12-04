@@ -131,6 +131,9 @@ export const EVENT_META: Record<string, { icon: LucideIcon }> = {
   'schedule.run_failed': { icon: TriangleAlert },
   // 发往 seat 的定时消息到点时没人能收，等人打开 seat
   'schedule.seat_pending': { icon: Pause },
+  // 设计 2026-12-04 §R3：巡检连续 N 轮没报回执（记在 schedule:<id> 作用域），
+  // 它同时是「巡检没有回执」卡背后的那行历史。
+  'schedule.receipt_missing': { icon: BellOff },
   // 设计 2026-11-12 §5：同一 worker_id 被另一个进程（不同 instance_id）顶替。
   'worker.replaced': { icon: CornerUpRight },
   // 设计 2026-11-14 §2/§5：worker 断线期间的事件缓冲溢出（时间线缺口）、server 自检项
@@ -155,6 +158,16 @@ function skipReasonText(reason: unknown): string {
   const r = String(reason ?? '')
   if (r === '') return ''
   return SKIP_REASONS.includes(r) ? t(`util.eventDet.skip.${r}`) : r
+}
+
+// SKIP_RECEIPT 是「agent 自己报跳过」这个固定 reason（后端 job.ScheduleSkipReceipt）。
+const SKIP_RECEIPT = 'receipt_skip'
+
+// receiptSkipText 是 agent 自己报 skip 的那句「跳过：<它给的理由>」（设计 2026-12-04 §R3）：
+// 理由由服务端直接从 submit_result 带过来，原样显示；没给理由时只说「跳过」。
+function receiptSkipText(raw: unknown): string {
+  const r = String(raw ?? '').trim()
+  return r === '' ? t('util.eventDet.skip.receipt_skipBare') : t('util.eventDet.skip.receipt_skip', { reason: r })
 }
 
 // 定时任务被自动暂停的原因（设计 2026-11-12 §1）：failures 带连续失败数，
@@ -344,7 +357,18 @@ export function eventDetailText(ev: JobEvent): string {
     // 设计 2026-11-12 §1：定时任务为什么没派（跳过不算失败）——reason 是固定枚举，
     // 翻成一句话；prev 的 job id 它自己就说明了。
     case 'schedule.run_skipped':
+      // 设计 2026-12-04 §R3：reason=receipt_skip = agent 自己报「本轮没有新东西」，
+      // 它给的理由在 receipt_reason 里，不是固定枚举。
+      if (d.reason === SKIP_RECEIPT) {
+        return [receiptSkipText(d.receipt_reason), d.job_id].filter(Boolean).map(String).join(' · ')
+      }
       return [skipReasonText(d.reason), d.job_id].filter(Boolean).map(String).join(' · ')
+    // 设计 2026-12-04 §R3：连续几轮没有回执——这是「巡检没有回执」卡背后的那行历史。
+    case 'schedule.receipt_missing':
+      return [t('util.eventDet.receiptMissing', { n: String(d.runs ?? '?') }), d.last_job_id]
+        .filter(Boolean)
+        .map(String)
+        .join(' · ')
     case 'schedule.paused':
       return [pauseReasonText(d), d.last_job_id].filter(Boolean).map(String).join(' · ')
     case 'schedule.run_failed':

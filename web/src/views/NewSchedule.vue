@@ -17,6 +17,7 @@ import { createSchedule } from '../api/client'
 import {
   NEW_SCHEDULE_HEALTH,
   createHealthFields,
+  receiptAlertInvalid,
   scheduleApiError,
   schedulePrecheck,
   type ScheduleHealthForm,
@@ -361,6 +362,10 @@ const validationError = computed<string>(() => {
   }
   if (precheck && (precheck.timeout_sec ?? 0) > 300) {
     return t('schedules.precheck.timeoutMax')
+  }
+  // 无回执提醒的轮数：0 = 关，负数 / 小数在前端先拦（后端对负数返回 400）。
+  if (receiptAlertInvalid(health.value.missingReceipts)) {
+    return t('schedules.errors.receiptNegative')
   }
   if (isWorkerRunner.value) {
     if (workerMode.value === 'id' && workerId.value === '') {
@@ -873,6 +878,23 @@ onMounted(() => {
             data-test="new-max-failures"
           />
           <p class="field-hint mono">{{ t('schedules.health.maxFailuresHint') }}</p>
+        </div>
+      </div>
+
+      <!-- 回执（设计 2026-12-04 §R3）：连续几轮没有任何 submit_result 就提醒一次 -->
+      <div class="row">
+        <div class="field">
+          <label class="label mono" for="ns-missing-receipts">{{ t('schedules.health.missingReceipts') }}</label>
+          <input
+            id="ns-missing-receipts"
+            v-model="health.missingReceipts"
+            class="control mono"
+            type="number"
+            min="0"
+            step="1"
+            data-test="new-missing-receipts"
+          />
+          <p class="field-hint mono">{{ t('schedules.health.missingReceiptsHint') }}</p>
         </div>
       </div>
 

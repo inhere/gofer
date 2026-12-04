@@ -7,8 +7,9 @@
 import { t, te } from '../i18n'
 import type { Job, JobSelfResultReport } from '../api/types'
 
-// 四个决策值（后端 ValidSelfResultDecision）。
-export const SELF_RESULT_DECISIONS = ['pass', 'rework', 'fail', 'human'] as const
+// 五个决策值（后端 ValidSelfResultDecision）：skip 只对定时触发的 job 有意义——
+// agent 自己报「这轮没有新东西」，不结束通知也不进「等我」（设计 2026-12-04 §R3）。
+export const SELF_RESULT_DECISIONS = ['pass', 'rework', 'fail', 'human', 'skip'] as const
 
 export interface SelfResultView {
   decision: string

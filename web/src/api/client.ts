@@ -96,6 +96,7 @@ import type {
   WorkerUpgradeResp,
   WorkerRegistrationResp,
   Schedule,
+  ScheduleEventsResp,
   PatchScheduleReq,
   CronPreviewResp,
   SchedulesResp,
@@ -1908,6 +1909,18 @@ export function setScheduleEnabled(id: string, enabled: boolean, expect = ''): P
     ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expect }) }
     : { method: 'POST' }
   return request<Schedule>(`/v1/schedules/${encodeURIComponent(id)}/${verb}`, init)
+}
+
+// 定时任务自己的事件流（GET /v1/schedules/{id}/events，设计 2026-12-04 §R3）：最新在前，
+// ?limit= 默认 50（上限 200），?before=<seq> 往回翻页。
+export function listScheduleEvents(id: string, limit?: number, before?: number): Promise<ScheduleEventsResp> {
+  const q = new URLSearchParams()
+  if (limit != null && limit > 0) q.set('limit', String(limit))
+  if (before != null && before > 0) q.set('before', String(before))
+  const qs = q.toString()
+  return request<ScheduleEventsResp>(
+    `/v1/schedules/${encodeURIComponent(id)}/events${qs ? `?${qs}` : ''}`,
+  )
 }
 
 // 立即触发一次（不改 next_run_at）：返回提交的 job（channel=cron）。params 是本次

@@ -367,6 +367,8 @@ export const jobs: PageDict = {
     'jobs.selfResult.decision.rework': '需返工',
     'jobs.selfResult.decision.fail': '失败',
     'jobs.selfResult.decision.human': '需人决定',
+    // 设计 2026-12-04 §R3：定时 job 自己报「这轮没新内容」
+    'jobs.selfResult.decision.skip': '跳过',
     'jobs.selfResult.reason': '理由',
     'jobs.selfResult.actionRequired': '需人处理',
     'jobs.selfResult.findings': '发现（{n}）',
@@ -745,6 +747,7 @@ export const jobs: PageDict = {
     'jobs.selfResult.decision.rework': 'Rework',
     'jobs.selfResult.decision.fail': 'Fail',
     'jobs.selfResult.decision.human': 'Needs a person',
+    'jobs.selfResult.decision.skip': 'skipped',
     'jobs.selfResult.reason': 'Reason',
     'jobs.selfResult.actionRequired': 'Needs a person to',
     'jobs.selfResult.findings': 'Findings ({n})',

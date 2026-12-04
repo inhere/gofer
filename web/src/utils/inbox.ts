@@ -114,6 +114,8 @@ export const INBOX_KINDS: readonly string[] = [
   'worker_enroll',
   // 设计 2026-11-12 §1：定时任务连续失败被 gofer 自己暂停（动作：启用 / 打开）
   'schedule.paused',
+  // 设计 2026-12-04 §R3：巡检连续几轮没报回执（动作：打开）
+  'schedule.receipt_missing',
   // 发往 seat 的定时消息没人能收：去打开那个 seat
   'seat_schedule',
   // 设计 2026-11-14 §4/§5：调用方 token 即将到期（动作：轮换 / 打开）与 server 自检项故障
@@ -147,6 +149,8 @@ export function itemLink(item: Pick<InboxItem, 'kind' | 'deep_link' | 'refs'>): 
   if (item.kind === 'worker_enroll') return '/runners#enrollments'
   // 被自动暂停的定时任务（设计 2026-11-12 §1）：去定时任务页看看 / 重新启用
   if (item.kind === 'schedule.paused') return '/schedules'
+  // 巡检没报回执（设计 2026-12-04 §R3）：去定时任务页看它的运行历史
+  if (item.kind === 'schedule.receipt_missing') return '/schedules'
   if (item.kind === 'seat_schedule') {
     // 发往 seat 的定时消息没人能收：工作台名册直接定位到那个座位（与卡片的主动作同一条深链）
     return refs.seat_id ? `/workbench?seat=${encodeURIComponent(refs.seat_id)}` : '/workbench'

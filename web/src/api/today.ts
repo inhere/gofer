@@ -49,6 +49,9 @@ export const TODAY_CARD_KINDS = [
   // 设计 2026-11-12 §1（internal/inbox/schedule_paused.go）：定时任务连续失败达阈值后被
   // gofer 自己暂停。动作 enable（立即重新启用）/ open（去定时任务页）。
   'schedule.paused',
+  // 设计 2026-12-04 §R3（internal/inbox/schedule_receipt.go）：巡检连续几轮没报回执。
+  // 只有 open（去定时任务页看历史）。
+  'schedule.receipt_missing',
   // 发往 seat 的定时消息到点时没人能收（internal/inbox/seat_schedule.go）：去打开该 seat。
   'seat_schedule',
   // 设计 2026-11-14 §4/§5：调用方 token 快到期 / 已过期（动作 rotate / open）与 server 自检项
