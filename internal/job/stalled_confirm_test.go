@@ -13,6 +13,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -85,7 +86,7 @@ func newStalledConfirmFixture(t *testing.T, commit bool, onRun func(f *stalledCo
 		}
 		return runner.Result{}, false
 	}
-	meta, err := jobstore.Open(jobstoreDBPath(storage))
+	meta, err := jobstoretest.Open(t, jobstoreDBPath(storage))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

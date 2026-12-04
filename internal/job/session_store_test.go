@@ -9,7 +9,7 @@ import (
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	ptyrunner "github.com/inhere/gofer/internal/runner/pty"
@@ -91,7 +91,7 @@ func TestSessionStoreScanFallbackRunningJob(t *testing.T) {
 			},
 		},
 	}
-	meta, err := jobstore.Open(filepath.Join(root, "gofer.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(root, "gofer.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestInteractiveWithoutSessionRecoveryKeepsEmpty(t *testing.T) {
 			"plain": {Type: agent.TypeCLIAgent, Command: testcmd.Path(t), InteractiveArgs: []string{"pty-store-session", sessionPath, "123e4567-e89b-42d3-a456-426614174000"}, ExitKeys: []string{"/exit", "enter"}},
 		},
 	}
-	meta, err := jobstore.Open(filepath.Join(root, "gofer.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(root, "gofer.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -119,7 +120,7 @@ func newSkillServiceRunners(t *testing.T, root string, cfgMut func(*config.Confi
 	for name, r := range extra {
 		runners[name] = r
 	}
-	meta, err := jobstore.Open(jobstoreDBPath(root))
+	meta, err := jobstoretest.Open(t, jobstoreDBPath(root))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

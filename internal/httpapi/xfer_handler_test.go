@@ -21,6 +21,7 @@ import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/job/workflow"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -50,7 +51,7 @@ func newXferServer(t *testing.T, sc config.ServerConfig, lim xfer.Limits) (*Serv
 	projects := project.NewRegistry(cfg, "")
 	agents := agent.NewRegistry(cfg)
 	runners := map[string]runner.Runner{localrunner.Name: localrunner.New()}
-	st, err := jobstore.Open(filepath.Join(root, "gofer.db"))
+	st, err := jobstoretest.Open(t, filepath.Join(root, "gofer.db"))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

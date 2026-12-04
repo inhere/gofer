@@ -10,7 +10,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/delivery"
-	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -37,7 +37,7 @@ func newPickService(t *testing.T, repo, state string) *Service {
 			"picker": {Type: agent.TypeCLIAgent, Command: "git", Args: pick, SessionResume: pick},
 		},
 	}
-	meta, err := jobstore.Open(filepath.Join(state, "gofer.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(state, "gofer.db"))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

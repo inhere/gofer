@@ -16,6 +16,7 @@ import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/job/workflow"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -45,7 +46,7 @@ func newTrackerE2E(t *testing.T) trackerE2E {
 	cfg := &config.Config{Server: config.ServerConfig{Token: "tok"}, Storage: config.StorageConfig{Root: root}, Projects: map[string]config.ProjectConfig{"self": {HostPath: root, AllowedAgents: []string{"exec"}, AllowedRunners: []string{"local"}, AllowExec: true}}}
 	projects := project.NewRegistry(cfg, "")
 	agents := agent.NewRegistry(cfg)
-	meta, err := jobstore.Open(filepath.Join(root, "gofer.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(root, "gofer.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

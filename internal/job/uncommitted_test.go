@@ -14,7 +14,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -152,7 +152,7 @@ func uncommittedService(t *testing.T, repo, policy string, run runner.Runner) *S
 			Type: agent.TypeCLIAgent, Command: "go", SessionResume: []string{"--resume", "{{session_id}}", "{{prompt}}"},
 		}},
 	}
-	meta, err := jobstore.Open(filepath.Join(root, "gofer.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(root, "gofer.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

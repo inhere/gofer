@@ -12,12 +12,13 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 )
 
 func TestScopedMemoryCRUDAndPermissions(t *testing.T) {
 	t.Parallel()
 	s := newCredentialServer(t, config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: "user"}}}, nil, nil)
-	meta, err := jobstore.Open(filepath.Join(t.TempDir(), "memory.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "memory.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestScopedMemoryTitleHTTP(t *testing.T) {
 	t.Parallel()
 	const tok = "user"
 	s := newCredentialServer(t, config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: tok}}}, nil, nil)
-	meta, err := jobstore.Open(filepath.Join(t.TempDir(), "memory.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "memory.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
