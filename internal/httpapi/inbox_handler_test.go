@@ -18,6 +18,7 @@ type inboxItemResp struct {
 	SourceRevision string `json:"source_revision"`
 	Waiting        string `json:"waiting"`
 	WaitingLabel   string `json:"waiting_label"`
+	DeliveryState  string `json:"delivery_state"`
 }
 
 type inboxRespBody struct {

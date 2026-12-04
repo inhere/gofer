@@ -131,3 +131,93 @@ A、B、C、D、E 互不依赖，可并行。改发给模型的文字（R1 交�
 - Q2：送达口径先在读取层映射，不改 schema。
 - Q3：连续 3 轮无回执出卡，schedule 可调。
 - Q4：同 key 追问阈值 3，按 todo 累计（跨续跑）。
+
+## 附录 R2 通道核对（2026-12-04，B1 第一步）
+
+五值口径见 §R2：`queued`（已写入待发）/ `sent`（已交给传输层，但无对方已开始的证据）/ `consumed`（对方确实开始处理）/ `unknown`（发出后拿不到证据）/ `failed`（确定没送出）。**只在拿到对应证据时前进，`consumed` 必须由对方一侧的写路径产生**；拿不到 `consumed` 证据的通道最高只到 `sent`。
+
+映射实现集中在 `internal/delivery/state.go`（纯函数，表驱动测试 `internal/delivery/state_test.go`）；读取层只追加字段，各通道原有状态词一字不改（Q2：不改 schema）。
+
+### 1. job 结束通知 / 会话外发消息（`--notify-session`、web 送话）
+
+原状态存在会话 outbox（`jobstore.SessionMessage.Status`，JSONL 追加 `sessions/<sid>.outbox.jsonl`）。
+
+| 原状态词 | 写入点（证据） | 映射 |
+|---|---|---|
+| `queued` | `sessionrelay/message.go:131`：记录已追加到 outbox，尚未发 | `queued` |
+| `delivering` | `message.go:176-179`：内部投递 job **已开始**但未结束，等 job 终态回写 | `sent` |
+| `delivered`（channel `turn`） | `message.go:155`：回答了会话**自己的 open turn**，被堵住的那一轮带着这句话继续 | `consumed` |
+| `delivered`（channel `tmux` / `command` / `takeover` / `messenger`） | `message.go:222/261/330`：投递路径返回成功，只证明传输层收下 | `sent` |
+| `undelivered` | `message.go:411` + `deliver_reconcile.go:179`：投递阶梯根本没开始（可安全重试） | `failed` |
+| `failed` | `failMessage`：路径跑过但失败，可能已送达 | `failed` |
+
+读接口：`GET /v1/sessions/{sid}/outbox`（另 `POST /v1/sessions/{sid}/messages` 的应答）→ `sessionMessageView.DeliveryState`（`internal/httpapi/attachment_history.go`）。
+
+### 2. seat 定时送话与 flush
+
+原状态存在 `schedules.last_result`（`jobstore.ScheduleResult*`，`internal/jobstore/schedule_target.go:27-38`）；排队中的文字在 `seat_pending_messages` 活行（`jobstore/seat_pending.go`）。
+
+| 原状态词 | 证据 | 映射 |
+|---|---|---|
+| `delivered` | `seat/schedule.go:78`：坐着的那条会话的传输层收下（`Messenger.SendMessage` / `Sayer.SaySession` 返回 nil） | `sent` |
+| `restarted:<job id>` | `seat/schedule.go:87-91`：ACP 会话已结束，重启并把这段文字作为开场轮提交成功 | `sent` |
+| `offline` | `seat/schedule.go:48-53`：没人能收，文字进 `seat_pending_messages` 队列 | `queued` |
+| `failed:<reason>` | 投递路径返回错误 | `failed` |
+| （无） | 从未投递过（重定向到新 seat 时清空） | `""` |
+
+队列侧证据：`SeatPendingCount(scheduleID) > 0` 表示还有待发文字（`FromSeatScheduleEvidence` 用它压过 last_result）。**没有任何 consumed 证据**：会话是否真的读了那段文字 gofer 不知道。
+
+读接口：`GET /v1/schedules`、`GET /v1/schedules/{id}` → `scheduleView.DeliveryState`；「等我」卡 `seat_schedule` → `inbox.Item.DeliveryState`（`internal/inbox/delivery_state.go`）。
+
+### 3. team 路由账本
+
+原状态存在 `team_routes.outcome`（`jobstore.TeamOutcome*`，`internal/jobstore/teams.go:44-57`），同时时间线条目还带信件自己的 `state`（`jobstore.Mail*`，`mail.go:65-74`）。
+
+| 原状态词 | 证据 | 映射 |
+|---|---|---|
+| `pending` | `mail/team_route.go:281`：账本行已写、结局未落 | `queued` |
+| `queued` | `team_route.go:194-204`：信件已落库（`Mail.ID != 0`），等投递路径 | `queued` |
+| `delivered` | `mail.go:578-584`：信件进入 delivered 时 store 顺带结算账本。触发者是 `ConfirmMail`（投递路径确认）或 `MarkMailRead`（hook 取走，「reading IS delivery」）或 `DeliverNotice`（caller 信箱直接落） | `sent` |
+| `merged` | `mail/deliverer.go:588-593`：同一次 say 里被并进头信的轮次 | `sent` |
+| `held` | `team_route.go:198`：进搪获箱等指派，没人能收 | `failed` |
+| `unknown` | 三处：信件插入失败（`team_route.go:249-254`）、`team_system.go:63/122`、扫尾 `MarkStaleTeamRoutesUnknown`（`teams.go:628`） | `unknown` |
+| `dropped_self` | `team_route.go:196`：自己的信，规则有意不投 | `""`（不是投递尝试） |
+| `dup` | `team_route.go:342`：同 route key 重复，没有再发 | `""` |
+| `handed_to_leader` | `team_route.go:200`：改送 leader seat，后果由信件状态结算 | `""` |
+
+信件状态（时间线 `letter` 条目优先用它）：`pending` → `queued`；`delivering` → `sent`；`delivered` → `sent`；`answered` → `consumed`（对方**回了**这封信，是唯一对方侧证据）；`held` / `expired` / `failed` → `failed`；`cancelled` → `""`。
+
+读接口：`GET /v1/teams/{id}/routes` → `teamRouteView.DeliveryState`；`GET /v1/teams/{id}/timeline` → `teamTimelineItem.DeliveryState`（letter 与 ledger 有，eval 无）。团队「等我」卡只有 `members_offline` 这一类与投递有关 → `queued`。
+
+### 4. leader 唤醒
+
+原状态存在 `plan_leader_wakes.state`（`jobstore.LeaderWake*`，`internal/jobstore/leaderwakes.go:18-37`）。
+
+| 原状态词 | 证据 | 映射 |
+|---|---|---|
+| `pending` | 队列表行已写，等到点 | `queued` |
+| `firing` | sweep 抢到行，submit 在飞 | `sent` |
+| `fired` | `leader_job_id` 有值：leader job 已提交 | `sent` |
+| `cancelled` | 有人说话 / 计划暂停 | `""`（不投递） |
+
+**没有 consumed 证据**：真正的会话投递在 `job_wakeups.continuation_job_id` 的 `await_input` 哨兵与进程内 batch 里，leader 表只证明「job 起了」。因此 `GET /v1/plans/{id}` 的 `leader_round` **不加**新枚举：计划视图里 `todos[].jobs[].delivery_state` 已经是 job 交付动作的另一套值（pending/merged/pushed/pr_opened/failed/skipped），同名不同义会误导。
+
+### 5. 信箱（`internal/inbox` / 「等我」）
+
+inbox 自己没有投递状态：它只有 (a) item `kind`（这是什么卡）和 (b) 收件人本地 UI 状态 `state`（`unread` / `seen` / `cleared`，`internal/jobstore/inbox_state.go` —— 是「我读没读」，与对方是否收到无关）。投递进度分散在上游来源里，读取层按卡片种类映射：
+
+| 卡种类 | 依据 | 映射 |
+|---|---|---|
+| `seat_schedule` | 卡片只在 `last_result=offline` 且 `SeatPendingCount > 0` 时出现（`inbox/seat_schedule.go:46-73`） | `queued` |
+| `team`（`members_offline`） | 成员席位全离线、信件在等（`inbox/team_cards.go:18-23`） | `queued` |
+| `mail_held` | 信件进搪获箱，没人能收 | `failed` |
+| `job.child_wake_failed` | 子 job 回执完全送不到 | `failed` |
+| 其余（interaction / decision / review / job.terminal / stage …） | 没有投递含义 | `""` |
+
+没有任何卡出 `consumed`：对方已经开始处理的文字不会再产生「等我」卡。
+
+### 通道核对结论
+
+- `consumed` 目前只有一个来源：**会话自己的 open turn 被回上**（outbox channel `turn`）与**信件被答复**（mail `answered`）。其余通道一律最高 `sent`。
+- `unknown` 只有一个来源：team 账本的 `unknown`（账本行可能没落库，或过期无人结算）。
+- 因此 web 上的「已送达对方」只能出现在 `consumed`；`sent` 显示「已送达」但有「对方未确认处理」的语义，「queued」显示「排队中 / 待发」。

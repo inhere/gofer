@@ -15,6 +15,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/authz"
+	"github.com/inhere/gofer/internal/delivery"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 )
@@ -100,6 +101,10 @@ type scheduleView struct {
 	// to a seat ended: delivered / restarted:<job id> / offline / failed:<reason>.
 	Target     string `json:"target,omitempty"`
 	LastResult string `json:"last_result,omitempty"`
+	// DeliveryState is the shared delivery vocabulary (internal/delivery) of a seat schedule's
+	// last delivery: queued / sent / failed. Empty on a job schedule and on a seat schedule
+	// that has not been delivered yet.
+	DeliveryState string `json:"delivery_state,omitempty"`
 }
 
 func (s *Server) handleCreateSchedule(c *rux.Context) {
@@ -765,6 +770,7 @@ func scheduleToView(rec jobstore.ScheduleRecord) scheduleView {
 		Context:             contextOrDefault(rec.Context),
 		Target:              rec.Target,
 		LastResult:          rec.LastResult,
+		DeliveryState:       delivery.FromScheduleResult(rec.LastResult),
 	}
 }
 

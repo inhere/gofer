@@ -10,6 +10,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/authz"
+	"github.com/inhere/gofer/internal/delivery"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/team"
 )
@@ -341,7 +342,11 @@ type teamRouteView struct {
 	Hop       int      `json:"hop"`
 	RouteKey  string   `json:"route_key,omitempty"`
 	Outcome   string   `json:"outcome"`
-	DecidedAt int64    `json:"decided_at"`
+	// DeliveryState is the shared delivery vocabulary (internal/delivery) of this routing
+	// decision: queued / sent / unknown / failed; empty when the outcome is not a send
+	// attempt (dropped_self, dup, handed_to_leader).
+	DeliveryState string `json:"delivery_state,omitempty"`
+	DecidedAt     int64  `json:"decided_at"`
 }
 
 // GET /v1/teams/{id}/routes: the routing decisions, newest first.
@@ -362,7 +367,7 @@ func (s *Server) handleTeamRoutes(c *rux.Context) {
 			ids = []string{}
 		}
 		out = append(out, teamRouteView{ID: r.ID, MailID: r.MailID, FromRef: r.FromRef, ToSeatIDs: ids, Rule: r.Rule,
-			Hop: r.Hop, RouteKey: r.RouteKey, Outcome: r.Outcome, DecidedAt: r.DecidedAt})
+			Hop: r.Hop, RouteKey: r.RouteKey, Outcome: r.Outcome, DeliveryState: delivery.FromTeamOutcome(r.Outcome), DecidedAt: r.DecidedAt})
 	}
 	c.JSON(http.StatusOK, map[string]any{"routes": out})
 }
@@ -425,6 +430,10 @@ type teamTimelineItem struct {
 	Hop     int    `json:"hop,omitempty"`
 	Rule    string `json:"rule,omitempty"`
 	Outcome string `json:"outcome,omitempty"`
+	// DeliveryState is the shared delivery vocabulary (internal/delivery) of this entry: the
+	// letter's own state decides it, the routing outcome fills in for a letterless ledger row.
+	// Empty on an eval entry (an evaluation is not a delivery).
+	DeliveryState string `json:"delivery_state,omitempty"`
 	// eval (outcome carries the evaluation outcome)
 	Reason    string `json:"reason,omitempty"`
 	LeaderRef string `json:"leader_ref,omitempty"`
@@ -458,10 +467,12 @@ func (s *Server) handleTeamTimeline(c *rux.Context) {
 		case team.ItemLetter:
 			v.MailID, v.From, v.To = it.MailID, teamPartyOf(it.From), teamPartyOf(it.To)
 			v.SystemKind, v.State, v.Preview, v.Hop, v.Rule, v.Outcome = it.SystemKind, it.State, it.Preview, it.Hop, it.Rule, it.Outcome
+			v.DeliveryState = delivery.FromTeamTimeline(it.State, it.Outcome)
 		case team.ItemEval:
 			v.Outcome, v.Reason, v.LeaderRef = it.EvalOutcome, it.Reason, it.LeaderRef
 		case team.ItemLedger:
 			v.MailID, v.FromRef, v.ToSeatIDs, v.Hop, v.Rule, v.Outcome = it.MailID, it.FromRef, it.ToSeatIDs, it.Hop, it.Rule, it.Outcome
+			v.DeliveryState = delivery.FromTeamOutcome(it.Outcome)
 		}
 		items = append(items, v)
 	}
