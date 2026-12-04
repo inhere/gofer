@@ -107,13 +107,13 @@ func (s *Service) ListFlows(q FlowQuery) (FlowList, error) {
 	if len(page) == 0 {
 		return out, nil
 	}
-	ids := make([]string, 0, len(page))
+	keys := make([]jobstore.StageRunKey, 0, len(page))
 	open := false
 	for _, r := range page {
-		ids = append(ids, r.WorkItemID)
+		keys = append(keys, jobstore.StageRunKey{WorkItemID: r.WorkItemID, Run: r.Run})
 		open = open || r.Open()
 	}
-	plans, err := s.store.StagePlans(ids)
+	plans, err := s.store.StageRunPlans(keys)
 	if err != nil {
 		return FlowList{}, err
 	}
@@ -134,7 +134,7 @@ func (s *Service) ListFlows(q FlowQuery) (FlowList, error) {
 			it.Waiting = ""
 			it.FinishedAt = r.UpdatedAt
 		}
-		if p, ok := plans[r.WorkItemID]; ok {
+		if p, ok := plans[jobstore.StageRunKey{WorkItemID: r.WorkItemID, Run: r.Run}]; ok {
 			it.Plan = &FlowPlan{ID: p.PlanID, Title: p.Title, Status: p.Status, Done: p.Done, Total: p.Total}
 		}
 		out.Stages = append(out.Stages, it)

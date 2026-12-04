@@ -83,6 +83,12 @@ func (s *Store) UpsertTrackerMemory(rec TrackerRecord) error {
 }
 
 func (s *Store) upsertTracker(rec TrackerRecord, memory bool) error {
+	committed := false
+	defer func() { // registered before the lock: runs after it was released
+		if committed && !memory {
+			s.notifyTrackerIssue(rec.ID, rec.Body)
+		}
+	}()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.Begin()
@@ -108,7 +114,11 @@ func (s *Store) upsertTracker(rec TrackerRecord, memory bool) error {
 	if err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	committed = true
+	return nil
 }
 
 // TrackerSyncResult is the outcome of one record pushed by `repo sync`.
@@ -148,6 +158,11 @@ func (s *Store) SyncTrackerMemory(rec TrackerRecord, baseRev int64) (TrackerSync
 }
 
 func (s *Store) syncTracker(rec TrackerRecord, baseRev int64, memory bool) (res TrackerSyncResult, err error) {
+	defer func() { // registered before the lock: runs after it was released
+		if err == nil && !memory && !res.Conflict {
+			s.notifyTrackerIssue(res.Rec.ID, res.Rec.Body)
+		}
+	}()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.Begin()
@@ -297,6 +312,12 @@ func (s *Store) PatchTrackerIssue(trackerID, id string, expected int64, patch ma
 // loads the body, lets mutate edit it, then stamps updated_at/updated_by, bumps
 // rev and the repo change sequence in one transaction.
 func (s *Store) mutateTrackerIssue(trackerID, id string, expected int64, now, by string, mutate func(map[string]json.RawMessage) error) (TrackerRecord, error) {
+	var written TrackerRecord
+	defer func() { // registered before the lock: runs after it was released
+		if written.ID != "" {
+			s.notifyTrackerIssue(written.ID, written.Body)
+		}
+	}()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.Begin()
@@ -338,7 +359,8 @@ func (s *Store) mutateTrackerIssue(trackerID, id string, expected int64, now, by
 	if err = tx.Commit(); err != nil {
 		return TrackerRecord{}, err
 	}
-	return TrackerRecord{TrackerID: trackerID, ID: id, Body: out, Rev: rev, UpdatedAt: now, ChangedSeq: seq}, nil
+	written = TrackerRecord{TrackerID: trackerID, ID: id, Body: out, Rev: rev, UpdatedAt: now, ChangedSeq: seq}
+	return written, nil
 }
 
 func (s *Store) PatchTrackerMemory(trackerID, id string, expected int64, patch map[string]json.RawMessage, now, by string) (TrackerRecord, error) {

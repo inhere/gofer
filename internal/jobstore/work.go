@@ -1074,8 +1074,8 @@ func (s *Store) MergeWorkItems(targetID string, sourceIDs []string, by string) (
 		if _, err := tx.Exec(`DELETE FROM work_item_sessions WHERE work_item_id = ?`, src.ID); err != nil {
 			return WorkItem{}, err
 		}
-		if _, err := tx.Exec(`INSERT INTO work_links(work_item_id, kind, ref, created_at)
-  SELECT ?, kind, ref, created_at FROM work_links WHERE work_item_id = ? ON CONFLICT DO NOTHING`, targetID, src.ID); err != nil {
+		if _, err := tx.Exec(`INSERT INTO work_links(work_item_id, kind, ref, created_at, role, stage_run)
+  SELECT ?, kind, ref, created_at, role, stage_run FROM work_links WHERE work_item_id = ? ON CONFLICT DO NOTHING`, targetID, src.ID); err != nil {
 			return WorkItem{}, fmt.Errorf("jobstore: merge links: %w", err)
 		}
 		if _, err := tx.Exec(`DELETE FROM work_links WHERE work_item_id = ?`, src.ID); err != nil {

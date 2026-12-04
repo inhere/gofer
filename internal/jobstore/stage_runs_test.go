@@ -87,17 +87,24 @@ func TestRunMatches(t *testing.T) {
 
 func TestWorkLinksAreStampedWithTheOpenRun(t *testing.T) {
 	s := openTest(t)
+	var clock int64 = 1_000
+	s.SetClock(func() time.Time { return time.Unix(clock, 0) })
 	w := stageItem(t, s)
 	_, err := s.AddWorkLink(w.ID, WorkLinkPlan, "plan-before", "human:a")
 	assert.NoErr(t, err)
+	clock += 10
 	startStage(t, s, w.ID)
+	clock += 10
 	_, err = s.AddWorkLink(w.ID, WorkLinkPlan, "plan-a", "human:a")
 	assert.NoErr(t, err)
 	_, err = s.AddWorkLinkRole(w.ID, WorkLinkJob, "job-r1", WorkJobRoleReview, "human:a")
 	assert.NoErr(t, err)
+	clock += 10
 	finishStage(t, s, w.ID)
+	clock += 10
 	_, err = s.AddWorkLink(w.ID, WorkLinkPlan, "plan-between", "human:a")
 	assert.NoErr(t, err)
+	clock += 10
 	_, err = s.StartWorkStage(WorkStage{WorkItemID: w.ID, Template: "small", Steps: []string{"doing"}}, "human:a")
 	assert.NoErr(t, err)
 
@@ -110,7 +117,7 @@ func TestWorkLinksAreStampedWithTheOpenRun(t *testing.T) {
 		}
 		return out
 	}
-	assert.Eq(t, map[string]int{"plan-before": 0, "plan-a": 1, "job-r1": 1, "plan-between": 0}, stamp())
+	assert.Eq(t, map[string]int{"plan-before": 0, "plan-a": 1, "job-r1": 1, "plan-between": 2}, stamp())
 
 	// Linking a plan again in the open run moves it there; a job link is not moved.
 	_, err = s.AddWorkLink(w.ID, WorkLinkPlan, "plan-a", "human:a")
@@ -119,7 +126,7 @@ func TestWorkLinksAreStampedWithTheOpenRun(t *testing.T) {
 	assert.NoErr(t, err)
 	_, err = s.AddWorkLinkRole(w.ID, WorkLinkJob, "job-r1", WorkJobRoleReview, "human:a")
 	assert.NoErr(t, err)
-	assert.Eq(t, map[string]int{"plan-before": 2, "plan-a": 2, "job-r1": 1, "plan-between": 0}, stamp())
+	assert.Eq(t, map[string]int{"plan-before": 2, "plan-a": 2, "job-r1": 1, "plan-between": 2}, stamp())
 }
 
 func TestStagePlansPrefersALinkOfTheCurrentRun(t *testing.T) {

@@ -20,6 +20,21 @@ const stageCloseBy = "system:stage"
 // service's settle hook). It never blocks the flow's own write: an error is logged.
 func (s *Service) AutoCloseStageDone(id string) { s.closeIfFlowSettled(id) }
 
+// AutoCloseOnIssueClosed applies the same rule to the open items that link issueID, which has
+// just been written closed in the tracker mirror (the store's TrackerIssueClosedHook): the
+// other order of the rule, a flow that finished before its issue was closed. An item whose flow
+// is not done, or that still links an open issue, is left alone by the rule itself.
+func (s *Service) AutoCloseOnIssueClosed(issueID string) {
+	items, err := s.store.WorkItemsLinkedToIssue(issueID)
+	if err != nil {
+		slog.Warn("work.issue_closed_lookup_failed", "event", "work.issue_closed_lookup_failed", "issue", issueID, "err", err)
+		return
+	}
+	for _, w := range items {
+		s.closeIfFlowSettled(w.ID)
+	}
+}
+
 // closeIfFlowSettled closes an open, auto-status item when its flow is done and every issue it
 // is linked to is closed. Anything else is not its business and nothing is written.
 func (s *Service) closeIfFlowSettled(id string) {

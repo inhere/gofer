@@ -423,6 +423,10 @@ type Server struct {
 	proto protocolHolder
 	// stageSvc is the stage flow service, built on first use (stage_handler.go).
 	stageSvc stageHolder
+	// afterStageDispatchSubmit is a test seam: called between a stage dispatch's job submit and
+	// the write that links it to the flow, the window in which the flow can move on. nil in
+	// production.
+	afterStageDispatchSubmit func(workItemID string)
 	// annotationSvc is the review annotation service, built on first use (annotation_handler.go).
 	annotationSvc annotationHolder
 	// waitNotices is the 「等我」 notice scanner, built on first use (waiting_notice.go).
@@ -1114,6 +1118,9 @@ func New(serverCfg *config.ServerConfig, token string, allowEmptyToken bool, job
 		// N3 T4: a review also advises on the 「今天」 cards that have no advice yet.
 		s.steward.SetTodayUnadvised(s.today.UnadvisedKeys)
 		s.wireWorkJobOutcomes(jobs) // WORK-06: linked job outcomes on the work journal
+		// An issue written closed in the tracker mirror (repo sync / a person on the server) lets
+		// the items that link it settle at once, instead of at the next sweep.
+		jobs.Meta().SetTrackerIssueClosedHook(s.work.AutoCloseOnIssueClosed)
 	}
 	s.live = s.newPushHub()
 	s.audit = s.newAdminAuditRecorder()
