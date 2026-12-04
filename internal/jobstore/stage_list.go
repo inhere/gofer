@@ -96,17 +96,51 @@ type StagePlanRef struct {
 // StagePlans maps each work item id to the plan it links (a work link of kind plan), in one
 // query per chunk of ids. Of several linked plans the newest link wins, ties to the smaller
 // plan id (the plan-flow rule, read from the other side); a link to a plan that is gone is
-// skipped. A work item that links no plan is absent.
+// skipped. A work item that links no plan is absent. It answers for the item's current run;
+// StageRunPlans answers for a given run.
 func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error) {
-	out := make(map[string]StagePlanRef)
+	keys := make([]StageRunKey, 0, len(workItemIDs))
+	for _, id := range workItemIDs {
+		keys = append(keys, StageRunKey{WorkItemID: id})
+	}
+	byKey, err := s.StageRunPlans(keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]StagePlanRef, len(byKey))
+	for k, v := range byKey {
+		out[k.WorkItemID] = v
+	}
+	return out, nil
+}
+
+// StageRunKey names one run of a work item's flow; Run 0 = the item's current run.
+type StageRunKey struct {
+	WorkItemID string
+	Run        int
+}
+
+// StageRunPlans is StagePlans for the given runs. For the item's current run (or Run 0) the
+// rule is StagePlans'. For an archived run only the plan links of that run count: a run that
+// linked no plan has none, whatever the current run links.
+func (s *Store) StageRunPlans(keys []StageRunKey) (map[StageRunKey]StagePlanRef, error) {
+	out := make(map[StageRunKey]StagePlanRef)
 	type pick struct {
 		ref   StagePlanRef
 		at    int64
 		inRun bool
 	}
-	best := make(map[string]pick)
-	for start := 0; start < len(workItemIDs); start += todoCountsChunk {
-		chunk := workItemIDs[start:min(start+todoCountsChunk, len(workItemIDs))]
+	best := make(map[StageRunKey]pick)
+	wanted := make(map[string][]int)
+	var ids []string
+	for _, k := range keys {
+		if _, ok := wanted[k.WorkItemID]; !ok {
+			ids = append(ids, k.WorkItemID)
+		}
+		wanted[k.WorkItemID] = append(wanted[k.WorkItemID], k.Run)
+	}
+	for start := 0; start < len(ids); start += todoCountsChunk {
+		chunk := ids[start:min(start+todoCountsChunk, len(ids))]
 		args := make([]any, 0, len(chunk)+1)
 		args = append(args, WorkLinkPlan)
 		for _, id := range chunk {
@@ -129,11 +163,21 @@ func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error
 				_ = rows.Close()
 				return nil, fmt.Errorf("jobstore: scan stage plan: %w", err)
 			}
-			inRun := cur > 0 && RunMatches(stamp, cur)
-			if b, ok := best[id]; ok && (b.inRun && !inRun || b.inRun == inRun && (b.at > at || b.at == at && b.ref.PlanID < planID)) {
-				continue
+			for _, want := range wanted[id] {
+				run, archived := cur, false
+				if want > 0 && want < cur {
+					run, archived = want, true
+				}
+				inRun := run > 0 && RunMatches(stamp, run)
+				if archived && !inRun {
+					continue
+				}
+				k := StageRunKey{WorkItemID: id, Run: want}
+				if b, ok := best[k]; ok && (b.inRun && !inRun || b.inRun == inRun && (b.at > at || b.at == at && b.ref.PlanID < planID)) {
+					continue
+				}
+				best[k] = pick{ref: StagePlanRef{PlanID: planID, Title: title, Status: status}, at: at, inRun: inRun}
 			}
-			best[id] = pick{ref: StagePlanRef{PlanID: planID, Title: title, Status: status}, at: at, inRun: inRun}
 		}
 		err = rows.Err()
 		_ = rows.Close()
@@ -149,10 +193,10 @@ func (s *Store) StagePlans(workItemIDs []string) (map[string]StagePlanRef, error
 	if err != nil {
 		return nil, err
 	}
-	for id, p := range best {
+	for k, p := range best {
 		c := counts[p.ref.PlanID]
 		p.ref.Done, p.ref.Total = c.Done, c.Total
-		out[id] = p.ref
+		out[k] = p.ref
 	}
 	return out, nil
 }

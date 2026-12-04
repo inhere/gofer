@@ -174,6 +174,14 @@ func (s *Store) StartWorkStage(in WorkStage, by string) (WorkStage, error) {
 		id, in.Template, string(stepsJSON), now, level, StageActive, in.ReviewMax, boolInt(in.PlanDoc), in.Repo, in.StartSHA, now, now, prev.Rev+1, run); err != nil {
 		return WorkStage{}, fmt.Errorf("jobstore: start work stage: %w", err)
 	}
+	if run > 1 {
+		// A plan linked between the runs (stage_run 0, made after the last run ended) is the
+		// new run's: the gate of its plan step only counts the plans of its own run.
+		if _, err := tx.Exec(`UPDATE work_links SET stage_run = ? WHERE work_item_id = ? AND kind = ? AND stage_run = 0 AND created_at > ?`,
+			run, id, WorkLinkPlan, prev.UpdatedAt); err != nil {
+			return WorkStage{}, fmt.Errorf("jobstore: start work stage: adopt plan links: %w", err)
+		}
+	}
 	text := fmt.Sprintf("stage start: %s [%s] at %s", in.Template, strings.Join(in.Steps, " > "), in.Steps[0])
 	ev := StageEvent{Kind: StageEventStart, To: in.Steps[0], Step: in.Steps[0], Template: in.Template}
 	if err := s.stageJournalTx(tx, id, text, by, WorkLevelMilestone, now, ev); err != nil {
@@ -416,6 +424,22 @@ func ValidWorkLinkRole(kind, role string) bool {
 // review). The role is part of the link, not of its key: linking the same (kind, ref) again
 // with another role changes the role.
 func (s *Store) AddWorkLinkRole(id, kind, ref, role, by string) (WorkLink, error) {
+	return s.addWorkLinkRole(id, kind, ref, role, by, nil)
+}
+
+// AddWorkLinkRoleChecked is AddWorkLinkRole that first runs check against the flow as the
+// write sees it: check gets the stored flow (found=false when the item has none) while the
+// store's write lock is held, which every transition of the flow takes too, so none can slip
+// in between the check and the link. A non-nil error from check is returned and nothing is
+// written. The role must be set.
+func (s *Store) AddWorkLinkRoleChecked(id, kind, ref, role, by string, check func(ws WorkStage, found bool) error) (WorkLink, error) {
+	if strings.TrimSpace(role) == "" || check == nil {
+		return WorkLink{}, fmt.Errorf("%w: a checked link needs a role and a check", ErrWorkInvalid)
+	}
+	return s.addWorkLinkRole(id, kind, ref, role, by, check)
+}
+
+func (s *Store) addWorkLinkRole(id, kind, ref, role, by string, check func(ws WorkStage, found bool) error) (WorkLink, error) {
 	id, kind, ref, role = strings.TrimSpace(id), strings.TrimSpace(kind), strings.TrimSpace(ref), strings.TrimSpace(role)
 	if !validWorkLinkKind(kind) || ref == "" {
 		return WorkLink{}, fmt.Errorf("%w: link needs kind issue|plan|todo|job|doc and a ref", ErrWorkInvalid)
@@ -433,6 +457,15 @@ func (s *Store) AddWorkLinkRole(id, kind, ref, role, by string) (WorkLink, error
 		return WorkLink{}, err
 	} else if !ok {
 		return WorkLink{}, ErrWorkItemNotFound
+	}
+	if check != nil {
+		ws, found, err := s.GetWorkStage(id)
+		if err != nil {
+			return WorkLink{}, err
+		}
+		if err := check(ws, found); err != nil {
+			return WorkLink{}, err
+		}
 	}
 	now := s.unixNow()
 	var prev string
