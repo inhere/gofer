@@ -118,6 +118,10 @@ type View struct {
 	// closed in the tracker mirror: the flow outlived its issue (the orphan case). The console
 	// then offers to finish the flow or to give it up.
 	IssuesClosed bool `json:"issues_closed,omitempty"`
+	// ItemClosed is set by Status when the flow is still open but its work item was already
+	// marked done or dropped (by hand, before the flow was ended with it): the same two exits as
+	// IssuesClosed are offered.
+	ItemClosed bool `json:"item_closed,omitempty"`
 
 	// Fingerprint is the opaque state mark a write may send back as `expect` (see fingerprint.go).
 	Fingerprint string `json:"fingerprint"`
@@ -217,6 +221,9 @@ func (s *Service) Status(id string) (View, error) {
 	v.Runs = s.runCount(ws)
 	if issues, all := s.store.AllLinkedIssuesClosed(ws.WorkItemID); all && len(issues) > 0 {
 		v.IssuesClosed = true
+	}
+	if ws.Open() && jobstore.WorkStatusFinal(item.Status) {
+		v.ItemClosed = true
 	}
 	if sv, err := s.selfVerifiedOf(ws.WorkItemID, ws.Run); err == nil {
 		v.SelfVerified = sv

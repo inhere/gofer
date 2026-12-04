@@ -94,3 +94,29 @@ func TestStageViewReportsAClosedIssue(t *testing.T) {
 		t.Fatal("a closed issue must show up in the flow's view")
 	}
 }
+
+// A work item marked done outside the flow (before a person's status write ended the flow with
+// it) leaves the flow open: its view says so, and the console offers the same two exits.
+func TestStageViewReportsAClosedItem(t *testing.T) {
+	s := newTestServer(t, testToken, false)
+	var v stageViewBody
+	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-8", "template": "feature", "project": "self"}, http.StatusCreated, &v)
+	var view struct {
+		ItemClosed bool `json:"item_closed"`
+	}
+	resp := stageDo(t, s, http.MethodGet, "/v1/work-items/"+v.WorkItemID+"/stage", testToken, nil, nil)
+	decode(t, resp, &view)
+	if view.ItemClosed {
+		t.Fatal("an open item is not the closed-item case")
+	}
+
+	st, src := jobstore.WorkDone, jobstore.WorkSourceHuman
+	if _, _, err := s.jobs.Meta().UpdateWorkItem(v.WorkItemID, jobstore.WorkItemPatch{Status: &st, StatusSource: &src}, 0, "human:a"); err != nil {
+		t.Fatal(err)
+	}
+	resp = stageDo(t, s, http.MethodGet, "/v1/work-items/"+v.WorkItemID+"/stage", testToken, nil, nil)
+	decode(t, resp, &view)
+	if !view.ItemClosed {
+		t.Fatal("a done item with an open flow must show up in the flow's view")
+	}
+}

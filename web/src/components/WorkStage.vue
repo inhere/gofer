@@ -46,7 +46,9 @@ const canApproveNow = computed(() => canApprove(props.stage))
 const canBackNow = computed(() => canBack(props.stage))
 const canDoneNow = computed(() => canDone(props.stage))
 // orphan：关联 issue 全已关闭、流程却还在中间——条上直接给两个出口（直接完成 / 放弃流程）。
-const orphan = computed(() => !!props.stage.issues_closed && !finished.value)
+// 工作项已被标完成 / 放弃而流程还开着（item_closed）也一样：流程该收了。
+const orphan = computed(() => (!!props.stage.issues_closed || !!props.stage.item_closed) && !finished.value)
+const orphanByItem = computed(() => !props.stage.issues_closed && !!props.stage.item_closed)
 // 检查命令只在流程处于或经过 verify 步时才有意义（来源见流程视图的 verify_cmd_source）。
 const verifyCmdShown = computed(() => verifyCmdVisible(props.stage))
 const verifyCmd = computed(() => verifyCmdLine(props.stage))
@@ -150,7 +152,7 @@ const LEVELS: StageLevel[] = ['record', 'remind']
 
     <!-- 关联 issue 全已关闭、流程却还在中间（orphan）：流程本身才是要收的，两个出口直接给在条上。 -->
     <p v-if="orphan" class="stage-note stage-note--orphan" data-test="stage-orphan">
-      {{ t('work.stage.orphan') }}
+      {{ t(orphanByItem ? 'work.stage.orphanItem' : 'work.stage.orphan') }}
     </p>
 
     <div v-if="!finished" class="stage-actions">
@@ -158,13 +160,17 @@ const LEVELS: StageLevel[] = ['record', 'remind']
         {{ t('work.stage.approve') }}
       </Button>
       <template v-if="orphan">
-        <Button variant="primary" size="sm" :disabled="busy" data-test="stage-finish" @click="emit('finish', t('work.stage.orphanFinishReason'))">
+        <Button variant="primary" size="sm" :disabled="busy" data-test="stage-finish" @click="emit('finish', t(orphanByItem ? 'work.stage.orphanItemFinishReason' : 'work.stage.orphanFinishReason'))">
           {{ t('work.stage.finish') }}
         </Button>
-        <Button size="sm" :disabled="busy" data-test="stage-drop" @click="emit('drop', t('work.stage.orphanDropReason'))">
+        <Button size="sm" :disabled="busy" data-test="stage-drop" @click="emit('drop', t(orphanByItem ? 'work.stage.orphanItemDropReason' : 'work.stage.orphanDropReason'))">
           {{ t('work.stage.dropFlow') }}
         </Button>
       </template>
+      <!-- 平时也能放弃流程（只有人能做；父组件会再弹确认）。 -->
+      <Button v-else size="sm" :disabled="busy" data-test="stage-drop-any" @click="emit('drop', t('work.stage.dropByHandReason'))">
+        {{ t('work.stage.dropFlow') }}
+      </Button>
       <Button size="sm" :disabled="busy || !canBackNow" data-test="stage-back-toggle" @click="backOpen = !backOpen">
         {{ t('work.stage.back') }}
       </Button>

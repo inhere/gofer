@@ -4035,6 +4035,8 @@ export interface WorkStageView {
   annotations?: AnnotationCount
   // 关联 issue 全已关闭、流程却还在中间（orphan）：流程条上给「直接完成 / 放弃流程」两个出口
   issues_closed?: boolean
+  // 工作项已标完成 / 放弃、流程却还开着：同样给「直接完成 / 放弃流程」两个出口
+  item_closed?: boolean
   // ---- 流程列表（GET /v1/work-items/stages 的每项）比流程视图多带的字段 ----
   // 工作项标题（列表不带标题时由调用方按 id 关联；新版服务端直接给）
   title?: string

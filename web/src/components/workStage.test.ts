@@ -169,9 +169,21 @@ describe('WorkStage', () => {
     expect(plain).not.toContain('data-test="stage-orphan"')
     expect(plain).not.toContain('data-test="stage-finish"')
     expect(plain).not.toContain('data-test="stage-drop"')
+    // 普通流程平时也能放弃（只有一个不显眼的「放弃流程」）
+    expect(plain).toContain('data-test="stage-drop-any"')
     // 结束的流程上也不出
     const closed = await render(stage({ status: 'done', step: 'done', step_index: 5, issues_closed: true }))
     expect(closed).not.toContain('data-test="stage-orphan"')
     expect(closed).not.toContain('data-test="stage-drop"')
+    expect(closed).not.toContain('data-test="stage-drop-any"')
+  })
+
+  it('offers the same two exits when the work item was marked done while the flow still runs', async () => {
+    const html = await render(stage({ item_closed: true }))
+    expect(html).toContain('data-test="stage-orphan"')
+    expect(html).toContain('工作项已标为完成或放弃')
+    expect(tag(html, 'stage-finish')).not.toContain('disabled')
+    expect(tag(html, 'stage-drop')).not.toContain('disabled')
+    expect(html).not.toContain('data-test="stage-drop-any"')
   })
 })
