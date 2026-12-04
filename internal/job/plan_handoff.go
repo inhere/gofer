@@ -170,7 +170,7 @@ func handoffWhere(lang i18n.Lang, rec jobstore.JobRecord) string {
 		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_commit",
 			"sha", c.SHA, "subject", strings.TrimSpace(c.Subject)))
 	}
-	files := handoffChangedFiles(rec.ResultDir)
+	files, truncated := handoffChangedFiles(rec.ResultDir)
 	listed := files
 	if len(listed) > handoffFileLimit {
 		listed = listed[:handoffFileLimit]
@@ -179,7 +179,11 @@ func handoffWhere(lang i18n.Lang, rec jobstore.JobRecord) string {
 		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_files", "paths",
 			strings.Join(listed, i18n.T(lang, "job.plan.handoff_where_files_sep"))))
 	}
-	if len(files) > handoffFileLimit {
+	if truncated {
+		// The capture outgrew the head we read, so the files past it are unknown: a count
+		// would understate the change and read as the total.
+		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_more_files_truncated"))
+	} else if len(files) > handoffFileLimit {
 		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_more_files", "n", len(files)-handoffFileLimit))
 	}
 	if d := DeliveryFromJSON(rec.DeliveryJSON); d != nil && d.State != "" {
@@ -196,36 +200,41 @@ func handoffWhere(lang i18n.Lang, rec jobstore.JobRecord) string {
 // of its changes.diff — the same capture `GET /v1/jobs/{id}/diff?full=1` serves. It is
 // best-effort like the rest of the section: no result dir, no capture, a directory in its
 // place or an unreadable one all mean "no file item", never a failed dispatch.
-func handoffChangedFiles(resultDir string) []string {
+//
+// The second result reports that the capture outgrew handoffFileHeadBytes: the list then
+// covers only the files whose header sits in the head, so it must be presented as a
+// sample rather than counted.
+func handoffChangedFiles(resultDir string) (files []string, truncated bool) {
 	dir := strings.TrimSpace(resultDir)
 	if dir == "" {
-		return nil
+		return nil, false
 	}
 	f, err := os.Open(filepath.Join(dir, handoffChangesDiffFile))
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	defer f.Close()
 	// One byte past the cap tells a cut file from one that just fits.
 	head, err := io.ReadAll(io.LimitReader(f, handoffFileHeadBytes+1))
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	if len(head) > handoffFileHeadBytes {
+		truncated = true
 		head = head[:handoffFileHeadBytes]
 		// A header cut off at the cap would parse as a bogus path: drop the partial line.
 		if i := bytes.LastIndexByte(head, '\n'); i >= 0 {
 			head = head[:i+1]
 		}
 	}
-	files := DiffFiles(string(head))
-	out := make([]string, 0, len(files))
-	for _, p := range files {
+	paths := DiffFiles(string(head))
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
 		if line := handoffSingleLine(p); line != "" {
 			out = append(out, line)
 		}
 	}
-	return out
+	return out, truncated
 }
 
 // handoffSingleLine folds one path of a predecessor's diff onto a single line. The paths
