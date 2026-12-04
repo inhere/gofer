@@ -47,7 +47,7 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 
 ### 收尾：流程走完自动收工作项，issue 先关则出卡
 
-- **流程走到 done、关联 issue 又都已关闭**时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不用再手动收。顺序不限：issue 后关（tracker 同步 / 服务端改状态）时，该 issue 写成已关闭的那一刻就会收（不必等后台刷新）。`status_source` 不是 `auto`（人设过状态）或没有关联 issue 的工作项不动。
+- **流程走到 done、关联 issue 又都已关闭**时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不用再手动收。顺序不限：issue 后关（tracker 同步 / 服务端改状态）时，该 issue 在服务端写成已关闭的那一刻就会收（不必等后台刷新）。**判断依据是服务端的 tracker 镜像**：容器里 `gofer issue close` 只写本地仓库，要靠自动同步（`auto_sync`，默认开）或 `gofer repo sync` 推到服务端，镜像里还是 open（或没有该 issue）就不会收。`stage done` / `stage status` 的结束提示会说明当前是等同步还是等刷新。`status_source` 不是 `auto`（人设过状态）或没有关联 issue 的工作项不动。
 - **issue 全部已关闭、流程却还在中间**（active 或 blocked）时，「等我」出现一张卡（`subtype` 为 `orphan`，写明 issue 与所在步骤），两个出口：
   - 「直接完成」= `gofer stage finish [<work-id>] [--reason "…"]`：流程直接标为 done，不判当前步门禁，日志记下停在哪一步与理由；
   - 「放弃流程」= `gofer stage drop`。

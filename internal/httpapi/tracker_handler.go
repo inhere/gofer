@@ -190,6 +190,11 @@ func (s *Server) handleTrackerSync(c *rux.Context) {
 			renamedIssues = append(renamedIssues, *res.Renamed)
 		}
 	}
+	if len(acceptedIssues) > 0 && s.work != nil {
+		// A pushed issue may be the last one a finished flow was waiting on: let the work
+		// service look now instead of at its next 30s tick.
+		s.work.MarkDirty()
+	}
 	for _, item := range req.Memory {
 		res, err := s.trackerStore.SyncTrackerMemory(jobstore.TrackerRecord{TrackerID: req.TrackerID, ID: item.ID, Body: item.Body, UpdatedAt: now, Deleted: item.Deleted, DeletedAt: item.DeletedAt, DeletedBy: item.DeletedBy}, item.Rev)
 		if err != nil {

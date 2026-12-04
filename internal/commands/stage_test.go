@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/inhere/gofer/internal/stage"
 	"testing"
 
 	"github.com/inhere/gofer/internal/client"
@@ -221,5 +223,19 @@ func TestStageCLIRuns(t *testing.T) {
 	out = stageCLIOK(t, server, "ls", "--status", "dropped")
 	if !strings.Contains(out, "RUN") || !strings.Contains(out, id) || !strings.Contains(out, "dropped") {
 		t.Fatalf("ls --status dropped:\n%s", out)
+	}
+}
+
+// The finished-flow line no longer tells a person to close what gofer closes itself.
+func TestStageDoneNoteSaysWhatHappensNext(t *testing.T) {
+	waiting := stageDoneNote(stage.View{})
+	closed := stageDoneNote(stage.View{IssuesClosed: true})
+	for _, s := range []string{waiting, closed} {
+		if strings.Contains(s, "close them yourself") || strings.Contains(s, "untouched") {
+			t.Fatalf("stale advice in %q", s)
+		}
+	}
+	if !strings.Contains(waiting, "gofer repo sync") || !strings.Contains(closed, "next refresh") {
+		t.Fatalf("notes = %q / %q", waiting, closed)
 	}
 }
