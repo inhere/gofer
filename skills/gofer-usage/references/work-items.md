@@ -42,7 +42,7 @@ SessionStart prime 里也有这行提示。
 
 - 8 个状态：`active` 进行中、`needs_me` 等我、`waiting_resource` 等资源、`needs_onsite` 需现场、`review` 待验收、`parked` 已搁置、`done` 已完成、`dropped` 已放弃。
 - 会话自动映射：运行中 → `active`；会话等回复 / 关联 job 有待应答交互 / 关联 plan 有待回答的决策 → `needs_me`；关联 job 待验收 → `review`。会话离线 / 结束只在卡片标「会话已离线」，不改状态。
-- **人手动设置的状态优先**（`work set --status` / web 标状态），之后会话怎么跑都不覆盖，直到 `work set --auto` 交还，或会话汇报 `--status active`（阻塞解除）。`done` / `dropped` 永远不从汇报采纳（完成由人确认）。
+- **人手动设置的状态优先**（`work set --status` / web 标状态），之后会话怎么跑都不覆盖，直到 `work set --auto` 交还，或会话汇报 `--status active`（阻塞解除）。`done` / `dropped` 永远不从汇报采纳（完成由人确认）。人把状态设为 `done` / `dropped` 时，该工作项进行中的流程（见 [stage.md](stage.md)）一起结束 / 放弃。
 - 完成回写只建议：关联的 todo / issue 全部完成时，不改卡的状态，而是留一条「待验收 / 完成」建议，人在卡上「采纳」才生效。
 - 日志只追加：汇报、备注、状态 / 字段变更、关联、合并、整理记录；每条标明发言者（人 / 会话 / 整理器 / 管家）与级别（里程碑 / 流水）。改字段带版本号，过期会被拒（409）。
 

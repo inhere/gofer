@@ -47,11 +47,13 @@ gofer stage report [-p <项目>] [--work <id>]  # 「本来会做的」与实际
 
 ### 收尾：流程走完自动收工作项，issue 先关则出卡
 
-- **流程走到 done、关联 issue 又都已关闭**时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不用再手动收。顺序不限：issue 后关（tracker 同步 / 服务端改状态）时，下一轮后台刷新也会收。`status_source` 不是 `auto`（人设过状态）或没有关联 issue 的工作项不动。
+- **流程走到 done、关联 issue 又都已关闭**时，gofer 自己把工作项置为完成（日志发言人 `system:stage`），不用再手动收。顺序不限：issue 后关（tracker 同步 / 服务端改状态）时，该 issue 写成已关闭的那一刻就会收（不必等后台刷新）。`status_source` 不是 `auto`（人设过状态）或没有关联 issue 的工作项不动。
 - **issue 全部已关闭、流程却还在中间**（active 或 blocked）时，「等我」出现一张卡（`subtype` 为 `orphan`，写明 issue 与所在步骤），两个出口：
   - 「直接完成」= `gofer stage finish [<work-id>] [--reason "…"]`：流程直接标为 done，不判当前步门禁，日志记下停在哪一步与理由；
   - 「放弃流程」= `gofer stage drop`。
   两个动作都只认人（会话里与 job 凭据都会被拒绝）。工作项详情页的流程条在同样状态下也显示这两个按钮。
+- **人把工作项标成完成 / 放弃时，进行中的流程一起收尾**：人（用户凭据、不在会话里）执行 `gofer work set <id> --status done`（或 web / `PATCH /v1/work-items/{id}`）时，该工作项进行中的流程按 `stage finish` 同一路径结束，日志理由为「工作项被标完成」；设为 `dropped` 则按 `stage drop` 放弃流程。会话 / job 设置状态不动流程。
+- 派发（`stage dispatch`）提交 job 之后、关联到流程时会再核对一次流程指纹：这期间流程变了就返回 409 并取消刚提交的 job；关联写入失败时同样取消该 job 并报错，不会留下与流程失联的 job。流程结束后、下一轮开始前做的 `work link --plan` 在开新一轮时记为新一轮的计划，第二轮的计划门禁认它。
 
 ### 放权等级与「等我」卡
 
