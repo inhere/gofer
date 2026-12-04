@@ -668,6 +668,16 @@ plan pause	flag reason	观察原因
 plan pause	flag server	server address (overrides config server.addr)
 plan pause	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan pause	flag until	观察到该日期（YYYY-MM-DD，服务端时区 09:00）或 N 天后（Nd，如 3d）；到期会在「等我」出卡
+plan reject-todo	desc	Send a done or doing todo back: it becomes `revision` and the --replace items take its place in the chain (a same-agent touch-up is `job reject --resume` instead)
+plan reject-todo	help	
+plan reject-todo	examples	
+plan reject-todo	flag assign	agent that runs every replacement (default: the sent-back item's)
+plan reject-todo	flag config	path to the gofer config file
+plan reject-todo	flag model	model every replacement runs with (default: the sent-back item's)
+plan reject-todo	flag note	why the item is sent back (required; also written into the replacement's task book)
+plan reject-todo	flag replace	title of a replacement item; repeatable and chained in this order (omit all = one copy of the item)
+plan reject-todo	flag server	server address (overrides config server.addr)
+plan reject-todo	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan resume	desc	Release a plan's pause and block, then advance the chain
 plan resume	help	
 plan resume	examples	

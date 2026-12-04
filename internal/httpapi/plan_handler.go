@@ -180,6 +180,11 @@ type todoView struct {
 	ContinueFrom string `json:"continue_from,omitempty"`
 	ContinuedBy  string `json:"continued_by,omitempty"`
 	ContinueNote string `json:"continue_note,omitempty"`
+	// Revises is the todo this item replaces after somebody sent it back (reject-todo),
+	// ReviseReason the reason given; both empty for an ordinary item. A `revision` item's
+	// replacements are the items whose revises names it.
+	Revises      string `json:"revises,omitempty"`
+	ReviseReason string `json:"revise_reason,omitempty"`
 	// Jobs are the runs attached to this todo (jobs.todo_id, SUP-01 C), newest
 	// first — the plan view shows them under the item instead of asking the client
 	// for one jobs query per todo. Empty for an item nobody has run.
@@ -261,6 +266,7 @@ func toTodoView(t jobstore.PlanTodo) todoView {
 		After: t.After, Auto: t.Auto, Cmd: t.Cmd, Model: t.Model, Budget: t.Budget,
 		Acceptance: t.Acceptance, CheckPrompt: t.CheckPrompt, CheckPromptSource: t.CheckPromptSource, Scope: t.Scope, PrimeKeywords: t.PrimeKeywords,
 		ContinueFrom: t.ContinueFrom, ContinuedBy: t.ContinuedBy, ContinueNote: t.ContinueNote,
+		Revises: t.Revises, ReviseReason: t.ReviseReason,
 	}
 }
 

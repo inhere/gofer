@@ -429,6 +429,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `GET` | `/v1/todos/{todo_id}/comments` | `Public` | — | — | `Resource(todo)` | 读 |
 | `POST` | `/v1/todos/{todo_id}/comments` | `InHandler(deny)` | `job.submit` | `job` | `Resource(todo)` | 写 |
 | `POST` | `/v1/todos/{todo_id}/dispatch` | `InHandler(deny)` | `plan.manage.others`、`job.submit` | — | `Resource(todo)` | 写 |
+| `POST` | `/v1/todos/{todo_id}/reject` | `InHandler(deny)` | `plan.manage.others`、`job.submit` | — | `Resource(todo)` | 写 |
 | `GET` | `/v1/tracker/issues` | `Public` | — | — | `Resource(tracker_repo)` | 读 |
 | `POST` | `/v1/tracker/issues/batch` | `Public` | — | — | `Resource(tracker_repo)` | 写 |
 | `GET` | `/v1/tracker/issues/{id}` | `Public` | — | — | `Resource(tracker_repo)` | 读 |

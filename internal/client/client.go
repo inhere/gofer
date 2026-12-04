@@ -1952,6 +1952,10 @@ type Todo struct {
 	ContinueFrom string `json:"continue_from,omitempty"`
 	ContinuedBy  string `json:"continued_by,omitempty"`
 	ContinueNote string `json:"continue_note,omitempty"`
+	// Revises is the todo this item replaces after somebody sent it back (reject-todo),
+	// ReviseReason the reason given; empty for an ordinary item.
+	Revises      string `json:"revises,omitempty"`
+	ReviseReason string `json:"revise_reason,omitempty"`
 	// Jobs are the runs attached to this todo (SUP-01 C), newest first — `plan show`
 	// lists them under the item. Empty for an item nobody has run.
 	Jobs []TodoJob `json:"jobs,omitempty"`
