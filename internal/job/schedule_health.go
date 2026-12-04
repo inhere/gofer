@@ -18,6 +18,7 @@ import (
 // job is about to be continued, so it is not an outcome yet. Best-effort: a counter
 // write must never affect a job.
 func (s *Service) scheduleOutcome(snap JobResult, resumePending bool) {
+	s.scheduleReceiptOutcome(snap, resumePending)
 	if snap.ScheduleID == "" || snap.ScheduleTrigger != jobstore.ScheduleTriggerTimer || resumePending {
 		return
 	}

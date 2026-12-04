@@ -76,6 +76,10 @@ func (s *Store) migrateScheduleHealth() error {
 		// Delivery target (seat schedules): rows that predate it submit jobs, as before.
 		{"target", "target TEXT NOT NULL DEFAULT ''"},
 		{"last_result", "last_result TEXT NOT NULL DEFAULT ''"},
+		// Missing-receipt alert (design 2026-12-04 R3): rows that predate it get the default 3.
+		{"missing_receipt_alert", "missing_receipt_alert INTEGER NOT NULL DEFAULT 3"},
+		{"missing_receipts", "missing_receipts INTEGER NOT NULL DEFAULT 0"},
+		{"receipt_alert_at", "receipt_alert_at INTEGER NOT NULL DEFAULT 0"},
 	} {
 		if _, ok := cols[c.name]; ok {
 			continue

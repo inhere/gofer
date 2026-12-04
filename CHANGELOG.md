@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **定时巡检的「发送 / 跳过」回执**：`gofer_submit_result`（与 `gofer job result`）的 decision 新增 `skip`，必须带非空 `reason`；定时任务的 agent job 查过没有新内容时报 `skip`，这一轮不发结束通知（webhook、桌面、web 推送、`--notify` 会话通知）、不进「等我」，`schedule events` 里记一条 `schedule.run_skipped`（原因 `receipt_skip`，带它写的理由）。非定时启动的 job 报 `skip` 按 `pass` 记录并在 job 事件上留一行提示。新的调度字段 `missing_receipt_alert`（默认 3，`0` = 关；`schedule add|edit --missing-receipt-alert N`、HTTP 创建与 `PATCH`）：连续 N 轮定时运行结束却没有调用过回执，「等我」出一张「巡检没有回执」卡（同时记 `schedule.receipt_missing`，计数清零重来，之后任一轮报了结论卡就消失）；只认 `gofer_submit_result`，不从回复正文推断，exec job 不计入。跨轮上下文新增 `GOFER_PREV_RECEIPT`（模板变量 `{{prev_receipt}}`）：上一轮自己报的结论，单行。
+
 ## [0.229.0] - 2026-12-04
 
 ### 新增

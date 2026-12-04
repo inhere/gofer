@@ -649,6 +649,12 @@ type Schedule struct {
 	MaxFailures         int    `json:"max_failures,omitempty"`
 	ConsecutiveFailures int    `json:"consecutive_failures,omitempty"`
 	PausedReason        string `json:"paused_reason,omitempty"`
+	// MissingReceiptAlert / MissingReceipts / ReceiptAlertAt: the 「巡检没有回执」 threshold
+	// (0 = off), the current streak of runs that reported nothing, and when the card was
+	// last raised (0 = none open).
+	MissingReceiptAlert int   `json:"missing_receipt_alert"`
+	MissingReceipts     int   `json:"missing_receipts"`
+	ReceiptAlertAt      int64 `json:"receipt_alert_at,omitempty"`
 	// Precheck is the command the server runs before each due tick (design 2026-11-12 §2).
 	Precheck *job.SchedulePrecheck `json:"precheck,omitempty"`
 	// Context is "on" or "off": whether each run gets its run number and the previous
@@ -680,6 +686,8 @@ type CreateScheduleRequest struct {
 	Overlap     string `json:"overlap,omitempty"`
 	MaxRuns     *int   `json:"max_runs,omitempty"`
 	MaxFailures *int   `json:"max_failures,omitempty"`
+	// MissingReceiptAlert: nil = the server default (3); 0 = off.
+	MissingReceiptAlert *int `json:"missing_receipt_alert,omitempty"`
 	// Precheck is the pre-run check; setting one needs the schedule.precheck permission.
 	Precheck *job.SchedulePrecheck `json:"precheck,omitempty"`
 	// Context is "on" or "off"; "" = the server default (on).
@@ -702,6 +710,8 @@ type PatchScheduleRequest struct {
 	Overlap     *string `json:"overlap,omitempty"`
 	MaxRuns     *int    `json:"max_runs,omitempty"`
 	MaxFailures *int    `json:"max_failures,omitempty"`
+	// MissingReceiptAlert: the missing-receipt threshold (0 = off).
+	MissingReceiptAlert *int `json:"missing_receipt_alert,omitempty"`
 	// Precheck: a JSON object sets the pre-run check, the literal null clears it, nil
 	// leaves it alone.
 	Precheck json.RawMessage `json:"precheck,omitempty"`

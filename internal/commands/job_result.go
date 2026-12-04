@@ -33,11 +33,11 @@ var jobResultOpts struct {
 func newJobResultCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "result",
-		Desc: "Report how this job ended (pass|rework|fail|human): the CLI face of gofer_submit_result, for agents whose session has no gofer MCP",
+		Desc: "Report how this job ended (pass|rework|fail|human|skip): the CLI face of gofer_submit_result, for agents whose session has no gofer MCP",
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
-			c.StrOpt(&jobResultOpts.decision, "decision", "d", "", "pass (done as asked) | rework (a follow-up pass is needed) | fail (could not do it) | human (a person has to decide)")
+			c.StrOpt(&jobResultOpts.decision, "decision", "d", "", "pass (done as asked) | rework (a follow-up pass is needed) | fail (could not do it) | human (a person has to decide) | skip (scheduled runs only: nothing new, nobody is notified; --reason is required)")
 			c.StrOpt(&jobResultOpts.reason, "reason", "r", "", "one-sentence reason for the decision")
 			c.StrOpt(&jobResultOpts.actionRequired, "action-required", "", "", "what a person has to decide (with --decision human)")
 			c.VarOpt(&jobResultOpts.findings, "finding", "", "an observation worth recording with the report")
@@ -54,10 +54,10 @@ func newJobResultCmd() *gcli.Command {
 func runJobResult(c *gcli.Command, _ []string) error {
 	decision := strings.TrimSpace(jobResultOpts.decision)
 	if decision == "" {
-		return fmt.Errorf("job result requires --decision pass|rework|fail|human")
+		return fmt.Errorf("job result requires --decision pass|rework|fail|human|skip")
 	}
 	if !job.ValidSelfResultDecision(decision) {
-		return fmt.Errorf("--decision %q is not one of pass, rework, fail, human", decision)
+		return fmt.Errorf("--decision %q is not one of pass, rework, fail, human, skip", decision)
 	}
 	reason := strings.TrimSpace(jobResultOpts.reason)
 	if reason == "" {

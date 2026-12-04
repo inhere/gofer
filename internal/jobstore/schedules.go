@@ -62,8 +62,14 @@ type ScheduleRecord struct {
 	// delivery ended ("" = none yet; the Seat* values of schedule_target.go).
 	Target     string
 	LastResult string
-	CreatedAt  int64
-	UpdatedAt  int64
+	// MissingReceiptAlert is how many consecutive runs without any submit_result raise the
+	// 「巡检没有回执」 card (0 = off); MissingReceipts is the current streak; ReceiptAlertAt is
+	// when the card was raised (0 = no card). See schedule_receipt.go.
+	MissingReceiptAlert int
+	MissingReceipts     int
+	ReceiptAlertAt      int64
+	CreatedAt           int64
+	UpdatedAt           int64
 }
 
 const selectScheduleCols = `SELECT id, name, COALESCE(NULLIF(schedule_type,''),'cron'), cron_expr, request_json, enabled,
@@ -73,7 +79,8 @@ const selectScheduleCols = `SELECT id, name, COALESCE(NULLIF(schedule_type,''),'
   COALESCE(overlap,'allow'), COALESCE(max_runs,0), COALESCE(run_count,0), COALESCE(max_failures,0),
   COALESCE(consecutive_failures,0), COALESCE(paused_reason,''),
   COALESCE(precheck_json,''), COALESCE(precheck_fingerprint,''), COALESCE(context,'off'),
-  COALESCE(target,''), COALESCE(last_result,'')
+  COALESCE(target,''), COALESCE(last_result,''),
+  COALESCE(missing_receipt_alert,3), COALESCE(missing_receipts,0), COALESCE(receipt_alert_at,0)
   FROM schedules`
 
 func scanSchedule(sc rowScanner) (ScheduleRecord, error) {
@@ -84,6 +91,7 @@ func scanSchedule(sc rowScanner) (ScheduleRecord, error) {
 		&r.CatchUp, &r.ProjectKey, &r.TriggerToken, &r.CreatorCaller, &r.ParamsJSON, &r.CreatedAt, &r.UpdatedAt,
 		&r.Overlap, &r.MaxRuns, &r.RunCount, &r.MaxFailures, &r.ConsecutiveFailures, &r.PausedReason,
 		&r.PrecheckJSON, &r.PrecheckFingerprint, &r.Context, &r.Target, &r.LastResult,
+		&r.MissingReceiptAlert, &r.MissingReceipts, &r.ReceiptAlertAt,
 	)
 	return r, err
 }
@@ -106,15 +114,15 @@ func (s *Store) InsertSchedule(r ScheduleRecord) error {
   (id, name, schedule_type, cron_expr, request_json, enabled, next_run_at, last_run_at,
    last_job_id, catch_up, project_key, trigger_token, creator_caller, params_json, created_at, updated_at,
    overlap, max_runs, run_count, max_failures, consecutive_failures, paused_reason,
-   precheck_json, precheck_fingerprint, context, target, last_result)
-  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+   precheck_json, precheck_fingerprint, context, target, last_result, missing_receipt_alert)
+  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if _, err := s.db.Exec(q,
 		r.ID, r.Name, r.ScheduleType, r.CronExpr, r.RequestJSON, r.Enabled, r.NextRunAt, r.LastRunAt,
 		r.LastJobID, r.CatchUp, r.ProjectKey, r.TriggerToken, r.CreatorCaller, r.ParamsJSON, r.CreatedAt, r.UpdatedAt,
 		r.Overlap, r.MaxRuns, r.RunCount, r.MaxFailures, r.ConsecutiveFailures, r.PausedReason,
-		r.PrecheckJSON, r.PrecheckFingerprint, r.Context, r.Target, r.LastResult,
+		r.PrecheckJSON, r.PrecheckFingerprint, r.Context, r.Target, r.LastResult, r.MissingReceiptAlert,
 	); err != nil {
 		return fmt.Errorf("jobstore: insert schedule %q: %w", r.ID, err)
 	}
@@ -181,7 +189,7 @@ func (s *Store) setScheduleEnabledLocked(id string, enabled int) error {
 	// streak (run_count stays, raise max_runs to keep going); disabling by hand is not
 	// an automatic pause.
 	if _, err := s.db.Exec(
-		`UPDATE schedules SET enabled = ?, consecutive_failures = 0, paused_reason = '', updated_at = ? WHERE id = ?`,
+		`UPDATE schedules SET enabled = ?, consecutive_failures = 0, paused_reason = '', missing_receipts = 0, receipt_alert_at = 0, updated_at = ? WHERE id = ?`,
 		enabled, now, id,
 	); err != nil {
 		return fmt.Errorf("jobstore: set schedule %q enabled: %w", id, err)
@@ -272,6 +280,8 @@ type ScheduleUpdate struct {
 	// Target replaces the delivery target (the handler passes the current value through when
 	// the PATCH leaves it unset); the last result is cleared when it changes.
 	Target string
+	// MissingReceiptAlert replaces the missing-receipt threshold; nil leaves it as it is.
+	MissingReceiptAlert *int
 }
 
 // UpdateSchedule writes a schedule's mutable fields in one statement.
@@ -286,10 +296,14 @@ func (s *Store) UpdateSchedule(id string, u ScheduleUpdate) error {
    paused_reason = CASE WHEN ? = 1 OR enabled = 1 THEN '' ELSE paused_reason END,
    precheck_json = ?, precheck_fingerprint = ?, context = COALESCE(NULLIF(?, ''), context),
    last_result = CASE WHEN target <> ? THEN '' ELSE last_result END, target = ?,
+   missing_receipt_alert = COALESCE(?, missing_receipt_alert),
+   missing_receipts = CASE WHEN ? = 0 THEN 0 ELSE missing_receipts END,
+   receipt_alert_at = CASE WHEN ? = 0 THEN 0 ELSE receipt_alert_at END,
    enabled = ? WHERE id = ?`,
 		u.Name, u.ScheduleType, u.CronExpr, u.RequestJSON, u.ParamsJSON, u.NextRunAt,
 		u.Overlap, u.MaxRuns, u.MaxFailures, time.Now().Unix(),
-		u.Enabled, u.Enabled, u.PrecheckJSON, u.PrecheckFingerprint, u.Context, u.Target, u.Target, u.Enabled, id,
+		u.Enabled, u.Enabled, u.PrecheckJSON, u.PrecheckFingerprint, u.Context, u.Target, u.Target,
+		u.MissingReceiptAlert, receiptOffArg(u.MissingReceiptAlert), receiptOffArg(u.MissingReceiptAlert), u.Enabled, id,
 	); err != nil {
 		return fmt.Errorf("jobstore: update schedule %q: %w", id, err)
 	}

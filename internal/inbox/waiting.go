@@ -146,6 +146,10 @@ func signalsOf(c today.Card) (subject string, s Signals, ok bool) {
 		// The stranded child receipt is a job of the parent's that needs a person now: it
 		// shares the parent's subject, so one parent never appears twice.
 		return "job:" + c.Refs.JobID, Signals{FailedBySelf: true}, true
+	case KindScheduleReceipt:
+		// A patrol that reported nothing for N runs in a row: like a paused schedule, the
+		// schedule is its subject and it files under 「需要你处理」.
+		return "schedule:" + c.Refs.ScheduleID, Signals{Attention: true}, true
 	case KindSchedulePaused:
 		// A schedule gofer paused by its failure streak is no job of the person's that
 		// failed: it files under 「需要你处理」, with the schedule as its subject.
@@ -312,7 +316,7 @@ func TerminalCards(src TerminalSource, lang i18n.Lang, allow func(string) bool) 
 		return nil, nil, err
 	}
 	for _, j := range rows {
-		if !ownTerminal(src, j, allow) {
+		if !ownTerminal(src, j, allow) || (j.ScheduleID != "" && j.ResultDecision == job.ResultSkip) {
 			continue
 		}
 		fyi = append(fyi, TerminalCard(lang, j, "job.terminal"))

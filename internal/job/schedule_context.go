@@ -30,6 +30,9 @@ const (
 	EnvScheduleRun    = "GOFER_SCHEDULE_RUN"
 	EnvSchedulePrevID = "GOFER_PREV_JOB_ID"
 	EnvSchedulePrevSt = "GOFER_PREV_STATUS"
+	// EnvSchedulePrevReceipt is the previous run's own submit_result on one line:
+	// "<decision>: <reason>", "" when it reported none (design 2026-12-04 R3).
+	EnvSchedulePrevReceipt = "GOFER_PREV_RECEIPT"
 )
 
 // Template variables (the same facts, lower-case) of a request that names a template.
@@ -38,6 +41,7 @@ const (
 	scheduleVarRun    = "schedule_run"
 	scheduleVarPrevID = "prev_job_id"
 	scheduleVarPrevSt = "prev_status"
+	scheduleVarPrevRc = "prev_receipt"
 )
 
 // schedulePrevReplyMax bounds the quoted end of the previous run's last reply.
@@ -67,6 +71,8 @@ type SchedulePrevRun struct {
 	EndedAt int64  `json:"ended_at,omitempty"`
 	// Reply is the end of the previous run's last reply (masked, at most 2KB), "" = none.
 	Reply string `json:"reply,omitempty"`
+	// Receipt is the run's own submit_result on one line, "" = none.
+	Receipt string `json:"receipt,omitempty"`
 }
 
 // attachScheduleContext fills the request's schedule context and, with it, the
@@ -88,26 +94,27 @@ func (d *ScheduleDispatcher) attachScheduleContext(rec jobstore.ScheduleRecord, 
 		_, secrets, _ := resolveSecrets(d.s.config(), req.Secrets)
 		sc.Prev = &SchedulePrevRun{
 			JobID: prev.ID, Status: prev.Status, EndedAt: prev.EndedAt,
-			Reply: maskSecrets(previousReplyTail(prev.ResultDir), secrets),
+			Reply:   maskSecrets(previousReplyTail(prev.ResultDir), secrets),
+			Receipt: maskSecrets(prevReceiptLine(prev.ResultDecision, prev.ResultReason), secrets),
 		}
 	}
 	req.ScheduleContext = sc
 
 	// The previous-run facts are always set (empty on the first run), so a script or a
 	// template can name them without a first-run special case.
-	prevID, prevStatus := "", ""
+	prevID, prevStatus, prevReceipt := "", "", ""
 	if sc.Prev != nil {
-		prevID, prevStatus = sc.Prev.JobID, sc.Prev.Status
+		prevID, prevStatus, prevReceipt = sc.Prev.JobID, sc.Prev.Status, sc.Prev.Receipt
 	}
 	// gofer's own keys: a stored env entry of the same name must not shadow them.
 	req.Env = util.EnvWith(req.Env, map[string]string{
 		EnvScheduleID: rec.ID, EnvScheduleRun: strconv.Itoa(sc.Run),
-		EnvSchedulePrevID: prevID, EnvSchedulePrevSt: prevStatus,
+		EnvSchedulePrevID: prevID, EnvSchedulePrevSt: prevStatus, EnvSchedulePrevReceipt: prevReceipt,
 	})
 	if req.Template != "" {
 		req.TemplateVars = util.EnvWith(req.TemplateVars, map[string]string{
 			scheduleVarID: rec.ID, scheduleVarRun: strconv.Itoa(sc.Run),
-			scheduleVarPrevID: prevID, scheduleVarPrevSt: prevStatus,
+			scheduleVarPrevID: prevID, scheduleVarPrevSt: prevStatus, scheduleVarPrevRc: prevReceipt,
 		})
 	}
 }

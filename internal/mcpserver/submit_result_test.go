@@ -79,3 +79,35 @@ func TestSubmitResultOnLeaderAndNotSteward(t *testing.T) {
 		t.Fatal("steward surface must not carry gofer_submit_result")
 	}
 }
+
+// TestSubmitResultSkipNeedsReason (HR-04): a skip without a reason is refused and records
+// nothing; with a reason on a job no schedule started it is recorded as pass; the tool text
+// names skip.
+func TestSubmitResultSkipNeedsReason(t *testing.T) {
+	session, jobs, target := connectWakeup(t)
+	t.Setenv(envJobID, target.ID)
+	ctx := context.Background()
+	if !strings.Contains(submitResultDescription, "skip") {
+		t.Fatal("the tool description does not offer skip")
+	}
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "gofer_submit_result",
+		Arguments: map[string]any{"decision": "skip", "reason": "  "},
+	})
+	if msg := toolRefusalText(t, res, err); !strings.Contains(msg, "reason") {
+		t.Fatalf("skip without reason refusal = %q, want it to name the reason", msg)
+	}
+	if got, _ := jobs.Get(target.ID); got.ResultDecision != "" {
+		t.Fatalf("a refused skip stored decision %q", got.ResultDecision)
+	}
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "gofer_submit_result",
+		Arguments: map[string]any{"decision": "skip", "reason": "nothing new since the last check"},
+	})
+	if msg := toolRefusalText(t, res, err); msg != "" {
+		t.Fatalf("skip with reason refused: %s", msg)
+	}
+	if got, _ := jobs.Get(target.ID); got.ResultDecision != "pass" {
+		t.Fatalf("skip of a non-schedule job stored %q, want pass", got.ResultDecision)
+	}
+}

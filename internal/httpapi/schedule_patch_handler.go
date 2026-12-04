@@ -30,6 +30,8 @@ type patchScheduleReq struct {
 	Overlap     *string `json:"overlap"`
 	MaxRuns     *int    `json:"max_runs"`
 	MaxFailures *int    `json:"max_failures"`
+	// MissingReceiptAlert is the missing-receipt threshold (0 = off).
+	MissingReceiptAlert *int `json:"missing_receipt_alert"`
 	// Precheck is read raw so null (clear) and absent (leave) stay distinct
 	// (patchPrecheckField).
 	Precheck json.RawMessage `json:"precheck"`
@@ -42,7 +44,7 @@ type patchScheduleReq struct {
 // patchScheduleEditable are the only body keys PATCH accepts.
 var patchScheduleEditable = map[string]bool{
 	"cron": true, "at": true, "title": true, "params": true, "enabled": true, "timeout_sec": true,
-	"overlap": true, "max_runs": true, "max_failures": true, "precheck": true, "context": true, "target": true,
+	"overlap": true, "max_runs": true, "max_failures": true, "missing_receipt_alert": true, "precheck": true, "context": true, "target": true,
 }
 
 // patchScheduleForbiddenKeys is the identity half: sending one of these is a 400 that says
@@ -220,6 +222,15 @@ func (s *Server) handlePatchSchedule(c *rux.Context) {
 		upd.MaxFailures = *req.MaxFailures
 	}
 
+	if req.MissingReceiptAlert != nil {
+		v, rerr := scheduleReceiptAlertInput(req.MissingReceiptAlert)
+		if rerr != nil {
+			writeError(c, http.StatusBadRequest, "invalid schedule patch", rerr.Error())
+			return
+		}
+		upd.MissingReceiptAlert = &v
+	}
+
 	if req.Context != nil {
 		mode, cerr := scheduleContextInput(*req.Context)
 		if cerr != nil || strings.TrimSpace(*req.Context) == "" {
@@ -305,7 +316,7 @@ func readPatchScheduleReq(c *rux.Context) (patchScheduleReq, error) {
 	var req patchScheduleReq
 	raw, _ := io.ReadAll(c.Req.Body)
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return req, fmt.Errorf("empty body: send at least one of cron, at, title, params, enabled, timeout_sec, overlap, max_runs, max_failures, precheck, context, target")
+		return req, fmt.Errorf("empty body: send at least one of cron, at, title, params, enabled, timeout_sec, overlap, max_runs, max_failures, missing_receipt_alert, precheck, context, target")
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
@@ -318,7 +329,7 @@ func readPatchScheduleReq(c *rux.Context) (patchScheduleReq, error) {
 		if what, known := patchScheduleForbiddenKeys[key]; known {
 			return req, fmt.Errorf("%s cannot be changed by PATCH: delete the schedule and create a new one", what)
 		}
-		return req, fmt.Errorf("unknown field %q (editable: cron, at, title, params, enabled, timeout_sec, overlap, max_runs, max_failures, precheck, context, target)", key)
+		return req, fmt.Errorf("unknown field %q (editable: cron, at, title, params, enabled, timeout_sec, overlap, max_runs, max_failures, missing_receipt_alert, precheck, context, target)", key)
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return req, err

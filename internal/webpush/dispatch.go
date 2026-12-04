@@ -82,6 +82,9 @@ func (s *Service) dispatch(event queuedEvent) {
 	if event.kind == job.EventJobTerminal && result.Session && result.SessionEndReason == "manual_end" {
 		return
 	}
+	if event.kind == job.EventJobTerminal && job.IsSkippedScheduleRun(result) {
+		return
+	}
 	threadID := workbench.JobThreadID(result.ID, result.SessionID)
 	base := PushPayload{
 		ThreadID: threadID,

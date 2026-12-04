@@ -19,6 +19,9 @@ import (
 // source session (the CLI's env-detected session, a supervisor somewhere else, a
 // continuation whose source link was dropped).
 func jobNotifyTarget(r job.JobResult) string {
+	if job.IsSkippedScheduleRun(r) {
+		return "" // the run reported skip: nothing new to tell the sender
+	}
 	if !r.Notify && strings.TrimSpace(r.NotifySession) == "" {
 		return ""
 	}

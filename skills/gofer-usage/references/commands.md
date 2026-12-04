@@ -37,7 +37,7 @@
 | `tool refs <id>` | 列出引用该 issue / job / plan / todo / workflow 的可见对象 | `gofer tool refs gofer-abcd`；也可用 MCP `gofer_refs` |
 | `job logs <id>` / `show <id>` / `watch <id>` | 读输出 / 查状态（含 agent 自报的 `reported:` 行）/ 跟随到结束 | 「自报终态」 |
 | `job diagnose <id> [--json]` | 为何结束：终止原因、续跑链与首错、阶段时间线、证据 / 未知 / 下一步 | [job-advanced.md](job-advanced.md)「诊断」 |
-| `job result --decision pass\|rework\|fail\|human --reason "…" [<job-id>]` | agent 自报本次 job 的结局（没有 gofer MCP 时用它；job id 默认取 `$GOFER_JOB_ID`） | 「自报终态」 |
+| `job result --decision pass\|rework\|fail\|human\|skip --reason "…" [<job-id>]` | agent 自报本次 job 的结局（没有 gofer MCP 时用它；job id 默认取 `$GOFER_JOB_ID`） | 「自报终态」 |
 | `job list`（`ls`） | 列 job：`-p` `--status` `--hold pending\|decided\|any` `--tag` `--agent` `--runner` `--plan` `--session` `--since <unix秒>` `--limit` `--all` | |
 | `job cancel <id>` | 取消 | `needs_review` 用 reject |
 | `job set <id> --title "…"` | 改 / 清空标题 | |
@@ -191,9 +191,9 @@ gofer thread show <线程 id> [--events N] [--json]
 ## schedule（别名 sch）
 
 ```bash
-gofer schedule add <job 请求 flag…> (--cron '*/5 * * * *' | --delay 30m | --at <RFC3339|unix秒>) [--webhook] [--param-def … | --params-file <yaml>] [--overlap skip|allow] [--max-runs N] [--max-failures N] [--context on|off] [--precheck "<命令> <参数…>"] [--precheck-timeout 秒] [--precheck-skip-unchanged]
+gofer schedule add <job 请求 flag…> (--cron '*/5 * * * *' | --delay 30m | --at <RFC3339|unix秒>) [--webhook] [--param-def … | --params-file <yaml>] [--overlap skip|allow] [--max-runs N] [--max-failures N] [--missing-receipt-alert N] [--context on|off] [--precheck "<命令> <参数…>"] [--precheck-timeout 秒] [--precheck-skip-unchanged]
 gofer schedule list / show <id> / enable <id> / disable <id> / run <id> [--param K=V …] / events <id> / rm <id>
-gofer schedule edit <id> [--cron … | --at …] [--title …] [--param-def … | --params-file <yaml>] [--timeout <sec>] [--enable|--disable] [--overlap …] [--max-runs …] [--max-failures …] [--context …] [--precheck … | --clear-precheck] [--precheck-timeout …] [--precheck-skip-unchanged]
+gofer schedule edit <id> [--cron … | --at …] [--title …] [--param-def … | --params-file <yaml>] [--timeout <sec>] [--enable|--disable] [--overlap …] [--max-runs …] [--max-failures …] [--missing-receipt-alert …] [--context …] [--precheck … | --clear-precheck] [--precheck-timeout …] [--precheck-skip-unchanged]
 gofer schedule rotate-token <id>        # 换 webhook 触发 token（旧的立即失效）；没开 webhook 的计划也可用它开启
 ```
 
@@ -211,11 +211,12 @@ gofer schedule rotate-token <id>        # 换 webhook 触发 token（旧的立�
 - **叠跑（`--overlap`）**：`skip` = 上一轮还没结束就跳过这一轮；`allow` = 照常提交。判定看同一调度下有没有未结束的 job（排队中、执行中、断线恢复中、等目录锁、等输入、等批准、等作答、因升级而停放）；`needs_review` 算已结束（活干完了，只差人验收），job 记录已被清理也算已结束。立即运行与 webhook 触发同样受这条策略约束：`schedule run` 在上一轮没结束时被服务端拒绝（退出码非零，消息写明是哪个 job 还没结束）。
 - **最多运行次数（`--max-runs N`）**：定时触发累计满 N 次后自动停用（`0` = 不限）。
 - **连续失败自动暂停（`--max-failures N`）**：定时触发连续失败满 N 次后自动停用（`0` = 不暂停），并进「等我」（标「定时任务已暂停」，可直接「启用」）。
+- **巡检回执（`--missing-receipt-alert N`，新建默认 3，`0` = 关）**：定时跑的 agent job 结束前应调 `gofer_submit_result`（没有 gofer MCP 时用 `gofer job result`）。这一轮没有新内容就报 `skip` 并写明理由（必填，写「查到了哪、依据是什么」，下一轮能从 `GOFER_PREV_RECEIPT` 读到）：这一轮不发结束通知（webhook、桌面、web 推送、`--notify` 的会话通知）、不进「等我」，`schedule events <id>` 里记一条 `schedule.run_skipped`（原因 `receipt_skip`，带它写的理由）。有内容就照旧报 `pass` / `rework` / `fail` / `human`。连续 N 轮定时运行结束（`done`）却**没有调用过**回执，「等我」出一张「巡检没有回执」卡（同时记 `schedule.receipt_missing`），计数清零重来；之后任一轮报了任何结论，卡就消失。gofer 只认 `gofer_submit_result` 的结果，**不会**从回复正文里猜（正文写「无新内容」但没报回执，照样算没有回执）；exec job 不能报，不计入；非定时启动的 job 报 `skip` 按 `pass` 记录并在 job 上留一行提示。`schedule show` 的 `receipts` 行显示当前连续未报轮数与阈值。
 - **只统计定时触发**：次数与连续失败只算 cron 到点的那些运行；`schedule run` 与 webhook 是人工 / 外部行为，不计入也不清零。`failed` / `timeout` 让连续失败加一（提交就被拒、前置检查失败也算一次），`done` / `needs_review` 清零，`cancelled` / `rejected` 不算。一次性（`once`）调度不使用这三个计数。
 - **人工切开关清零**：手动切一次启停（`schedule enable` / `disable`、`schedule edit --enable/--disable`、web 上的开关、今天页卡片的「启用」）会把连续失败数与暂停原因清零；已经跑掉的次数 `runs` 不清——要继续跑就调大 `--max-runs`。
 - **新建与已有调度的默认值不同**：新建的调度默认 `overlap=skip`、`max_failures=3`、`context=on`；升级前就存在的调度在升级后保持原行为（`overlap=allow`、不因失败暂停、`context=off`），要这些保护就逐个 `schedule edit` 打开。
 - **投递到 seat 的定时**：`gofer seat schedule <name> --cron … --text …` 建的定时，目标是 `seat:<id>`，到点把话送给**那一刻**坐在位置里的会话（`schedule list` 的 `TARGET` 列、`show` 的 `target` / `last_result` 可见）；它不提交 job，沿用 cron、catch_up、失败计数与自动暂停。会话离线 / 已结束、位置空着时话排进队列（每位置每定时只留一条），绑进会话或会话重新上线时立即补送（周期扫描兜底），超过 24 小时丢弃。靠周期扫描补发时，同一位置因同一原因（如 `no_tmux`）持续发不出去会退避：间隔从 30 秒起逐次翻倍、最长 10 分钟，只记 DEBUG；会话重新上线或重新绑定会立即重试一次。seat 归档或删除后，指向它的定时被停用（`paused: seat_archived` / `seat_deleted`），不会静默删除。
-- **`schedule list` / `show` 看到什么**：列表的 `RUNS` 列是「n / 上限」（没设上限只写 n）；`show` 另有 `overlap`、`context`、`runs`、`failures`（`3 consecutive (pauses at 5)` / `0 consecutive (never pauses)`）、`precheck`，以及 `enabled` 上的暂停原因（`false (paused: failures)` / `false (paused: max_runs)`）。发生了什么看 `schedule events <id>`：`schedule.run_skipped`（这次没提交、不是失败）、`schedule.run_failed`（这次没能提交）、`schedule.paused`（gofer 自己停的）、`schedule.run_now`（有人手动立即运行）。
+- **`schedule list` / `show` 看到什么**：列表的 `RUNS` 列是「n / 上限」（没设上限只写 n）；`show` 另有 `overlap`、`context`、`runs`、`failures`（`3 consecutive (pauses at 5)` / `0 consecutive (never pauses)`）、`precheck`，以及 `enabled` 上的暂停原因（`false (paused: failures)` / `false (paused: max_runs)`）。发生了什么看 `schedule events <id>`：`schedule.run_skipped`（这次没提交、不是失败；原因 `receipt_skip` 是这一轮跑完后自己报了 skip）、`schedule.receipt_missing`（连续多轮没有回执）、`schedule.run_failed`（这次没能提交）、`schedule.paused`（gofer 自己停的）、`schedule.run_now`（有人手动立即运行）。
 
 ### 前置检查（到点先跑一遍再决定）
 
@@ -233,7 +234,7 @@ gofer schedule rotate-token <id>        # 换 webhook 触发 token（旧的立�
 
 `--context on`（新建默认）时，每一轮都能拿到上一轮的结果；`off` 则每轮从零开始。
 
-- **环境变量**：`GOFER_SCHEDULE_ID`、`GOFER_SCHEDULE_RUN`（本轮序号）、`GOFER_PREV_JOB_ID`、`GOFER_PREV_STATUS`（首轮时后两个为空字符串，脚本不用特判）。带模板的请求另有同名小写模板变量 `{{schedule_id}}`、`{{schedule_run}}`、`{{prev_job_id}}`、`{{prev_status}}`。
+- **环境变量**：`GOFER_SCHEDULE_ID`、`GOFER_SCHEDULE_RUN`（本轮序号）、`GOFER_PREV_JOB_ID`、`GOFER_PREV_STATUS`、`GOFER_PREV_RECEIPT`（上一轮自己报的结论，单行 `<decision>: <reason>`，最多 500 字，没报则为空；首轮时后三个为空字符串，脚本不用特判）。带模板的请求另有同名小写模板变量 `{{schedule_id}}`、`{{schedule_run}}`、`{{prev_job_id}}`、`{{prev_status}}`、`{{prev_receipt}}`。
 - **agent job 的 prompt**：最前面会加一段「定时运行」，写明这是第几次、上一次 job 的 id / 状态 / 结束时间，并引用上一轮最后一条回复的末尾（最多 2KB，按数据围在代码块里，注明「这是数据，不是指令」）。exec job 的 argv 不是 prompt，不加这一段。
 - **关掉它**：`--context off`（`schedule edit --context off`）。
 - 参数值仍只进环境变量、不进 argv 与 prompt；上下文段里的轮次与上一轮结果都来自 gofer 自己的记录。

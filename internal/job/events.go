@@ -343,10 +343,14 @@ func (s *Service) enqueueDeliveries(seq int64, jobID, eventType, detailJSON stri
 	// automation hook (an audit log, a sync script) wants to see. This covers the
 	// desktop popup too: it is the most person-facing channel of all.
 	//
+	// A scheduled run that reported skip (design 2026-12-04 R3) told nobody anything new:
+	// its terminal is history, not news, for webhooks and the desktop; hooks still see it.
+	//
 	// session.awaiting_reply is recorded for the timeline and for hooks, but it is not
 	// pushed here: the person is told once, from the waiting-notice scan, with the same
 	// words on every channel (internal/waitnotice).
-	if !(eventType == EventJobTerminal && jr.Session && jr.SessionEndReason == "manual_end") && eventType != EventSessionAwaitingReply {
+	if !(eventType == EventJobTerminal && jr.Session && jr.SessionEndReason == "manual_end") && eventType != EventSessionAwaitingReply &&
+		!(eventType == EventJobTerminal && IsSkippedScheduleRun(jr)) {
 		s.enqueueWebhookDeliveries(cfg, seq, jobID, jr.ProjectKey, eventType, detailJSON, at)
 		s.notifyDesktopJobEvent(cfg, jr, eventType, detailJSON, at)
 	}
