@@ -8,6 +8,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/testutil/testcmd"
+	"github.com/inhere/gofer/internal/testutil/wait"
 	"github.com/inhere/gofer/internal/util"
 )
 
@@ -50,22 +51,29 @@ func autoResumeCfg(bin, root, agentKey, stderrText string, autoMax *int) *config
 
 // waitAutoResumed polls until the source job records the job it was auto-resumed
 // into (the trigger runs on the finish path, after the terminal status lands).
+//
+// The deadline goes through internal/testutil/wait (G052): it used to be a
+// hand-rolled 10s loop on a fixed 20ms tick, so it neither scaled with
+// GOFER_TEST_TIMEOUT_SCALE nor with the test binary's -timeout. What it waits for sits
+// at the END of the finish path — persist, every terminal hook, then the
+// continuation's Submit — which in a loaded -race run of internal/job is the part that
+// stretches, and the whole window was spent before the marker landed.
 func waitAutoResumed(t *testing.T, s *Service, id string, want bool) JobResult {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		got, ok := s.Get(id)
+	what := "job " + id + " auto_resumed_by set"
+	if !want {
+		what = "job " + id + " auto_resumed_by empty"
+	}
+	var got JobResult
+	wait.For(t, 10*time.Second, what, func() (bool, any) {
+		var ok bool
+		got, ok = s.Get(id)
 		if !ok {
 			t.Fatalf("job %s vanished", id)
 		}
-		if (got.AutoResumedBy != "") == want || time.Now().After(deadline) {
-			if (got.AutoResumedBy != "") != want {
-				t.Fatalf("job %s auto_resumed_by = %q, want set=%v", id, got.AutoResumedBy, want)
-			}
-			return got
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+		return (got.AutoResumedBy != "") == want, got.AutoResumedBy
+	})
+	return got
 }
 
 func TestAutoResumeTriggersOnCapacityError(t *testing.T) {
