@@ -276,6 +276,7 @@ function toDecisionInteraction(d: Decision): Interaction {
     options: options.length > 0 ? options : undefined,
     status: 'pending',
     created_at: d.asked_at,
+    repeat_count: d.repeat_count,
   }
 }
 

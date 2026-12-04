@@ -1716,6 +1716,8 @@ export interface Interaction {
   tool_call?: InteractionToolCall
   policy_hint?: string
   expires_at?: number
+  // decision 投影：同一问题已被问的次数（>1 时卡片显示「已问 N 次」）。
+  repeat_count?: number
   // choice 交互的扩展（gofer_ask）：multi=可多选（答案是选中 label 的 JSON 数组）、
   // allow_other=接受选项之外的自由文本、recommended=提问方的推荐项（label 或 value）。
   // 都是加法字段，老交互没有它们。
@@ -1759,6 +1761,9 @@ export interface Decision {
   permission?: PermissionPrompt
   // 中继轮次答复时带的图片（已发送的附件）。
   attachments?: AttachmentRef[]
+  // 提问方给的问题标识与已问次数（同一问题重复提问合并到本卡；无 key 时缺省）。
+  ask_key?: string
+  repeat_count?: number
 }
 
 // 终端工具授权请求（kind=permission 的 decision）。input 已脱敏、截断；

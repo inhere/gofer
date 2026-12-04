@@ -314,7 +314,7 @@ func newServer(b Backend, scoped string) *mcp.Server {
 	// precedent as add_todo/update_todo): a project-scoped MCP keeps it too.
 	addGoferTool(s, &mcp.Tool{
 		Name:        "gofer_ask_human",
-		Description: "Block and ask a HUMAN a question when a plan hits a decision point; the call returns when a person answers on the web console (bell / plan page) or the timeout expires. Returns {state:\"answered\", answer, answered_by} or {state:\"expired\"} — on expired, continue with your prepared fallback (e.g. recommended option, or mark the todo skipped+note); never block forever. Set timeout_sec within your host's own tool-call timeout.",
+		Description: "Block and ask a HUMAN a question when a plan hits a decision point; the call returns when a person answers on the web console (bell / plan page) or the timeout expires. Returns {state:\"answered\", answer, answered_by} or {state:\"expired\"} — on expired, continue with your prepared fallback (e.g. recommended option, or mark the todo skipped+note); never block forever. Set timeout_sec within your host's own tool-call timeout. Optional `key`: a short identifier of the question (e.g. `deploy-window`); use the SAME key whenever you ask the same question again and a different key for a different one. A repeat does not create a second card, it counts on the first one (the human sees \"asked N times\"), and asking the same key 3 times for one todo parks the plan until a person answers — so re-ask only when the answer did not settle it.",
 	}, askHumanHandler(b))
 
 	return s
@@ -1878,6 +1878,8 @@ type askHumanInput struct {
 	Question   string   `json:"question"`
 	Options    []string `json:"options,omitempty"`
 	TimeoutSec int64    `json:"timeout_sec,omitempty"`
+	// Key identifies the question (see the tool description); optional.
+	Key string `json:"key,omitempty"`
 }
 
 // askHumanOutput is the structured tool result: state "answered" carries the
@@ -1914,7 +1916,7 @@ func askHumanHandler(b Backend) mcp.ToolHandlerFor[askHumanInput, askHumanOutput
 		case timeoutSec > jobstore.MaxDecisionTimeoutSec:
 			timeoutSec = jobstore.MaxDecisionTimeoutSec
 		}
-		d, err := b.AskDecision(in.PlanID, in.Title, in.Question, in.Options, timeoutSec)
+		d, err := b.AskDecision(in.PlanID, in.Title, in.Question, in.Options, timeoutSec, in.Key)
 		if err != nil {
 			return nil, askHumanOutput{}, err
 		}
@@ -2011,7 +2013,7 @@ func registerLeaderTools(s *mcp.Server, b Backend) {
 
 	addGoferTool(s, &mcp.Tool{
 		Name:        "gofer_ask_human",
-		Description: "Block and ask a HUMAN when the plan needs a decision you should not make alone (gate approval, product choice, spending money). Returns {state:\"answered\", answer} or {state:\"expired\"}; never block forever.",
+		Description: "Block and ask a HUMAN when the plan needs a decision you should not make alone (gate approval, product choice, spending money). Returns {state:\"answered\", answer} or {state:\"expired\"}; never block forever. Optional `key` names the question: re-asking the same key counts on the same card (3 times for one todo parks the plan), a different question needs a different key.",
 	}, askHumanHandler(b))
 
 	registerSubmitResultTool(s, b)

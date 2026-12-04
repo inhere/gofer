@@ -2638,6 +2638,16 @@ func (s *Store) migratePlanDecisions() error {
 	if err := add("released_at", "released_at INTEGER"); err != nil {
 		return err
 	}
+	// Repeated-ask columns (decisions_repeat.go): additive, old rows read ''/0.
+	if err := add("ask_key", "ask_key TEXT"); err != nil {
+		return err
+	}
+	if err := add("ask_scope", "ask_scope TEXT"); err != nil {
+		return err
+	}
+	if err := add("repeat_count", "repeat_count INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
 	if _, err := s.db.Exec(
 		`CREATE INDEX IF NOT EXISTS idx_plan_decisions_session ON plan_decisions(session_id, asked_at)`,
 	); err != nil {

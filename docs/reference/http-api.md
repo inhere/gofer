@@ -433,6 +433,10 @@ web 使用，脚本一般不需要。
 - `GET /v1/config` 的 `server.notification.webhooks[]` 多了 `url_redacted`：同一个 URL 遮掉 userinfo 与查询串的值（`redactConfigURL` 的规则），列表显示用它；`url` 仍是原始值（写入是整表替换）。
 - `GET /v1/config` 的 `server.notification` 带 `reminder_after_min`（「等我」超过这么久没处理就再提醒一次，**实际生效值**）与 `reminder_after_min_default`（`true` = 配置文件没写这个值、用的是默认 30；显式写 30 时为 `false`）。`PUT /v1/config/server` 的 `notification` 补丁接受这个成员：`0` = 不再提醒（不是「用默认」），负数由配置校验拒绝（`400`，`error_fields: ["server.notification"]`），未提到的成员保留原值；改完立即生效——扫描每轮读当前配置，不需要重启。
 
+## Decisions: repeated asks (`POST /v1/decisions`)
+
+Body `{plan_id?, title, question, options?, timeout_sec?, key?, job_id?}`. `key` is the agent's own question identifier (trimmed, folded onto one line, capped at 128 characters; empty = no repeat handling). The count is scoped to the todo of the asking job (so it survives a resumed run), else to the job, else to the plan: the asking job is the credential's own job, or `job_id` for a caller that is not a job credential. Asking the same `key` in the same scope while the earlier decision is `OPEN`, or was answered less than 10 minutes ago, creates no new card: the original decision's `repeat_count` goes up by one (an `OPEN` one also restarts its timeout) and that decision is returned with its original `id`. Different keys are never merged. The decision view carries `ask_key` and `repeat_count` (absent without a key; `1` on the first keyed ask). When `repeat_count` reaches 3 for a todo's decision, that todo's plan is parked (`blocked`, the reason "the same question was asked N times: <question>" is appended to the todo note, and one `plan.blocked` event is recorded); a person answering that decision, or `POST /v1/plans/{id}/resume`, releases it.
+
 ## Today and "needs my decision"
 
 web 默认落地页 `/today` 的数据接口。人与普通 job 凭据可读；steward 凭据只能读 `GET /v1/today` 与记忆体检的读接口（`GET /v1/memory-findings`）；worker token 一律 403。

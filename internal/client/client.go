@@ -2462,6 +2462,9 @@ type Decision struct {
 	// {"path":"tmux","job_id":"…"} when the relay typed the text into a terminal
 	// instead of answering a turn. Empty for real turns.
 	Detail string `json:"detail,omitempty"`
+	// AskKey / RepeatCount: the agent's question key and how often it was asked.
+	AskKey      string `json:"ask_key,omitempty"`
+	RepeatCount int    `json:"repeat_count,omitempty"`
 }
 
 // AskDecision POSTs /v1/decisions and returns the created OPEN decision.
@@ -2469,9 +2472,17 @@ type Decision struct {
 // timeoutSec <= 0 / out-of-range values are clamped server-side (the
 // authoritative clamp lives in jobstore.InsertDecision, plan HIGH-2).
 func (c *Client) AskDecision(planID, title, question string, options []string, timeoutSec int64) (Decision, error) {
+	return c.AskDecisionKeyed(planID, title, question, options, timeoutSec, "", "")
+}
+
+// AskDecisionKeyed is AskDecision with the agent's question key (a repeat of the
+// same key for the same todo / job folds into the original card) and the asking
+// job id (needed only when the credential is not a job's own).
+func (c *Client) AskDecisionKeyed(planID, title, question string, options []string, timeoutSec int64, key, jobID string) (Decision, error) {
 	body, err := json.Marshal(map[string]any{
 		"plan_id": planID, "title": title, "question": question,
 		"options": options, "timeout_sec": timeoutSec,
+		"key": key, "job_id": jobID,
 	})
 	if err != nil {
 		return Decision{}, fmt.Errorf("encode ask decision: %w", err)

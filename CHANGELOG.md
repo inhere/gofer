@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **同一问题被反复追问会累计并卡住计划**：`gofer_ask_human`、`gofer plan ask`、`POST /v1/decisions` 新增可选 `key`（问题标识，单行、至多 128 字符）。同一 todo（无 todo 时按同一 job，跨续跑累计）用同一 key 再问，且原问题仍待答或刚被回答（10 分钟内）时，不再新建卡片，而是在原卡 `repeat_count` +1 并返回原决策，web 待答卡显示「已问 N 次」；累计到 3 次，所属 plan 置 `blocked`（理由「同一问题已问 N 次」记入 todo 备注，并推送一次 `plan.blocked`），人回答该决策或 `plan resume` 解开。不同 key 互不合并，不带 key 的提问不变。
+
 ## [0.230.0] - 2026-12-04
 
 ### 新增

@@ -79,6 +79,13 @@ type PlanDecision struct {
 	// closed without an answer (0 = answered or still open).
 	NeedsReply bool  `json:"needs_reply,omitempty"`
 	ReleasedAt int64 `json:"released_at,omitempty"`
+	// AskKey / AskScope / RepeatCount are the repeated-ask columns (see
+	// decisions_repeat.go): the agent's own question key, the todo (or job) the
+	// ask belongs to, and how many times that question was asked. Empty / 0 when
+	// the ask carried no key.
+	AskKey      string `json:"ask_key,omitempty"`
+	AskScope    string `json:"ask_scope,omitempty"`
+	RepeatCount int    `json:"repeat_count,omitempty"`
 }
 
 // SessionDecisionPage is a stable newest-first page of decisions. NextBefore is
@@ -124,6 +131,7 @@ const selectDecisionCols = `SELECT rowid, id, COALESCE(plan_id,''), COALESCE(tit
   COALESCE(answered_at,0), COALESCE(answered_by,''),
 	COALESCE(session_id,''), COALESCE(kind,''), COALESCE(released_by,''), COALESCE(detail,'')
 	, COALESCE(acked_at,0), COALESCE(acked_by,''), COALESCE(needs_reply,0), COALESCE(released_at,0)
+	, COALESCE(ask_key,''), COALESCE(ask_scope,''), COALESCE(repeat_count,0)
   FROM plan_decisions`
 
 func scanDecision(sc rowScanner) (PlanDecision, error) {
@@ -131,7 +139,8 @@ func scanDecision(sc rowScanner) (PlanDecision, error) {
 	var needsReply int
 	err := sc.Scan(&d.RowID, &d.ID, &d.PlanID, &d.Title, &d.Question, &d.OptionsJSON,
 		&d.Answer, &d.State, &d.TimeoutSec, &d.AskedAt, &d.AnsweredAt, &d.AnsweredBy,
-		&d.SessionID, &d.Kind, &d.ReleasedBy, &d.Detail, &d.AckedAt, &d.AckedBy, &needsReply, &d.ReleasedAt)
+		&d.SessionID, &d.Kind, &d.ReleasedBy, &d.Detail, &d.AckedAt, &d.AckedBy, &needsReply, &d.ReleasedAt,
+		&d.AskKey, &d.AskScope, &d.RepeatCount)
 	d.NeedsReply = needsReply != 0
 	return d, err
 }
@@ -206,13 +215,18 @@ func (s *Store) InsertDecision(d *PlanDecision) error {
 	if d.NeedsReply {
 		needsReply = 1
 	}
+	d.AskKey = NormalizeAskKey(d.AskKey)
+	if d.AskKey != "" && d.RepeatCount < 1 {
+		d.RepeatCount = 1
+	}
 	const q = `INSERT INTO plan_decisions
-  (id, plan_id, title, question, options_json, answer, state, timeout_sec, asked_at, answered_at, answered_by, session_id, kind, detail, needs_reply)
-  VALUES (?,?,?,?,?,NULL,?,?,?,NULL,NULL,?,?,?,?)`
+  (id, plan_id, title, question, options_json, answer, state, timeout_sec, asked_at, answered_at, answered_by, session_id, kind, detail, needs_reply, ask_key, ask_scope, repeat_count)
+  VALUES (?,?,?,?,?,NULL,?,?,?,NULL,NULL,?,?,?,?,?,?,?)`
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if _, err := s.db.Exec(q, d.ID, planID, d.Title, d.Question, options,
-		d.State, d.TimeoutSec, d.AskedAt, sessionID, kind, detail, needsReply); err != nil {
+		d.State, d.TimeoutSec, d.AskedAt, sessionID, kind, detail, needsReply,
+		d.AskKey, d.AskScope, d.RepeatCount); err != nil {
 		return fmt.Errorf("jobstore: insert decision %q: %w", d.ID, err)
 	}
 	return nil
@@ -309,6 +323,8 @@ func (s *Store) answerDecision(id, answer, answeredBy, expect string) (bool, err
 			s.emit(Change{Kind: ChangeWork})
 		}
 	}()
+	releaseScope := ""
+	defer func() { s.releaseRepeatBlock(releaseScope) }() // after the unlock below
 	if err := s.expireDueDecisions(); err != nil {
 		return false, err
 	}
@@ -336,6 +352,7 @@ func (s *Store) answerDecision(id, answer, answeredBy, expect string) (bool, err
 	n, _ := res.RowsAffected()
 	if n == 1 {
 		noted = s.noteDecisionAnsweredLocked(id, answer, answeredBy)
+		releaseScope = s.repeatBlockScopeLocked(id)
 	}
 	return n == 1, nil
 }
