@@ -199,6 +199,77 @@ func TestTodoHandoffWhereCapsChangedFiles(t *testing.T) {
 	}
 }
 
+// diffPaddingPastHead returns a hunk body long enough that everything written after it
+// sits past handoffFileHeadBytes, where handoffChangedFiles never looks.
+func diffPaddingPastHead() string {
+	line := "+padding\n"
+	return strings.Repeat(line, handoffFileHeadBytes/len(line)+1000)
+}
+
+// TestTodoHandoffWhereTruncatedDiffDropsExactCount: a capture bigger than the head the
+// hand-off reads leaves the files behind the cap unknown, so the location line must say
+// "more files, not fully read" rather than count the tail it never saw — a wrong exact
+// number reads as the total (the files beyond the cap plus the rest).
+func TestTodoHandoffWhereTruncatedDiffDropsExactCount(t *testing.T) {
+	t.Parallel()
+	s := newHandoffService(t, t.TempDir(), "zh-CN")
+	successor := seedHandoffPlan(t, s)
+	seedDoneJob(t, s, "job-p1", "todo-p1", "大改动已提交")
+	var diff strings.Builder
+	for i := 0; i < handoffFileLimit+2; i++ {
+		diff.WriteString(diffHeaderOf(fmt.Sprintf("internal/job/f%02d.go", i)))
+	}
+	diff.WriteString(diffPaddingPastHead())
+	diff.WriteString(diffHeaderOf("internal/job/hidden.go"))
+	if len(diff.String()) <= handoffFileHeadBytes {
+		t.Fatalf("the fixture is %d bytes, want more than the %d-byte head", len(diff.String()), handoffFileHeadBytes)
+	}
+	writeJobChangesDiff(t, s, "job-p1", diff.String())
+
+	section := s.todoHandoffSection(i18n.ZhCN, successor)
+	if !strings.Contains(section, "另有更多文件（diff 过大，未全部读取）") {
+		t.Fatalf("a capped capture must say the list is incomplete:\n%s", section)
+	}
+	// 12 files sit in the head, of which 10 are named; the count would claim 2 left.
+	if strings.Contains(section, "另有 2 个文件") {
+		t.Fatalf("a capped capture must not carry an exact count:\n%s", section)
+	}
+	if n := strings.Count(section, "另有"); n != 1 {
+		t.Fatalf("the location line carries %d 「另有」 items, want only the truncation note:\n%s", n, section)
+	}
+	if strings.Contains(section, "hidden.go") {
+		t.Fatalf("a file past the cap cannot be known, let alone named:\n%s", section)
+	}
+}
+
+// TestTodoHandoffWhereTruncatedDiffUnderFileLimit: a capped capture still gets the note
+// when the files it did see fit under the cap — the reader must know the list is a sample
+// even though nothing is being counted.
+func TestTodoHandoffWhereTruncatedDiffUnderFileLimit(t *testing.T) {
+	t.Parallel()
+	s := newHandoffService(t, t.TempDir(), "en")
+	successor := seedHandoffPlan(t, s)
+	seedDoneJob(t, s, "job-p1", "todo-p1", "touched two files and a huge fixture")
+	writeJobChangesDiff(t, s, "job-p1", diffHeaderOf("internal/job/a.go")+
+		diffHeaderOf("internal/job/b.go")+diffPaddingPastHead())
+
+	section := s.todoHandoffSection(i18n.EN, successor)
+	for _, want := range []string{
+		"files internal/job/a.go, internal/job/b.go",
+		"more files (diff too large, not fully read)",
+	} {
+		if !strings.Contains(section, want) {
+			t.Fatalf("hand-off lacks %q:\n%s", want, section)
+		}
+	}
+	if n := strings.Count(section, "more files"); n != 1 {
+		t.Fatalf("the location line carries %d file notes, want only the truncation one:\n%s", n, section)
+	}
+	if m := han.FindString(section); m != "" {
+		t.Fatalf("english hand-off carries CJK (%q):\n%s", m, section)
+	}
+}
+
 // TestTodoHandoffWithoutDiffHasNoFileItem: a run that captured no diff, or whose result
 // dir is gone or unreadable, simply has no file item — the rest of the location line stays.
 func TestTodoHandoffWithoutDiffHasNoFileItem(t *testing.T) {
