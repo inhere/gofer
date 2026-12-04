@@ -9,6 +9,7 @@ import (
 
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/job"
+	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/stage"
 )
 
@@ -118,9 +119,11 @@ func (s *Server) handleStageDispatch(c *rux.Context) {
 			return
 		}
 		resp.JobID = res.ID
-		if err := svc.RecordDispatchJob(id, target.Role, res.ID, by); err != nil {
-			writeError(c, http.StatusInternalServerError, "stage dispatch failed",
-				"job "+res.ID+" was submitted but could not be linked to the flow: "+err.Error())
+		if s.afterStageDispatchSubmit != nil {
+			s.afterStageDispatchSubmit(id)
+		}
+		if err := svc.RecordDispatchJobIf(id, target.Role, res.ID, by, body.Expect); err != nil {
+			s.undoDispatchJob(c, res.ID, err)
 			return
 		}
 	case stageDispatchToSession:
@@ -136,6 +139,25 @@ func (s *Server) handleStageDispatch(c *rux.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// undoDispatchJob is the one way out when the job a dispatch submitted cannot be tied to the
+// flow (the flow moved on after the first check, or the link could not be written): the job is
+// cancelled so nothing runs unseen by the flow, and the request fails — 409 when the flow
+// moved (stale / closed / another step), 500 otherwise.
+func (s *Server) undoDispatchJob(c *rux.Context, jobID string, linkErr error) {
+	cancelNote := "the job was cancelled"
+	if err := s.jobs.Cancel(jobID); err != nil {
+		cancelNote = "cancelling it failed too (" + err.Error() + "): cancel job " + jobID + " yourself"
+	}
+	var stale *stage.StaleError
+	switch {
+	case errors.As(linkErr, &stale), errors.Is(linkErr, stage.ErrNotCurrentStep), errors.Is(linkErr, jobstore.ErrStageClosed):
+		s.writeStageDispatchError(c, linkErr)
+	default:
+		writeError(c, http.StatusInternalServerError, "stage dispatch failed",
+			"job "+jobID+" was submitted but could not be linked to the flow ("+linkErr.Error()+"); "+cancelNote)
+	}
 }
 
 // writeStageDispatchError maps the refusals of stage.CheckDispatch: a step the flow is not at

@@ -3,6 +3,7 @@ package stage
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/inhere/gofer/internal/jobstore"
@@ -118,11 +119,39 @@ func (s *Service) unfinishedDispatch(in evalInput, role string) (string, error) 
 // RecordDispatchJob links the job the step was handed to (role = the step's name) and writes
 // the `stage dispatch:` line.
 func (s *Service) RecordDispatchJob(id, step, jobID, by string) error {
-	if _, err := s.store.AddWorkLinkRole(id, jobstore.WorkLinkJob, jobID, step, by); err != nil {
+	return s.RecordDispatchJobIf(id, step, jobID, by, "")
+}
+
+// RecordDispatchJobIf is RecordDispatchJob that, in the same write as the link, checks the flow
+// is still open at step and (expect != "") still has fingerprint expect: the job was submitted
+// after CheckDispatch looked, and the flow may have moved on meanwhile. It returns a *StaleError
+// when the fingerprint changed, ErrNotCurrentStep / jobstore.ErrStageClosed when the step is no
+// longer the flow's; nothing is linked then, and the caller cancels the job it submitted.
+func (s *Service) RecordDispatchJobIf(id, step, jobID, by, expect string) error {
+	check := func(ws jobstore.WorkStage, found bool) error {
+		if !found {
+			return jobstore.ErrStageNotFound
+		}
+		if !ws.Open() {
+			return jobstore.ErrStageClosed
+		}
+		if _, err := checkExpect(ws, expect); err != nil {
+			return err
+		}
+		if cur := ws.StepName(); cur != step {
+			return fmt.Errorf("%w: the flow is at %s, not %s", ErrNotCurrentStep, cur, step)
+		}
+		return nil
+	}
+	if _, err := s.store.AddWorkLinkRoleChecked(id, jobstore.WorkLinkJob, jobID, step, by, check); err != nil {
 		return err
 	}
-	return s.store.AppendStageJournal(id, fmt.Sprintf("%s %s job %s", prefixDispatch, step, jobID), by, jobstore.WorkLevelDetail,
-		jobstore.StageEvent{Kind: HistDispatch, Step: step, Job: jobID})
+	// The link is the fact; a failed journal line must not undo the hand-over.
+	if err := s.store.AppendStageJournal(id, fmt.Sprintf("%s %s job %s", prefixDispatch, step, jobID), by, jobstore.WorkLevelDetail,
+		jobstore.StageEvent{Kind: HistDispatch, Step: step, Job: jobID}); err != nil {
+		slog.Warn("stage.dispatch_journal_failed", "event", "stage.dispatch_journal_failed", "id", id, "job", jobID, "err", err)
+	}
+	return nil
 }
 
 // RecordDispatchSession attaches the session the step was handed to and writes the
