@@ -12,6 +12,7 @@ import { useRouter } from 'vue-router'
 import { useWhoami } from '../store/whoami'
 import {
   deleteSchedule,
+  listScheduleEvents,
   listSchedules,
   patchSchedule,
   previewCron,
@@ -26,10 +27,12 @@ import {
   NEW_SCHEDULE_HEALTH,
   patchHealthFields,
   precheckEdited,
+  receiptAlertInvalid,
   scheduleApiError,
   scheduleHealthForm,
   type ScheduleHealthForm,
 } from '../utils/scheduleHealth'
+import { scheduleHistoryRows, type ScheduleHistoryRow } from '../utils/scheduleHistory'
 import { t } from '../i18n'
 import ProjectFilter from '../ui/ProjectFilter.vue'
 import Sheet from '../ui/Sheet.vue'
@@ -89,8 +92,59 @@ function toggleExpand(id: string): void {
     next.delete(id)
   } else {
     next.add(id)
+    // 运行历史（设计 2026-12-04 §R3）：展开时才拉，收起不占请求。
+    void loadHistory(id)
   }
   expanded.value = next
+}
+
+// ---- 运行历史（设计 2026-12-04 §R3 第 4 点）----
+interface ScheduleHistory {
+  loading: boolean
+  error: string
+  rows: ScheduleHistoryRow[]
+}
+
+const histories = ref<Record<string, ScheduleHistory>>({})
+const histOpen = ref<Set<string>>(new Set())
+
+function historyOf(id: string): ScheduleHistory {
+  return histories.value[id] ?? { loading: false, error: '', rows: [] }
+}
+
+async function loadHistory(id: string): Promise<void> {
+  const cur = histories.value[id]
+  if (cur && cur.loading) return
+  // 每次展开都重拉（立即运行 / 定时触发后历史会变），只跳过在途请求。
+  histories.value = { ...histories.value, [id]: { loading: true, error: '', rows: [] } }
+  try {
+    const resp = await listScheduleEvents(id)
+    histories.value = { ...histories.value, [id]: { loading: false, error: '', rows: scheduleHistoryRows(resp.events) } }
+  } catch (e) {
+    histories.value = {
+      ...histories.value,
+      [id]: { loading: false, error: e instanceof Error ? e.message : String(e), rows: [] },
+    }
+  }
+}
+
+function histKey(id: string, seq: number): string {
+  return `${id}:${seq}`
+}
+
+function toggleHist(id: string, seq: number): void {
+  const next = new Set(histOpen.value)
+  const k = histKey(id, seq)
+  if (next.has(k)) {
+    next.delete(k)
+  } else {
+    next.add(k)
+  }
+  histOpen.value = next
+}
+
+function histShown(id: string, seq: number): boolean {
+  return histOpen.value.has(histKey(id, seq))
 }
 
 async function onRun(s: Schedule, params?: Record<string, string>): Promise<void> {
@@ -239,6 +293,11 @@ async function saveEdit(): Promise<void> {
   if (!s) return
   error.value = ''
   notice.value = ''
+  // 无回执提醒的轮数：0 = 关，负数 / 小数在前端先拦（后端对负数返回 400）。
+  if (receiptAlertInvalid(editHealth.value.missingReceipts)) {
+    error.value = t('schedules.errors.receiptNegative')
+    return
+  }
   setBusy(s.id, true)
   try {
     const params = editParams.value.filter((p) => p.name.trim() !== '')
@@ -342,6 +401,14 @@ function pausedText(s: Schedule): string {
     return t('schedules.health.pausedMaxRuns', { max: s.max_runs ?? 0 })
   }
   return ''
+}
+
+// receiptsText 是详情里的「当前连续几轮无回执 / 提醒门槛」（设计 2026-12-04 §R3）；
+// 门槛 0（或缺省按后端默认 3）时关掉提醒。
+function receiptsText(s: Schedule): string {
+  const max = s.missing_receipt_alert ?? 3
+  if (max <= 0) return t('schedules.health.receiptsOff')
+  return t('schedules.health.receipts', { n: s.missing_receipts ?? 0, max })
 }
 
 // 前置检查只能在 server 本机跑（设计 2026-11-12 §2）：远程 runner 的调度只展示、不可设。
@@ -529,6 +596,8 @@ onUnmounted(() => {
             <span class="dv">{{ s.overlap === 'skip' ? t('schedules.health.overlapSkip') : t('schedules.health.overlapAllow') }}</span>
             <span class="dk">{{ t('schedules.detailRuns') }}</span>
             <span class="dv" data-test="detail-runs">{{ runsText(s) }}</span>
+            <span class="dk">{{ t('schedules.detailReceipts') }}</span>
+            <span class="dv" data-test="detail-receipts">{{ receiptsText(s) }}</span>
             <template v-if="pausedText(s)">
               <span class="dk">{{ t('schedules.detailPaused') }}</span>
               <span class="dv">{{ pausedText(s) }}</span>
@@ -576,6 +645,44 @@ onUnmounted(() => {
             </template>
           </div>
           <pre v-if="reqSummary(s)" class="detail-cmd mono">{{ reqSummary(s) }}</pre>
+          <!-- 运行历史（设计 2026-12-04 §R3 第 4 点）：最新在前，跳过的轮次灰显、可展开理由 -->
+          <div class="history" data-test="schedule-history">
+            <div class="preview-head">{{ t('schedules.detailHistory') }}</div>
+            <p v-if="historyOf(s.id).loading" class="modal-hint">{{ t('schedules.new.loading') }}</p>
+            <p v-else-if="historyOf(s.id).error" class="modal-hint history-err" data-test="history-error">
+              {{ t('schedules.history.loadFailed', { err: historyOf(s.id).error }) }}
+            </p>
+            <p v-else-if="historyOf(s.id).rows.length === 0" class="modal-hint" data-test="history-empty">
+              {{ t('schedules.history.empty') }}
+            </p>
+            <ul v-else class="hist-list">
+              <li
+                v-for="row in historyOf(s.id).rows"
+                :key="row.seq"
+                class="hist-row"
+                :class="{ 'hist-row--skip': row.skipped }"
+                :data-test="`hist-row-${row.type}`"
+              >
+                <span class="hist-at mono">{{ fmtDateTime(row.at) }}</span>
+                <span class="hist-label">{{ row.label }}</span>
+                <a v-if="row.jobId" class="last-link mono" :title="row.jobId" @click.stop="openJob(row.jobId)">
+                  {{ shortId(row.jobId) }}
+                </a>
+                <button
+                  v-if="row.detail"
+                  class="act hist-toggle"
+                  type="button"
+                  :title="t('schedules.history.expand')"
+                  @click.stop="toggleHist(s.id, row.seq)"
+                >
+                  {{ histShown(s.id, row.seq) ? '−' : '+' }}
+                </button>
+                <span v-if="row.detail && histShown(s.id, row.seq)" class="hist-detail mono" data-test="hist-detail">
+                  {{ row.detail }}
+                </span>
+              </li>
+            </ul>
+          </div>
         </div>
       </template>
 
@@ -706,7 +813,12 @@ onUnmounted(() => {
         <span class="ekey">{{ t('schedules.health.maxFailures') }}</span>
         <input v-model="editHealth.maxFailures" type="number" min="0" step="1" data-test="edit-max-failures" />
       </label>
-      <p class="modal-hint">{{ t('schedules.health.maxRunsHint') }}{{ t('schedules.health.maxFailuresHint') }}</p>
+      <!-- 回执（设计 2026-12-04 §R3）：连续几轮没有任何 submit_result 就提醒一次 -->
+      <label class="erow">
+        <span class="ekey">{{ t('schedules.health.missingReceipts') }}</span>
+        <input v-model="editHealth.missingReceipts" type="number" min="0" step="1" data-test="edit-missing-receipts" />
+      </label>
+      <p class="modal-hint">{{ t('schedules.health.maxRunsHint') }}{{ t('schedules.health.maxFailuresHint') }}{{ t('schedules.health.missingReceiptsHint') }}</p>
       <label class="erow">
         <span class="ekey">{{ t('schedules.health.context') }}</span>
         <select v-model="editHealth.context" data-test="edit-context">
@@ -1156,6 +1268,49 @@ onUnmounted(() => {
   white-space: pre-wrap;
   word-break: break-word;
   font-size: var(--fs-sm);
+}
+/* 运行历史（设计 2026-12-04 §R3）：一行一轮；跳过的轮次灰显，理由点 + 展开 */
+.history {
+  margin-top: var(--s3);
+}
+.history-err {
+  color: var(--fail);
+}
+.hist-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hist-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: var(--fs-xs);
+}
+.hist-row--skip {
+  color: var(--ink-3);
+  opacity: 0.8;
+}
+.hist-at {
+  color: var(--ink-3);
+  flex: none;
+}
+.hist-label {
+  color: var(--ink-2);
+}
+.hist-row--skip .hist-label {
+  color: var(--ink-3);
+}
+.hist-toggle {
+  padding: 0 6px;
+}
+.hist-detail {
+  flex: 1 0 100%;
+  color: var(--ink-2);
+  word-break: break-word;
 }
 .empty {
   padding: var(--s6) var(--s3);

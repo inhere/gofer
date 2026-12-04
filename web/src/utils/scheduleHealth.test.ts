@@ -8,6 +8,7 @@ import {
   parseArgvLines,
   patchHealthFields,
   precheckEdited,
+  receiptAlertInvalid,
   scheduleApiError,
   scheduleHealthForm,
   schedulePrecheck,
@@ -47,8 +48,21 @@ describe('schedule health form', () => {
       overlap: 'skip',
       max_runs: 0,
       max_failures: 3,
+      missing_receipt_alert: 3,
       context: 'on',
     })
+    // 设计 2026-12-04 §R3：0 = 关，原样下发（不当成缺省）
+    expect(createHealthFields({ ...NEW_SCHEDULE_HEALTH, missingReceipts: '0' }).missing_receipt_alert).toBe(0)
+  })
+
+  it('rejects a negative or fractional receipt threshold', () => {
+    expect(receiptAlertInvalid('-1')).toBe(true)
+    expect(receiptAlertInvalid('2.5')).toBe(true)
+    expect(receiptAlertInvalid('abc')).toBe(true)
+    // 空 = 用后端默认值；0 是合法的「关」
+    expect(receiptAlertInvalid('')).toBe(false)
+    expect(receiptAlertInvalid(' 0 ')).toBe(false)
+    expect(receiptAlertInvalid('5')).toBe(false)
   })
 
   it('submits a pre-run check with its timeout and skip flag', () => {
@@ -66,6 +80,7 @@ describe('schedule health form', () => {
       overlap: 'allow',
       max_runs: 20,
       max_failures: 0,
+      missing_receipt_alert: 3,
       context: 'off',
       precheck: { argv: ['git', 'status', '--porcelain'], timeout_sec: 90, skip_unchanged: true },
     })
@@ -87,6 +102,8 @@ describe('schedule health form', () => {
         max_failures: 2,
         run_count: 3,
         consecutive_failures: 1,
+        missing_receipt_alert: 4,
+        missing_receipts: 2,
         context: 'off',
         precheck: { argv: ['bin/check', '--json'], timeout_sec: 30, skip_unchanged: true },
       }),
@@ -95,6 +112,7 @@ describe('schedule health form', () => {
       overlap: 'allow',
       maxRuns: '5',
       maxFailures: '2',
+      missingReceipts: '4',
       context: 'off',
       precheckArgv: 'bin/check\n--json',
       precheckTimeout: '30',
@@ -103,6 +121,8 @@ describe('schedule health form', () => {
     // 旧行没有这些字段时按后端默认回显
     expect(scheduleHealthForm(schedule()).overlap).toBe('allow')
     expect(scheduleHealthForm(schedule()).maxFailures).toBe('0')
+    // schema 默认值：旧行读 3（设计 2026-12-04 §R3）
+    expect(scheduleHealthForm(schedule()).missingReceipts).toBe('3')
     expect(scheduleHealthForm(undefined)).toEqual(NEW_SCHEDULE_HEALTH)
   })
 
@@ -113,6 +133,7 @@ describe('schedule health form', () => {
       overlap: 'allow',
       max_runs: 0,
       max_failures: 0,
+      missing_receipt_alert: 3,
       context: 'on',
     })
     // 改了 argv → 下发新声明
@@ -121,6 +142,7 @@ describe('schedule health form', () => {
       overlap: 'allow',
       max_runs: 0,
       max_failures: 4,
+      missing_receipt_alert: 3,
       context: 'on',
       precheck: { argv: ['check --strict'], skip_unchanged: false },
     })

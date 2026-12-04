@@ -72,6 +72,15 @@ describe('schedule health and worker replacement events', () => {
     expect(eventDetailText(ev('schedule.run_failed', { reason: 'precheck', error: 'exit 1' }))).toBe('precheck · exit 1')
   })
 
+  it('labels the missing-receipt event (design 2026-12-04 §R3)', () => {
+    setLocale('zh-CN')
+    expect(eventLabel('schedule.receipt_missing')).toBe('巡检没有回执')
+    expect(EVENT_META['schedule.receipt_missing']).toBeTruthy()
+    setLocale('en-US')
+    expect(eventLabel('schedule.receipt_missing')).toBe('No receipt from the runs')
+    setLocale('zh-CN')
+  })
+
   it('shows which instance took the worker over', () => {
     setLocale('zh-CN')
     expect(

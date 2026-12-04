@@ -1824,6 +1824,13 @@ export interface JobEventsResp {
   events: JobEvent[]
 }
 
+// 定时任务自己的事件流（GET /v1/schedules/{id}/events，**最新在前**）：行形状与 JobEvent 相同，
+// 由 jobstore.JobEvent 编码。type 是 schedule.* 这一组（run_skipped / run_failed / paused /
+// receipt_missing / seat_pending），detail 里带 job_id 或 last_job_id。
+export interface ScheduleEventsResp {
+  events: JobEvent[]
+}
+
 // webhook 投递（E14）。GET /v1/jobs/{id}/deliveries。字段与 jobstore.Delivery 对齐。
 // status：pending（待投/重试中）/ delivered（成功）/ failed（超上限放弃）。
 // attempts 已尝试次数；next_retry_at 下次到期投递时间（unix 秒，已 delivered/failed 时不再用）。
@@ -2670,6 +2677,12 @@ export interface Schedule {
   consecutive_failures?: number
   // paused_reason：failures / max_runs = gofer 自己停的；空 = 人工停用或从未暂停。
   paused_reason?: '' | 'failures' | 'max_runs'
+  // 回执（设计 2026-12-04 §R3）：missing_receipt_alert 连续几轮没有任何 submit_result 才提醒
+  // （0=关，旧行读 3）；missing_receipts 当前连续未报轮数；receipt_alert_at 是提醒卡的
+  // 时间戳（0 / 缺省 = 没有开着的卡）。
+  missing_receipt_alert?: number
+  missing_receipts?: number
+  receipt_alert_at?: number
   // 前置检查（设计 2026-11-12 §2）：到点先在 server 本机跑一遍，再决定提交还是跳过。
   precheck?: SchedulePrecheck
   // 跨轮上下文（设计 2026-11-12 §3）：on = 每轮告诉 job 这是第几轮、上一轮怎么结束的。
@@ -2719,6 +2732,8 @@ export interface CreateScheduleReq {
   overlap?: 'skip' | 'allow'
   max_runs?: number
   max_failures?: number
+  // 回执（§R3）：连续几轮没有回执就提醒；省略 = 后端默认 3，0 = 关。
+  missing_receipt_alert?: number
   // 前置检查（§2）：设置需权限 schedule.precheck；非本机 runner 会被拒（400）。
   precheck?: SchedulePrecheck
   // 跨轮上下文（§3）：省略 = on。
@@ -2745,6 +2760,7 @@ export interface PatchScheduleReq {
   overlap?: 'skip' | 'allow'
   max_runs?: number
   max_failures?: number
+  missing_receipt_alert?: number
   precheck?: SchedulePrecheck | null
   context?: 'on' | 'off'
 }

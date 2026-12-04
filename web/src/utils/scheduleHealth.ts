@@ -14,6 +14,8 @@ export interface ScheduleHealthForm {
   overlap: ScheduleOverlap
   maxRuns: string
   maxFailures: string
+  // missingReceipts：连续几轮没有任何 submit_result 才提醒（0 = 关；设计 2026-12-04 §R3）
+  missingReceipts: string
   context: ScheduleContextMode
   precheckArgv: string
   precheckTimeout: string
@@ -21,11 +23,12 @@ export interface ScheduleHealthForm {
 }
 
 // 新建调度的默认值（与后端 handleCreateSchedule 一致）：叠跑跳过、连续失败 3 次暂停、
-// 不限次数、跨轮上下文开、无前置检查。
+// 不限次数、连续 3 轮无回执就提醒、跨轮上下文开、无前置检查。
 export const NEW_SCHEDULE_HEALTH: ScheduleHealthForm = {
   overlap: 'skip',
   maxRuns: '0',
   maxFailures: '3',
+  missingReceipts: '3',
   context: 'on',
   precheckArgv: '',
   precheckTimeout: '',
@@ -52,6 +55,15 @@ export function countValue(raw: string): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
 }
 
+// receiptAlertInvalid：连续几轮无回执提醒的门槛（设计 2026-12-04 §R3）只接受非负整数，
+// 0 = 关。负数 / 小数在前端先拦下来（后端对负数返回 400）；空 = 用后端默认值。
+export function receiptAlertInvalid(raw: string): boolean {
+  const txt = String(raw).trim()
+  if (txt === '') return false
+  const n = Number(txt)
+  return !Number.isFinite(n) || !Number.isInteger(n) || n < 0
+}
+
 // scheduleHealthForm：编辑时把 schedule 回填进表单；没有运行健康字段的旧行按后端默认回显。
 export function scheduleHealthForm(s: Schedule | null | undefined): ScheduleHealthForm {
   if (!s) return { ...NEW_SCHEDULE_HEALTH }
@@ -59,6 +71,8 @@ export function scheduleHealthForm(s: Schedule | null | undefined): ScheduleHeal
     overlap: s.overlap === 'skip' ? 'skip' : 'allow',
     maxRuns: String(s.max_runs ?? 0),
     maxFailures: String(s.max_failures ?? 0),
+    // 旧行没有这个字段时后端读 3（schema 默认值），表单也跟着回显 3。
+    missingReceipts: String(s.missing_receipt_alert ?? 3),
     context: s.context === 'off' ? 'off' : 'on',
     precheckArgv: argvLines(s.precheck?.argv),
     precheckTimeout: s.precheck?.timeout_sec ? String(s.precheck.timeout_sec) : '',
@@ -81,11 +95,12 @@ export function schedulePrecheck(form: ScheduleHealthForm): SchedulePrecheck | u
 // createHealthFields 是 POST /v1/schedules 里与运行健康有关的字段（无前置检查时不下发 precheck）。
 export function createHealthFields(
   form: ScheduleHealthForm,
-): Pick<CreateScheduleReq, 'overlap' | 'max_runs' | 'max_failures' | 'context' | 'precheck'> {
-  const out: Pick<CreateScheduleReq, 'overlap' | 'max_runs' | 'max_failures' | 'context' | 'precheck'> = {
+): Pick<CreateScheduleReq, 'overlap' | 'max_runs' | 'max_failures' | 'missing_receipt_alert' | 'context' | 'precheck'> {
+  const out: Pick<CreateScheduleReq, 'overlap' | 'max_runs' | 'max_failures' | 'missing_receipt_alert' | 'context' | 'precheck'> = {
     overlap: form.overlap,
     max_runs: countValue(form.maxRuns),
     max_failures: countValue(form.maxFailures),
+    missing_receipt_alert: countValue(form.missingReceipts),
     context: form.context,
   }
   const precheck = schedulePrecheck(form)
@@ -113,6 +128,7 @@ export function patchHealthFields(
     overlap: form.overlap,
     max_runs: countValue(form.maxRuns),
     max_failures: countValue(form.maxFailures),
+    missing_receipt_alert: countValue(form.missingReceipts),
     context: form.context,
   }
   if (precheckEdited(form, baseline)) {

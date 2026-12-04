@@ -233,6 +233,9 @@ export function cardLink(card: TodayCard): string {
     case 'schedule.paused':
       // 被自动暂停的定时任务：动作里带 value=/schedules，未知时也回到定时页
       return '/schedules'
+    case 'schedule.receipt_missing':
+      // 巡检没报回执（设计 2026-12-04 §R3）：回定时页，展开那一条看运行历史
+      return '/schedules'
     case 'caller.token_expiring':
       // 设计 2026-11-14 §4：调用方页能看到到期 / 最近使用，并在那里轮换。
       return '/settings/callers'
