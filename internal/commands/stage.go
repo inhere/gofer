@@ -317,10 +317,21 @@ func printStage(c *gcli.Command, v stage.View) {
 	}
 	switch v.Status {
 	case jobstore.StageDone:
-		c.Println("the flow is finished; the work item and the issue are untouched — close them yourself")
+		c.Println(stageDoneNote(v))
 	case jobstore.StageDropped:
 		c.Println("the flow was abandoned; the work item itself is untouched")
 	}
+}
+
+// stageDoneNote says what happens to the work item once its flow has finished: gofer closes an
+// auto-status item itself when every linked issue is closed in the server's tracker mirror, so
+// the line tells which of the two moments this is rather than asking for a manual close.
+func stageDoneNote(v stage.View) string {
+	if v.IssuesClosed {
+		return "the flow is finished and the linked issues are closed; gofer closes the work item on its next refresh (within about 30s)"
+	}
+	return "the flow is finished; gofer closes the work item by itself once every linked issue is closed and synced to the server " +
+		"(`gofer issue close` syncs when auto_sync is on, else run `gofer repo sync`); an item whose status a person set is left alone"
 }
 
 func runStageStart(c *gcli.Command, _ []string) error {
