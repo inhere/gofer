@@ -338,6 +338,10 @@ type Card struct {
 	Column     string `json:"column,omitempty"`
 	Woke       bool   `json:"woke,omitempty"`
 	WokeReason string `json:"woke_reason,omitempty"`
+	// DeliveryState is the shared delivery vocabulary (internal/delivery) of a card whose source
+	// is a text that has not reached its recipient (design 2026-12-04 §R2); the 「等我」 list
+	// fills it. Empty on every other card.
+	DeliveryState string `json:"delivery_state,omitempty"`
 }
 
 // RunnerStatus is the runner part of the status bar, supplied by the server (it knows

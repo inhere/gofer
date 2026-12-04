@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"github.com/inhere/gofer/internal/delivery"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/workbench"
 )
@@ -91,6 +92,9 @@ func (s *Server) decisionAttachments(sessionID string) map[string][]attachmentRe
 type sessionMessageView struct {
 	jobstore.SessionMessage
 	Attachments []attachmentRefView `json:"attachments,omitempty"`
+	// DeliveryState is the shared delivery vocabulary (internal/delivery) of this message:
+	// queued / sent / consumed / unknown / failed. Status stays the channel's own word.
+	DeliveryState string `json:"delivery_state,omitempty"`
 }
 
 // outboxViews decorates the outbox page with the attachments sent as those messages
@@ -112,7 +116,8 @@ func (s *Server) outboxViews(sessionID string, list []jobstore.SessionMessage) [
 		if m.DecisionID != "" {
 			joined = append(joined, byDecision[m.DecisionID]...)
 		}
-		out = append(out, sessionMessageView{SessionMessage: m, Attachments: attachmentRefViews(joined, now)})
+		out = append(out, sessionMessageView{SessionMessage: m, Attachments: attachmentRefViews(joined, now),
+			DeliveryState: delivery.FromSessionMessage(m.Status, m.Channel)})
 	}
 	return out
 }

@@ -45,6 +45,7 @@ gofer team rm crew                                              # 归档：名�
 - **人发的**（`team say`）：正文点名 `@成员名` 的只送给这些成员；没点名就送给 leader。
 - **成员的结果**：没有显式收件人、或收件人写 `team:` 的，送给 leader；leader 汇总后决定下一步。
 - 每条判定记一行（哪条规则、从谁到谁、跳数、结局如 `delivered` / `queued` / `merged` / `handed_to_leader` / `dup`），`gofer team routes` 就是这张账本；`gofer team evals` 是 leader 每轮留下的评估（`dispatched` / `idle` / `failed` / `missing_eval`）。
+- **结局怎么读**（与其它通道同一口径，web 时间线同源）：`queued` / `pending` 只是「已写下、等发」，`delivered` / `merged` 只证明传输层收下了、**不代表对方开始处理**，`unknown` 是发出去却没拿到证据，`held` 是没人能收（待指派），`handed_to_leader` / `dup` / `dropped_self` 不是投递。真正「对方已收到并处理」只有信件的 `answered`（对方回了这封信）。
 - 信件本身是普通信件：送达、离线排队、退信、暂停、急件都沿用信箱的做法（见 [sessions-relay.md](sessions-relay.md)）。
 
 ## leader 协议

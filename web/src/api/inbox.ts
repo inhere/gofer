@@ -4,6 +4,7 @@
 // 卡片上的业务动作不走这里，仍调用各自现有的写接口。
 import { request } from './client'
 import type { TodayAction, TodayRefs, WaitingCategory } from './today'
+import type { DeliveryState } from './types'
 
 export type InboxColumn = 'action' | 'fyi'
 export type InboxItemState = 'unread' | 'seen' | 'cleared'
@@ -27,6 +28,9 @@ export interface InboxItem {
   waiting_label?: string
   // 卡片的状态指纹：动作原样带回（expect），状态已变时服务端 409 stale_card
   fingerprint?: string
+  // 统一送达口径（设计 2026-12-04 §R2）：只有「有一句话没送到对方」的卡带这个字段；
+  // 其余卡片没有投递含义，缺省。
+  delivery_state?: DeliveryState
 }
 
 export interface InboxResponse {

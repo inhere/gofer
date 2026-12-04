@@ -31,6 +31,7 @@ import {
 } from '../store/inbox'
 import { fmtAgo } from '../api/time'
 import { INBOX_COLUMNS, emptyInbox, itemFamily, itemLink, kindLabelKey, seenKeys } from '../utils/inbox'
+import { deliveryStateLabel } from '../utils/deliveryState'
 import { teamCardLabel, teamSubtypeOfKey } from '../utils/team'
 
 const data = computed(() => inboxData.value ?? emptyInbox())
@@ -216,6 +217,7 @@ onUnmounted(() => {
                   </div>
                   <div class="inb-title">{{ it.title }}</div>
                   <div v-if="it.summary" class="inb-summary">{{ it.summary }}</div>
+                  <div v-if="it.delivery_state" class="inb-delivery" :data-delivery="it.delivery_state" data-test="inbox-delivery">{{ deliveryStateLabel(it.delivery_state) }}</div>
                   <div class="inb-item-actions">
                     <RouterLink v-if="itemLink(it)" class="inb-btn" :to="itemLink(it)" data-test="inbox-open">
                       {{ t('inbox.act.open') }}
@@ -409,6 +411,19 @@ onUnmounted(() => {
   color: var(--ink-2);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
+}
+/* 统一送达口径（设计 2026-12-04 §R2）：卡上只说「排队 / 已送 / 未送达」，
+   「已送达对方」只用于 consumed。 */
+.inb-delivery {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.inb-delivery[data-delivery="failed"] {
+  color: var(--fail);
+}
+.inb-delivery[data-delivery="consumed"] {
+  color: var(--done);
 }
 .inb-item-actions {
   display: flex;

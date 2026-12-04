@@ -36,6 +36,10 @@ type Item struct {
 	WaitingLabel string `json:"waiting_label,omitempty"`
 	// Fingerprint is the card's (today.Card.Fingerprint): the console sends it back as `expect`.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// DeliveryState is the shared delivery vocabulary (internal/delivery) of a card whose source
+	// is a text that has not reached its recipient: queued / sent / consumed / unknown / failed.
+	// Empty on every other card, so an old client sees no change.
+	DeliveryState string `json:"delivery_state,omitempty"`
 }
 
 type State struct {
@@ -89,7 +93,8 @@ func NewItem(card today.Card, cfg *config.InboxConfig, state State) (Item, bool)
 	} else if state.Seen {
 		st = "seen"
 	}
-	return Item{Key: card.Key, Column: column, Kind: card.Kind, Title: card.Title, Summary: card.Summary, SourceRevision: hex.EncodeToString(h[:]), State: st, Actions: card.Actions, Refs: card.Refs, ProjectKey: card.ProjectKey, ActivityAt: card.ActivityAt, Waiting: card.Waiting, WaitingLabel: card.WaitingLabel, Fingerprint: card.Fingerprint}, true
+	return Item{Key: card.Key, Column: column, Kind: card.Kind, Title: card.Title, Summary: card.Summary, SourceRevision: hex.EncodeToString(h[:]), State: st, Actions: card.Actions, Refs: card.Refs, ProjectKey: card.ProjectKey, ActivityAt: card.ActivityAt, Waiting: card.Waiting, WaitingLabel: card.WaitingLabel, Fingerprint: card.Fingerprint,
+		DeliveryState: DeliveryStateOf(card.Kind, card.Key)}, true
 }
 
 func contains(xs []string, v string) bool {

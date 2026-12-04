@@ -16,6 +16,7 @@ import { cardActionBlock } from '../../utils/todayGate'
 import { cardKeyFromEvent } from '../../utils/todayKeys'
 import { teamCardLabel } from '../../utils/team'
 import { docReaderHref } from '../../utils/docPath'
+import { deliveryStateLabel } from '../../utils/deliveryState'
 import { t } from '../../i18n'
 import { useWhoami } from '../../store/whoami'
 
@@ -86,6 +87,10 @@ const approval = computed(() => props.card.approval)
 const approvalCmd = computed(() => commandLine(approval.value?.command))
 // 管家摘要（≤5 行）：待验收卡在改动数据下面（后端已拷进 review.digest），其余卡跟在管家理由后
 const adviceDigest = computed(() => (review.value ? '' : (props.card.advice?.digest ?? '')))
+
+// 送达口径（设计 2026-12-04 §R2）：有就标在摘要行后面，「已送达对方」只用于 consumed。
+const delivery = computed(() => deliveryStateLabel(props.card.delivery_state))
+
 // agent 自报需要人的 todo：理由与需要做的事在摘要里，「详情」里给 job 与计划两个入口
 // （判断该标完成还是跳过，要看那个 job 的结论与改动）。
 const selfReport = computed(() => props.card.kind === 'todo_self_report')
@@ -301,6 +306,7 @@ function linkFor(a: TodayAction): string {
         <span v-if="expires" class="dc-exp">· {{ expires }}</span>
         <span v-if="short" class="dc-blk">· {{ short }}</span>
         <span v-if="woke" class="dc-woke" data-test="dc-woke">· {{ woke }}</span>
+        <span v-if="delivery" class="dc-delivery" data-test="dc-delivery">· {{ delivery }}</span>
       </div>
       <h3 class="dc-title" data-test="dc-line-title">
         <RouterLink :to="link" @click="emit('navigate')">{{ card.title }}</RouterLink>
@@ -488,6 +494,10 @@ function linkFor(a: TodayAction): string {
 }
 .dc-woke {
   color: var(--accent);
+}
+/* 送达口径（设计 2026-12-04 §R2）：与「等我」列表同一组文字颜色。 */
+.dc-delivery {
+  color: var(--ink-2);
 }
 .dc-when {
   margin-left: auto;

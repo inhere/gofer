@@ -62,6 +62,7 @@ import {
   teamWaitingIDs,
   timelineEntries,
 } from '../utils/team'
+import { deliveryStateLabel } from '../utils/deliveryState'
 import { pageWriteBlock } from '../utils/pageGate'
 import { useWhoami } from '../store/whoami'
 
@@ -138,6 +139,12 @@ function letterRule(key: string): string {
 
 function letterOutcome(key: string): string {
   return outcomeLabel(itemOfKey(teamItems.value, key)?.outcome)
+}
+
+// letterDelivery 是信件 / 账本行的统一送达口径（设计 2026-12-04 §R2）：有就代替 endings 那一行里的
+// outcome（它把 queued 读成「对方看到了」），没就返回空串、仍显 outcome。
+function letterDelivery(key: string): string {
+  return deliveryStateLabel(itemOfKey(teamItems.value, key)?.delivery_state)
 }
 
 function letterHop(key: string): number {
@@ -480,7 +487,8 @@ async function archiveTeam(): Promise<void> {
             >
               <span v-if="letterHop(entry.id)" class="letter-hop">{{ t('team.timeline.hop', { n: letterHop(entry.id) }) }}</span>
               <span v-if="letterRule(entry.id)" class="letter-rule">{{ letterRule(entry.id) }}</span>
-              <span v-if="letterOutcome(entry.id)" class="letter-outcome">{{ letterOutcome(entry.id) }}</span>
+              <span v-if="letterDelivery(entry.id)" class="letter-outcome" data-test="team-letter-delivery">{{ letterDelivery(entry.id) }}</span>
+              <span v-else-if="letterOutcome(entry.id)" class="letter-outcome">{{ letterOutcome(entry.id) }}</span>
               <button
                 v-if="canOpenLetter(entry.id)"
                 class="link-btn letter-open"

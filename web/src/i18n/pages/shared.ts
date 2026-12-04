@@ -157,6 +157,14 @@ export const shared = {
     'util.delivery.error': '：{error}',
     'util.delivery.link.pr': '查看 PR',
     'util.delivery.link.openPr': '去开 PR',
+    // 统一送达口径（设计 2026-12-04 §R2）：「已送达对方」只用于 consumed
+    'util.deliveryState.queued': '排队中，未发出',
+    'util.deliveryState.sent': '已送达（对方尚未确认处理）',
+    'util.deliveryState.consumed': '已送达对方',
+    'util.deliveryState.unknown': '已发出，结果未知',
+    'util.deliveryState.failed': '未送达',
+    'util.deliveryState.withReason': '{label} · {reason}',
+    'util.deliveryState.unknownReason': '未知原因',
 
     // utils/workflowResult.ts：工作流结果与模板
     'util.wf.step': '第 {n} 步',
@@ -1311,6 +1319,15 @@ export const shared = {
     'util.delivery.error': ': {error}',
     'util.delivery.link.pr': 'View PR',
     'util.delivery.link.openPr': 'Open PR',
+    // Shared delivery vocabulary (design 2026-12-04 §R2): "Delivered to the recipient" is
+    // reserved for consumed.
+    'util.deliveryState.queued': 'Queued, not sent yet',
+    'util.deliveryState.sent': 'Sent (the recipient has not confirmed it started)',
+    'util.deliveryState.consumed': 'Delivered to the recipient',
+    'util.deliveryState.unknown': 'Sent, outcome unknown',
+    'util.deliveryState.failed': 'Not delivered',
+    'util.deliveryState.withReason': '{label} · {reason}',
+    'util.deliveryState.unknownReason': 'unknown reason',
 
     'util.wf.step': 'Step {n}',
     'util.wf.attempt': 'attempt {n}',

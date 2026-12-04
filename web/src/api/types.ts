@@ -581,6 +581,12 @@ export interface AgentSessionsResp {
 }
 
 export type SessionMessageStatus = 'queued' | 'delivering' | 'delivered' | 'undelivered' | 'failed'
+
+// DeliveryState 是所有「把一段文字交给某人」的通道共用的五值口径（设计 2026-12-04 §R2）：
+// queued 已写下待发 / sent 已交给传输层但无对方已开始的证据 / consumed 对方确实开始处理 /
+// unknown 发出后拿不到证据 / failed 确定没送出。只在拿到对应证据时前进；
+// 「已送达对方」只用于 consumed。服务端缺这个字段时按各通道原状态词显示。
+export type DeliveryState = 'queued' | 'sent' | 'consumed' | 'unknown' | 'failed'
 export interface SessionMessage {
   id: string
   session_id: string
@@ -602,6 +608,9 @@ export interface SessionMessage {
   decision_id?: string
   // 发出去时带的图片（已发送的附件）；老消息没有这个字段。
   attachments?: AttachmentRef[]
+  // 统一送达口径（设计 2026-12-04 §R2）：queued / sent / consumed / unknown / failed。
+  // 缺省 = 老 server，按 status 自己的话显示；status 保留原词。
+  delivery_state?: DeliveryState
 }
 
 // N2 §E 会话催办（SESS-12）：对终端会话设的定时提醒，到点走与「发消息给会话」相同的送达阶梯。
@@ -2665,6 +2674,12 @@ export interface Schedule {
   precheck?: SchedulePrecheck
   // 跨轮上下文（设计 2026-11-12 §3）：on = 每轮告诉 job 这是第几轮、上一轮怎么结束的。
   context?: 'on' | 'off'
+  // 送达口径（设计 2026-12-04 §R2）：目标 seat 上一次投递的统一状态；缺省 = 任务型定时任务
+  // 或还没投递过。原本的 last_result（delivered / restarted:<id> / offline / failed:<reason>）
+  // 服务端只读不改正，自己在前端读它时要先做映射。
+  target?: string
+  last_result?: string
+  delivery_state?: DeliveryState
 }
 
 // 定时任务的前置检查：不经 shell 的 argv + 超时 + 输出无变化时跳过。
@@ -4842,6 +4857,8 @@ export interface TeamTimelineItem {
   // ledger
   from_ref?: string
   to_seat_ids?: string[]
+  // 送达口径（设计 2026-12-04 §R2）：letter 与 ledger 有，eval 没有。
+  delivery_state?: DeliveryState
 }
 
 export interface TeamTimelineResp {
