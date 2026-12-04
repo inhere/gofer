@@ -59,6 +59,8 @@
   --r-ctl: 8px;
   --r-panel: 12px;
   --r-sheet: 18px;
+  /* 手机底栏收起时，底部正中拉手占的那一条高度（ui/AppShell.vue 的 .shell--handle 覆写） */
+  --tabs-handle-h: 0px;
 
   /* 动效：常驻动画只允许信号带流光与运行态脉冲，且遵守 prefers-reduced-motion */
   --ease: cubic-bezier(.2, .7, .2, 1);

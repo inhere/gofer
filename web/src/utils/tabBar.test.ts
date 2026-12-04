@@ -96,12 +96,12 @@ describe('AppShell tab bar', () => {
     expect(html).not.toContain('data-test="tabs-scrim"')
   })
 
-  it('keeps only a corner handle while a page keeps the bar collapsed', async () => {
+  it('keeps only the bottom-centre handle while a page keeps the bar collapsed', async () => {
     const store = createTabBarStore()
     setTabBarForTest(store)
     store.request('workbench-chat')
     const html = await render(390)
-    // 底栏整条不渲染，只剩角落一个展开按钮（不新增占位高度）
+    // 底栏整条不渲染，只剩底部正中一个展开按钮（不新增占位高度）
     expect(html).not.toContain('data-test="tab-more"')
     expect(html).toContain('data-test="tabs-handle"')
     expect(html).toContain('展开底部菜单')
@@ -126,7 +126,7 @@ describe('AppShell tab bar', () => {
     setTabBarForTest(store)
     store.request('workbench-chat')
     const html = await render(1440)
-    // 桌面本来就没有底栏，也不该冒出角落按钮
+    // 桌面本来就没有底栏，也不该冒出展开按钮
     expect(html).not.toContain('data-test="tab-more"')
     expect(html).not.toContain('data-test="tabs-handle"')
   })

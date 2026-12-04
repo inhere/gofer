@@ -74,7 +74,7 @@ const connected = ref(false)
 // 手机底部标签栏的通用开关（utils/tabBar.ts）：页面（如工作台对话页）登记「这页收起底栏」，
 // 这里只看登记结果，不认识任何具体路由。
 const tabBar = useTabBar()
-// 收起后从角落里的小按钮手动展开过：选中某项、点空白处或换页面后再收起。
+// 收起后从底部正中的小拉手手动展开过：选中某项、点空白处或换页面后再收起。
 const tabsPeek = computed(() => hasTabBar(form.value) && tabBar.owners.value.length > 0 && tabBar.opened.value)
 
 function loadNavHidden(): void {
@@ -173,6 +173,7 @@ onUnmounted(() => {
     :class="{
       'shell--rail': showSidebar && !expanded,
       'shell--tabs': hasTabBar(form),
+      'shell--handle': hasTabBar(form) && tabBar.hidden.value,
       'shell--more': moreOpen,
       'shell--fill': route.path === '/mail',
     }"
@@ -361,7 +362,7 @@ onUnmounted(() => {
       </main>
 
       <!-- 手机底部标签栏 -->
-      <!-- 被页面收起时（utils/tabBar.ts）：整条不渲染，只剩左下角一个小按钮 -->
+      <!-- 被页面收起时（utils/tabBar.ts）：整条不渲染，只剩底部正中一个小拉手 -->
       <nav v-if="hasTabBar(form) && !tabBar.hidden.value" class="tabs" :aria-label="t('shell.nav')">
         <RouterLink
           v-for="item in tabs"
@@ -442,6 +443,12 @@ onUnmounted(() => {
 }
 .shell--tabs {
   flex-direction: column;
+}
+/* 底栏收起时给底部正中的拉手留出一条，页面内容（对话输入框的按钮）不会被它挡住。
+   写死视口高度的页面（工作台）用 --tabs-handle-h 扣掉这一条，否则会多出滚动。 */
+.shell--handle {
+  --tabs-handle-h: calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--tabs-handle-h);
 }
 
 /* ---- 侧栏 ---- */
@@ -777,24 +784,25 @@ onUnmounted(() => {
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
-/* 收起后角落里的展开按钮：贴在左侧边缘、底部安全区之上，只占 16px 宽（输入框与发送按钮
-   都在 ≥16px 的内缩里，不挡它们）。 */
+/* 收起后的展开按钮：底部正中一个横向拉手，贴在底部安全区之上，放中间是为了单手拇指好点；
+   它占的那一条由 .shell--handle 的底部留白让出来，不压页面内容。 */
 .tabs-handle {
   position: fixed;
-  left: 0;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
+  left: 50%;
+  bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateX(-50%);
   z-index: 40;
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 28px;
+  width: 64px;
+  height: 20px;
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 0;
-  border-radius: 0 var(--r-chip) var(--r-chip) 0;
+  border-bottom: 0;
+  border-radius: var(--r-chip) var(--r-chip) 0 0;
   color: var(--ink-3);
-  opacity: 0.72;
+  opacity: 0.8;
   cursor: pointer;
 }
 .tabs-handle:hover,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 const sidebar = Object.values(import.meta.glob('../components/workbench/WorkbenchSidebar.vue', { eager: true, query: '?raw', import: 'default' }))[0] as string
+const page = Object.values(import.meta.glob('./Workbench.vue', { eager: true, query: '?raw', import: 'default' }))[0] as string
 const composer = Object.values(import.meta.glob('../components/workbench/WorkbenchComposer.vue', { eager: true, query: '?raw', import: 'default' }))[0] as string
 
 // 手机版工作台：会话列表按状态分组（需要你 / 活跃 / 空闲与离线），「已结束」默认折叠；
@@ -18,5 +19,10 @@ describe('Workbench mobile controls', () => {
     expect(sidebar).toContain("THREAD_GROUP_ORDER")
     expect(sidebar).toContain('threadGroupLabelKey(group)')
     expect(sidebar).not.toContain('project-row')
+  })
+
+  it('leaves room for the bottom-centre menu handle while the tab bar is collapsed', () => {
+    // 外壳收起底栏时给拉手让出 --tabs-handle-h；工作台高度写死视口高，要扣掉它才不多出滚动
+    expect(page).toContain('.workbench-page { height: calc(100vh - 53px - var(--tabs-handle-h)); }')
   })
 })

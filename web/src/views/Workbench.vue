@@ -1153,7 +1153,8 @@ onUnmounted(() => {
 .layout-surface { flex: 1; min-width: 0; min-height: 0; position: relative; }
 .empty-main { color: var(--ink-3); padding: var(--s4); }
 @media (max-width: 760px) {
-  .workbench-page { height: calc(100vh - 53px); }
+  /* 底栏收起时外壳给底部拉手留了一条（ui/AppShell.vue 的 --tabs-handle-h），这里扣掉 */
+  .workbench-page { height: calc(100vh - 53px - var(--tabs-handle-h)); }
   .workbench-body, .workbench-body--wide { grid-template-columns: 1fr; }
   .workbench-body.mobile--sidebar .workbench-main { display: none; }
   .layout-tabs { padding-right: 48px; }

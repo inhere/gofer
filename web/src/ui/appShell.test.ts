@@ -99,9 +99,12 @@ describe('AppShell top bar', () => {
   })
 
   it('renders the phone tab bar and the more sheet only at the tab-bar width', () => {
-    // 底栏可以被页面收起（utils/tabBar.ts）：收起时整条不渲染，只剩角落的展开按钮
+    // 底栏可以被页面收起（utils/tabBar.ts）：收起时整条不渲染，只剩底部正中的展开按钮
     expect(shell).toContain('v-if="hasTabBar(form) && !tabBar.hidden.value" class="tabs"')
     expect(shell).toContain('data-test="tabs-handle"')
+    // 拉手在底部正中（单手好点），不再贴左侧边缘
+    expect(shell).toMatch(/\.tabs-handle \{[^}]*left: 50%;[^}]*translateX\(-50%\)/)
+    expect(shell).toContain("'shell--handle': hasTabBar(form) && tabBar.hidden.value")
     expect(shell).toContain('data-test="tabs-scrim"')
     expect(shell).toContain('data-test="more-sheet"')
     expect(shell).toContain('data-test="tab-more"')
