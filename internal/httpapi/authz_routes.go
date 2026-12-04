@@ -173,6 +173,10 @@ var routeDecls = map[string]routeDecl{
 	"POST /v1/sessions/{sid}/watches":                  {user: InHandler(permDeny, authz.PermSessionReplyOthers), jobCred: "POST /v1/sessions/*/watches", scope: Resource("session")},
 	"POST /v1/work-items/{id}/report":                  {user: Public(), jobCred: "POST /v1/work-items/*/report", scope: Resource("work_item")},
 	"PATCH /v1/todos/{todo_id}":                        {user: InHandler(permDeny, authz.PermPlanManageOthers, authz.PermJobSubmit), jobCred: "PATCH /v1/todos/*", scope: Resource("todo")},
+	// R1 打回改派 (design 2026-12-04-handoff-reliability §R1): the same pair as the todo PATCH
+	// — the item's plan owner, plus job.submit because a replacement with an assignee is
+	// dispatched right away. A job credential is refused in the handler.
+	"POST /v1/todos/{todo_id}/reject": {user: InHandler(permDeny, authz.PermPlanManageOthers, authz.PermJobSubmit), scope: Resource("todo")},
 	"PATCH /v1/jobs/{id}":                              {user: InHandler(permDeny, authz.PermJobManageOthers), jobCred: "PATCH /v1/jobs/*", scope: Resource("job")},
 	"POST /v1/jobs":                                    {user: Require(authz.PermJobSubmit), jobCred: "POST /v1/jobs", scope: BodyProject()},
 	"POST /v1/tracker/sync":                            {user: Require(authz.PermTrackerSync), jobCred: "POST /v1/tracker/sync", scope: Resource("tracker_repo")},

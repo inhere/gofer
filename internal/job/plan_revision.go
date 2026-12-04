@@ -132,7 +132,40 @@ func (s *Service) RejectTodo(todoID, note string, replaces []TodoSpec, by string
 		"todo_id": todoID, "new": res.NewIDs, "reason": note, "by": by,
 	})
 	s.advancePlan(plan.PlanID, by)
+	s.startRebuiltRoot(res.NewIDs, by)
 	return out, nil
+}
+
+// startRebuiltRoot starts the chain head of a revision when the sent-back item was a ROOT
+// (no predecessors): advancePlan never starts a root by itself, so without this a root item
+// that was already running would silently come back as an idle pending item. Only the first
+// replacement is a candidate, and only when it is assigned and may auto-start — that is
+// exactly what advancePlan would require of any other item.
+func (s *Service) startRebuiltRoot(newIDs []string, by string) {
+	if len(newIDs) == 0 {
+		return
+	}
+	head, ok, err := s.meta.GetTodo(newIDs[0])
+	if err != nil || !ok {
+		return
+	}
+	if len(head.After) > 0 || head.Assignee == "" || !head.Auto {
+		return
+	}
+	changed, err := s.meta.SetTodoReadyIfPending(head.TodoID)
+	if err != nil {
+		slog.Warn("reject todo: queue rebuilt root", "todo_id", head.TodoID, "err", err)
+		return
+	}
+	if !changed {
+		return
+	}
+	if p, ok, err := s.meta.GetPlan(head.PlanID); err == nil && ok {
+		s.recordPlanAdvanced(p, head)
+	}
+	if _, err := s.MaybeDispatchTodo(head.TodoID, by); err != nil {
+		slog.Warn("reject todo: dispatch rebuilt root", "todo_id", head.TodoID, "err", err)
+	}
 }
 
 // todoHandoffSection is the 「上游交接」 section of todo's task book: the upstream part

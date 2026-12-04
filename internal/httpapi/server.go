@@ -1872,6 +1872,9 @@ func (s *Server) buildRouter() *rux.Router {
 		r.PATCH("/todos/{todo_id}", s.handleUpdateTodo)
 		// PLAN-02 P2: explicit dispatch of an assigned item (ignores its status).
 		r.POST("/todos/{todo_id}/dispatch", s.handleDispatchTodo)
+		// R1 打回改派 (design 2026-12-04-handoff-reliability §R1): send a done/doing item
+		// back and put its replacements in its place.
+		r.POST("/todos/{todo_id}/reject", s.handleRejectTodo)
 		// MCP-05 阶段 A: a checklist item's comment thread, addressed by todo id alone.
 		r.POST("/todos/{todo_id}/comments", s.handlePostTodoComment)
 		r.GET("/todos/{todo_id}/comments", s.handleListTodoComments)

@@ -89,6 +89,16 @@ var planSetTodoOpts = struct {
 	todoDispatchFlags
 }{}
 
+// planRejectTodoOpts is `plan reject-todo` (design 2026-12-04-handoff-reliability §R1).
+// --assign / --model apply to every --replace item; without --replace the sent-back item
+// is copied once, and the copy inherits its own dispatch fields.
+var planRejectTodoOpts = struct {
+	note    string
+	replace gcli.Strings
+	assign  string
+	model   string
+}{}
+
 func flattenPlanTags(values gcli.Strings) []string {
 	var out []string
 	for _, value := range values {
@@ -567,6 +577,20 @@ func NewPlanCmd() *gcli.Command {
 					c.AddArg("todo-id", "todo id", true)
 				},
 				Func: runPlanDispatch,
+			},
+			{
+				Name: "reject-todo",
+				Desc: "Send a done or doing todo back: it becomes `revision` and the --replace items take its place in the chain (a same-agent touch-up is `job reject --resume` instead)",
+				Config: func(c *gcli.Command) {
+					bindConfigFlag(c)
+					bindServerFlags(c)
+					c.AddArg("todo-id", "todo id", true)
+					c.StrOpt(&planRejectTodoOpts.note, "note", "", "", "why the item is sent back (required; also written into the replacement's task book)")
+					c.VarOpt(&planRejectTodoOpts.replace, "replace", "", "title of a replacement item; repeatable and chained in this order (omit all = one copy of the item)")
+					c.StrOpt(&planRejectTodoOpts.assign, "assign", "", "", "agent that runs every replacement (default: the sent-back item's)")
+					c.StrOpt(&planRejectTodoOpts.model, "model", "", "", "model every replacement runs with (default: the sent-back item's)")
+				},
+				Func: runPlanRejectTodo,
 			},
 			{
 				Name: "run",
@@ -1174,6 +1198,48 @@ func runPlanDispatch(c *gcli.Command, _ []string) error {
 	}
 	c.Printf("todo %s dispatched: job %s (agent=%s, project=%s)\n",
 		d.Todo.TodoID, d.Job.ID, d.Job.Agent, d.Job.ProjectKey)
+	return nil
+}
+
+// runPlanRejectTodo sends a done or doing item back (design 2026-12-04-handoff-reliability
+// §R1). --replace items are chained in the order given; --assign / --model apply to all of
+// them, and an omitted value inherits the sent-back item's. The output names what now holds
+// the item's place and which successors were repointed at it.
+func runPlanRejectTodo(c *gcli.Command, _ []string) error {
+	todoID := argValue(c, "todo-id")
+	if todoID == "" {
+		return fmt.Errorf("plan reject-todo requires a <todo-id>")
+	}
+	if strings.TrimSpace(planRejectTodoOpts.note) == "" {
+		return fmt.Errorf("plan reject-todo requires --note (the reason it is sent back)")
+	}
+	replaces := make([]client.TodoSpec, 0, len(planRejectTodoOpts.replace))
+	for _, title := range planRejectTodoOpts.replace {
+		if strings.TrimSpace(title) == "" {
+			return fmt.Errorf("plan reject-todo: --replace needs a title")
+		}
+		replaces = append(replaces, client.TodoSpec{
+			Title: strings.TrimSpace(title), Assignee: planRejectTodoOpts.assign, Model: planRejectTodoOpts.model,
+		})
+	}
+	cli, err := newClient(config.InputCfgFile, jobConnOpts.server, jobConnOpts.token)
+	if err != nil {
+		return err
+	}
+	res, err := cli.RejectTodo(todoID, planRejectTodoOpts.note, replaces)
+	if err != nil {
+		return err
+	}
+	c.Printf("todo %s sent back\n", res.TodoID)
+	for _, id := range res.NewIDs {
+		c.Printf("  replaced by %s\n", id)
+	}
+	if len(res.Successors) > 0 {
+		c.Printf("  successors now wait for %s: %s\n", res.NewIDs[len(res.NewIDs)-1], strings.Join(res.Successors, ", "))
+	}
+	if res.CancelledJob != "" {
+		c.Printf("  cancelled running job %s\n", res.CancelledJob)
+	}
 	return nil
 }
 

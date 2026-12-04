@@ -2358,6 +2358,42 @@ func (c *Client) DispatchTodo(todoID string) (TodoDispatch, error) {
 	return out, err
 }
 
+// TodoSpec is one replacement item of RejectTodo (the wire form of job.TodoSpec): the
+// title is required, an empty Assignee / Model inherits the sent-back item's.
+type TodoSpec struct {
+	Title    string `json:"title"`
+	Assignee string `json:"assignee,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
+// RejectTodoResult reports what RejectTodo did (the wire form of job.RejectTodoResult).
+type RejectTodoResult struct {
+	PlanID string `json:"plan_id"`
+	TodoID string `json:"todo_id"`
+	// NewIDs are the replacement items in chain order.
+	NewIDs []string `json:"new_ids"`
+	// Successors now wait for the last replacement.
+	Successors []string `json:"successors,omitempty"`
+	// CancelledJob is the job cancelled because the item was doing ("" = none).
+	CancelledJob string `json:"cancelled_job,omitempty"`
+}
+
+// RejectTodo sends a done or doing todo back with a reason (note, required). With no
+// replaces the item is copied into one new item that takes its place; with replaces they
+// are chained in order. The original item becomes terminal `revision`.
+func (c *Client) RejectTodo(todoID, note string, replaces []TodoSpec) (RejectTodoResult, error) {
+	body, err := json.Marshal(struct {
+		Note     string     `json:"note"`
+		Replaces []TodoSpec `json:"replaces,omitempty"`
+	}{Note: note, Replaces: replaces})
+	if err != nil {
+		return RejectTodoResult{}, fmt.Errorf("encode reject todo: %w", err)
+	}
+	var out RejectTodoResult
+	err = c.doJSON(http.MethodPost, "/v1/todos/"+url.PathEscape(todoID)+"/reject", bytes.NewReader(body), &out)
+	return out, err
+}
+
 // Comment is one comment on the wire (MCP-05 阶段 A): a row of a job's, a plan's or a
 // checklist item's thread. Mentions is the parsed @-name list (so a client highlights
 // without re-parsing the body), TriggeredJobID the first job the comment started, and

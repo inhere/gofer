@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -136,6 +137,44 @@ func TestRejectTodoStatusRules(t *testing.T) {
 	}
 	if _, err := s.RejectTodo("rv-s", "x", nil, "tester"); !errors.Is(err, jobstore.ErrTodoRevisionStatus) {
 		t.Fatalf("pending todo err = %v", err)
+	}
+}
+
+// A ROOT item (no predecessors) that was already running has to keep running: the chain
+// never starts a root by itself, so the send-back starts the replacement itself. Without
+// this the item would come back as an idle `pending` row nobody was told to run.
+func TestRejectTodoStartsAReplacementRoot(t *testing.T) {
+	s := newChainService(t, t.TempDir())
+	root := chainTodo("rv-root", "R", "ok")
+	root.Status = jobstore.TodoDone
+	seedChain(t, s, "plan-rv-root", root)
+
+	res, err := s.RejectTodo("rv-root", "wrong base", nil, "tester")
+	if err != nil {
+		t.Fatalf("RejectTodo: %v", err)
+	}
+	if len(res.NewIDs) != 1 {
+		t.Fatalf("new ids = %v", res.NewIDs)
+	}
+	waitTodoStatus(t, s, res.NewIDs[0], jobstore.TodoDone, 10*time.Second)
+	if got := revTodoOf(t, s, res.NewIDs[0]).JobID; got == "" {
+		t.Fatal("the replacement root ran no job")
+	}
+}
+
+// A root WITHOUT an assignee stays parked: the send-back must not invent an assignee.
+func TestRejectTodoLeavesAnUnassignedRootPending(t *testing.T) {
+	s := newChainService(t, t.TempDir())
+	root := chainTodo("rv-root2", "R2", "")
+	root.Status = jobstore.TodoDone
+	seedChain(t, s, "plan-rv-root2", root)
+
+	res, err := s.RejectTodo("rv-root2", "wrong base", nil, "tester")
+	if err != nil {
+		t.Fatalf("RejectTodo: %v", err)
+	}
+	if st := revTodoOf(t, s, res.NewIDs[0]).Status; st != jobstore.TodoPending {
+		t.Fatalf("replacement status = %s, want pending", st)
 	}
 }
 

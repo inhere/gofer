@@ -1101,11 +1101,16 @@ func (s *Server) handleAttachPlanJob(c *rux.Context) {
 // addTodoReq is POST /v1/plans/{id}/todos. The PLAN-02 P2 dispatch fields may be set at
 // creation too, but the item is created `pending`: creating an item is planning, and
 // only `ready` (or an explicit dispatch) starts work.
+//
+// Status is decoded only to be REFUSED (design 2026-12-04-handoff-reliability §R1): the
+// terminal `revision` state is written by reject-todo alone, and silently creating a
+// pending item from a body that asked for something else would be worse than a 400.
 type addTodoReq struct {
-	Title string `json:"title"`
-	JobID string `json:"job_id,omitempty"`
-	Note  string `json:"note,omitempty"`
-	Sort  int    `json:"sort,omitempty"`
+	Title  string `json:"title"`
+	JobID  string `json:"job_id,omitempty"`
+	Note   string `json:"note,omitempty"`
+	Sort   int    `json:"sort,omitempty"`
+	Status string `json:"status,omitempty"`
 	jobstore.TodoPatch
 }
 
@@ -1118,6 +1123,9 @@ func (s *Server) handleAddPlanTodo(c *rux.Context) {
 	}
 	if strings.TrimSpace(body.Title) == "" {
 		writeError(c, http.StatusBadRequest, "title required", "a todo requires a title")
+		return
+	}
+	if refuseRevisionStatus(c, strings.TrimSpace(body.Status)) {
 		return
 	}
 	if body.ProjectKey != nil && *body.ProjectKey != "" && !s.requireProjectScope(c, *body.ProjectKey) {
@@ -1220,6 +1228,9 @@ func (s *Server) handleUpdateTodo(c *rux.Context) {
 	if status != "" && !jobstore.ValidTodoStatus(status) {
 		writeError(c, http.StatusBadRequest, "invalid status",
 			"status must be one of pending|ready|doing|done|skipped")
+		return
+	}
+	if refuseRevisionStatus(c, status) {
 		return
 	}
 	// SEC-01: a job credential may move a checklist item only under its own narrow
