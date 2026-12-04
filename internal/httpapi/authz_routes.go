@@ -160,23 +160,23 @@ type routeDecl struct {
 // POST /v1/steward/review-summary (steward.manage) — left it with T1.5g, which wrote the real
 // category. No declared route is on pendingRoutes any more, and the coverage test asserts it.
 var routeDecls = map[string]routeDecl{
-	"POST /v1/jobs/{id}/comments":                      {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/jobs/*/comments", scope: Resource("job")},
-	"POST /v1/plans/{id}/comments":                     {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/plans/*/comments", scope: Resource("plan")},
-	"PUT /v1/plans/{id}/handoff":                       {user: InHandler(permDeny, authz.PermPlanManageOthers), jobCred: "PUT /v1/plans/*/handoff", scope: Resource("plan")},
-	"POST /v1/plans/{id}/todos/{todo_id}/comments":     {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/plans/*/todos/*/comments", scope: Resource("plan")},
-	"POST /v1/todos/{todo_id}/comments":                {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/todos/*/comments", scope: Resource("todo")},
-	"POST /v1/decisions":                               {user: Public(), jobCred: "POST /v1/decisions", scope: Resource("plan")},
-	"POST /v1/jobs/{id}/wakeups":                       {user: InHandler(permDeny, authz.PermJobWakeOthers, authz.PermJobSubmit, authz.PermJobManageOthers), jobCred: "POST /v1/jobs/*/wakeups", scope: Resource("job")},
-	"POST /v1/jobs/{id}/say":                           {user: InHandler(permDeny, authz.PermJobManageOthers), jobCred: "POST /v1/jobs/*/say", scope: Resource("job")},
-	"POST /v1/jobs/{id}/end":                           {user: InHandler(permDeny, authz.PermJobManageOthers), jobCred: "POST /v1/jobs/*/end", scope: Resource("job")},
-	"POST /v1/jobs/{id}/result":                        {user: NoUserSurface(), jobCred: "POST /v1/jobs/*/result", scope: Resource("job")}, // the job's own report only: the handler refuses every user-class caller
-	"POST /v1/sessions/{sid}/watches":                  {user: InHandler(permDeny, authz.PermSessionReplyOthers), jobCred: "POST /v1/sessions/*/watches", scope: Resource("session")},
-	"POST /v1/work-items/{id}/report":                  {user: Public(), jobCred: "POST /v1/work-items/*/report", scope: Resource("work_item")},
-	"PATCH /v1/todos/{todo_id}":                        {user: InHandler(permDeny, authz.PermPlanManageOthers, authz.PermJobSubmit), jobCred: "PATCH /v1/todos/*", scope: Resource("todo")},
+	"POST /v1/jobs/{id}/comments":                  {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/jobs/*/comments", scope: Resource("job")},
+	"POST /v1/plans/{id}/comments":                 {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/plans/*/comments", scope: Resource("plan")},
+	"PUT /v1/plans/{id}/handoff":                   {user: InHandler(permDeny, authz.PermPlanManageOthers), jobCred: "PUT /v1/plans/*/handoff", scope: Resource("plan")},
+	"POST /v1/plans/{id}/todos/{todo_id}/comments": {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/plans/*/todos/*/comments", scope: Resource("plan")},
+	"POST /v1/todos/{todo_id}/comments":            {user: InHandler(permDeny, authz.PermJobSubmit), jobCred: "POST /v1/todos/*/comments", scope: Resource("todo")},
+	"POST /v1/decisions":                           {user: Public(), jobCred: "POST /v1/decisions", scope: Resource("plan")},
+	"POST /v1/jobs/{id}/wakeups":                   {user: InHandler(permDeny, authz.PermJobWakeOthers, authz.PermJobSubmit, authz.PermJobManageOthers), jobCred: "POST /v1/jobs/*/wakeups", scope: Resource("job")},
+	"POST /v1/jobs/{id}/say":                       {user: InHandler(permDeny, authz.PermJobManageOthers), jobCred: "POST /v1/jobs/*/say", scope: Resource("job")},
+	"POST /v1/jobs/{id}/end":                       {user: InHandler(permDeny, authz.PermJobManageOthers), jobCred: "POST /v1/jobs/*/end", scope: Resource("job")},
+	"POST /v1/jobs/{id}/result":                    {user: NoUserSurface(), jobCred: "POST /v1/jobs/*/result", scope: Resource("job")}, // the job's own report only: the handler refuses every user-class caller
+	"POST /v1/sessions/{sid}/watches":              {user: InHandler(permDeny, authz.PermSessionReplyOthers), jobCred: "POST /v1/sessions/*/watches", scope: Resource("session")},
+	"POST /v1/work-items/{id}/report":              {user: Public(), jobCred: "POST /v1/work-items/*/report", scope: Resource("work_item")},
+	"PATCH /v1/todos/{todo_id}":                    {user: InHandler(permDeny, authz.PermPlanManageOthers, authz.PermJobSubmit), jobCred: "PATCH /v1/todos/*", scope: Resource("todo")},
 	// R1 打回改派 (design 2026-12-04-handoff-reliability §R1): the same pair as the todo PATCH
 	// — the item's plan owner, plus job.submit because a replacement with an assignee is
 	// dispatched right away. A job credential is refused in the handler.
-	"POST /v1/todos/{todo_id}/reject": {user: InHandler(permDeny, authz.PermPlanManageOthers, authz.PermJobSubmit), scope: Resource("todo")},
+	"POST /v1/todos/{todo_id}/reject":                  {user: InHandler(permDeny, authz.PermPlanManageOthers, authz.PermJobSubmit), scope: Resource("todo")},
 	"PATCH /v1/jobs/{id}":                              {user: InHandler(permDeny, authz.PermJobManageOthers), jobCred: "PATCH /v1/jobs/*", scope: Resource("job")},
 	"POST /v1/jobs":                                    {user: Require(authz.PermJobSubmit), jobCred: "POST /v1/jobs", scope: BodyProject()},
 	"POST /v1/tracker/sync":                            {user: Require(authz.PermTrackerSync), jobCred: "POST /v1/tracker/sync", scope: Resource("tracker_repo")},

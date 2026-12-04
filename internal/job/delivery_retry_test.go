@@ -57,9 +57,11 @@ func TestAutoDeliveryRetriedWhenWorktreeFreesUp(t *testing.T) {
 	if _, serr := os.Stat(filepath.Join(repo, "guard.txt")); serr != nil {
 		t.Fatal("the retried delivery did not reach main")
 	}
-	if s.deliveryRetryPending(j.ID) {
-		t.Fatal("a delivered job still waits for a retry")
-	}
+	// The retry drops its queue entry only after deliver returns, which is after the
+	// merged state is visible: wait for the drop instead of reading it at once.
+	wait.Until(t, 10*time.Second, "the delivered job leaves the retry queue", func() bool {
+		return !s.deliveryRetryPending(j.ID)
+	})
 }
 
 // The automatic retries stop after deliveryRetryMaxAttempts refusals: the failure stays

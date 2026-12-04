@@ -34,6 +34,13 @@ func (l *lockedBuffer) Write(p []byte) (int, error) {
 	return l.b.Write(p)
 }
 
+// Bytes returns a copy of what has been written so far.
+func (l *lockedBuffer) Bytes() []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]byte(nil), l.b.Bytes()...)
+}
+
 // captureTunnelEvents runs fn with the default logger swapped for a JSON
 // handler at DEBUG level (the opening steps of a tunnel are DEBUG records) and
 // returns every record that carries an event attribute, in order.

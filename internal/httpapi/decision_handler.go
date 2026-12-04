@@ -46,7 +46,7 @@ type decisionView struct {
 	// (repeats fold into this card; 0 when the ask had no key).
 	AskKey      string `json:"ask_key,omitempty"`
 	RepeatCount int    `json:"repeat_count,omitempty"`
-	AckedBy string `json:"acked_by,omitempty"`
+	AckedBy     string `json:"acked_by,omitempty"`
 	// NeedsReply: the agent flagged this relay turn as needing a person's reply.
 	// ReleasedAt: unix second a turn was closed without an answer.
 	NeedsReply bool  `json:"needs_reply,omitempty"`

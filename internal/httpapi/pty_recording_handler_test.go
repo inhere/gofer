@@ -351,8 +351,10 @@ func TestPtyRecordingEncryptedFirstFrameTamper4xx(t *testing.T) {
 
 func TestPtyRecordingEmitsAuditLog(t *testing.T) {
 	prev := slog.Default()
-	var buf bytes.Buffer
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	// The audit recorder flushes on its own timer and may log through the same default
+	// logger while the test reads the buffer: guard it.
+	buf := &lockedBuffer{}
+	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	s := recordingServer(t, config.ServerConfig{
@@ -368,8 +370,8 @@ func TestPtyRecordingEmitsAuditLog(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status=%d, want 200", resp.StatusCode)
 	}
-	if !bytes.Contains(buf.Bytes(), []byte("pty recording download")) ||
-		!bytes.Contains(buf.Bytes(), []byte("job-audit")) {
-		t.Fatalf("audit log not emitted: %s", buf.String())
+	if out := buf.Bytes(); !bytes.Contains(out, []byte("pty recording download")) ||
+		!bytes.Contains(out, []byte("job-audit")) {
+		t.Fatalf("audit log not emitted: %s", out)
 	}
 }
