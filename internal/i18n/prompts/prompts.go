@@ -53,6 +53,10 @@ const (
 	// NameTodoContinue is the bridging line a plan item's prompt opens with when it
 	// continues the session of the item before it (job: todo_continue.go).
 	NameTodoContinue = "todo-continue"
+	// NameResumeInterrupted is the line a continuation's task book ends with when the run
+	// it continues stopped inside a tool call: which call, so the agent checks whether it
+	// already took effect instead of repeating it (job: resume_interrupted.go).
+	NameResumeInterrupted = "resume-interrupted"
 	// NameDeliveryCheckRequest is the request a delivery-check agent answers
 	// (job: delivery_check.go).
 	NameDeliveryCheckRequest = "delivery-check-request"
@@ -148,6 +152,12 @@ type (
 	// continued.
 	TodoContinueData struct {
 		Title string
+	}
+	// ResumeInterruptedData feeds NameResumeInterrupted: the tool call the previous run was
+	// executing when it was interrupted (Args may be empty).
+	ResumeInterruptedData struct {
+		Tool string
+		Args string
 	}
 	// DeliveryCheckRequestData feeds NameDeliveryCheckRequest: the evidence JSON.
 	DeliveryCheckRequestData struct {

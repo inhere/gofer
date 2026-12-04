@@ -25,10 +25,15 @@ import (
 )
 
 // autoResumePrompt is the prompt of an automatic continuation after a transient error:
-// the error that hit, so the agent can see what interrupted it instead of guessing.
+// the error that hit, so the agent can see what interrupted it instead of guessing, plus
+// — when the run's structured record shows one — the tool call it stopped inside
+// (design 2026-12-04-handoff-reliability-design.md §R4), so an action that already took
+// effect is checked instead of repeated.
 func autoResumePrompt(cfg *config.Config, src JobResult, hit string) string {
-	return prompts.MustRender(jobPromptLanguage(cfg, src), prompts.NameAutoResume,
+	lang := jobPromptLanguage(cfg, src)
+	text := prompts.MustRender(lang, prompts.NameAutoResume,
 		prompts.AutoResumeData{Hit: strings.TrimSpace(hit)})
+	return appendInterruptedNote(lang, text, src)
 }
 
 // uncommittedResumePromptText is the prompt of a continuation that has to commit what

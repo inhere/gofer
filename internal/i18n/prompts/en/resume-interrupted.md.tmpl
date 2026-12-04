@@ -1,0 +1,2 @@
+{{- /* The call a continuation's previous run stopped inside (en). Design 2026-12-04-handoff-reliability-design.md §R4. */ -}}
+The previous run was interrupted while running `{{ .Tool }}{{ if .Args }} {{ .Args }}{{ end }}`; the result is unknown. Check whether it already took effect before you continue.
