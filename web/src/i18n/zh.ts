@@ -104,6 +104,7 @@ export const zh: Dict = {
   'status.ready': '就绪',
   'status.doing': '处理中',
   'status.skipped': '已跳过',
+  'status.revision': '已打回',
   'status.active': '进行中',
   'status.needs_me': '等我',
   'status.waiting_resource': '等资源',

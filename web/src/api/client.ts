@@ -109,6 +109,8 @@ import type {
   Todo,
   TodoPatch,
   TodoStatus,
+  TodoSpec,
+  RejectTodoResult,
   TunnelForwardersResp,
   TunnelForwarder,
   TunnelPreset,
@@ -1771,6 +1773,21 @@ export function patchTodo(todoId: string, patch: TodoPatch): Promise<Todo> {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),
+  })
+}
+
+// 打回一项（POST /v1/todos/{id}/reject，设计 2026-12-04-handoff-reliability §R1）：原项变
+// revision（终态，保留 job 与备注），replaces 按顺序接替它的位置（空 = 复制一份）。
+// 后继已在 doing/done、原项不是 done/doing 等冲突都是 409，服务端消息直接展示。
+export function rejectTodo(
+  todoId: string,
+  note: string,
+  replaces: TodoSpec[],
+): Promise<RejectTodoResult> {
+  return request<RejectTodoResult>(`/v1/todos/${encodeURIComponent(todoId)}/reject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(replaces.length > 0 ? { note, replaces } : { note }),
   })
 }
 

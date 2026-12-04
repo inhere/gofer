@@ -71,6 +71,8 @@ const TODO_LABELS: Record<TodoStatus, string> = {
   get doing() { return t('plans.board.label.doing') },
   get done() { return t('plans.board.label.done') },
   get skipped() { return t('plans.board.label.skipped') },
+  // 打回改派：这一项已退回，工作在接替项上（卡片压暗、留在 done 列）。
+  get revision() { return t('status.revision') },
 }
 
 interface CardJob {
@@ -133,7 +135,7 @@ function decorate(todo: Todo): BoardCard {
         ? t('plans.board.deps', { list: after.map((id) => props.todos.find((x) => x.todo_id === id)?.title ?? id).join('\n') })
         : '',
     manual: todo.auto === false,
-    skipped: todo.status === 'skipped',
+    skipped: todo.status === 'skipped' || todo.status === 'revision',
     cont: continuationLines(todo, props.todos),
   }
 }
@@ -755,7 +757,7 @@ function shortId(id: string): string {
 .card--busy {
   cursor: progress;
 }
-/* skipped 归 done 列尾：压暗表示"没干活但算了结"。 */
+/* skipped / revision 归 done 列尾：压暗表示"没干活但算了结" / "已退回，工作在接替项上"。 */
 .card--skipped {
   opacity: 0.6;
 }

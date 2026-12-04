@@ -2883,7 +2883,8 @@ export interface PlanCompletion {
 // todo 生命周期状态（Part C §C2）：doing 自动记 started_at，done/skipped 记 done_at。
 // PLAN-02 P2 增 ready：pending=backlog 不触发，ready=可派发（它一有 assignee 且没有活跃
 // job，服务端就立即派发并转 doing），故顺序是 pending → ready → doing → done|skipped。
-export type TodoStatus = 'pending' | 'ready' | 'doing' | 'done' | 'skipped'
+// revision 是打回（reject-todo）后的终态：原项留着 job 与备注，由新项在原位置接替。
+export type TodoStatus = 'pending' | 'ready' | 'doing' | 'done' | 'skipped' | 'revision'
 
 export interface Todo {
   todo_id: string
@@ -2934,6 +2935,9 @@ export interface Todo {
   continue_from?: string
   continued_by?: string
   continue_note?: string
+  // 打回改派（reject-todo）：本项接替的那个被退回的 todo id 与理由；普通条目没有。
+  revises?: string
+  revise_reason?: string
   // 只读参考目录：创建或编辑待办时提交的目录列表。
   read_dirs?: string[]
   // Unix 秒
@@ -2968,6 +2972,24 @@ export interface TodoPatch {
   // 显式发 ''）。设置时服务端把前序自动加进 after；非法引用 400（error
   // `invalid continue_from`，detail 是原因）。
   continue_from?: string
+}
+
+// 打回一项时替换它的新条目（POST /v1/todos/{id}/reject 的 replaces 元素）。
+// title 必填；assignee / model 留空 = 沿用被退回那一项。
+export interface TodoSpec {
+  title: string
+  assignee?: string
+  model?: string
+}
+
+// 打回的应答：新条目按链序排列，successors 是改等链尾的后继，cancelled_job 是因原项在跑
+// 而被取消的 job。
+export interface RejectTodoResult {
+  plan_id: string
+  todo_id: string
+  new_ids: string[]
+  successors?: string[]
+  cancelled_job?: string
 }
 
 // 挂在某个 todo 上的一次 job 执行（SUP-01 C）。

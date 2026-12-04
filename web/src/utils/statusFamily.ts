@@ -63,6 +63,8 @@ const FAMILY: Record<string, StatusFamily> = {
   cancelled: 'idle',
   offline: 'idle',
   skipped: 'idle',
+  // 打回改派（reject-todo）：这一项已退回，工作在接替项上——终态，但不是「完成」。
+  revision: 'idle',
   paused: 'idle',
   paused_for_update: 'idle',
   archived: 'idle',
@@ -117,7 +119,7 @@ export const ENTITY_STATUSES = {
     'rejected',
   ] satisfies JobStatus[],
   plan: ['open', 'done', 'archived', 'blocked'] satisfies PlanStatus[],
-  todo: ['pending', 'ready', 'doing', 'done', 'skipped'] satisfies TodoStatus[],
+  todo: ['pending', 'ready', 'doing', 'done', 'skipped', 'revision'] satisfies TodoStatus[],
   workflow: ['running', 'done', 'failed', 'cancelled'] satisfies WorkflowStatus[],
   work: [
     'active',

@@ -35,6 +35,7 @@ const EXPECTED: Record<string, StatusFamily> = {
   ready: 'queue',
   doing: 'run',
   skipped: 'idle',
+  revision: 'idle',
   // workflow
   // （running / done / failed / cancelled 已在上面）
   // issue（tracker 侧是自由字符串，按接口实际取值列出）

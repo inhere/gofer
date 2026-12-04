@@ -49,7 +49,7 @@ export function latestJobStatus(t: BoardTodo): string {
   return t.jobs && t.jobs.length > 0 ? t.jobs[0].status : ''
 }
 
-// 归列：pending/ready/done 直落；skipped 归 done 列（灰、列尾）；doing 且最近一次 job
+// 归列：pending/ready/done 直落；skipped / revision 归 done 列（灰、列尾）；doing 且最近一次 job
 // 在 needs_review（agent 干完等人裁决）→ needs_review 列——这一列不新增 todo 状态，
 // 纯看板视图，服务端仍是 doing。
 export function columnOf(t: BoardTodo): BoardColumn {
@@ -60,6 +60,7 @@ export function columnOf(t: BoardTodo): BoardColumn {
       return latestJobStatus(t) === 'needs_review' ? 'needs_review' : 'doing'
     case 'done':
     case 'skipped':
+    case 'revision':
       return 'done'
     default:
       return 'pending'
@@ -81,7 +82,8 @@ export function dropTargets(col: BoardColumn): BoardTarget[] {
 // 允许的转移（看板拖拽的唯一判据，Vue 侧只负责按它渲染禁用态）：
 //   pending → ready（派发） / pending|ready|doing|needs_review → done|skipped（人工标记）
 //   ready → pending（撤回，仅当没有活跃 job）
-// 其余一律拒绝：doing/needs_review 不可拖入（服务端驱动），done 列不可拖出。
+// 其余一律拒绝：doing/needs_review 不可拖入（服务端驱动），done 列不可拖出（打回过的 revision
+// 也是终态，不能改回其他状态）。
 export function allowedMove(from: BoardColumn, to: BoardTarget, todo: BoardTodo): boolean {
   if (to === 'doing' || to === 'needs_review') {
     return false
@@ -98,15 +100,16 @@ export function allowedMove(from: BoardColumn, to: BoardTarget, todo: BoardTodo)
   return false
 }
 
-// 列内卡片：done 列把 skipped 排到列尾（其余保持服务端次序，稳定不重排）。
+// 列内卡片：done 列把 skipped / revision 排到列尾（其余保持服务端次序，稳定不重排）。
 export function columnTodos<T extends BoardTodo>(todos: readonly T[], col: BoardColumn): T[] {
   const list = todos.filter((t) => columnOf(t) === col)
   if (col !== 'done') {
     return list
   }
+  const tail = (t: T) => t.status === 'skipped' || t.status === 'revision'
   return [
-    ...list.filter((t) => t.status !== 'skipped'),
-    ...list.filter((t) => t.status === 'skipped'),
+    ...list.filter((t) => !tail(t)),
+    ...list.filter((t) => tail(t)),
   ]
 }
 
