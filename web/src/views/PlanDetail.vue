@@ -3024,6 +3024,13 @@ onUnmounted(() => {
 .todo-status--skipped {
   color: var(--ink-3);
 }
+/* 打回过的条目（revision）：灰显且不可选，工作在接替项上。 */
+.todo-status--revision {
+  display: inline-block;
+  color: var(--ink-3);
+  opacity: 0.75;
+  cursor: default;
+}
 .todo-duration {
   color: var(--ink);
   font-size: 11px;
