@@ -1,6 +1,8 @@
 package job
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -117,6 +119,142 @@ func TestTodoHandoffSectionQuotesPredecessor(t *testing.T) {
 	}
 }
 
+// writeJobChangesDiff puts a captured changes.diff into a seeded job's result dir, the way
+// captureDiff leaves it behind when a run ends.
+func writeJobChangesDiff(t *testing.T, s *Service, jobID, diff string) {
+	t.Helper()
+	rec, ok, err := s.meta.GetJob(jobID)
+	if err != nil || !ok {
+		t.Fatalf("GetJob(%s): ok=%v err=%v", jobID, ok, err)
+	}
+	if err := os.MkdirAll(rec.ResultDir, 0o755); err != nil {
+		t.Fatalf("MkdirAll(result dir of %s): %v", jobID, err)
+	}
+	if err := os.WriteFile(filepath.Join(rec.ResultDir, "changes.diff"), []byte(diff), 0o644); err != nil {
+		t.Fatalf("write changes.diff of %s: %v", jobID, err)
+	}
+}
+
+// diffHeaderOf renders one `diff --git` block for path, the only line of a capture the
+// hand-off reads.
+func diffHeaderOf(path string) string {
+	return "diff --git a/" + path + " b/" + path + "\nindex 1111111..2222222 100644\n--- a/" + path +
+		"\n+++ b/" + path + "\n@@ -1 +1 @@\n-old\n+new\n"
+}
+
+// TestTodoHandoffWhereListsChangedFiles: the location line names the files the predecessor
+// changed, read from its changes.diff — first-seen order, one entry per file.
+func TestTodoHandoffWhereListsChangedFiles(t *testing.T) {
+	t.Parallel()
+	s := newHandoffService(t, t.TempDir(), "zh-CN")
+	successor := seedHandoffPlan(t, s)
+	seedDoneJob(t, s, "job-p1", "todo-p1", "第一半已提交")
+	writeJobChangesDiff(t, s, "job-p1", diffHeaderOf("internal/job/plan_handoff.go")+
+		diffHeaderOf("web/src/App.vue")+
+		diffHeaderOf("internal/job/plan_handoff.go"))
+
+	section := s.todoHandoffSection(i18n.ZhCN, successor)
+	if want := "改动文件 internal/job/plan_handoff.go、web/src/App.vue"; !strings.Contains(section, want) {
+		t.Fatalf("hand-off lacks %q:\n%s", want, section)
+	}
+	if n := strings.Count(section, "plan_handoff.go"); n != 1 {
+		t.Fatalf("the changed file is listed %d times, want once:\n%s", n, section)
+	}
+	// Two files are under the cap, so nothing is counted as left out.
+	if strings.Contains(section, "另有") {
+		t.Fatalf("two files must not be reported as capped:\n%s", section)
+	}
+}
+
+// TestTodoHandoffWhereCapsChangedFiles: at most handoffFileLimit files are named and the
+// rest are counted, the way the commit list caps itself.
+func TestTodoHandoffWhereCapsChangedFiles(t *testing.T) {
+	t.Parallel()
+	s := newHandoffService(t, t.TempDir(), "zh-CN")
+	successor := seedHandoffPlan(t, s)
+	seedDoneJob(t, s, "job-p1", "todo-p1", "大改动已提交")
+	var diff strings.Builder
+	for i := 0; i < handoffFileLimit+2; i++ {
+		diff.WriteString(diffHeaderOf(fmt.Sprintf("internal/job/f%02d.go", i)))
+	}
+	writeJobChangesDiff(t, s, "job-p1", diff.String())
+
+	section := s.todoHandoffSection(i18n.ZhCN, successor)
+	for i := 0; i < handoffFileLimit; i++ {
+		want := fmt.Sprintf("internal/job/f%02d.go", i)
+		if !strings.Contains(section, want) {
+			t.Fatalf("hand-off lacks file #%d (%s):\n%s", i, want, section)
+		}
+	}
+	for i := handoffFileLimit; i < handoffFileLimit+2; i++ {
+		if over := fmt.Sprintf("internal/job/f%02d.go", i); strings.Contains(section, over) {
+			t.Fatalf("file #%d (%s) is past the cap and must not be named:\n%s", i, over, section)
+		}
+	}
+	if !strings.Contains(section, "另有 2 个文件") {
+		t.Fatalf("the files past the cap must be counted:\n%s", section)
+	}
+	if n := len(DiffFiles(diff.String())); n != handoffFileLimit+2 {
+		t.Fatalf("the fixture carries %d files, want %d", n, handoffFileLimit+2)
+	}
+}
+
+// TestTodoHandoffWithoutDiffHasNoFileItem: a run that captured no diff, or whose result
+// dir is gone or unreadable, simply has no file item — the rest of the location line stays.
+func TestTodoHandoffWithoutDiffHasNoFileItem(t *testing.T) {
+	t.Parallel()
+	s := newHandoffService(t, t.TempDir(), "zh-CN")
+	successor := seedHandoffPlan(t, s)
+	// job-none: no changes.diff at all (its result dir does not even exist yet).
+	seedDoneJob(t, s, "job-none", "todo-p1", "没有采集到 diff")
+
+	section := s.todoHandoffSection(i18n.ZhCN, successor)
+	if strings.Contains(section, "改动文件") || strings.Contains(section, "另有") {
+		t.Fatalf("a run without a diff must carry no file item:\n%s", section)
+	}
+	if !strings.Contains(section, "job job-none") || !strings.Contains(section, "汇报 ") {
+		t.Fatalf("the rest of the location line must survive:\n%s", section)
+	}
+
+	// A directory in place of the capture (anything that cannot be read) is ignored just
+	// as quietly.
+	rec, ok, err := s.meta.GetJob("job-none")
+	if err != nil || !ok {
+		t.Fatalf("GetJob(job-none): ok=%v err=%v", ok, err)
+	}
+	if err := os.MkdirAll(filepath.Join(rec.ResultDir, "changes.diff"), 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	section = s.todoHandoffSection(i18n.ZhCN, successor)
+	if strings.Contains(section, "改动文件") {
+		t.Fatalf("an unreadable capture must carry no file item:\n%s", section)
+	}
+}
+
+// TestTodoHandoffChangedFileFoldedToOneLine: file names come out of an upstream diff, so
+// control characters are dropped — a path must not start a line of its own in the task
+// book (the same reason the conclusion is folded).
+func TestTodoHandoffChangedFileFoldedToOneLine(t *testing.T) {
+	t.Parallel()
+	s := newHandoffService(t, t.TempDir(), "zh-CN")
+	successor := seedHandoffPlan(t, s)
+	seedDoneJob(t, s, "job-p1", "todo-p1", "改了文件名")
+	writeJobChangesDiff(t, s, "job-p1", "diff --git a/a.go b/evil\rname.go\n"+
+		"diff --git a/b.go b/vert\x0bname.go\n"+
+		"diff --git a/c.go b/nul\x00name.go\n")
+
+	section := s.todoHandoffSection(i18n.ZhCN, successor)
+	if strings.ContainsAny(section, "\r\x00\x0b") {
+		t.Fatalf("the hand-off carries a control character:\n%q", section)
+	}
+	if want := "改动文件 evilname.go、vertname.go、nulname.go"; !strings.Contains(section, want) {
+		t.Fatalf("hand-off lacks %q:\n%s", want, section)
+	}
+	if got := handoffSingleLine("a\nb\tc"); got != "abc" {
+		t.Fatalf("handoffSingleLine(%q) = %q, want %q", "a\\nb\\tc", got, "abc")
+	}
+}
+
 // TestTodoHandoffSectionTwoPredecessors: every DIRECT predecessor gets its own
 // subsection; the one that has not produced a finished job says so instead of being
 // silently dropped.
@@ -205,6 +343,7 @@ func TestTodoHandoffSectionEnglish(t *testing.T) {
 	s := newHandoffService(t, t.TempDir(), "en")
 	successor := seedHandoffPlan(t, s)
 	seedDoneJob(t, s, "job-p1", "todo-p1", "rewired the retry loop")
+	writeJobChangesDiff(t, s, "job-p1", diffHeaderOf("internal/job/a.go"))
 
 	section := s.todoHandoffSection(i18n.EN, successor)
 	for _, want := range []string{
@@ -212,6 +351,7 @@ func TestTodoHandoffSectionEnglish(t *testing.T) {
 		"### P1 do the first half (done)",
 		"Conclusion: rewired the retry loop",
 		"Where: job job-p1; branch gofer/job-p1; commit abc1234 do the thing",
+		"files internal/job/a.go",
 		"delivery merged",
 		"stdout.log",
 	} {

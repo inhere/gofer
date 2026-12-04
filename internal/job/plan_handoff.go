@@ -8,8 +8,10 @@ package job
 // the predecessor's text — the way a hand-off between two people works.
 //
 // Everything here is read from the STORE (the item, its direct predecessors, their
-// finished jobs): no file is read and no git command runs, so building the prompt stays
-// cheap and works on a machine that never checked the predecessor's work out.
+// finished jobs), plus the head of the finished run's changes.diff — its file names
+// only, never its patch: no git command runs, and a run whose result dir is gone simply
+// has no file item, so building the prompt stays cheap and works on a machine that never
+// checked the predecessor's work out.
 //
 // The section is appended in normalTodoRequest, which is where BOTH task-book paths
 // meet: a todo without a task book gets its prompt written there, and a todo WITH one
@@ -17,8 +19,13 @@ package job
 // rendered task book — so the section closes the task book either way.
 
 import (
+	"bytes"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -36,6 +43,15 @@ const (
 	// handoffCommitLimit caps how many of a predecessor's commits are quoted; the rest
 	// are counted.
 	handoffCommitLimit = 3
+	// handoffFileLimit caps how many of a predecessor's changed files are named; the
+	// rest are counted.
+	handoffFileLimit = 10
+	// handoffFileHeadBytes bounds how much of a predecessor's changes.diff is read: only
+	// its file headers matter, and a captured patch runs to megabytes.
+	handoffFileHeadBytes = 256 * 1024
+	// handoffChangesDiffFile is the per-job diff capture under the result dir — written
+	// by captureDiff (gitdiff.go), served by `GET /v1/jobs/{id}/diff?full=1`.
+	handoffChangesDiffFile = "changes.diff"
 )
 
 // todoHandoffSection renders the section for todo's direct predecessors, or "" when
@@ -134,11 +150,13 @@ func handoffSummary(lang i18n.Lang, reason string) string {
 	return string(runes[:handoffSummaryRunes]) + i18n.T(lang, "job.plan.handoff_truncated", "n", len(runes))
 }
 
-// handoffWhere lists what the finished run left behind, from the stored row only: the
-// job id, the worktree branch it committed to, the commits it captured, its delivery
-// outcome and the report file under the result dir.
+// handoffWhere lists what the finished run left behind: from the stored row the job id,
+// the worktree branch it committed to, the commits it captured, its delivery outcome and
+// the report file under the result dir, and from the run's own result dir the files its
+// captured diff touches — so the successor can open the very files instead of the ones
+// the conclusion happens to name.
 func handoffWhere(lang i18n.Lang, rec jobstore.JobRecord) string {
-	parts := make([]string, 0, 5)
+	parts := make([]string, 0, 10)
 	parts = append(parts, i18n.T(lang, "job.plan.handoff_where_job", "job", rec.ID))
 	if branch := strings.TrimSpace(rec.WorktreeBranch); branch != "" {
 		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_branch", "branch", branch))
@@ -152,6 +170,18 @@ func handoffWhere(lang i18n.Lang, rec jobstore.JobRecord) string {
 		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_commit",
 			"sha", c.SHA, "subject", strings.TrimSpace(c.Subject)))
 	}
+	files := handoffChangedFiles(rec.ResultDir)
+	listed := files
+	if len(listed) > handoffFileLimit {
+		listed = listed[:handoffFileLimit]
+	}
+	if len(listed) > 0 {
+		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_files", "paths",
+			strings.Join(listed, i18n.T(lang, "job.plan.handoff_where_files_sep"))))
+	}
+	if len(files) > handoffFileLimit {
+		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_more_files", "n", len(files)-handoffFileLimit))
+	}
 	if d := DeliveryFromJSON(rec.DeliveryJSON); d != nil && d.State != "" {
 		parts = append(parts, i18n.T(lang, "job.plan.handoff_where_delivery", "state", d.State))
 	}
@@ -160,4 +190,53 @@ func handoffWhere(lang i18n.Lang, rec jobstore.JobRecord) string {
 			"path", filepath.Join(dir, store.StdoutFile)))
 	}
 	return strings.Join(parts, i18n.T(lang, "job.plan.handoff_where_sep"))
+}
+
+// handoffChangedFiles lists the files the finished run left changed, read from the head
+// of its changes.diff — the same capture `GET /v1/jobs/{id}/diff?full=1` serves. It is
+// best-effort like the rest of the section: no result dir, no capture, a directory in its
+// place or an unreadable one all mean "no file item", never a failed dispatch.
+func handoffChangedFiles(resultDir string) []string {
+	dir := strings.TrimSpace(resultDir)
+	if dir == "" {
+		return nil
+	}
+	f, err := os.Open(filepath.Join(dir, handoffChangesDiffFile))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	// One byte past the cap tells a cut file from one that just fits.
+	head, err := io.ReadAll(io.LimitReader(f, handoffFileHeadBytes+1))
+	if err != nil {
+		return nil
+	}
+	if len(head) > handoffFileHeadBytes {
+		head = head[:handoffFileHeadBytes]
+		// A header cut off at the cap would parse as a bogus path: drop the partial line.
+		if i := bytes.LastIndexByte(head, '\n'); i >= 0 {
+			head = head[:i+1]
+		}
+	}
+	files := DiffFiles(string(head))
+	out := make([]string, 0, len(files))
+	for _, p := range files {
+		if line := handoffSingleLine(p); line != "" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+// handoffSingleLine folds one path of a predecessor's diff onto a single line. The paths
+// are upstream data, so control characters (a carriage return above all), invalid bytes
+// and line breaks are dropped rather than allowed to write lines of their own into the
+// successor's task book.
+func handoffSingleLine(path string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r == utf8.RuneError || unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, path))
 }
