@@ -114,7 +114,8 @@ function historyOf(id: string): ScheduleHistory {
 
 async function loadHistory(id: string): Promise<void> {
   const cur = histories.value[id]
-  if (cur && (cur.loading || cur.rows.length > 0)) return
+  if (cur && cur.loading) return
+  // 每次展开都重拉（立即运行 / 定时触发后历史会变），只跳过在途请求。
   histories.value = { ...histories.value, [id]: { loading: true, error: '', rows: [] } }
   try {
     const resp = await listScheduleEvents(id)
