@@ -84,7 +84,7 @@ func (s *Service) linkTodoSubmit(todoID, jobID string) {
 		slog.Debug("link todo on submit: unknown todo", "todo_id", todoID, "job_id", jobID)
 		return
 	}
-	if todo.Status != jobstore.TodoDone && todo.Status != jobstore.TodoSkipped {
+	if todo.Status != jobstore.TodoDone && todo.Status != jobstore.TodoSkipped && todo.Status != jobstore.TodoRevision {
 		if _, err := s.meta.UpdateTodoStatus(todoID, jobstore.TodoDoing, nil); err != nil {
 			slog.Warn("mark todo doing on submit", "todo_id", todoID, "job_id", jobID, "err", err)
 		}

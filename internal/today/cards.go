@@ -483,7 +483,7 @@ func (b *builder) reviews(includeExec bool) error {
 			ProjectKey: rec.ProjectKey, Agent: rec.Agent, WaitingSince: waited, ActivityAt: rec.UpdatedAt,
 			Summary: reviewSummary(rec), Review: reviewFacts(rec),
 			Refs:        Refs{JobID: rec.ID, PlanID: rec.PlanID, TodoID: rec.TodoID},
-			Fingerprint: jobstore.JobFingerprint(rec),
+			Fingerprint: jobstore.JobReviewFingerprint(rec),
 			Actions: []Action{
 				{ID: "accept", Label: b.tr("action.accept"), Style: "ok"},
 				{ID: "rerun", Label: b.tr("action.rerun")},

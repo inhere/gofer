@@ -1,6 +1,8 @@
 package jobstore
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"sort"
@@ -29,6 +31,22 @@ func DecisionFingerprint(d PlanDecision) string {
 // a delivery in review): its status and its update stamp.
 func JobFingerprint(r JobRecord) string {
 	return fmt.Sprintf("%s|%d", r.Status, r.UpdatedAt)
+}
+
+// JobReviewFingerprint is the fingerprint of a delivery in review: JobFingerprint plus the
+// result the person is looking at, so a card read before the result changed is stale. The
+// result is the worktree branch and the captured commits (newest first, so the head is in
+// it) and the agent's own report (decision + reason), both folded into short hashes. Fields
+// the row does not have are empty and hash to the same value every time.
+func JobReviewFingerprint(r JobRecord) string {
+	return fmt.Sprintf("%s|%s|%s", JobFingerprint(r),
+		shortHash(r.WorktreeBranch+"\x00"+r.CommitsJSON), shortHash(r.ResultDecision+"\x00"+r.ResultReason))
+}
+
+// shortHash is the first 8 hex digits of the SHA-256 of s.
+func shortHash(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:4])
 }
 
 // PlanFingerprint is the fingerprint of a plan a person acts on (a blocked plan, one whose

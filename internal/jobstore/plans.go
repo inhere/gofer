@@ -628,12 +628,19 @@ type PlanTodoCounts struct {
 	Doing   int `json:"doing"`
 	Done    int `json:"done"`
 	Skipped int `json:"skipped"`
+	// Revision counts the items sent back and replaced (reject-todo). They are history, not
+	// work: they are left out of Total so a plan's progress is not held below 100% by them.
+	Revision int `json:"revision,omitempty"`
 }
 
 // add counts n todos of status st (an unknown/legacy status counts as pending, and so
 // does `ready` — a queued item is unfinished, and the P2 status adds no bucket the
 // plan card would have to learn).
 func (c *PlanTodoCounts) add(st string, n int) {
+	if st == TodoRevision {
+		c.Revision += n
+		return
+	}
 	c.Total += n
 	switch st {
 	case TodoDoing:

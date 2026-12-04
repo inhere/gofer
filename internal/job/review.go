@@ -72,7 +72,7 @@ func (s *Service) AcceptJobWithoutDelivery(jobID, by, note string) (ReviewOutcom
 }
 
 // AcceptJobIf is AcceptJob / AcceptJobWithoutDelivery for a console card: expect, when not
-// empty, is the fingerprint (jobstore.JobFingerprint) the card carried, and a job whose row
+// empty, is the fingerprint (jobstore.JobReviewFingerprint) the card carried, and a job whose row
 // moved on since is refused with jobstore.ErrStaleCard. The review transition itself is
 // guarded by its own needs_review condition, so this is a PRE-CHECK.
 func (s *Service) AcceptJobIf(jobID, by, note, expect string, skipDelivery bool) (ReviewOutcome, error) {
@@ -92,7 +92,7 @@ func (s *Service) checkJobFingerprint(jobID, expect string) error {
 	if err != nil {
 		return err
 	}
-	if ok && jobstore.JobFingerprint(rec) != expect {
+	if ok && jobstore.JobReviewFingerprint(rec) != expect {
 		return jobstore.ErrStaleCard
 	}
 	return nil

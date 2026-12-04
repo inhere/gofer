@@ -54,13 +54,13 @@ const (
 	handoffChangesDiffFile = "changes.diff"
 )
 
-// todoHandoffSection renders the section for todo's direct predecessors, or "" when
+// todoHandoffUpstream renders the upstream part of the section for todo's direct predecessors, or "" when
 // there is nothing to hand over: no dependency at all, or not one of them has a
 // finished job yet (an item whose chain has not produced anything must not receive an
 // empty heading). Predecessors without a finished job still get their own subsection —
 // "this one has not run yet" is part of the hand-off — but only when at least one of
 // them did run.
-func (s *Service) todoHandoffSection(lang i18n.Lang, todo jobstore.PlanTodo) string {
+func (s *Service) todoHandoffUpstream(lang i18n.Lang, todo jobstore.PlanTodo) string {
 	if s.meta == nil || len(todo.After) == 0 {
 		return ""
 	}
