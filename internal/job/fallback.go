@@ -332,7 +332,13 @@ func (s *Service) fallBack(snap JobResult, hit, nextAgent string) bool {
 	// An exec-shaped request keeps its argv verbatim (there is no prompt to prefix and
 	// the command IS the work); a prompt-shaped one gets the handover note.
 	if !src.ExecShaped {
-		req.Prompt = fallbackPrompt(s.config().LanguageFor(req.ProjectKey), src.Snapshot.Agent, hit, req.Prompt)
+		lang := s.config().LanguageFor(req.ProjectKey)
+		req.Prompt = fallbackPrompt(lang, src.Snapshot.Agent, hit, req.Prompt)
+		// §R4: the taking-over agent also learns which tool call the failed run stopped
+		// inside (its structured record is the only trace of it), so it checks whether that
+		// action took effect instead of repeating it. Nothing to report leaves the prompt
+		// byte-identical.
+		req.Prompt = appendInterruptedNote(lang, req.Prompt, snap)
 	}
 
 	// gofer-3db4: a failover replays the failed run's request on another agent — the

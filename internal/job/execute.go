@@ -1170,7 +1170,7 @@ func (s *Service) autoResumeEligible(snap JobResult) bool {
 // source row records the continuation (AutoResumedBy) and job.auto_resumed; the
 // caller records job.terminal instead when this returns false.
 func (s *Service) autoResume(snap JobResult, hit string) bool {
-	prompt := "The previous run was interrupted by a transient error (" + strings.TrimSpace(hit) + "). Check git status / git log to see how far you got, finish only the remaining work, do not redo committed work, then report as originally asked."
+	prompt := autoResumePrompt(s.config(), snap, hit)
 	res, err := s.resumeJob(snap.ID, prompt, snap.Runner, snap.CallerID, snap.AutoResumeAttempt+1, nil, ResumeOptions{})
 	if err != nil {
 		// PERMANENT: a ceiling refusal never becomes an admission by waiting, so the chain

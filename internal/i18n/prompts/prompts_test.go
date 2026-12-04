@@ -26,6 +26,7 @@ var goldenData = map[string]any{
 	NameStalledConfirm:       struct{}{},
 	NameStalledConfirmBoth:   struct{}{},
 	NameTodoContinue:         TodoContinueData{Title: "wire the thing"},
+	NameResumeInterrupted:    ResumeInterruptedData{Tool: "write_file", Args: `{"path":"a.go","token":"s3cret"}`},
 	NameDeliveryCheckRequest: DeliveryCheckRequestData{Evidence: `{"schema":"job-check/v1","requirements":"### explicit\nat least 2 commits"}`},
 	NameDeliveryCheckResume: DeliveryCheckResumeData{Round: 1, Items: []DeliveryCheckResumeItem{
 		{Source: "explicit", Requirement: "at least 2 commits", Evidence: "found 1", Action: "commit the rest"},

@@ -197,6 +197,7 @@ gofer job resume <源 job-id> \
 - 结束通知默认**继承**：源 job 用 `--notify` / `plan create --notify` 开了通知时，续跑结束也通知**同一个会话**（续跑的 request 没有源会话可依靠，所以目标会话被显式带过来）；不想被通知加 `--no-notify`。
 - 命中瞬时错误时 gofer 会自动续跑一次（`auto_resume_max`）。哪些错误算瞬时、哪些 agent 默认带内置模式（claude / codex / omp / suga），见 [server-config.md](server-config.md#故障转移与健康度)。 agent 自带 `error_kind` 时以它为准：只有 `provider_transient` 续投，额度 / 被拒 / 非法响应与未知取值都不续投（额度类错误会在 job 错误里写出重置时间）。
 - 续接类提示语（自动续投、上一轮有未提交改动时的续投、plan 单项接着上一项会话的衔接语）按**该 job 的语言**输出：`projects.<key>.language` → `server.language`，以源 job 提交时固定的语言为准（见 [server-config.md](server-config.md)）。它们都带上一条要求：先核对远端与外部状态（已推送的分支、已开的 PR、已发出的消息），不重复已完成的外部动作。自己写 `--prompt` 时用什么语言随意，那是你的文本。
+- **自动续投与故障转移的任务书带「中断现场」**：源 job 是 ACP agent 时，gofer 读它的结构化记录（结果目录的 `artifacts/acp.jsonl`，只读尾部 1 MiB），按 tool call id 配对，找最后一个只有开始、没有结果的工具调用，在任务书末尾补一行「上一轮在执行 `<工具> <参数摘要>` 时中断，结果未知；先核查它是否已生效，再继续。」——免得新的一轮重复一个其实已经生效的写操作。参数摘要折成单行、去控制字符、最多 200 字，并按既有规则脱敏。没有结构化记录（exec / 普通 CLI agent、非 ACP job）、读不到文件、所有调用都已完成时不加这一行，**不影响续跑本身**（不会因为读不到记录而不续）。
 - `job rerun <id>` = 原请求重提，**新会话**，agent 重读全部上下文。若源 job 本身是续跑 / 故障转移出来的 job，rerun 会继续用它那份 worktree；worktree 已失效（已清理、分支已删、目录不再是 git checkout）时直接返回 `409`，不会落回主 checkout，也不会落到一个随便的目录里跑。
 
 ## 继承旧会话开新会话（--from-session）
