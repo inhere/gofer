@@ -58,7 +58,7 @@ func Advisable(kind string, a Action) bool {
 // queue, but not the two kinds the 「等我」 list adds from outside it (a failed job, a child
 // receipt that can no longer reach its resident parent).
 func CanAdvise(kind string) bool {
-	return kind != KindJobFailed && kind != KindChildWakeFailed && kind != KindSchedulePaused &&
+	return kind != KindJobFailed && kind != KindChildWakeFailed && kind != KindSchedulePaused && kind != KindScheduleReceipt &&
 		kind != KindCallerTokenExpiring && kind != KindServerHealth && kind != KindSeatSchedule && kind != KindStage && kind != KindTeam && kind != KindThreadLimited && kind != KindThreadDropped && kind != KindPlanWatchDue
 }
 

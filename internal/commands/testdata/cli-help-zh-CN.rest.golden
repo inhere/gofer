@@ -822,6 +822,7 @@ schedule add	flag cwd	working dir within the project
 schedule add	flag delay	create a one-shot schedule after a duration, e.g. 30s/5m
 schedule add	flag max-failures	pause the schedule after this many consecutive failed runs (default 3 for new schedules, 0 = never)
 schedule add	flag max-runs	stop the schedule after this many timer runs (0 = unlimited)
+schedule add	flag missing-receipt-alert	raise the patrol-without-receipt card after this many consecutive runs that never called gofer_submit_result (default 3 for new schedules, 0 = off)
 schedule add	flag name	schedule name (required)
 schedule add	flag overlap	when the previous run is unfinished: skip (default for new schedules) or allow
 schedule add	flag param-def	declare a param as NAME[:type]=default[#desc] (repeatable; type: string|int|bool)
@@ -859,6 +860,7 @@ schedule edit	flag disable	turn the schedule off
 schedule edit	flag enable	turn the schedule on
 schedule edit	flag max-failures	pause the schedule after this many consecutive failed runs (default 3 for new schedules, 0 = never)
 schedule edit	flag max-runs	stop the schedule after this many timer runs (0 = unlimited)
+schedule edit	flag missing-receipt-alert	raise the patrol-without-receipt card after this many consecutive runs that never called gofer_submit_result (default 3 for new schedules, 0 = off)
 schedule edit	flag overlap	when the previous run is unfinished: skip (default for new schedules) or allow
 schedule edit	flag param-def	declare a param as NAME[:type]=default[#desc] (repeatable; type: string|int|bool)
 schedule edit	flag params-file	YAML file with the full param declaration list (name/type/default/desc/choices)

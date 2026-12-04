@@ -43,6 +43,9 @@ type createScheduleReq struct {
 	Overlap     string `json:"overlap,omitempty"`
 	MaxRuns     *int   `json:"max_runs,omitempty"`
 	MaxFailures *int   `json:"max_failures,omitempty"`
+	// MissingReceiptAlert: this many consecutive runs without any gofer_submit_result raise
+	// the 「巡检没有回执」 card (design 2026-12-04 R3). Omitted = 3; 0 = off.
+	MissingReceiptAlert *int `json:"missing_receipt_alert,omitempty"`
 	// Precheck is the command the server runs before each due tick (design 2026-11-12 §2);
 	// setting one needs the schedule.precheck permission and a runner on this server.
 	Precheck *job.SchedulePrecheck `json:"precheck,omitempty"`
@@ -93,6 +96,12 @@ type scheduleView struct {
 	MaxFailures         int    `json:"max_failures"`
 	ConsecutiveFailures int    `json:"consecutive_failures"`
 	PausedReason        string `json:"paused_reason,omitempty"`
+	// MissingReceiptAlert is the missing-receipt threshold (0 = off); MissingReceipts the
+	// current streak of runs that reported nothing; ReceiptAlertAt when the card was last
+	// raised (0 = none open).
+	MissingReceiptAlert int   `json:"missing_receipt_alert"`
+	MissingReceipts     int   `json:"missing_receipts"`
+	ReceiptAlertAt      int64 `json:"receipt_alert_at,omitempty"`
 	// Precheck is the schedule's pre-run check, omitted when it has none.
 	Precheck *job.SchedulePrecheck `json:"precheck,omitempty"`
 	// Context is "on" or "off" (see createScheduleReq).
@@ -185,6 +194,11 @@ func (s *Server) handleCreateSchedule(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid schedule", err.Error())
 		return
 	}
+	receiptAlert, err := scheduleReceiptAlertInput(req.MissingReceiptAlert)
+	if err != nil {
+		writeError(c, http.StatusBadRequest, "invalid schedule", err.Error())
+		return
+	}
 	precheckJSON := ""
 	if req.Precheck.IsSet() {
 		if !s.acceptSchedulePrecheck(c, req.Precheck, req.Request.Runner) {
@@ -204,22 +218,23 @@ func (s *Server) handleCreateSchedule(c *rux.Context) {
 	}
 	ts := now.Unix()
 	rec := jobstore.ScheduleRecord{
-		ID:           newScheduleID(now),
-		Name:         req.Name,
-		ScheduleType: scheduleType,
-		CronExpr:     cronExpr,
-		RequestJSON:  string(raw),
-		Enabled:      enabled,
-		NextRunAt:    next,
-		CatchUp:      catchUp,
-		ProjectKey:   req.Request.ProjectKey,
-		ParamsJSON:   paramsJSON,
-		Overlap:      overlap,
-		MaxRuns:      maxRuns,
-		MaxFailures:  maxFailures,
-		PrecheckJSON: precheckJSON,
-		Context:      contextMode,
-		Target:       strings.TrimSpace(req.Target),
+		ID:                  newScheduleID(now),
+		Name:                req.Name,
+		ScheduleType:        scheduleType,
+		CronExpr:            cronExpr,
+		RequestJSON:         string(raw),
+		Enabled:             enabled,
+		NextRunAt:           next,
+		CatchUp:             catchUp,
+		ProjectKey:          req.Request.ProjectKey,
+		ParamsJSON:          paramsJSON,
+		Overlap:             overlap,
+		MaxRuns:             maxRuns,
+		MaxFailures:         maxFailures,
+		PrecheckJSON:        precheckJSON,
+		MissingReceiptAlert: receiptAlert,
+		Context:             contextMode,
+		Target:              strings.TrimSpace(req.Target),
 		// The creator is the schedule's ceiling owner: the sweeper and the webhook submit
 		// with it, so a timer made by a restricted caller stays bounded after the creating
 		// request is gone (design 2026-10-18, 上限所有者).
@@ -766,6 +781,9 @@ func scheduleToView(rec jobstore.ScheduleRecord) scheduleView {
 		MaxFailures:         rec.MaxFailures,
 		ConsecutiveFailures: rec.ConsecutiveFailures,
 		PausedReason:        rec.PausedReason,
+		MissingReceiptAlert: rec.MissingReceiptAlert,
+		MissingReceipts:     rec.MissingReceipts,
+		ReceiptAlertAt:      rec.ReceiptAlertAt,
 		Precheck:            storedPrecheck(rec),
 		Context:             contextOrDefault(rec.Context),
 		Target:              rec.Target,

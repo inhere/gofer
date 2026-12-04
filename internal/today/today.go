@@ -66,6 +66,12 @@ const (
 	// queue card: advice cannot be written for it. The card goes away when the schedule is
 	// enabled again.
 	KindSchedulePaused = "schedule.paused"
+	// KindScheduleReceipt is the card of a schedule whose last N runs (missing_receipt_alert)
+	// reported no submit_result at all (inbox.ScheduleReceiptCards builds it from the schedule
+	// rows). Like KindSchedulePaused it enters the 「等我」 list but is not a queue card: advice
+	// cannot be written for it. It goes away when a run reports any decision again, the
+	// schedule is disabled or edited off.
+	KindScheduleReceipt = "schedule.receipt_missing"
 	// KindSeatSchedule is the card of a schedule that delivers to a seat and fell due while
 	// nobody could take the text: the seat is vacant, or its terminal session is offline or
 	// ended (inbox.SeatScheduleCards builds it outside this package from the schedule row and

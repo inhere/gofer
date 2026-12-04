@@ -19,6 +19,10 @@ const (
 	ResultRework = "rework"
 	ResultFail   = "fail"
 	ResultHuman  = "human"
+	// ResultSkip is a scheduled run saying "nothing new, do not tell anyone" (design
+	// 2026-12-04 R3). Only a schedule-started job keeps it; any other job's skip is
+	// recorded as pass (see SubmitSelfResult).
+	ResultSkip = "skip"
 
 	// EventJobResultReported is recorded when a job reports its own outcome:
 	// {decision,reason}.
@@ -43,10 +47,10 @@ type SelfResultInput struct {
 	Findings       []string `json:"findings,omitempty"`
 }
 
-// ValidSelfResultDecision reports whether d is one of the four accepted decisions.
+// ValidSelfResultDecision reports whether d is one of the five accepted decisions.
 func ValidSelfResultDecision(d string) bool {
 	switch d {
-	case ResultPass, ResultRework, ResultFail, ResultHuman:
+	case ResultPass, ResultRework, ResultFail, ResultHuman, ResultSkip:
 		return true
 	}
 	return false
@@ -60,11 +64,13 @@ func (s *Service) SubmitSelfResult(id string, in SelfResultInput, operator strin
 	in.Reason = strings.TrimSpace(in.Reason)
 	in.ActionRequired = strings.TrimSpace(in.ActionRequired)
 	if !ValidSelfResultDecision(in.Decision) {
-		return JobResult{}, fmt.Errorf("%w: decision must be one of pass, rework, fail, human", ErrInvalidRequest)
+		return JobResult{}, fmt.Errorf("%w: decision must be one of pass, rework, fail, human, skip", ErrInvalidRequest)
 	}
 	if in.Reason == "" {
+		// HR-04: a skip without its reason is refused like every other decision.
 		return JobResult{}, fmt.Errorf("%w: reason is required", ErrInvalidRequest)
 	}
+	skipNote := s.demoteSkip(id, &in)
 	if len([]rune(in.Reason)) > maxSelfResultReason {
 		return JobResult{}, fmt.Errorf("%w: reason must be at most %d characters", ErrInvalidRequest, maxSelfResultReason)
 	}
@@ -102,7 +108,7 @@ func (s *Service) SubmitSelfResult(id string, in SelfResultInput, operator strin
 		entry.result.ResultAttempt = attempt
 		out := entry.result
 		entry.mu.Unlock()
-		s.recordEvent(id, EventJobResultReported, map[string]any{"decision": in.Decision, "reason": in.Reason, "operator": operator})
+		s.recordEvent(id, EventJobResultReported, resultReportedDetail(in, operator, skipNote))
 		return out, nil
 	}
 	rec, ok, err := s.meta.GetJob(id)
@@ -112,7 +118,7 @@ func (s *Service) SubmitSelfResult(id string, in SelfResultInput, operator strin
 	if !ok {
 		return JobResult{}, fmt.Errorf("unknown job %q", id)
 	}
-	s.recordEvent(id, EventJobResultReported, map[string]any{"decision": in.Decision, "reason": in.Reason, "operator": operator})
+	s.recordEvent(id, EventJobResultReported, resultReportedDetail(in, operator, skipNote))
 	return fromRecord(rec), nil
 }
 

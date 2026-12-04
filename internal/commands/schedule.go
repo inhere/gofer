@@ -45,6 +45,9 @@ var scheduleOpts = struct {
 	overlap     string
 	maxRuns     string
 	maxFailures string
+	// missingReceiptAlert is --missing-receipt-alert ("" = unset: add uses the server default 3,
+	// edit leaves it).
+	missingReceiptAlert string
 	// context is "on" | "off" (add: default on; edit: unchanged when unset).
 	context string
 	// precheck / precheckTimeout / precheckSkipUnchanged / clearPrecheck are the pre-run
@@ -220,6 +223,7 @@ func bindScheduleHealthFlags(c *gcli.Command) {
 	c.StrOpt(&scheduleOpts.maxRuns, "max-runs", "", "", "stop the schedule after this many timer runs (0 = unlimited)")
 	c.StrOpt(&scheduleOpts.context, "context", "", "", "on (default for new schedules) or off: tell each run its run number and how the previous run ended")
 	c.StrOpt(&scheduleOpts.maxFailures, "max-failures", "", "", "pause the schedule after this many consecutive failed runs (default 3 for new schedules, 0 = never)")
+	bindScheduleReceiptFlag(c)
 }
 
 // scheduleHealthFromFlags reads the run-health flags: the overlap spelling and the two
@@ -346,6 +350,9 @@ func buildScheduleCreateRequest(c *gcli.Command, cli *client.Client) (client.Cre
 	if out.Overlap, out.MaxRuns, out.MaxFailures, err = scheduleHealthFromFlags(); err != nil {
 		return client.CreateScheduleRequest{}, err
 	}
+	if out.MissingReceiptAlert, err = scheduleReceiptAlertFromFlag(); err != nil {
+		return client.CreateScheduleRequest{}, err
+	}
 	if out.Precheck, err = schedulePrecheckFromFlags(); err != nil {
 		return client.CreateScheduleRequest{}, err
 	}
@@ -435,6 +442,7 @@ func runScheduleShow(c *gcli.Command, _ []string) error {
 	c.Printf("context:     %s\n", scheduleContextText(s))
 	c.Printf("runs:        %s\n", scheduleRunsText(s))
 	c.Printf("failures:    %s\n", scheduleFailuresText(s))
+	c.Printf("receipts:    %s\n", scheduleReceiptText(s))
 	c.Printf("precheck:    %s\n", schedulePrecheckText(s))
 	c.Printf("catch_up:    %s\n", enabledText(s.CatchUp))
 	c.Printf("next_run:    %s\n", formatScheduleTime(s.NextRunAt))
@@ -625,6 +633,14 @@ func runScheduleEdit(c *gcli.Command, _ []string) error {
 	}
 	if maxFailures != nil {
 		req.MaxFailures = maxFailures
+		touched = true
+	}
+	receiptAlert, err := scheduleReceiptAlertFromFlag()
+	if err != nil {
+		return err
+	}
+	if receiptAlert != nil {
+		req.MissingReceiptAlert = receiptAlert
 		touched = true
 	}
 	ctxMode, err := scheduleContextFromFlag()

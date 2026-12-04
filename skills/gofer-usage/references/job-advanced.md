@@ -100,8 +100,10 @@ gofer job show <id>    # 有自报时多几行：reported: human — 两处接�
 | `rework` | 还有一趟返工要做（reason 说清还差什么） |
 | `fail` | 做不了 / 没做成（reason 说清卡在哪） |
 | `human` | 要人拍板（`action_required` 写清要定什么） |
+| `skip` | 仅定时巡检：查过了、没有新内容，不要通知任何人。`reason` 必填（写查到了哪，下一轮读 `GOFER_PREV_RECEIPT`）；定时启动的 job 才保留 `skip`，别的 job 报 `skip` 按 `pass` 记录并留一行提示 |
 
 - `decision` 与 `reason` 必填（reason 最多 2000 字），`action_required` 最多 1000 字，`findings` 最多 20 条、每条最多 1000 字。
+- 定时巡检用 `skip` 的完整行为（不通知、历史记一行、连续多轮没有回执出卡）见 `commands.md` 的 schedule 一节。
 - **每个 job 只报一次**：同一 job 第二次提交被拒（HTTP 409）。续跑 / 重试 / 续接是新 job，各报各的。
 - 只能用该 job 自己的凭据写：`POST /v1/jobs/{id}/result` 只认本 job 的 job 凭据，人的 token 与别的 job 的凭据都 403——所以没人能替它自报。`gofer job result` 用的是运行环境里的 `GOFER_JOB_TOKEN`，所以两种写法适用完全相同的规则。
 - job 注入的规则段开头有一行提示，让它结束前报一次；写哪种取决于 agent 有没有 gofer MCP：常驻 ACP 会话（`--session`）与收件会话写 `gofer_submit_result`，其余 job（含 suga / codex）两种写法都写、管家会话两种都不写（它的 MCP 面没有这个工具，凭据也不允许这个路由）。agent 不报也不算错，只是 job 上没有这份自报。

@@ -815,6 +815,8 @@ func DefaultInboxRules() []InboxRule {
 			// pick it up now.
 			// schedule.paused: a schedule gofer stopped after max_failures consecutive failed runs.
 			"job.failed", "job.child_wake_failed", "schedule.paused",
+			// schedule.receipt_missing: a patrol schedule reported no submit_result for N runs in a row.
+			"schedule.receipt_missing",
 			// seat_schedule: a schedule that delivers to a seat fell due while nobody could take the
 			// text (vacant seat, offline or ended terminal session); a person has to open the seat.
 			"seat_schedule",

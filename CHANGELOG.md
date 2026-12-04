@@ -20,6 +20,7 @@
 
 - **续跑任务书多了「中断现场」行**：自动续跑（瞬时错误后 gofer 自己接手）与故障转移（换 agent 接管）的任务书末尾，现在会说明上一轮停下时正在执行哪个工具调用——读源 job 结果目录的 `artifacts/acp.jsonl`（只读尾部 1 MiB），按 tool call id 配对，找最后一个只有开始、没有结果的调用，写成一行「上一轮在执行 `<工具> <参数摘要>` 时中断，结果未知；先核查它是否已生效，再继续。」。参数摘要折成单行、去掉控制字符、最多 200 字，并按既有规则脱敏。没有结构化记录（exec / 普通 CLI agent、非 ACP job）、读不到文件或所有调用都已完成时不加这一行，也不影响续跑。
 - **同一问题被反复追问会累计并卡住计划**：`gofer_ask_human`、`gofer plan ask`、`POST /v1/decisions` 新增可选 `key`（问题标识，单行、至多 128 字符）。同一 todo（无 todo 时按同一 job，跨续跑累计）用同一 key 再问，且原问题仍待答或刚被回答（10 分钟内）时，不再新建卡片，而是在原卡 `repeat_count` +1 并返回原决策，web 待答卡显示「已问 N 次」；累计到 3 次，所属 plan 置 `blocked`（理由「同一问题已问 N 次」记入 todo 备注，并推送一次 `plan.blocked`），人回答该决策或 `plan resume` 解开。不同 key 互不合并，不带 key 的提问不变。
+- **定时巡检的「发送 / 跳过」回执**：`gofer_submit_result`（与 `gofer job result`）的 decision 新增 `skip`，必须带非空 `reason`；定时任务的 agent job 查过没有新内容时报 `skip`，这一轮不发结束通知（webhook、桌面、web 推送、`--notify` 会话通知）、不进「等我」，`schedule events` 里记一条 `schedule.run_skipped`（原因 `receipt_skip`，带它写的理由）。非定时启动的 job 报 `skip` 按 `pass` 记录并在 job 事件上留一行提示。新的调度字段 `missing_receipt_alert`（默认 3，`0` = 关；`schedule add|edit --missing-receipt-alert N`、HTTP 创建与 `PATCH`）：连续 N 轮定时运行结束却没有调用过回执，「等我」出一张「巡检没有回执」卡（同时记 `schedule.receipt_missing`，计数清零重来，之后任一轮报了结论卡就消失）；只认 `gofer_submit_result`，不从回复正文推断，exec job 不计入。跨轮上下文新增 `GOFER_PREV_RECEIPT`（模板变量 `{{prev_receipt}}`）：上一轮自己报的结论，单行。
 
 ### 变更
 

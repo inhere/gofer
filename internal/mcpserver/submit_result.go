@@ -15,7 +15,7 @@ import (
 
 // submitResultDescription is the tool's description, shared by the full and the leader
 // surface (the steward surface does not register it).
-const submitResultDescription = "Report how THIS job ended, once: decision pass (done as asked), rework (a follow-up pass is needed), fail (could not do it) or human (a person has to decide; say what in action_required), plus a one-sentence reason and optional findings. It is recorded and shown with the job; it does not change the job's status. A second report for the same job is refused."
+const submitResultDescription = "Report how THIS job ended, once: decision pass (done as asked), rework (a follow-up pass is needed), fail (could not do it), human (a person has to decide; say what in action_required) or skip (only for a scheduled run: you checked and there is nothing new, so nobody should be notified), plus a one-sentence reason and optional findings. skip REQUIRES a non-empty reason that says what you checked and up to where (the next run reads it as GOFER_PREV_RECEIPT); do not use skip when anything changed or when you are unsure. A job that was not started by a schedule has its skip recorded as pass. It is recorded and shown with the job; it does not change the job's status. A second report for the same job is refused. A scheduled run that never calls this tool counts as a run without a receipt."
 
 type submitResultInput struct {
 	JobID          string   `json:"job_id,omitempty"`

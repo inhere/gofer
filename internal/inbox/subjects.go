@@ -57,7 +57,7 @@ type WaitingInput struct {
 // finished jobs (the inbox's second column). Every input is a store fact, so the answer
 // does not change when the server restarts.
 func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fyi []today.Card, err error) {
-	var failed, stranded, paused, seatSched, limited, watchDue, flows, teams []today.Card
+	var failed, stranded, paused, noReceipt, seatSched, limited, watchDue, flows, teams []today.Card
 	// inbox.sources_slow names the source that took the time (one WARN, only when slow).
 	timer := util.NewPhaseTimer()
 	defer timer.Report("inbox.sources_slow")
@@ -77,6 +77,12 @@ func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fy
 		// A schedule gofer stopped after repeated failures waits for a person too.
 		paused, err = SchedulePausedCards(in.Store, in.Lang, in.Allow)
 		timer.Mark("schedule_paused")
+		if err != nil {
+			return nil, nil, err
+		}
+		// A patrol that reported nothing for several runs in a row waits for a person too.
+		noReceipt, err = ScheduleReceiptCards(in.Store, in.Lang, in.Allow)
+		timer.Mark("schedule_receipt")
 		if err != nil {
 			return nil, nil, err
 		}
@@ -121,8 +127,9 @@ func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fy
 			return nil, nil, err
 		}
 	}
-	cards := make([]today.Card, 0, util.CapSum(len(queue), len(failed), len(stranded), len(paused), len(seatSched), len(limited), len(watchDue), len(flows), len(teams), len(in.Extra)))
+	cards := make([]today.Card, 0, util.CapSum(len(queue), len(failed), len(stranded), len(paused), len(noReceipt), len(seatSched), len(limited), len(watchDue), len(flows), len(teams), len(in.Extra)))
 	cards = append(append(append(append(append(cards, queue...), failed...), stranded...), paused...), seatSched...)
+	cards = append(cards, noReceipt...)
 	cards = append(cards, limited...)
 	cards = append(cards, watchDue...)
 	cards = append(cards, flows...)
