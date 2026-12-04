@@ -37,6 +37,7 @@ gofer plan list / show <id> / archive <id>
 # MCP gofer_create_plan 有同名的 issue / work_item_id / no_stage_hint（需 HTTP 后端），结果的 flow 字段写明关联与提示。
 gofer plan add-todo <plan> "T1 …" [--note "…"] [派发字段...]     # 建出来是 pending（add-todo 没有 --status）
 gofer plan set-todo <todo> --status pending|ready|doing|done|skipped [--note "结论"] [--append-note "追加一行"]
+gofer plan reject-todo <todo> --note "为什么退回" [--replace "修好的标题"]… [--assign <agent>] [--model <m>]
 gofer plan set-status <plan> done
 gofer plan attach <plan> <job-id>                     # 把已有 job 挂进来（先 plan 后 job）
 gofer plan handoff <plan> [--set "下一步…" | -f handoff.md] [--history] [--version N]   # 交接说明（版本化）
@@ -47,6 +48,7 @@ gofer plan comment <plan> "…" [--todo <todo>] / comments <plan>
 - `plan show` 在每个 todo 下列出挂接的 job（状态 / agent / 用时）、assignee 与派发错误，头部有用量汇总，并打出 `complete_on:`（见下文「完成时机」）。`plan set <plan> --complete-on merge|job` 随时改这一项（默认 `job`）。
 - `set-todo --status doing` 记开始时间，`done` / `skipped` 记完结时间；裸调用 = done，`--undone` = pending；`--note` 写**结果 / 验收一句话**，过程在 job logs。
 - todo 状态：`pending`（不会自动派发）→ `ready`（可派发）→ `doing` → `done` / `skipped`。除写入时派发外，serve 每 60 秒还有一次补推进扫描（重启后同样先扫一次），把「已就绪却没派出 job」的项补派出去，见下文「推进的可靠性」。
+- 退回一项：`plan reject-todo` 把 `done` / `doing` 的项打回，原项变 `revision`（终态，保留 job 与备注，`plan show` / `brief` 显示「已打回」），由新的项在原位置接替——不带 `--replace` 时复制一份（标题加「（返工）」），带多个 `--replace` 时按顺序串成链（`--assign` / `--model` 对每一项生效），原项的后继改等链尾。原项是根项且新链头已指派时，新链头当即由 gofer 派出；任一后继已在 doing / done 时整个请求被拒（先处理后继）。它**不算** done/skipped，等它的项不会提前放行。
 - plan 状态：`open` / `blocked`（链停在某一项等人处理，非终态）/ `done`（全部 done|skipped 自动置）/ `archived`；另有暂停开关 `plan pause` / `plan resume`。
 - web 的 Plans 页有**计划总览**（每行一个计划，带分段进度条与卡点）与**计划详情**；详情页的待办页签就是**计划看板**（五列：把卡片拖到 `ready` 即派发、拖到 `done` / `skipped` 即人工标记；`doing` / `needs_review` 由服务端驱动、不可拖入），任务 / 决策 / 交接说明 / 评论 / 事件是同一个详情页的其他页签（`?tab=`），手机也能看实时进度。
 
@@ -93,6 +95,7 @@ gofer plan set-todo <todo> --status skipped --note "原因"      # 某步不做
 - 无模板时的默认 prompt = plan 标题与描述 + 「## 本任务」+ todo 标题与备注；有模板时一份模板可服务整个 plan。
 - 有前置依赖（`--after` / `--continue`）的项，任务书**末尾**多一段「## 上游交接」（默认 prompt 与模板两条路径都有）：每个**直接**前置项一小节，写它的标题与状态、结论（该前置项最近一个正常结束的 job 自报的结果摘要，超长截到 600 字并注明）、位置（job id、worktree 分支、采集到的提交、交付方式、`result_dir` 下的汇报文件）。只给结论与位置、不贴前一项的汇报全文；前置项都还没有正常结束的 job 时不加这一段。
 - 再跑 / 换人：`doing` / `done` 的项再置 `ready` = 重跑（前一个 job 须已终态）；改 `--assign` 再置 ready = 换人。
+- **同一个 agent 小修用 `gofer job reject --resume`**（同一个 job 带着意见续跑，保留上下文）；**改派给别人、拆成几项修复、或要保留上一版记录供回看**时用 `gofer plan reject-todo`（原项留痕为「已打回」，新项在链上占原位置）。
 - job 失败不自动重派：todo 保持 `doing` 并在备注写原因。派发本身失败（无项目 / agent 不允许 / 项目不在 worker 上）→ todo 保持 `ready`，原因显示为派发错误（`plan show` 与 web 红字）。
 - 派出去的就是普通 job：`gofer job list --plan <id>` 能看到。
 

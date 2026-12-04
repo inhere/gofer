@@ -391,7 +391,7 @@ func workSection(opts Options, id string) Section {
 				if !mentions(t.Title+"\n"+t.Acceptance+"\n"+t.Note, id) {
 					continue
 				}
-				todoLines = append(todoLines, "    - "+todoLine(t))
+				todoLines = append(todoLines, "    - "+todoLine(lang, t, full.Todos))
 			}
 			if !planHit && len(todoLines) == 0 {
 				continue
@@ -416,15 +416,43 @@ func hasString(list []string, want string) bool {
 	return false
 }
 
-// todoLine is `[status] title · job <id> <status>` for one todo.
-func todoLine(t client.Todo) string {
-	line := "[" + todoStatus(t) + "] " + t.Title
+// todoLine is `[status] title · job <id> <status>` for one todo. An item that was sent
+// back (reject-todo) reads 「已打回」 and names the items that took its place, because its
+// own status says nothing about whether the work is still moving.
+func todoLine(lang i18n.Lang, t client.Todo, all []client.Todo) string {
+	status := todoStatus(t)
+	line := "[" + statusLabel(lang, status) + "] " + t.Title
+	if status == "revision" {
+		if repl := replacements(t.TodoID, all); len(repl) > 0 {
+			line += " · " + briefText(lang, "brief.todo.revise_by", "list", strings.Join(repl, ", "))
+		}
+	}
 	if len(t.Jobs) > 0 {
 		line += fmt.Sprintf(" · job %s %s", t.Jobs[0].ID, t.Jobs[0].Status)
 	} else if t.JobID != "" {
 		line += " · job " + t.JobID
 	}
 	return line
+}
+
+// statusLabel is the display word of a todo status; only the sent-back state needs one
+// (the rest read as the server's own word, as they always did).
+func statusLabel(lang i18n.Lang, status string) string {
+	if status == "revision" {
+		return briefText(lang, "brief.todo.revised")
+	}
+	return status
+}
+
+// replacements lists the items that stand in for a sent-back todo.
+func replacements(todoID string, all []client.Todo) []string {
+	out := make([]string, 0, 1)
+	for _, t := range all {
+		if t.Revises == todoID {
+			out = append(out, capRunes(t.Title, 40))
+		}
+	}
+	return out
 }
 
 func todoStatus(t client.Todo) string {

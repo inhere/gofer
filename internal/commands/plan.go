@@ -1614,6 +1614,10 @@ func printPlanTodos(c *gcli.Command, todos []client.Todo) {
 			box = "[~]"
 		case "skipped":
 			box = "[-]"
+		case "revision":
+			// R1 打回改派: the item was sent back and its replacements carry the work, so
+			// it reads as neither done nor skipped.
+			box = "[!]"
 		case "ready":
 			// PLAN-02 P2: queued for dispatch (assigned → it runs immediately, so a
 			// ready item on screen means it is waiting for an assignee or for its
@@ -1645,6 +1649,11 @@ func printPlanTodos(c *gcli.Command, todos []client.Todo) {
 		}
 		if t.ContinuedBy != "" {
 			chain += "  continued_by=" + t.ContinuedBy
+		}
+		// R1 打回改派: a replacement says which item it stands in for (the sent-back item
+		// itself says so in its note: 「被打回：<理由>，由 … 接替」).
+		if t.Revises != "" {
+			chain += "  revises=" + t.Revises
 		}
 		c.Printf("  %s %-26s %s%s%s%s\n", box, t.TodoID, t.Title, assign, chain, bind)
 		if t.ContinueNote != "" {

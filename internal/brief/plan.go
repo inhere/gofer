@@ -158,7 +158,7 @@ func todoSection(lang i18n.Lang, p client.Plan, links *planLinks) Section {
 		titles[t.TodoID] = t.Title
 	}
 	for _, t := range p.Todos {
-		line := "- " + todoLine(t) + " · " + t.TodoID
+		line := "- " + todoLine(lang, t, p.Todos) + " · " + t.TodoID
 		if t.Assignee != "" {
 			line += " · " + briefText(lang, "brief.todo.assigned", "name", t.Assignee)
 		}
