@@ -245,11 +245,11 @@ gofer plan run <plan>
 
 ```text
 # agent 会话里（MCP 工具，阻塞等待）：
-gofer_ask_human{plan_id, title, question, options: ["方案A","方案B"], timeout_sec: 1800}
+gofer_ask_human{plan_id, title, question, options: ["方案A","方案B"], timeout_sec: 1800, key?: "deploy-window"}
 # → {state:"answered", answer, answered_by} 或 {state:"expired"}
 
 # 人这一侧（CLI，不阻塞；web 更常用）：
-gofer plan ask --plan <id> --title "..." --question "..." [--option A --option B] [--timeout 30m]
+gofer plan ask --plan <id> --title "..." --question "..." [--option A --option B] [--timeout 30m] [--key <问题标识>]
 gofer plan decisions --state OPEN
 gofer plan answer <decision-id> --answer "方案A"
 ```
@@ -257,6 +257,7 @@ gofer plan answer <decision-id> --answer "方案A"
 - 超时兜底在 agent 侧：收到 `expired` 后按预案继续（执行推荐项），或把该步 todo 置 `skipped` 并说明——不无限阻塞、不原地重问。
 - `timeout_sec` 缺省 1800（范围 2 秒到 24 小时）；按宿主客户端的工具调用超时上限来设，宿主先杀调用时决策留 OPEN、到期自动过期。
 - 一次只问一个决策点是范式建议，不是连接限制。
+- 可选 `key`（`plan ask` 同名 `--key`）给问题起个标识（单行、至多 128 字符）：同一问题重复问时用**同一个** key，不同问题用不同 key。同一 todo（无 todo 时按同一 job，CLI 取 `GOFER_JOB_ID`）下同 key 的再次提问，在原问题仍待答、或被回答后 10 分钟内，不会新建卡片，而是在原卡上累计「已问 N 次」并返回原决策；累计到 3 次，该 todo 所在 plan 置 `blocked`（理由写入 todo 备注并推送一次），人回答该决策或 `gofer plan resume <plan-id>` 后解开。不同 key 互不合并；不带 key 的提问行为不变。
 
 ## 自主推进（plan drive）
 

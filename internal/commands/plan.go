@@ -366,6 +366,7 @@ var planAskOpts = struct {
 	question string
 	options  gcli.Strings // repeatable: --option
 	timeout  string
+	key      string
 }{}
 
 var planDecisionsOpts = struct {
@@ -614,6 +615,7 @@ func NewPlanCmd() *gcli.Command {
 					c.StrOpt(&planAskOpts.question, "question", "", "", "the question for the human (required)")
 					c.VarOpt(&planAskOpts.options, "option", "", "answer option (repeatable; omit all for free-text answer)")
 					c.StrOpt(&planAskOpts.timeout, "timeout", "", "", "answer timeout, e.g. 30m (default 30m; clamped server-side to [2s,24h])")
+					c.StrOpt(&planAskOpts.key, "key", "", "", "question key (optional): asking the same key again for the same todo/job (GOFER_JOB_ID) counts on the first card; 3 times parks the plan")
 				},
 				Func: runPlanAsk,
 			},
@@ -1273,12 +1275,15 @@ func runPlanAsk(c *gcli.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	d, err := cli.AskDecision(planAskOpts.plan, planAskOpts.title, planAskOpts.question,
-		[]string(planAskOpts.options), timeoutSec)
+	d, err := cli.AskDecisionKeyed(planAskOpts.plan, planAskOpts.title, planAskOpts.question,
+		[]string(planAskOpts.options), timeoutSec, planAskOpts.key, os.Getenv("GOFER_JOB_ID"))
 	if err != nil {
 		return err
 	}
 	c.Printf("decision %s asked: state=%s timeout=%ds\n", d.ID, d.State, d.TimeoutSec)
+	if d.RepeatCount > 1 {
+		c.Printf("  repeated question: asked %d times on this card\n", d.RepeatCount)
+	}
 	return nil
 }
 

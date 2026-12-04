@@ -8,6 +8,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/authz"
+	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/sessionrelay"
 )
@@ -41,6 +42,10 @@ type decisionView struct {
 	// session relay. Empty for real turns.
 	Detail  string `json:"detail,omitempty"`
 	AckedAt int64  `json:"acked_at,omitempty"`
+	// AskKey / RepeatCount: the agent's question key and how many times it asked it
+	// (repeats fold into this card; 0 when the ask had no key).
+	AskKey      string `json:"ask_key,omitempty"`
+	RepeatCount int    `json:"repeat_count,omitempty"`
 	AckedBy string `json:"acked_by,omitempty"`
 	// NeedsReply: the agent flagged this relay turn as needing a person's reply.
 	// ReleasedAt: unix second a turn was closed without an answer.
@@ -62,6 +67,7 @@ func toDecisionView(d jobstore.PlanDecision) decisionView {
 		SessionID: d.SessionID, Kind: d.Kind, ReleasedBy: d.ReleasedBy, Detail: d.Detail,
 		AckedAt: d.AckedAt, AckedBy: d.AckedBy,
 		NeedsReply: d.NeedsReply, ReleasedAt: d.ReleasedAt,
+		AskKey: d.AskKey, RepeatCount: d.RepeatCount,
 	}
 	if d.Kind == jobstore.DecisionKindPermission {
 		p := sessionrelay.ParsePermissionDetail(d.Detail)
@@ -84,6 +90,11 @@ type askDecisionReq struct {
 	Question   string   `json:"question"`
 	Options    []string `json:"options,omitempty"`
 	TimeoutSec int64    `json:"timeout_sec,omitempty"`
+	// Key is the agent's own question identifier: asking the same key again for the
+	// same todo (or job) counts a repeat on the original card instead of a new one.
+	// JobID names the asking job for callers that are not job credentials.
+	Key   string `json:"key,omitempty"`
+	JobID string `json:"job_id,omitempty"`
 }
 
 // handleAskDecision raises an OPEN decision (D1: single ask entry, plan_id in
@@ -128,14 +139,16 @@ func (s *Server) handleAskDecision(c *rux.Context) {
 		}
 		optionsJSON = string(raw)
 	}
-	d := jobstore.PlanDecision{
-		PlanID:      planID,
-		Title:       body.Title,
-		Question:    body.Question,
-		OptionsJSON: optionsJSON,
-		TimeoutSec:  body.TimeoutSec,
+	askJobID := strings.TrimSpace(body.JobID)
+	if jc, ok := jobCallerFromCtx(c); ok && jc.JobID != "" {
+		askJobID = jc.JobID
 	}
-	if err := s.jobs.Meta().InsertDecision(&d); err != nil {
+	d, err := s.jobs.AskDecision(job.AskDecisionInput{
+		PlanID: planID, Title: body.Title, Question: body.Question,
+		OptionsJSON: optionsJSON, TimeoutSec: body.TimeoutSec,
+		Key: body.Key, JobID: askJobID,
+	})
+	if err != nil {
 		writeError(c, http.StatusInternalServerError, "ask decision failed", err.Error())
 		return
 	}

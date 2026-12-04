@@ -124,7 +124,7 @@ type Backend interface {
 	// returns it with the store-generated id + clamped timeout; GetDecision
 	// reads one back (lazy expiry already applied — a past-deadline decision
 	// comes back EXPIRED), ok=false when the id is unknown.
-	AskDecision(planID, title, question string, options []string, timeoutSec int64) (jobstore.PlanDecision, error)
+	AskDecision(planID, title, question string, options []string, timeoutSec int64, key string) (jobstore.PlanDecision, error)
 	GetDecision(id string) (jobstore.PlanDecision, bool, error)
 
 	// MCP-05 阶段 A comment threads (gofer_comment / gofer_list_comments). Comment

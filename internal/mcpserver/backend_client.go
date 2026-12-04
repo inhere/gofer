@@ -477,8 +477,8 @@ func clientTodoToView(t client.Todo) todoView {
 
 // --- decision channel (client 转发中央 serve) --------------------------------
 
-func (b *clientBackend) AskDecision(planID, title, question string, options []string, timeoutSec int64) (jobstore.PlanDecision, error) {
-	d, err := b.cli.AskDecision(planID, title, question, options, timeoutSec)
+func (b *clientBackend) AskDecision(planID, title, question string, options []string, timeoutSec int64, key string) (jobstore.PlanDecision, error) {
+	d, err := b.cli.AskDecisionKeyed(planID, title, question, options, timeoutSec, key, os.Getenv(envJobID))
 	if err != nil {
 		return jobstore.PlanDecision{}, err
 	}
@@ -511,6 +511,7 @@ func clientDecisionToStore(d client.Decision) jobstore.PlanDecision {
 		OptionsJSON: optionsJSON, Answer: d.Answer, State: d.State,
 		TimeoutSec: d.TimeoutSec, AskedAt: d.AskedAt,
 		AnsweredAt: d.AnsweredAt, AnsweredBy: d.AnsweredBy,
+		AskKey: d.AskKey, RepeatCount: d.RepeatCount,
 	}
 }
 

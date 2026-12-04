@@ -324,6 +324,7 @@ function fmtTime(v: number | undefined): string {
     <div class="icard-head mono">
       <span class="icard-type">{{ interaction.type }}</span>
       <span class="icard-id">{{ interaction.id }}</span>
+      <span v-if="!answered && !expired && (interaction.repeat_count ?? 0) > 1" class="icard-repeat" data-test="icard-repeat">{{ t('util.icard.repeated', { n: interaction.repeat_count }) }}</span>
     </div>
 
     <p class="icard-prompt">{{ interaction.prompt }}</p>
@@ -626,6 +627,11 @@ function fmtTime(v: number | undefined): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.icard-repeat {
+  color: var(--need);
+  flex: none;
 }
 
 .icard-prompt {

@@ -528,6 +528,7 @@ plan ask	desc	Raise a decision question for a human (does NOT wait; blocking wai
 plan ask	help	
 plan ask	examples	
 plan ask	flag config	path to the gofer config file
+plan ask	flag key	question key (optional): asking the same key again for the same todo/job (GOFER_JOB_ID) counts on the first card; 3 times parks the plan
 plan ask	flag option	answer option (repeatable; omit all for free-text answer)
 plan ask	flag plan	plan id to attach the decision to (optional; empty = global question)
 plan ask	flag question	the question for the human (required)
