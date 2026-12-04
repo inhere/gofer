@@ -10,7 +10,7 @@ import (
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -564,7 +564,7 @@ func newRootlessWorkerService(t *testing.T, stub runner.Runner, sel WorkerSelect
 	cfg.Storage.Root = "" // explicit: no global store.
 	projReg := project.NewRegistry(cfg, "")
 	agentReg := agent.NewRegistry(cfg)
-	meta, err := jobstore.Open(filepath.Join(t.TempDir(), "gofer.db"))
+	meta, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

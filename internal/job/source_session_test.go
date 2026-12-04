@@ -6,10 +6,11 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 )
 
 func TestValidateSourceSessionRequiresTrustedMatchingContext(t *testing.T) {
-	db, err := jobstore.Open(filepath.Join(t.TempDir(), "gofer.db"))
+	db, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "gofer.db"))
 	assert.NoErr(t, err)
 	defer db.Close()
 	workDir := filepath.Join(t.TempDir(), "project")

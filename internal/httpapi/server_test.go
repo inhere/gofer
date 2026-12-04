@@ -19,6 +19,7 @@ import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/job/workflow"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
@@ -33,7 +34,7 @@ const testToken = "dev-token"
 // wiring a job.Service in tests. Shared across the httpapi test files.
 func openTestStore(t *testing.T, root string) *jobstore.Store {
 	t.Helper()
-	st, err := jobstore.Open(filepath.Join(root, "gofer.db"))
+	st, err := jobstoretest.Open(t, filepath.Join(root, "gofer.db"))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

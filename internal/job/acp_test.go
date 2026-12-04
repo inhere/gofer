@@ -12,7 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/acp/acptest"
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	acprunner "github.com/inhere/gofer/internal/runner/acp"
@@ -73,7 +73,7 @@ func newACPServiceAgent(t *testing.T, root string, o acptest.Options, ap *config
 		localrunner.Name: localrunner.New(),
 		acprunner.Name:   acprunner.New(),
 	}
-	meta, err := jobstore.Open(jobstoreDBPath(root))
+	meta, err := jobstoretest.Open(t, jobstoreDBPath(root))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

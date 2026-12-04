@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 )
 
 // storeModeFixture builds a Server over a store-mode core: a marked configuration file and a
@@ -22,7 +23,7 @@ func storeModeFixture(t *testing.T, entries map[string]string) (*Server, *jobsto
 	root := filepath.ToSlash(dir)
 	dbPath := filepath.Join(dir, "gofer.db")
 	id := jobstore.NewStoreID()
-	st, err := jobstore.Open(dbPath)
+	st, err := jobstoretest.Open(t, dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}

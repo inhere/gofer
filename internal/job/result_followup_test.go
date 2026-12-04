@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	acprunner "github.com/inhere/gofer/internal/runner/acp"
@@ -65,7 +66,7 @@ func newFollowupService(t *testing.T, gateAt int32) (*Service, *gatedACPRunner) 
 		}},
 	}
 	gate := &gatedACPRunner{inner: acprunner.New(), gateAt: gateAt, started: make(chan struct{}), release: make(chan struct{})}
-	meta, err := jobstore.Open(jobstoreDBPath(root))
+	meta, err := jobstoretest.Open(t, jobstoreDBPath(root))
 	if err != nil {
 		t.Fatalf("open jobstore: %v", err)
 	}

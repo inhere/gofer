@@ -19,6 +19,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/testutil/wait"
 	"github.com/inhere/gofer/internal/workerenroll"
 )
@@ -83,7 +84,7 @@ func newEnrollEnv(t *testing.T, enabled bool, trusted ...string) *enrollEnv {
 	sc := adminGroupConfig(false)
 	sc.WorkerEnrollment.TrustedProxies = trusted
 	s := newTestServerCfg(t, sc)
-	st, err := jobstore.Open(filepath.Join(t.TempDir(), "enroll.db"))
+	st, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "enroll.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
