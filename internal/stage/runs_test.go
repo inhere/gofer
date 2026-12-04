@@ -268,7 +268,8 @@ func TestStageEventDataMatchesTheTextParse(t *testing.T) {
 	if _, err := f.svc.SetLevel(id, jobstore.StageLevelRemind, "human:a"); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.RecordDispatchJob(id, StepDesign, "j-1", "human:a"); err != nil {
+	// The flow is at review here (back from plan): a job is only linked to the step it is at.
+	if err := f.svc.RecordDispatchJob(id, StepReview, "j-1", "human:a"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.RecordDispatchSession(id, StepDesign, "s-1", "human:a"); err != nil {
