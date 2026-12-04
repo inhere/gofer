@@ -68,6 +68,9 @@ func (s *Server) handleToday(c *rux.Context) {
 	ic := s.inboxConfig()
 	for i := range resp.Waiting {
 		resp.Waiting[i].Column = inbox.Column(resp.Waiting[i], ic)
+		// The shared delivery vocabulary (design 2026-12-04 §R2): the same mapping the inbox
+		// items carry, so the home page and the inbox cannot disagree about a queued text.
+		resp.Waiting[i].DeliveryState = inbox.DeliveryStateOf(resp.Waiting[i].Kind, resp.Waiting[i].Key)
 	}
 	s.scopeTodayStatus(c, &resp)
 	c.JSON(http.StatusOK, resp)

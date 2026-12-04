@@ -2,6 +2,7 @@
 // 卡片上的操作不走这里：它们直接调用各自现有的写接口（interaction / decision / session /
 // job / work-item / plan），这里只有聚合读、处理审计与「已处理」列表。
 import { request } from './client'
+import type { DeliveryState } from './types'
 
 // 卡片的 kind 清单。运行时值放在这里，类型由它推导：前端要为每个 kind 准备 today.kind.<kind>
 // 文案（i18n 测试遍历这个数组核对），只在类型里写会漏。
@@ -152,6 +153,8 @@ export interface TodayCard {
   waiting_label?: string
   // 管家建议（T4）：action_id 是某个操作的 actionKey；digest ≤5 行，进「详情」
   advice: { text: string; action_id?: string; digest?: string; by?: string; at?: number } | null
+  // 送达口径（设计 2026-12-04 §R2）：只有「有一句话没送到对方」的卡带这个字段。
+  delivery_state?: DeliveryState
   // 从「稍后」回来的卡（T3）：到点 / 相关 job 结束 / 有新动静
   woke?: boolean
   woke_reason?: TodayWokeReason

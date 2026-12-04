@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **各通道的「送达」说法统一**：任务结束通知 / 会话外发消息、seat 定时送话、团队路由账本与时间线、信箱「等我」卡、定时任务的投递结果在读取接口上多一个 `delivery_state`，只有五个值：`queued`（已写下待发）、`sent`（已交给传输层，但没证据表明对方开始处理）、`consumed`（对方确实开始处理）、`unknown`（发出后拿不到证据）、`failed`（确定没送出）。各通道原来的 `status` / `outcome` / `state` / `last_result` 一字不变，新字段是追加的、没交付含义时省略。web 的时间线与「等我」卡改按这五个值显示，「已送达对方」只用于 `consumed`（`queued` 不再被读成对方已看到）；拿到的是旧服务端时仍按各通道原文案显示。涉及接口：`GET /v1/sessions/{sid}/outbox`、`GET /v1/schedules`、`GET /v1/schedules/{id}`、`GET /v1/teams/{id}/routes`、`GET /v1/teams/{id}/timeline`、`GET /v1/inbox`、`GET /v1/today`。
+
 ## [0.230.0] - 2026-12-04
 
 ### 新增

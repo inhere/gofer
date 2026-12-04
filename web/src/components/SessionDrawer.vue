@@ -61,6 +61,7 @@ import { topicDisplay } from '../utils/sessionTopic'
 import { t } from '../i18n'
 import { mobileHeaderFallback, sessionHeaderSummary } from '../utils/mobileLayout'
 import { fmtAgo, fmtDateTime } from '../api/time'
+import { deliveryStateText } from '../utils/deliveryState'
 import { canRetrySessionMessage, copyText, isSessionReply, mergeSessionTimeline, peerNameLabel, sessionMessageAuthorLabel, sessionMessageStatusText, sessionReplyLabel, shouldShowLastMessage, upsertSessionMessage, type SessionTimelineEntry } from '../utils/sessionMessaging'
 import type { ConversationEntry } from '../utils/conversationTimeline'
 import { resumeConfirmText, resumeFailText, resumeLabel, resumeTitle } from '../utils/sessionResume'
@@ -563,7 +564,9 @@ function errorMessage(e: unknown): string {
 }
 
 function messageStatusLabel(message: SessionMessage): string {
-  return sessionMessageStatusText(message)
+  // 统一送达口径（设计 2026-12-04 §R2）：有就用它，没有（老 server）用通道自己的状态文案。
+  return deliveryStateText(message.delivery_state, { channel: message.channel, error: message.error }) ||
+    sessionMessageStatusText(message)
 }
 
 async function retryMessage(message: SessionMessage): Promise<void> {
