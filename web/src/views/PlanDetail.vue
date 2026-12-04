@@ -497,6 +497,11 @@ async function confirmReject(): Promise<void> {
   }
 }
 
+// 打回改派（§R1）：本 plan 里接替这一项的那些条目（它们的 revises 指向它）。
+function reusedBy(t: Todo): Todo[] {
+  return (plan.value?.todos ?? []).filter((x) => x.revises === t.todo_id)
+}
+
 // 派发字段编辑面板（PLAN-02 P2）：一次 PATCH 描述「这个条目派发时用什么」。
 // 空串是【显式清空】（assignee 解除指派、cwd 回默认），而 verify/timeout 留空 = 不改
 // —— 与后端 nil=保持、空值=清空同一约定（见 TodoPatch）。
@@ -1728,7 +1733,7 @@ onUnmounted(() => {
                   class="todo-status mono todo-status--revision"
                   :title="t.revise_reason || ''"
                   data-test="todo-revision"
-                >revision</span>
+                >{{ tr('status.revision') }}</span>
                 <select
                   v-else
                   class="todo-status mono"
@@ -1778,6 +1783,10 @@ onUnmounted(() => {
                     {{ tr('plans.detail.deliveryFailed') }}
                   </span>
                 </span>
+              </div>
+              <!-- 打回改派（§R1）：接替项（本 plan 里 revises 指向本项的那些条目），点开可跳过去。 -->
+              <div v-if="t.status === 'revision' && reusedBy(t).length > 0" class="todo-continue mono" data-test="todo-revised-by">
+                <p>{{ tr('plans.detail.revisedBy', { list: reusedBy(t).map((x) => x.title).filter(Boolean).join('\u3001') }) }}</p>
               </div>
               <!-- gofer-rnp3：接续信息（接续自谁 / 为什么没续接 / 谁接走了本项的会话）。 -->
               <div v-if="contLines(t).length > 0" class="todo-continue mono">

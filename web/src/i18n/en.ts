@@ -119,7 +119,7 @@ export const en: Dict = {
   'status.ready': 'Ready',
   'status.doing': 'In progress',
   'status.skipped': 'Skipped',
-  'status.revision': 'Sent back',
+  'status.revision': 'Revised',
   'status.active': 'Active',
   'status.needs_me': 'Needs me',
   'status.waiting_resource': 'Waiting for resource',

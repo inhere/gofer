@@ -44,6 +44,13 @@ describe('plan detail reject-todo wiring', () => {
     expect(detail).toContain('todo-status--revision')
   })
 
+  it('names the replacements next to a sent-back item', () => {
+    expect(detail).toContain('data-test="todo-revised-by"')
+    expect(detail).toContain('function reusedBy(t: Todo): Todo[]')
+    expect(detail).toContain(`x.revises === t.todo_id`)
+    expect(detail).toContain(`tr('plans.detail.revisedBy'`)
+  })
+
   it('names the status in both languages', () => {
     expect(statusFamily('revision')).toBe('idle')
   })
