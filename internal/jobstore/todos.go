@@ -23,12 +23,17 @@ const (
 	TodoDoing   = "doing"
 	TodoDone    = "done"
 	TodoSkipped = "skipped"
+	// TodoRevision is the terminal state of an item a person sent back (reject-todo): its job
+	// and note stay as the record, its work is taken over by new items, and it never counts
+	// as done or skipped (a successor must not start on rejected work). It is written only by
+	// ReviseTodo and never leaves.
+	TodoRevision = "revision"
 )
 
 // ValidTodoStatus reports whether s is one of the todo lifecycle statuses.
 func ValidTodoStatus(s string) bool {
 	switch s {
-	case TodoPending, TodoReady, TodoDoing, TodoDone, TodoSkipped:
+	case TodoPending, TodoReady, TodoDoing, TodoDone, TodoSkipped, TodoRevision:
 		return true
 	}
 	return false
@@ -131,6 +136,10 @@ type PlanTodo struct {
 	// (design 2026-10-18, 上限所有者). Empty = an item of unknown origin (imports and
 	// rows written before the column).
 	AuthorCaller string
+	// Revises is the todo this item replaces after a person sent it back (reject-todo),
+	// ReviseReason the reason given; both "" for an ordinary item. Written only by ReviseTodo.
+	Revises      string
+	ReviseReason string
 	CreatedAt    int64
 	UpdatedAt    int64
 }
@@ -201,7 +210,7 @@ const selectTodoCols = `SELECT todo_id, plan_id, COALESCE(job_id,''),
   COALESCE(after_json,''), COALESCE(auto,1), COALESCE(cmd_json,''), COALESCE(model,''), COALESCE(budget_json,''),
   COALESCE(acceptance,''), COALESCE(check_prompt,''), COALESCE(check_prompt_source,''), COALESCE(scope_json,''), COALESCE(prime_keywords_json,''), COALESCE(read_dirs_json,''),
   COALESCE(continue_from,''), COALESCE(continued_by,''), COALESCE(continue_note,''),
-  COALESCE(author_caller,'')
+  COALESCE(author_caller,''), COALESCE(revises,''), COALESCE(revise_reason,'')
   FROM plan_todos`
 
 func scanTodo(sc rowScanner) (PlanTodo, error) {
@@ -220,7 +229,7 @@ func scanTodo(sc rowScanner) (PlanTodo, error) {
 		&t.TimeoutSec, &t.DispatchError, &t.CreatedAt, &t.UpdatedAt,
 		&afterJSON, &auto, &cmdJSON, &t.Model, &budgetJSON,
 		&t.Acceptance, &t.CheckPrompt, &t.CheckPromptSource, &scopeJSON, &primeKwJSON, &readDirsJSON,
-		&t.ContinueFrom, &t.ContinuedBy, &t.ContinueNote, &t.AuthorCaller)
+		&t.ContinueFrom, &t.ContinuedBy, &t.ContinueNote, &t.AuthorCaller, &t.Revises, &t.ReviseReason)
 	if err != nil {
 		return PlanTodo{}, err
 	}
@@ -503,6 +512,9 @@ func (s *Store) UpdateTodoStatus(todoID, status string, note *string) (bool, err
 
 // updateTodoStatusLocked is the write of UpdateTodoStatus; the caller holds writeMu.
 func (s *Store) updateTodoStatusLocked(todoID, status string, now int64, noteVal any) (bool, error) {
+	if err := s.guardTodoStatusWrite(todoID, status); err != nil {
+		return false, err
+	}
 	// Single conditional UPDATE: all timestamp rules live in SQL against the
 	// CURRENT row values, so a concurrent updater can never interleave a read-
 	// modify-write (same reasoning as the SR303-style conditional updates).

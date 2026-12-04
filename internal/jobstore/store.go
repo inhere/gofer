@@ -2505,6 +2505,12 @@ func (s *Store) migratePlanTodos() error {
 	if err := add("author_caller", "author_caller TEXT"); err != nil {
 		return err
 	}
+	if err := add("revises", "revises TEXT"); err != nil {
+		return err
+	}
+	if err := add("revise_reason", "revise_reason TEXT"); err != nil {
+		return err
+	}
 	return nil
 }
 

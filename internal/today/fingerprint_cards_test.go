@@ -71,3 +71,21 @@ func TestWritingCardsCarryTheirFingerprint(t *testing.T) {
 		}
 	}
 }
+
+// A review card's mark is the review fingerprint (it includes the result), the one the accept
+// and reject actions check; an approval card keeps the plain job fingerprint.
+func TestReviewCardCarriesTheReviewFingerprint(t *testing.T) {
+	svc, st := newTestService(t)
+	putJob(t, st, jobstore.JobRecord{ID: "j-rev2", ProjectKey: "p1", Agent: "codex", Status: job.StatusNeedsReview,
+		EndedAt: ago(30), WorktreeBranch: "gofer/j-rev2", CommitsJSON: `[{"sha":"abc"}]`, ResultDecision: "pass", ResultReason: "ok"})
+	cards, err := svc.Decisions(false)
+	assert.NoErr(t, err)
+	c, ok := find(cards, "review:j-rev2")
+	if !ok {
+		t.Fatalf("no review card in %v", keys(cards))
+	}
+	rec, _, err := st.GetJob("j-rev2")
+	assert.NoErr(t, err)
+	assert.Eq(t, jobstore.JobReviewFingerprint(rec), c.Fingerprint)
+	assert.NotEq(t, jobstore.JobFingerprint(rec), c.Fingerprint)
+}

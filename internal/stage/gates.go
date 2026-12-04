@@ -412,7 +412,9 @@ func (s *Service) doingGate(in evalInput, g Gate) Gate {
 			return g.human("cannot read the todos of plan " + l.Ref + ": " + err.Error()).finish()
 		}
 		for _, t := range todos {
-			if t.Status == jobstore.TodoDone || t.Status == jobstore.TodoSkipped {
+			// A sent-back item (revision) is history: its replacements carry the work, so it
+			// is not unfinished, and it is not done either.
+			if t.Status == jobstore.TodoDone || t.Status == jobstore.TodoSkipped || t.Status == jobstore.TodoRevision {
 				continue
 			}
 			unfinished++

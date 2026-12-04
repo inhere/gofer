@@ -314,8 +314,8 @@ func (s *Service) doBlockPlan(snap JobResult) error {
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return nil
+	if !ok || todo.Status == jobstore.TodoRevision {
+		return nil // a sent-back item's job ending (it was cancelled for that) parks nothing
 	}
 	plan, ok, err := s.meta.GetPlan(todo.PlanID)
 	if err != nil {
@@ -400,9 +400,13 @@ func depsSatisfied(t jobstore.PlanTodo, byID map[string]jobstore.PlanTodo) bool 
 }
 
 // todosFinished reports whether every item of a plan is done or skipped (the plan's
-// own completion condition).
+// own completion condition). An item sent back (revision) is neither: it is history, its
+// replacements carry the work, so it neither counts as finished nor holds the plan open.
 func todosFinished(todos []jobstore.PlanTodo) bool {
 	for _, t := range todos {
+		if t.Status == jobstore.TodoRevision {
+			continue
+		}
 		if t.Status != jobstore.TodoDone && t.Status != jobstore.TodoSkipped {
 			return false
 		}

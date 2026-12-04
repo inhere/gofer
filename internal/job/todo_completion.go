@@ -105,7 +105,7 @@ func (s *Service) todoDeliveryRecorded(snap JobResult, res DeliveryResult) {
 		return
 	}
 	todo, ok, err := s.meta.GetTodo(snap.TodoID)
-	if err != nil || !ok || todo.Status == jobstore.TodoDone || todo.Status == jobstore.TodoSkipped {
+	if err != nil || !ok || todo.Status == jobstore.TodoDone || todo.Status == jobstore.TodoSkipped || todo.Status == jobstore.TodoRevision {
 		return
 	}
 	// The todo belongs to a later run now (a continuation): that run's ending counts.
@@ -163,7 +163,7 @@ func (s *Service) todoWorktreeDiscarded(res JobResult) {
 		return
 	}
 	todo, ok, err := s.meta.GetTodo(res.TodoID)
-	if err != nil || !ok || todo.Status == jobstore.TodoDone || todo.Status == jobstore.TodoSkipped {
+	if err != nil || !ok || todo.Status == jobstore.TodoDone || todo.Status == jobstore.TodoSkipped || todo.Status == jobstore.TodoRevision {
 		return
 	}
 	// Only the run the todo points at: an older job's worktree does not speak for it.
