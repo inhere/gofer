@@ -1962,6 +1962,10 @@ type Todo struct {
 	ContinueFrom string `json:"continue_from,omitempty"`
 	ContinuedBy  string `json:"continued_by,omitempty"`
 	ContinueNote string `json:"continue_note,omitempty"`
+	// Revises is the todo this item replaces after somebody sent it back (reject-todo),
+	// ReviseReason the reason given; empty for an ordinary item.
+	Revises      string `json:"revises,omitempty"`
+	ReviseReason string `json:"revise_reason,omitempty"`
 	// Jobs are the runs attached to this todo (SUP-01 C), newest first — `plan show`
 	// lists them under the item. Empty for an item nobody has run.
 	Jobs []TodoJob `json:"jobs,omitempty"`
@@ -2365,6 +2369,42 @@ type TodoDispatch struct {
 func (c *Client) DispatchTodo(todoID string) (TodoDispatch, error) {
 	var out TodoDispatch
 	err := c.doJSON(http.MethodPost, "/v1/todos/"+url.PathEscape(todoID)+"/dispatch", nil, &out)
+	return out, err
+}
+
+// TodoSpec is one replacement item of RejectTodo (the wire form of job.TodoSpec): the
+// title is required, an empty Assignee / Model inherits the sent-back item's.
+type TodoSpec struct {
+	Title    string `json:"title"`
+	Assignee string `json:"assignee,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
+// RejectTodoResult reports what RejectTodo did (the wire form of job.RejectTodoResult).
+type RejectTodoResult struct {
+	PlanID string `json:"plan_id"`
+	TodoID string `json:"todo_id"`
+	// NewIDs are the replacement items in chain order.
+	NewIDs []string `json:"new_ids"`
+	// Successors now wait for the last replacement.
+	Successors []string `json:"successors,omitempty"`
+	// CancelledJob is the job cancelled because the item was doing ("" = none).
+	CancelledJob string `json:"cancelled_job,omitempty"`
+}
+
+// RejectTodo sends a done or doing todo back with a reason (note, required). With no
+// replaces the item is copied into one new item that takes its place; with replaces they
+// are chained in order. The original item becomes terminal `revision`.
+func (c *Client) RejectTodo(todoID, note string, replaces []TodoSpec) (RejectTodoResult, error) {
+	body, err := json.Marshal(struct {
+		Note     string     `json:"note"`
+		Replaces []TodoSpec `json:"replaces,omitempty"`
+	}{Note: note, Replaces: replaces})
+	if err != nil {
+		return RejectTodoResult{}, fmt.Errorf("encode reject todo: %w", err)
+	}
+	var out RejectTodoResult
+	err = c.doJSON(http.MethodPost, "/v1/todos/"+url.PathEscape(todoID)+"/reject", bytes.NewReader(body), &out)
 	return out, err
 }
 

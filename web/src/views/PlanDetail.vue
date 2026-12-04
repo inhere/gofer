@@ -36,6 +36,7 @@ import { planProgress, percentOf } from '../utils/planProgress'
 import { t } from '../i18n'
 import {
   addTodo, answerDecision, attachJob, getPlan, getPlanHandoff, listPlanEvents, listPlanHandoffHistory, patchTodo, planPause,
+  rejectTodo,
   setPlanHandoff,
   planResume, planRun, setPlanCompleteOn, setPlanLeader, setPlanNotify, updatePlan, updateTodo, updateTodoStatus,
 } from '../api/client'
@@ -45,7 +46,7 @@ import { fmtDateTime, fmtDuration, jobDurationSec, toUnixSec } from '../api/time
 import { formatRelative } from '../utils/format'
 import type {
   AgentInfo, Decision, Interaction, Job, JobEvent, PlanDetail, PlanStatus, Todo, TodoJob, TodoPatch,
-  TodoStatus,
+  TodoSpec, TodoStatus,
 } from '../api/types'
 import { deliveryStateLabel } from '../utils/delivery'
 import { eventDetailText, eventIcon, eventLabel } from '../utils/eventMeta'
@@ -451,6 +452,54 @@ async function dispatchTodo(t: Todo, agent: string): Promise<void> {
   } finally {
     dispatching.value = ''
   }
+}
+
+// 打回（设计 2026-12-04-handoff-reliability §R1）：弹框填理由与可选的接替项标题（每行一个，
+// 空白行忽略；全不填 = 复制一份）。服务端的拒绝（409 后继已开始、原项不是 done/doing 等）
+// 直接显示在弹框里，弹框不关，便于改完重试。
+const rejectFor = ref('')
+const rejecting = ref(false)
+const rejectNote = ref('')
+const rejectReplaces = ref('')
+const rejectError = ref('')
+
+function openReject(t: Todo): void {
+  rejectFor.value = t.todo_id
+  rejectNote.value = ''
+  rejectReplaces.value = ''
+  rejectError.value = ''
+}
+
+function closeReject(): void {
+  if (rejecting.value) return
+  rejectFor.value = ''
+}
+
+async function confirmReject(): Promise<void> {
+  if (rejecting.value || !rejectFor.value) return
+  const note = rejectNote.value.trim()
+  if (!note) return
+  const replaces: TodoSpec[] = rejectReplaces.value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((title) => ({ title }))
+  rejecting.value = true
+  rejectError.value = ''
+  try {
+    await rejectTodo(rejectFor.value, note, replaces)
+    rejectFor.value = ''
+    await fetchPlan()
+  } catch (e) {
+    rejectError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    rejecting.value = false
+  }
+}
+
+// 打回改派（§R1）：本 plan 里接替这一项的那些条目（它们的 revises 指向它）。
+function reusedBy(t: Todo): Todo[] {
+  return (plan.value?.todos ?? []).filter((x) => x.revises === t.todo_id)
 }
 
 // 派发字段编辑面板（PLAN-02 P2）：一次 PATCH 描述「这个条目派发时用什么」。
@@ -1665,9 +1714,28 @@ onUnmounted(() => {
                     >
                       {{ editFor === t.todo_id ? tr('plans.detail.collapse') : tr('plans.detail.edit') }}
                     </button>
+                    <!-- 打回改派（§R1）：done / doing 的项可退回，由新的项在原位置接替。 -->
+                    <button
+                      v-if="t.status === 'done' || t.status === 'doing'"
+                      class="todo-reject-btn mono"
+                      type="button"
+                      :title="tr('plans.detail.rejectTitle')"
+                      data-test="todo-reject-btn"
+                      @click="openReject(t)"
+                    >
+                      {{ tr('plans.detail.reject') }}
+                    </button>
                   </span>
                 </span>
+                <!-- 打回过的条目不再可选状态：服务端只允许 reject-todo 写 revision。 -->
+                <span
+                  v-if="t.status === 'revision'"
+                  class="todo-status mono todo-status--revision"
+                  :title="t.revise_reason || ''"
+                  data-test="todo-revision"
+                >{{ tr('status.revision') }}</span>
                 <select
+                  v-else
                   class="todo-status mono"
                   :class="`todo-status--${t.status}`"
                   :value="t.status"
@@ -1715,6 +1783,10 @@ onUnmounted(() => {
                     {{ tr('plans.detail.deliveryFailed') }}
                   </span>
                 </span>
+              </div>
+              <!-- 打回改派（§R1）：接替项（本 plan 里 revises 指向本项的那些条目），点开可跳过去。 -->
+              <div v-if="t.status === 'revision' && reusedBy(t).length > 0" class="todo-continue mono" data-test="todo-revised-by">
+                <p>{{ tr('plans.detail.revisedBy', { list: reusedBy(t).map((x) => x.title).filter(Boolean).join('\u3001') }) }}</p>
               </div>
               <!-- gofer-rnp3：接续信息（接续自谁 / 为什么没续接 / 谁接走了本项的会话）。 -->
               <div v-if="contLines(t).length > 0" class="todo-continue mono">
@@ -2010,10 +2082,94 @@ onUnmounted(() => {
     <div v-if="toast" class="pd-toast mono" role="status" @click="toast = ''">
       {{ toast }}
     </div>
+
+    <!-- 打回改派（§R1）：理由必填，接替项标题每行一个（全空 = 复制一份）。服务端的拒绝
+         （409 后继已开始、原项不是 done/doing 等）直接显示在这里，弹框不关。 -->
+    <div v-if="rejectFor" class="pd-overlay" @click.self="closeReject">
+      <div class="pd-dialog mono" role="dialog" aria-modal="true" :aria-label="tr('plans.detail.rejectTitle')">
+        <p class="pd-dialog-title">{{ tr('plans.detail.rejectTitle') }}</p>
+        <label class="pd-dialog-field">
+          <span>{{ tr('plans.detail.rejectNote') }}</span>
+          <textarea v-model="rejectNote" class="op-input mono" rows="3" data-test="reject-note"></textarea>
+        </label>
+        <label class="pd-dialog-field">
+          <span>{{ tr('plans.detail.rejectReplaces') }}</span>
+          <textarea
+            v-model="rejectReplaces"
+            class="op-input mono"
+            rows="3"
+            data-test="reject-replaces"
+            :placeholder="tr('plans.detail.rejectReplacesPlaceholder')"
+          ></textarea>
+        </label>
+        <p v-if="rejectError" class="error mono" data-test="reject-error">{{ rejectError }}</p>
+        <div class="pd-dialog-actions">
+          <button class="op-btn mono" type="button" :disabled="rejecting" @click="closeReject">
+            {{ tr('plans.detail.cancel') }}
+          </button>
+          <button
+            class="op-btn op-btn--danger mono"
+            type="button"
+            :disabled="rejecting || !rejectNote.trim()"
+            data-test="reject-confirm"
+            @click="confirmReject"
+          >
+            {{ rejecting ? tr('plans.detail.saving') : tr('plans.detail.reject') }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+/* 打回改派（§R1）弹框：与 PlanBoard 的 modal 同一套视觉（遮罩 + 描边面板）。 */
+.pd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--scrim);
+}
+.pd-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-pop);
+}
+.pd-dialog-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  word-break: break-word;
+}
+.pd-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.pd-dialog-field textarea {
+  resize: vertical;
+}
+.pd-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.op-btn--danger {
+  border-color: var(--fail);
+  color: var(--fail);
+}
 .detail-head {
   display: flex;
   align-items: center;
@@ -2876,6 +3032,13 @@ onUnmounted(() => {
 }
 .todo-status--skipped {
   color: var(--ink-3);
+}
+/* 打回过的条目（revision）：灰显且不可选，工作在接替项上。 */
+.todo-status--revision {
+  display: inline-block;
+  color: var(--ink-3);
+  opacity: 0.75;
+  cursor: default;
 }
 .todo-duration {
   color: var(--ink);

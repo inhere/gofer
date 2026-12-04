@@ -503,6 +503,13 @@ var planAuthzCases = []authzCase{
 	{key: "POST /v1/todos/{todo_id}/dispatch", req: func(e *authzCaseEnv) caseReq {
 		return caseReq{http.MethodPost, "/v1/todos/" + e.todo() + "/dispatch", nil}
 	}},
+	// R1 打回改派: the same pair as the todo PATCH — the item's plan owner decides the
+	// manage rule, job.submit is what allows the replacement to dispatch. The case item is
+	// `pending`, so the own half holds both permissions and is then refused by the ITEM's
+	// own rule (409: only a done or doing item can be sent back), never with a 403.
+	{key: "POST /v1/todos/{todo_id}/reject", req: func(e *authzCaseEnv) caseReq {
+		return caseReq{http.MethodPost, "/v1/todos/" + e.todo() + "/reject", map[string]any{"note": "case"}}
+	}},
 
 	// ---- the work item that becomes an item of a plan ----
 	// The TARGET plan decides: the other half converts into the owner's plan, the own half

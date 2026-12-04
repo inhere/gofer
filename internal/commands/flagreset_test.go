@@ -77,6 +77,7 @@ func flagGlobals() map[string]any {
 		"planImportOpts":        &planImportOpts,
 		"planListOpts":          &planListOpts,
 		"planPauseOpts":         &planPauseOpts,
+		"planRejectTodoOpts":    &planRejectTodoOpts,
 		"planSetOpts":           &planSetOpts,
 		"planSetTodoOpts":       &planSetTodoOpts,
 		"projectAddOpts":        &projectAddOpts,

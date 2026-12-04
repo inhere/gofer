@@ -180,6 +180,11 @@ type todoView struct {
 	ContinueFrom string `json:"continue_from,omitempty"`
 	ContinuedBy  string `json:"continued_by,omitempty"`
 	ContinueNote string `json:"continue_note,omitempty"`
+	// Revises is the todo this item replaces after somebody sent it back (reject-todo),
+	// ReviseReason the reason given; both empty for an ordinary item. A `revision` item's
+	// replacements are the items whose revises names it.
+	Revises      string `json:"revises,omitempty"`
+	ReviseReason string `json:"revise_reason,omitempty"`
 	// Jobs are the runs attached to this todo (jobs.todo_id, SUP-01 C), newest
 	// first — the plan view shows them under the item instead of asking the client
 	// for one jobs query per todo. Empty for an item nobody has run.
@@ -261,6 +266,7 @@ func toTodoView(t jobstore.PlanTodo) todoView {
 		After: t.After, Auto: t.Auto, Cmd: t.Cmd, Model: t.Model, Budget: t.Budget,
 		Acceptance: t.Acceptance, CheckPrompt: t.CheckPrompt, CheckPromptSource: t.CheckPromptSource, Scope: t.Scope, PrimeKeywords: t.PrimeKeywords,
 		ContinueFrom: t.ContinueFrom, ContinuedBy: t.ContinuedBy, ContinueNote: t.ContinueNote,
+		Revises: t.Revises, ReviseReason: t.ReviseReason,
 	}
 }
 
@@ -1101,11 +1107,16 @@ func (s *Server) handleAttachPlanJob(c *rux.Context) {
 // addTodoReq is POST /v1/plans/{id}/todos. The PLAN-02 P2 dispatch fields may be set at
 // creation too, but the item is created `pending`: creating an item is planning, and
 // only `ready` (or an explicit dispatch) starts work.
+//
+// Status is decoded only to be REFUSED (design 2026-12-04-handoff-reliability §R1): the
+// terminal `revision` state is written by reject-todo alone, and silently creating a
+// pending item from a body that asked for something else would be worse than a 400.
 type addTodoReq struct {
-	Title string `json:"title"`
-	JobID string `json:"job_id,omitempty"`
-	Note  string `json:"note,omitempty"`
-	Sort  int    `json:"sort,omitempty"`
+	Title  string `json:"title"`
+	JobID  string `json:"job_id,omitempty"`
+	Note   string `json:"note,omitempty"`
+	Sort   int    `json:"sort,omitempty"`
+	Status string `json:"status,omitempty"`
 	jobstore.TodoPatch
 }
 
@@ -1118,6 +1129,9 @@ func (s *Server) handleAddPlanTodo(c *rux.Context) {
 	}
 	if strings.TrimSpace(body.Title) == "" {
 		writeError(c, http.StatusBadRequest, "title required", "a todo requires a title")
+		return
+	}
+	if refuseRevisionStatus(c, strings.TrimSpace(body.Status)) {
 		return
 	}
 	if body.ProjectKey != nil && *body.ProjectKey != "" && !s.requireProjectScope(c, *body.ProjectKey) {
@@ -1220,6 +1234,9 @@ func (s *Server) handleUpdateTodo(c *rux.Context) {
 	if status != "" && !jobstore.ValidTodoStatus(status) {
 		writeError(c, http.StatusBadRequest, "invalid status",
 			"status must be one of pending|ready|doing|done|skipped")
+		return
+	}
+	if refuseRevisionStatus(c, status) {
 		return
 	}
 	// SEC-01: a job credential may move a checklist item only under its own narrow
