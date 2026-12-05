@@ -221,3 +221,26 @@ inbox 自己没有投递状态：它只有 (a) item `kind`（这是什么卡）�
 - `consumed` 目前只有一个来源：**会话自己的 open turn 被回上**（outbox channel `turn`）与**信件被答复**（mail `answered`）。其余通道一律最高 `sent`。
 - `unknown` 只有一个来源：team 账本的 `unknown`（账本行可能没落库，或过期无人结算）。
 - 因此 web 上的「已送达对方」只能出现在 `consumed`；`sent` 显示「已送达」但有「对方未确认处理」的语义，「queued」显示「排队中 / 待发」。
+
+## 实施记录
+
+第 33 批（plan-20261204-221735-6ba3c83e）实施，随 v0.231.0 发布（2026-12-05）。
+
+| 项 | 内容 | 合并提交 |
+|---|---|---|
+| A1 | `revision` 终态、`ReviseTodo` 事务（依赖改写 + 查环）、`RejectTodo`、交接行「上一版被打回」、审阅指纹 `JobReviewFingerprint` | 89ca6685 |
+| A2 | `POST /v1/todos/{todo_id}/reject`、`gofer plan reject-todo`、根项重建自动派发、web「打回」 | 69d49c4a |
+| B1 | `internal/delivery` 五值映射，各读取接口追加 `delivery_state`；通道核对见上文附录 | 8fb6dbd6 |
+| C1 | `skip` 回执、`missing_receipt_alert` 与「巡检没有回执」卡、`GOFER_PREV_RECEIPT` | d94fb2a7 |
+| C2 | web 定时详情的回执与运行历史 | cc9f7b5d |
+| D1 | 续跑 / 故障转移任务书的「中断现场」行；自动续跑任务书改走 i18n 模板 | f309b255 |
+| E1 | 决策 `key` / `repeat_count`，满 3 次计划 blocked，web「已问 N 次」 | ea41206e |
+
+合并后修复：286b232d（web 类型）、7777e106（三个 linux-race 失败：pty 审计缓冲竞争、投递重试计时、CJK 计数）。全量验证 wf-20261205-014706-9aa428aa 四路通过。
+
+发版后预跑（真实 job）：
+
+- 打回改派端到端：一次性计划里把已完成项打回并指定接替项，接替项任务书「上游交接」带「上一版被打回：<理由>，结果见 <原 job>」，后继改为等接替项、未被提前放行；模型按新要求完成。
+- 「中断现场」行：用真实 ACP 记录截到一个未完成的工具调用，渲染出的中英文行正确。
+- 工具说明：发现 suga 等没有 gofer MCP 的 agent 只从注入的自报提示得知结论取值，而它不含 `skip`，定时巡检无法报跳过。已修（ab7e1d69）：定时任务触发的 job 在提示后多一句 `skip` 的用法，待下一版发布。
+- `gofer_ask_human` 的 `key` 只对带 gofer MCP 的会话可见，本轮未用真实会话预跑，由描述 golden 测试覆盖。
