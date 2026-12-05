@@ -201,7 +201,7 @@ func (s *Service) resolveRules(cfg *config.Config, req *JobRequest, _ bool) erro
 			ErrInvalidRequest, total, limit, largestRules(bodies))
 	}
 
-	req.Prompt = renderRulesSectionHinted(promptLanguage(cfg, req), selfResultHintKey(*req), refs, bodies) + req.Prompt
+	req.Prompt = renderRulesSectionHinted(promptLanguage(cfg, req), selfResultHintKey(*req), req.ScheduleID != "", refs, bodies) + req.Prompt
 	req.ruleRefs = refs
 	req.ruleBytes = int(total)
 	return nil
@@ -216,7 +216,7 @@ func renderRulesSection(refs []RuleRef, bodies map[string]string) string {
 }
 
 func renderRulesSectionIn(lang i18n.Lang, refs []RuleRef, bodies map[string]string) string {
-	return renderRulesSectionHinted(lang, selfResultHintBoth, refs, bodies)
+	return renderRulesSectionHinted(lang, selfResultHintBoth, false, refs, bodies)
 }
 
 // The two self-report hints: gofer's MCP tool (where gofer injects a surface carrying
@@ -224,6 +224,10 @@ func renderRulesSectionIn(lang i18n.Lang, refs []RuleRef, bodies map[string]stri
 const (
 	selfResultHintBoth = "prime.rules.result_hint"
 	selfResultHintMCP  = "prime.rules.result_hint_mcp"
+	// selfResultHintSkip follows either hint on a schedule-started job: the general hint
+	// lists only the four decisions every job may report, and an agent without the gofer
+	// MCP surface never sees gofer_submit_result's own description of skip.
+	selfResultHintSkip = "prime.rules.result_hint_skip"
 )
 
 // selfResultHintKey picks the self-report hint for req, or "" for no hint at all.
@@ -250,8 +254,8 @@ func selfResultHintKey(req JobRequest) string {
 }
 
 // renderRulesSectionHinted renders the section with the given self-report hint key;
-// an empty key leaves the hint out.
-func renderRulesSectionHinted(lang i18n.Lang, hintKey string, refs []RuleRef, bodies map[string]string) string {
+// an empty key leaves the hint out. scheduled adds the skip line after the hint.
+func renderRulesSectionHinted(lang i18n.Lang, hintKey string, scheduled bool, refs []RuleRef, bodies map[string]string) string {
 	var b strings.Builder
 	b.WriteString(i18n.T(lang, "prime.rules.header"))
 	b.WriteString("\n")
@@ -260,6 +264,10 @@ func renderRulesSectionHinted(lang i18n.Lang, hintKey string, refs []RuleRef, bo
 	if hintKey != "" {
 		b.WriteString(i18n.T(lang, hintKey))
 		b.WriteString("\n")
+		if scheduled {
+			b.WriteString(i18n.T(lang, selfResultHintSkip))
+			b.WriteString("\n")
+		}
 	}
 	// Nor may a job end processes by NAME (gofer-opre): `taskkill /IM gofer.exe` or
 	// `pkill gofer` kills whatever gofer processes the machine happens to run — the

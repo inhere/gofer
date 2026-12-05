@@ -74,20 +74,40 @@ func TestRulesSectionCarriesResultHint(t *testing.T) {
 func TestResultHintNamesTheCLI(t *testing.T) {
 	t.Parallel()
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZhCN} {
-		got := renderRulesSectionHinted(lang, selfResultHintBoth, nil, nil)
+		got := renderRulesSectionHinted(lang, selfResultHintBoth, false, nil, nil)
 		if !strings.Contains(got, "gofer job result --decision") {
 			t.Fatalf("%s rules section lacks the CLI form:\n%s", lang, got)
 		}
 		if !strings.Contains(got, "--reason") {
 			t.Fatalf("%s CLI form lacks --reason:\n%s", lang, got)
 		}
-		mcpOnly := renderRulesSectionHinted(lang, selfResultHintMCP, nil, nil)
+		mcpOnly := renderRulesSectionHinted(lang, selfResultHintMCP, false, nil, nil)
 		if !strings.Contains(mcpOnly, "gofer_submit_result") || strings.Contains(mcpOnly, "gofer job result") {
 			t.Fatalf("%s must name the tool and not the CLI:\n%s", lang, mcpOnly)
 		}
-		none := renderRulesSectionHinted(lang, "", nil, nil)
+		none := renderRulesSectionHinted(lang, "", false, nil, nil)
 		if strings.Contains(none, "gofer_submit_result") || strings.Contains(none, "gofer job result") {
 			t.Fatalf("%s must be able to leave the hint out entirely:\n%s", lang, none)
+		}
+	}
+}
+
+// TestResultHintSkipOnlyForScheduledRuns: an agent without the gofer MCP surface learns
+// the decisions only from this hint, so a schedule-started run must be told about skip
+// there; any other run must not be, and a job told nothing stays told nothing.
+func TestResultHintSkipOnlyForScheduledRuns(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZhCN} {
+		for _, key := range []string{selfResultHintBoth, selfResultHintMCP} {
+			if got := renderRulesSectionHinted(lang, key, true, nil, nil); !strings.Contains(got, "skip") {
+				t.Fatalf("%s/%s scheduled run lacks the skip line:\n%s", lang, key, got)
+			}
+			if got := renderRulesSectionHinted(lang, key, false, nil, nil); strings.Contains(got, "skip") {
+				t.Fatalf("%s/%s unscheduled run must not mention skip:\n%s", lang, key, got)
+			}
+		}
+		if got := renderRulesSectionHinted(lang, "", true, nil, nil); strings.Contains(got, "skip") {
+			t.Fatalf("%s a job with no hint must not get the skip line:\n%s", lang, got)
 		}
 	}
 }
