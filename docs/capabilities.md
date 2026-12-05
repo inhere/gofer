@@ -2,7 +2,7 @@
 
 > 一句话定位：把 codex / claude 等 agent 与普通命令桥接成可追踪、可验收的异步任务（job）的控制平面，提供 CLI / HTTP / MCP / Web 四种入口；自身不内置模型。
 >
-> **适用版本：截至 v0.231.0**（CHANGELOG 最新已发布版本，2026-12-05）。
+> **适用版本：截至 v0.230.0**（CHANGELOG 最新已发布版本，2026-12-05）。
 
 ## 维护说明
 
@@ -53,7 +53,7 @@
 | worktree 隔离与交付 | `--worktree` 在独立 git worktree 与分支中运行；合并 / 推分支 / 开 PR 三种交付；目录锁；同一 checkout 改不同目录时可用 `--scope` 收窄目录锁，scope 不相交即可并行。默认位置为 `<git 顶层>/.worktrees/<name>`（未给 name 时为 job id），并写入仓库本地 `info/exclude`；显式 `worktree.dir` 不变，旧位置的 worktree 仍可列出、合并与清理；登记的目录还在但已不是该分支的 checkout 时按「已失效」说明（`state: "gone"`），不再当作 checkout 读 git 状态（v0.214.0） | CLI `job run --worktree`、`job run --scope`、`job worktree ls\|merge\|rm`、`job deliver`；Web 任务详情 | 稳定（worktree 与合并）；交付 push / PR 见 stability.md 实验性说明 | [runbook/parallel-jobs-with-worktree.md](runbook/parallel-jobs-with-worktree.md) |
 | 只读 job | 只读审查模式 | CLI `job run --read-only` | 未标注 | job-advanced.md「只读 job」 |
 | 只读参考目录 | 给 job 挂只读参考目录，提交时做路径与符号链接范围校验（v0.203.0 新增） | CLI `job run --read-dir`；项目 `read_dirs`；计划待办目录字段 | 未标注（较新） | job-advanced.md「只读参考目录」 |
-| 续接 | 中断后续跑同一 agent 会话；继承旧会话开新会话；运行中追加需求；worktree 已失效时续跑（含自动续跑、待办接续、故障转移与重试）被拒绝、不回落主 checkout，`job rerun` 续跑类 job 沿用其 worktree（v0.214.0）；自动续跑与故障转移的任务书带「中断现场」行，指出上一轮停在哪个未完成的工具调用（ACP job，v0.231.0） | CLI `job resume`、`job run --from-session`；`job follow-up` 相关命令；MCP `gofer_job_follow_up` | 稳定 | job-advanced.md「中断后续跑」「继承旧会话」 |
+| 续接 | 中断后续跑同一 agent 会话；继承旧会话开新会话；运行中追加需求；worktree 已失效时续跑（含自动续跑、待办接续、故障转移与重试）被拒绝、不回落主 checkout，`job rerun` 续跑类 job 沿用其 worktree（v0.214.0）；自动续跑与故障转移的任务书带「中断现场」行，指出上一轮停在哪个未完成的工具调用（ACP job，v0.230.0） | CLI `job resume`、`job run --from-session`；`job follow-up` 相关命令；MCP `gofer_job_follow_up` | 稳定 | job-advanced.md「中断后续跑」「继承旧会话」 |
 | ACP 持续会话 | `--session` 持续对话，下一轮 `job say`、结束 `job end`；结束后可在 Web 找到并接着对话（会话页 ACP 页签按会话列出，进工作台回看与续接，v0.213.0）；worker 进程重启（含升级）后用原 job id 接回，serve 重启时停在提问上的会话接回到等待输入、旧提问记为已失效（v0.216.0） | CLI `job say` / `job end`；MCP `gofer_job_say` / `gofer_job_end`；Web 会话页 ACP 页签、工作台 | 未标注 | job-advanced.md「ACP 持续会话」 |
 | 托管常驻会话 | `--hosted` 的持续会话不因空闲结束、没有最长时限，只在 `job end` 或出错时结束；需要协议 ≥ v32 的 worker | CLI `job run --session --hosted`；HTTP / MCP 字段 `hosted`；Web 新建会话「托管」、job 详情与工作台线程「托管」标记 | 实验（v0.216.0） | job-advanced.md「ACP 持续会话」 |
 | 常驻会话（seat） | 给长期会话一个稳定身份：名字、用途、章程（charter）、当前绑定的会话与历史；章程在每次 SessionStart 注入，新会话坐上去时注入一次续接告知；`seat open` 打印回到该会话的命令（不带 job 全局参数、写明执行机器），已结束的 ACP seat 可重启；附流程约定章程模板；ACP job 失败结束时状态为「失败」；把在跑的 ACP job 绑进 seat 时补送一次章程，坐着的 job 被删除后 seat 回到空位；`GET /v1/seats/{id}/history` 给绑定与章程历史；Web 工作台侧栏「常驻会话」名册（按项目分组、实时状态点、在终端继续 / 打开线程 / 编辑 / 归档），会话行可「设为常驻」，`?seat=<id>` 直接定位名册里那一行；名册行显示当前流程步 | CLI `seat ls\|add\|show\|set\|rm\|bind\|unbind\|open`；HTTP `/v1/seats*`；Web 工作台名册 | 实验（v0.217.0，名册 v0.218.0，定位 v0.219.0，流程步 v0.220.0） | sessions-relay.md「常驻会话（seat）」 |
@@ -90,11 +90,11 @@
 | 定时任务运行健康 | 叠跑策略（上一轮未结束就跳过 / 照常提交）、运行次数上限、连续失败自动暂停；`schedule list` 的 `RUNS` 列显示「第 n 次 / 上限」，`schedule show` 另有 `overlap` / `runs` / `failures` 与暂停原因；自动暂停发 `schedule.paused` 通知并在「等我」出卡（可直接启用）；次数与失败只统计定时触发（`schedule run` 与 webhook 不计入也不清零），人工启用清零失败计数 | CLI `schedule add\|edit --overlap --max-runs --max-failures`、`schedule list` / `show`；HTTP 创建与 `PATCH`；Web 定时页与新建页 | 变化中（v0.214.0） | commands.md「schedule」 |
 | 定时任务前置检查 | 到点、提交任务之前先在 server 本机跑一条命令（不经 shell）：退出码 0 提交、2 跳过本轮、其它或超时记一轮失败；输出末尾 4KB 经 `GOFER_PRECHECK_OUTPUT` 与 `{{precheck_output}}` 交给任务，`skip_unchanged` 时输出与上次实际提交的那次相同就跳过；命令环境剥掉 gofer 自己的凭据，远程 runner 的调度设不了（400）；设置或修改需要权限 `schedule.precheck`（默认只有根管理员） | CLI `schedule add\|edit --precheck --precheck-timeout --precheck-skip-unchanged --clear-precheck`；HTTP schedule `precheck {argv, timeout_sec, skip_unchanged}` | 变化中（v0.214.0） | commands.md「schedule」；[reference/permissions.md](reference/permissions.md) |
 | seat 定时送话 | 定时任务的投递目标可以是一个 seat（`target: seat:<id>`）：到点把文本送给 seat 当前的会话——在线终端会话直接送达，ACP 会话 `job say`，已结束的 ACP 先重启再作为第一轮送入；文本带系统前缀「定时消息」；会话不在线时排队（每个 seat 每条定时只留一条，24 小时过期），有会话绑进 seat 或会话重新上线时立即补发，卡片显示「已排队，上线后补发」、主操作跳到名册里的该 seat；定时跟着 seat 走（换绑后送到新会话），seat 归档 / 删除时停用其定时 | CLI `seat schedule <name> --cron --text`、`seat schedule <name> --ls`、`schedule ls` 的 `TARGET` 列；HTTP schedule `target` | 实验（v0.218.0，离线补发 v0.219.0） | sessions-relay.md、commands.md「seat」 |
-| 巡检回执 | 定时 agent job 用 `gofer_submit_result` 报 `skip`（必须带理由）表示本轮无新内容：不发结束通知、不进「等我」，记 `schedule.run_skipped`；连续 N 轮（`missing_receipt_alert`，默认 3）没有回执时「等我」出「巡检没有回执」卡；Web 定时详情显示连续无回执轮数与运行历史 | MCP `gofer_submit_result`、CLI `job result`；CLI `schedule add\|edit --missing-receipt-alert N`；HTTP schedule `missing_receipt_alert` | 实验（v0.231.0） | commands.md「schedule」 |
-| 定时任务跨轮上下文 | 开启后每轮拿到 `GOFER_SCHEDULE_ID` / `GOFER_SCHEDULE_RUN` / `GOFER_PREV_JOB_ID` / `GOFER_PREV_STATUS` / `GOFER_PREV_RECEIPT`（v0.231.0）（带模板的请求另有 `{{schedule_run}}` 等小写变量），agent job 的 prompt 前多一段说明这是第几次、上一轮结果如何（引用上一轮最后一条回复末尾，并注明不是指令） | CLI `schedule add\|edit --context on\|off`；HTTP `context` | 变化中（v0.214.0） | commands.md「schedule」 |
+| 巡检回执 | 定时 agent job 用 `gofer_submit_result` 报 `skip`（必须带理由）表示本轮无新内容：不发结束通知、不进「等我」，记 `schedule.run_skipped`；连续 N 轮（`missing_receipt_alert`，默认 3）没有回执时「等我」出「巡检没有回执」卡；Web 定时详情显示连续无回执轮数与运行历史 | MCP `gofer_submit_result`、CLI `job result`；CLI `schedule add\|edit --missing-receipt-alert N`；HTTP schedule `missing_receipt_alert` | 实验（v0.230.0） | commands.md「schedule」 |
+| 定时任务跨轮上下文 | 开启后每轮拿到 `GOFER_SCHEDULE_ID` / `GOFER_SCHEDULE_RUN` / `GOFER_PREV_JOB_ID` / `GOFER_PREV_STATUS` / `GOFER_PREV_RECEIPT`（v0.230.0）（带模板的请求另有 `{{schedule_run}}` 等小写变量），agent job 的 prompt 前多一段说明这是第几次、上一轮结果如何（引用上一轮最后一条回复末尾，并注明不是指令） | CLI `schedule add\|edit --context on\|off`；HTTP `context` | 变化中（v0.214.0） | commands.md「schedule」 |
 | 计划看板 | plan 总览（分段进度条）、自动驾驶看板；详情页任务页签分页；总览默认筛选「进行中 + 受阻」，受阻计划不再从默认列表消失 | Web「计划」 | 变化中（部分 Web 页面） | [design/2026-09-22-plan-autopilot-board-and-container-worker-design.md](design/2026-09-22-plan-autopilot-board-and-container-worker-design.md)、web-console.md |
-| 决策点问人 | agent 阻塞提问，人在 Web 作答；可带问题标识 `key`，同一 todo / job 用同一 key 重复问时合并到原卡并累计次数（web 显示「已问 N 次」），满 3 次计划置 blocked（v0.231.0） | MCP `gofer_ask_human`；CLI `plan ask [--key]` / `decisions` / `answer`；HTTP `POST /v1/decisions` | 稳定（随 plan） | plans-workflows.md「决策点问人」 |
-| 打回改派 | 把 `done` / `doing` 的 todo 退回（理由必填），原项进终态 `revision`（保留记录、不放行后继），由复制项或指定的新 todo 链在原位置接替，依赖在一个事务里改写并查环 | CLI `plan reject-todo <todo> --note [--replace]… [--assign] [--model]`；HTTP `POST /v1/todos/{todo_id}/reject`；Web 计划详情「打回」 | 实验（v0.231.0） | plans-workflows.md |
+| 决策点问人 | agent 阻塞提问，人在 Web 作答；可带问题标识 `key`，同一 todo / job 用同一 key 重复问时合并到原卡并累计次数（web 显示「已问 N 次」），满 3 次计划置 blocked（v0.230.0） | MCP `gofer_ask_human`；CLI `plan ask [--key]` / `decisions` / `answer`；HTTP `POST /v1/decisions` | 稳定（随 plan） | plans-workflows.md「决策点问人」 |
+| 打回改派 | 把 `done` / `doing` 的 todo 退回（理由必填），原项进终态 `revision`（保留记录、不放行后继），由复制项或指定的新 todo 链在原位置接替，依赖在一个事务里改写并查环 | CLI `plan reject-todo <todo> --note [--replace]… [--assign] [--model]`；HTTP `POST /v1/todos/{todo_id}/reject`；Web 计划详情「打回」 | 实验（v0.230.0） | plans-workflows.md |
 | 推进可靠性 | 推进事件先落库再执行；serve 启动后与每 60 秒扫描补推进：重放残留事件、补派已就绪未派出的待办、补链接「job 已结束但待办仍在进行中」（serve 重启中断的 job 会让 plan 正确进入 blocked）；失败事件最多重试 5 次后丢弃并记审计 | 自动 | 变化中（v0.215.0） | plans-workflows.md |
 | plan 推进引擎（只记录） | 每条计划可开推进引擎；本版只有 `record` 等级：记录每个推进事件上它本来会做的动作（带规则与风险），24 小时内与实际处理比对出一致率与「连续 20 次 ≥ 90%」升级建议；三项预算只计数 | CLI `plan drive on\|off\|status\|report`；HTTP `/v1/plans/{id}/driver`、`/driver/report`；Web 计划详情「推进记录」、计划列表等级徽标；`plan drive report --recent N` 列最近动作，被中断的 job 判为重试（v0.216.0） | 实验（v0.215.0） | plans-workflows.md、[design/2026-11-16-plan-driver-autonomy-design.md](design/2026-11-16-plan-driver-autonomy-design.md) |
 
@@ -156,7 +156,7 @@
 
 | 子项 | 说明 | 主要入口 | 稳定程度 | 文档 |
 |---|---|---|---|---|
-| 送达口径 | 结束通知 / 会话外发、seat 定时送话、团队路由、信箱卡、定时投递的读取接口统一追加 `delivery_state`：`queued` / `sent` / `consumed` / `unknown` / `failed`，Web 只在 `consumed` 时显示「已送达对方」 | HTTP 各读取接口的 `delivery_state` | 实验（v0.231.0） | [reference/http-api.md](reference/http-api.md) |
+| 送达口径 | 结束通知 / 会话外发、seat 定时送话、团队路由、信箱卡、定时投递的读取接口统一追加 `delivery_state`：`queued` / `sent` / `consumed` / `unknown` / `failed`，Web 只在 `consumed` 时显示「已送达对方」 | HTTP 各读取接口的 `delivery_state` | 实验（v0.230.0） | [reference/http-api.md](reference/http-api.md) |
 | IM webhook | 钉钉 / 飞书 / 通用 webhook 出站通知，签名、重试、文本长度限制 | 配置 `server.notification.webhooks`；Web 设置 → 通知（含机器人测试发送） | 未标注 | [runbook/im-notification.md](runbook/im-notification.md) |
 | 出站白名单 | 出站总开关、`allow_hosts`、`allow_http` 等全局设置，可在 Web 编辑 | 配置 `server.notification`；Web 设置 → 通知 → 全局设置 | 未标注 | im-notification.md |
 | 桌面通知 | server 在所在主机弹系统通知，默认订阅审批 / 提问 / 等回复等事件 | 配置 `server.notification.desktop` | 未标注 | server-config.md（桌面通知段） |
