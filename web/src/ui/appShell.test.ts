@@ -99,12 +99,12 @@ describe('AppShell top bar', () => {
   })
 
   it('renders the phone tab bar and the more sheet only at the tab-bar width', () => {
-    // 底栏可以被页面收起（utils/tabBar.ts）：收起时整条不渲染，只剩底部正中的展开按钮
+    // 底栏可以被页面收起（utils/tabBar.ts）：收起时整条不渲染，只剩右下角浮动的展开按钮
     expect(shell).toContain('v-if="hasTabBar(form) && !tabBar.hidden.value" class="tabs"')
     expect(shell).toContain('data-test="tabs-handle"')
-    // 拉手在底部正中（单手好点），不再贴左侧边缘
-    expect(shell).toMatch(/\.tabs-handle \{[^}]*left: 50%;[^}]*translateX\(-50%\)/)
-    expect(shell).toContain("'shell--handle': hasTabBar(form) && tabBar.hidden.value")
+    // 浮动的圆形按钮：落在输入框下方那一行右侧，点击区域 34px 见方，不占页面高度
+    expect(shell).toMatch(/\.tabs-handle \{[^}]*bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 4px\)[^}]*width: 34px;[^}]*height: 34px;[^}]*border-radius: 50%/)
+    expect(shell).not.toContain('shell--handle')
     expect(shell).toContain('data-test="tabs-scrim"')
     expect(shell).toContain('data-test="more-sheet"')
     expect(shell).toContain('data-test="tab-more"')

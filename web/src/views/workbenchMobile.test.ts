@@ -22,7 +22,8 @@ describe('Workbench mobile controls', () => {
   })
 
   it('leaves room for the bottom-centre menu handle while the tab bar is collapsed', () => {
-    // 外壳收起底栏时给拉手让出 --tabs-handle-h；工作台高度写死视口高，要扣掉它才不多出滚动
-    expect(page).toContain('.workbench-page { height: calc(100vh - 53px - var(--tabs-handle-h)); }')
+    // 收起底栏后的展开按钮是浮动的，不占高度：工作台高度只扣顶栏
+    expect(page).toContain('.workbench-page { height: calc(100vh - 53px); }')
+    expect(page).not.toContain('--tabs-handle-h')
   })
 })
