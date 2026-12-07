@@ -23,7 +23,7 @@ func sleepDispatchServer(t *testing.T) *Server {
 		p.AllowedAgents = append(p.AllowedAgents, stageDispatchSleepAgent)
 		cfg.Projects["self"] = p
 		cfg.Agents = map[string]config.AgentConfig{
-			stageDispatchSleepAgent: {Type: agent.TypeCLIAgent, Command: testcmd.Path(t), Args: []string{"sleep", "{{prompt}}"}},
+			stageDispatchSleepAgent: {Type: agent.TypeCLIAgent, Command: testcmd.Path(t), Args: []string{"sleep", "60s"}},
 		}
 	})
 }
