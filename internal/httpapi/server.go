@@ -951,6 +951,9 @@ func New(serverCfg *config.ServerConfig, token string, allowEmptyToken bool, job
 		jobs.SetStageNotes(s.stages())
 		// A session on a team's leader seat takes the leader protocol block too (job cannot import team).
 		jobs.SetTeamNotes(lazyProtocol{s})
+		// A plan decision a person answers tells the plan's supervisor session (gofer-rge0),
+		// through the relay's session messenger (job cannot import sessionrelay).
+		jobs.SetDecisionAnsweredSender(decisionAnsweredNotifier{relay: s.relay})
 		// A schedule that targets a seat hands its text to the seat service (job cannot import seat).
 		if d := jobs.ScheduleDispatcher(); d != nil {
 			d.SetSeatDeliverer(seatScheduleDeliverer{s})

@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -79,6 +81,22 @@ func toDecisionView(d jobstore.PlanDecision) decisionView {
 		_ = json.Unmarshal([]byte(d.OptionsJSON), &v.Options)
 	}
 	return v
+}
+
+// decisionAnsweredNotifier is the job service's DecisionAnsweredSender: the "your plan's
+// decision was answered" notice goes into the plan's supervisor session through the
+// session relay's messenger (job cannot import sessionrelay, G022). A server without a
+// relay is a store-only server: it has no sessions, so the notice has nowhere to go.
+type decisionAnsweredNotifier struct{ relay *sessionrelay.Service }
+
+func (d decisionAnsweredNotifier) NotifyDecisionAnswered(ctx context.Context, n job.DecisionAnsweredNotice) error {
+	if d.relay == nil {
+		return errors.New("decision answer notice: this server has no session relay")
+	}
+	return d.relay.NotifyDecisionAnswered(ctx, sessionrelay.DecisionAnsweredNotice{
+		TargetSession: n.TargetSession, DecisionID: n.DecisionID, PlanID: n.PlanID,
+		Title: n.Title, Answer: n.Answer, AnsweredBy: n.AnsweredBy,
+	})
 }
 
 // askDecisionReq is the POST /v1/decisions body. PlanID is optional (empty =
@@ -240,7 +258,7 @@ func (s *Server) handleAnswerDecision(c *rux.Context) {
 		s.writeStaleCard(c, "answer decision", jobstore.DecisionFingerprint(prev))
 		return
 	}
-	ok, err = s.jobs.Meta().AnswerDecisionIf(id, body.Answer, decisionAnswerer(c), body.Expect)
+	ok, err = s.jobs.AnswerDecision(c.Req.Context(), id, body.Answer, decisionAnswerer(c), body.Expect)
 	if err != nil {
 		if s.staleOr(c, err, "answer decision", jobstore.DecisionFingerprint(prev)) {
 			return

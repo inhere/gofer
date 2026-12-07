@@ -260,6 +260,7 @@ gofer plan answer <decision-id> --answer "方案A"
 - 超时兜底在 agent 侧：收到 `expired` 后按预案继续（执行推荐项），或把该步 todo 置 `skipped` 并说明——不无限阻塞、不原地重问。
 - `timeout_sec` 缺省 1800（范围 2 秒到 24 小时）；按宿主客户端的工具调用超时上限来设，宿主先杀调用时决策留 OPEN、到期自动过期。
 - 一次只问一个决策点是范式建议，不是连接限制。
+- **作答会通知监督会话**：卡属于某个 plan、且不是会话中继的问答时，人作答（web「等我」、`gofer plan answer`、MCP 轮询拿到答案都算）后，如果该 plan 绑定了主 Agent 会话并且开了通知（`plan create --notify`），那条会话会收到一条 `[gofer · 决策已答] <决策 id> <标题> → <答案>（答题人 …）` 的系统通知，与 job 完成通知同一风格。只在这张卡真的从待答变成已答时发一次：过期、释放、重复作答不发，监督会话自己作答时也不发。
 - 可选 `key`（`plan ask` 同名 `--key`）给问题起个标识（单行、至多 128 字符）：同一问题重复问时用**同一个** key，不同问题用不同 key。同一 todo（无 todo 时按同一 job，CLI 取 `GOFER_JOB_ID`）下同 key 的再次提问，在原问题仍待答、或被回答后 10 分钟内，不会新建卡片，而是在原卡上累计「已问 N 次」并返回原决策；累计到 3 次，该 todo 所在 plan 置 `blocked`（理由写入 todo 备注并推送一次），人回答该决策或 `gofer plan resume <plan-id>` 后解开。不同 key 互不合并；不带 key 的提问行为不变。
 
 ## 自主推进（plan drive）

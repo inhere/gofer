@@ -296,6 +296,9 @@ type Service struct {
 	// teamNotes supplies the leader-protocol block a session on a team's leader seat takes before
 	// each turn; nil adds none.
 	teamNotes TeamNoter
+	// decisionAnswered speaks the "your plan's decision was answered" notice into the plan's
+	// supervisor session; nil sends none (see decision_answer.go).
+	decisionAnswered DecisionAnsweredSender
 
 	// wf is the workflow engine seam (layering design §13.4): the ONLY reverse
 	// dependency from the single-job path to the workflow sub-package. finish drives

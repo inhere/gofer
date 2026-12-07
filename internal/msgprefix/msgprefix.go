@@ -8,6 +8,8 @@
 //	[web reply, <user>] …
 //	[gofer · job 完成] …         gofer system messages, one prefix per type
 //	[gofer · job done] …
+//	[gofer · 决策已答] …         a plan decision a person answered, told to the plan's
+//	[gofer · decision answered] …  supervisor session
 //	[gofer · 退信] …             a letter gofer could not deliver, returned to its sender
 //	[gofer · bounce] …
 //
@@ -43,6 +45,9 @@ const (
 	WebReply = "web-reply"
 	// JobDone is a "your job has finished" notice.
 	JobDone = "job-done"
+	// DecisionAnswered is the notice that a person answered a plan's decision card
+	// (the plan's supervisor session is told).
+	DecisionAnswered = "decision-answered"
 	// Wakeup is a wakeup instruction (a continuation that a timer / event started).
 	Wakeup = "wakeup"
 	// WorkHandoff is a work item's hand-over request.
@@ -114,6 +119,10 @@ var systemPrefixes = map[string]map[i18n.Lang]string{
 	JobDone: {
 		i18n.ZhCN: "[gofer · job 完成]",
 		i18n.EN:   "[gofer · job done]",
+	},
+	DecisionAnswered: {
+		i18n.ZhCN: "[gofer · 决策已答]",
+		i18n.EN:   "[gofer · decision answered]",
 	},
 	Wakeup: {
 		i18n.ZhCN: "[gofer · 唤醒]",
@@ -232,6 +241,8 @@ const (
 
 	// JobDoneOpen opens a job-end notice.
 	JobDoneOpen = "[gofer · job 完成]"
+	// DecisionAnsweredOpen opens the notice that a person answered a plan decision.
+	DecisionAnsweredOpen = "[gofer · 决策已答]"
 	// WakeupOpen opens a wakeup instruction.
 	WakeupOpen = "[gofer · 唤醒]"
 	// WorkHandoffOpen opens a work item's hand-over request.
@@ -307,7 +318,7 @@ func SystemPrefixes() []string {
 
 // systemKinds lists the system kinds in documentation order.
 func systemKinds() []string {
-	return []string{JobDone, Wakeup, WorkHandoff, WorkReport, Steward, Memory, Hint, Stage, Team, Bounce}
+	return []string{JobDone, DecisionAnswered, Wakeup, WorkHandoff, WorkReport, Steward, Memory, Hint, Stage, Team, Bounce}
 }
 
 // Person reports whether kind is a person's message kind (the other kinds are
