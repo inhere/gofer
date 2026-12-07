@@ -15,7 +15,7 @@ import (
 )
 
 // TestRepoSyncManualOutlivesAutoSyncTimeout: a manual `repo sync` of a large tracker
-// (first sync of ~1000 issues takes several seconds) must not be cut off by the 2s
+// (first sync of ~1000 issues takes several seconds) must not be cut off by the short
 // timeout that only exists so automatic sync never stalls a write command.
 func TestRepoSyncManualOutlivesAutoSyncTimeout(t *testing.T) {
 	root := t.TempDir()

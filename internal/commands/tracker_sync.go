@@ -15,6 +15,12 @@ import (
 	"github.com/inhere/gofer/internal/tracker"
 )
 
+// autoSyncTimeout bounds the sync a write command runs behind the user's back
+// (issue create / update / close, memory set …): 5s because a busy server often
+// needs longer than 2s, while a failure is only reported and never blocks the
+// command.
+const autoSyncTimeout = 5 * time.Second
+
 func tryAutoSync(c *gcli.Command, s *tracker.Store) {
 	_ = c
 	cfg, err := s.ReadConfig()
@@ -25,11 +31,14 @@ func tryAutoSync(c *gcli.Command, s *tracker.Store) {
 	if err != nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), autoSyncTimeout)
 	defer cancel()
 	report, err := tracker.SyncHTTPWithToken(ctx, s, strings.TrimRight(cli.BaseURL(), "/"), cli.Token())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "sync warning:", err)
+		// The write already landed locally, so the command still succeeds; but the
+		// change is server-invisible until a sync runs, which is what the message
+		// says (and which command fixes it).
+		fmt.Fprintln(os.Stderr, cliText("cli.repo.sync.failed", "error", err))
 		return
 	}
 	if report.RepairedToServer > 0 || report.RepairedToLocal > 0 || len(report.Unresolved) > 0 {
