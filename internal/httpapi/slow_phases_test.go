@@ -14,9 +14,9 @@ import (
 // captureEvents runs fn with a JSON logger and returns the rows keyed by their event name.
 func captureEvents(t *testing.T, fn func()) map[string]map[string]any {
 	t.Helper()
-	var b bytes.Buffer
+	b := &lockedBuffer{} // locked: server goroutines log through the default logger too
 	old := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&b, nil)))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(b, nil)))
 	defer slog.SetDefault(old)
 	fn()
 	out := map[string]map[string]any{}

@@ -25,9 +25,9 @@ func withSlowThreshold(t *testing.T, d time.Duration) {
 // captureSlowEvents collects the server.http_slow rows emitted by fn.
 func captureSlowEvents(t *testing.T, fn func()) []map[string]any {
 	t.Helper()
-	var b bytes.Buffer
+	b := &lockedBuffer{} // locked: server goroutines log through the default logger too
 	old := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&b, nil)))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(b, nil)))
 	defer slog.SetDefault(old)
 	fn()
 	var out []map[string]any

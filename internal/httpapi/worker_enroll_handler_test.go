@@ -443,9 +443,11 @@ func TestEnrollAdminRoutesRefuseNonPeopleAndMissingPermission(t *testing.T) {
 // confirm, with every response carrying no-store and the token confined to the one
 // collect response (not in the list, the accept answer, the audit rows, nor the logs).
 func TestEnrollEndToEndAndTokenConfinement(t *testing.T) {
-	var logs bytes.Buffer
+	// Locked: the server's background goroutines (the admin audit flush) log through the
+	// default logger while the test reads it.
+	logs := &lockedBuffer{}
 	old := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(old) })
 
 	e := newEnrollEnv(t, true)
@@ -548,7 +550,7 @@ func TestEnrollEndToEndAndTokenConfinement(t *testing.T) {
 			t.Errorf("token leaked into a response: %s", body)
 		}
 	}
-	if l := logs.String(); strings.Contains(l, got.WorkerToken) || strings.Contains(l, enrollSecret1) {
+	if l := string(logs.Bytes()); strings.Contains(l, got.WorkerToken) || strings.Contains(l, enrollSecret1) {
 		t.Errorf("token or enroll secret in the logs:\n%s", l)
 	}
 	for _, kind := range []string{workerenroll.AuditRequest, workerenroll.AuditAccept, workerenroll.AuditCollect, workerenroll.AuditCancel, workerenroll.AuditCodeMismatch, workerenroll.AuditSecretMismatch} {
