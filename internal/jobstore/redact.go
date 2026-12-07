@@ -401,9 +401,31 @@ func redactString(text string, literals []string, patterns []*regexp.Regexp) (st
 	for _, literal := range literals {
 		count += strings.Count(text, literal)
 		text = strings.ReplaceAll(text, literal, redactReplacement)
-		for _, frag := range literalFragments(literal) {
-			count += strings.Count(text, frag)
+		frags := literalFragments(literal)
+		if len(frags) == 0 {
+			continue
+		}
+		// Every prefix fragment starts with the shortest one and every suffix fragment ends
+		// with the shortest one, so a fragment can only match while the text holds its side's
+		// shortest piece. The flags are recomputed after each replacement (it may create or
+		// destroy a piece), which keeps this identical to trying every fragment.
+		preFloor, sufFloor := frags[len(frags)-2], frags[len(frags)-1]
+		hasPre, hasSuf := strings.Contains(text, preFloor), strings.Contains(text, sufFloor)
+		for i, frag := range frags {
+			if i%2 == 0 {
+				if !hasPre {
+					continue
+				}
+			} else if !hasSuf {
+				continue
+			}
+			n := strings.Count(text, frag)
+			if n == 0 {
+				continue
+			}
+			count += n
 			text = strings.ReplaceAll(text, frag, redactReplacement)
+			hasPre, hasSuf = strings.Contains(text, preFloor), strings.Contains(text, sufFloor)
 		}
 	}
 	for _, pattern := range patterns {
