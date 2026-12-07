@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/inhere/gofer/internal/agent"
+	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/httpapi"
 	"github.com/inhere/gofer/internal/job"
@@ -43,6 +44,9 @@ func libraryTestServer(t *testing.T) string {
 	jobs := job.NewService(cfg, projects, agents, runners, st, nil)
 	eng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(eng)
+	if _, err := jobs.Meta().ApplyLegacyCapabilityGrants(authz.LegacyCapabilityGrants(&cfg.Server)); err != nil {
+		t.Fatalf("convert the old capability keys: %v", err)
+	}
 	srv := httpapi.New(&cfg.Server, "", true, jobs, eng, projects, agents, nil, nil, nil, nil)
 	skills, err := skill.NewStore(filepath.Join(root, "skills"), st, skill.DefaultLimits())
 	if err != nil {

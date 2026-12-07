@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/agent"
+	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/httpapi"
 	"github.com/inhere/gofer/internal/job"
@@ -86,6 +87,9 @@ func newPeerBridge(t *testing.T) *bridge {
 	drainOnCleanup(t, jobs)
 	jobsEng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(jobsEng)
+	if _, err := jobs.Meta().ApplyLegacyCapabilityGrants(authz.LegacyCapabilityGrants(&cfg.Server)); err != nil {
+		t.Fatalf("convert the old capability keys: %v", err)
+	}
 	s := httpapi.New(&cfg.Server, "", true, jobs, jobsEng, projects, agents, nil, nil, nil, nil)
 	return &bridge{jobs: jobs, srv: httptest.NewServer(s.Handler())}
 }
@@ -122,6 +126,9 @@ func newHostBridge(t *testing.T, peerURL string) *bridge {
 	drainOnCleanup(t, jobs)
 	jobsEng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(jobsEng)
+	if _, err := jobs.Meta().ApplyLegacyCapabilityGrants(authz.LegacyCapabilityGrants(&cfg.Server)); err != nil {
+		t.Fatalf("convert the old capability keys: %v", err)
+	}
 	s := httpapi.New(&cfg.Server, "", true, jobs, jobsEng, projects, agents, nil, nil, nil, nil)
 	return &bridge{jobs: jobs, srv: httptest.NewServer(s.Handler())}
 }
@@ -478,6 +485,9 @@ func newPeerBridgeGit(t *testing.T) *bridge {
 	drainOnCleanup(t, jobs)
 	jobsEng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(jobsEng)
+	if _, err := jobs.Meta().ApplyLegacyCapabilityGrants(authz.LegacyCapabilityGrants(&cfg.Server)); err != nil {
+		t.Fatalf("convert the old capability keys: %v", err)
+	}
 	s := httpapi.New(&cfg.Server, "", true, jobs, jobsEng, projects, agents, nil, nil, nil, nil)
 	return &bridge{jobs: jobs, srv: httptest.NewServer(s.Handler())}
 }
