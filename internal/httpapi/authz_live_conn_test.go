@@ -163,8 +163,8 @@ func TestTunnelClosesWhenItsGrantIsRevoked(t *testing.T) {
 }
 
 // TestTunnelStaysWhenAnotherSourceStillGrantsIt: 断开时重新判定一次（设计 §6「仍然有权限的连接保留」）
-// — alice holds tunnel.open from the configuration AND from a grant, so revoking the grant changes
-// nothing for the tunnel that is already open.
+// — alice holds tunnel.open from the converted can_tunnel grant AND from a second grant, so revoking
+// one of them changes nothing for the tunnel that is already open.
 func TestTunnelStaysWhenAnotherSourceStillGrantsIt(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
@@ -179,7 +179,7 @@ func TestTunnelStaysWhenAnotherSourceStillGrantsIt(t *testing.T) {
 	key := s.liveConns.snapshot()[0].key
 
 	revokeGrant(t, s, grant.ID)
-	// The config-derived floor still holds tunnel.open, so the tunnel must still be there and must
+	// The converted grant still holds tunnel.open, so the tunnel must still be there and must
 	// still carry traffic — the SAME registration, not one that came back.
 	echoTunnelOnce(t, conn)
 	waitLiveConn(t, s, 1, "the tunnel that still holds tunnel.open stays registered")
@@ -188,10 +188,11 @@ func TestTunnelStaysWhenAnotherSourceStillGrantsIt(t *testing.T) {
 	}
 }
 
-// TestTunnelClosesWhenAConfigReloadDropsTheCapability: 配置重载后「配置推出的授权变了」也是断开条件
-// （设计 §6）— the reload takes can_tunnel away, so the derived tunnel.open is gone and the open
-// tunnel goes with it.
-func TestTunnelClosesWhenAConfigReloadDropsTheCapability(t *testing.T) {
+// TestTunnelClosesWhenTheConvertedGrantIsRevoked: the can_tunnel bit of a deployment with the
+// switch on became a `caller:alice` database grant at the upgrade (the old keys derive nothing
+// any more), and revoking that grant ends the tunnel it kept open — a config reload can no
+// longer do it.
+func TestTunnelClosesWhenTheConvertedGrantIsRevoked(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
@@ -202,15 +203,8 @@ func TestTunnelClosesWhenAConfigReloadDropsTheCapability(t *testing.T) {
 	})
 	conn := startTunnel(t, s, "tok-alice", "")
 
-	reloaded := config.ServerConfig{
-		Callers: []config.CallerConfig{
-			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice"}, // no can_tunnel any more
-		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
-	}
-	s.SetServerConfig(&reloaded)
-	waitLiveConnClosed(t, s, conn, "a reload that drops can_tunnel must close the tunnel it derived")
+	revokeGrant(t, s, "legacy-caps:caller:alice:"+authz.PermTunnelOpen)
+	waitLiveConnClosed(t, s, conn, "revoking the converted can_tunnel grant must close the tunnel it kept open")
 }
 
 // TestTunnelClosesWhenItsSessionGrantExpires: 会话授权到期是没有人通知的那类触发，由周期重新判定接住

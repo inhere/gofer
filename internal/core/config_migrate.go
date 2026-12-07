@@ -163,9 +163,6 @@ func (c *Core) planMigration(path string, opts config.MigrateOptions) (*migratio
 	}
 	planCallers(fileCfg, p)
 	planEntries(fileCfg, p)
-	if err := c.checkCapabilityGrants(fileCfg, p); err != nil {
-		return nil, err
-	}
 
 	// The before side: the configuration the file gives now, with the stored users, the
 	// chain the reload runs (overlays, stored callers).
@@ -378,46 +375,6 @@ func planEntries(fileCfg *config.Config, p *migrationPlan) {
 		}
 		p.res.Entries = append(p.res.Entries, me)
 	}
-}
-
-// checkCapabilityGrants refuses (as a blocker) a moving caller whose old capability bits are
-// still what gives it a permission: a stored user has no bits, so the permission must
-// already be a `caller:<id>` grant.
-func (c *Core) checkCapabilityGrants(fileCfg *config.Config, p *migrationPlan) error {
-	if len(p.moved) == 0 {
-		return nil
-	}
-	d := authz.Derive(&fileCfg.Server, true)
-	now := time.Now().Unix()
-	for _, m := range p.moved {
-		need := d.For(m.row.ID)
-		if len(need) == 0 {
-			continue
-		}
-		grants, err := c.Store.ListActiveAuthGrants(authz.SubjectOf(authz.SubjectCaller, m.row.ID))
-		if err != nil {
-			return err
-		}
-		var missing []string
-		for _, perm := range need {
-			ok := false
-			for _, g := range grants {
-				if (g.ExpiresAt == 0 || g.ExpiresAt > now) && authz.Match(g.Pattern, perm) {
-					ok = true
-					break
-				}
-			}
-			if !ok {
-				missing = append(missing, perm)
-			}
-		}
-		if len(missing) > 0 {
-			p.res.Blockers = append(p.res.Blockers, fmt.Sprintf(
-				"caller %q relies on a capability bit (with its require_*_capability switch on) for %s: grant them to caller:%s first (a stored user has no capability bits)",
-				m.row.ID, strings.Join(missing, ", "), m.row.ID))
-		}
-	}
-	return nil
 }
 
 // render builds the rewritten files of the plan and fills the per-file summaries.
@@ -652,17 +609,6 @@ func (p *migrationPlan) compare(after *config.Config, inTx bool) []string {
 	bd, ad := authz.Derive(&p.before.Server, true), authz.Derive(&after.Server, true)
 	if !slices.Equal(bd.Roots(), ad.Roots()) {
 		diffs = append(diffs, "root administrators differ")
-	}
-	if !slices.Equal(bd.Users(), ad.Users()) {
-		diffs = append(diffs, "permissions derived for users differ")
-	}
-	for _, id := range ids {
-		if _, isMoved := moved[id]; isMoved {
-			continue
-		}
-		if !slices.Equal(bd.For(id), ad.For(id)) {
-			diffs = append(diffs, "permissions derived for caller "+id+" differ")
-		}
 	}
 	return diffs
 }

@@ -44,8 +44,6 @@ import (
 const (
 	// sourceRoot: the caller is a root administrator, which holds every permission.
 	sourceRoot = "root"
-	// sourceConfig: derived from the old capability bits / governance switches (design §3).
-	sourceConfig = "config"
 	// sourceDB: a grant row of the subject `users`.
 	sourceDB = "db"
 )
@@ -488,12 +486,6 @@ func (s *Server) effective(callerID, sessionID string) *decision {
 	// be disabled) and before any grant is folded in.
 	if s.callerDisabled(callerID) {
 		return d
-	}
-	if derived != nil {
-		for _, p := range derived.Effective(callerID) {
-			d.perms[p] = struct{}{}
-			d.sources[p] = sourceConfig
-		}
 	}
 	g := s.dbGrantsNow()
 	if g == nil {

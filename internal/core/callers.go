@@ -30,6 +30,7 @@ import (
 	yaml "github.com/goccy/go-yaml"
 
 	"github.com/inhere/gofer/internal/agent"
+	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
 )
@@ -765,7 +766,7 @@ func (c *Core) fileCallerView(cfg *config.Config, cc config.CallerConfig) config
 		MaxConcurrentJobs: cc.MaxConcurrentJobs, RateLimit: cc.RateLimit, RateBurst: cc.RateBurst,
 		Ceiling: cc.Ceiling,
 	}
-	out.Warnings = callerWarnings(cfg, out)
+	out.Warnings = c.callerWarnings(cfg, out)
 	return out
 }
 
@@ -808,7 +809,7 @@ func (c *Core) storedCallerView(cfg *config.Config, row jobstore.StoredCaller,
 		out.MaxConcurrentJobs, out.RateLimit, out.RateBurst = entry.MaxConcurrentJobs, entry.RateLimit, entry.RateBurst
 		out.Ceiling = entry.Ceiling
 	}
-	out.Warnings = append(out.Warnings, callerWarnings(cfg, out)...)
+	out.Warnings = append(out.Warnings, c.callerWarnings(cfg, out)...)
 	return out
 }
 
@@ -817,22 +818,43 @@ func (c *Core) storedCallerView(cfg *config.Config, row jobstore.StoredCaller,
 //
 //   - a ceiling that admits the machine runner is not a security boundary (the load reports the
 //     same through LoadWarnings);
-//   - a caller with NO ceiling may edit the configuration through the ordinary write permission
-//     while governance.require_admin_capability is off (design「剩余风险」: no new limit, but the
-//     operator should know what an unlimited token can do).
-func callerWarnings(cfg *config.Config, view config.CallerView) []string {
+//   - a caller with NO ceiling that holds the ordinary write permission through a database grant
+//     (its own or the `users` one) can edit the configuration and set `agents.*.command`
+//     (design「剩余风险」: no new limit, but the operator should know what an unlimited token can do).
+func (c *Core) callerWarnings(cfg *config.Config, view config.CallerView) []string {
 	var out []string
 	if view.Ceiling != nil {
 		if w, ok := config.CallerCeilingWarning("caller", config.CallerConfig{ID: view.ID, Ceiling: view.Ceiling}); ok {
 			out = append(out, w)
 		}
 	}
-	if view.Ceiling == nil && cfg != nil && !cfg.Server.Governance.RequireAdminCapability {
+	if view.Ceiling == nil && c.callerHoldsConfigWrite(view.ID) {
 		out = append(out, fmt.Sprintf(
-			"caller %q has no ceiling: while governance.require_admin_capability is off, this caller "+
-				"holds `config.write` and can set `agents.*.command`", view.ID))
+			"caller %q has no ceiling: it holds `config.write` through a database grant and can set `agents.*.command`", view.ID))
 	}
 	return out
+}
+
+// callerHoldsConfigWrite reports whether an active database grant (for `users` or for the caller
+// itself) gives id the ordinary config write permission. A read failure answers false: the notice
+// is advice, never a decision.
+func (c *Core) callerHoldsConfigWrite(id string) bool {
+	if c == nil || c.Store == nil || id == "" {
+		return false
+	}
+	now := time.Now().Unix()
+	for _, subject := range []string{jobstore.SubjectUsers, authz.SubjectOf(authz.SubjectCaller, id)} {
+		grants, err := c.Store.ListActiveAuthGrants(subject)
+		if err != nil {
+			continue
+		}
+		for _, g := range grants {
+			if (g.ExpiresAt == 0 || g.ExpiresAt > now) && authz.Match(g.Pattern, authz.PermConfigWrite) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // callerAuditValue renders the audited picture of one caller state. An audit line (and the log,

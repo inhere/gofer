@@ -274,7 +274,7 @@ func TestExpansionAgainstAGrownCatalog(t *testing.T) {
 	grown := []Permission{
 		{Name: "tracker.sync", Risk: RiskLow, Source: SourceSeed, SeedVersion: SeedV1},
 		{Name: "tracker.export", Risk: RiskMedium, Source: SourceSeed, SeedVersion: SeedV1 + 1},
-		{Name: "tracker.wipe", Risk: RiskDangerous, Source: SourceConfig},
+		{Name: "tracker.wipe", Risk: RiskDangerous, Source: SourceGrant},
 	}
 	perms, err := expandAgainst(grown, "tracker.*", SubjectUsers)
 	if err != nil {

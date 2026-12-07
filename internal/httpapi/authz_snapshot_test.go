@@ -52,10 +52,10 @@ func TestServerConfigSnapshotSwap(t *testing.T) {
 	if _, ok := s.lookupCaller("legacy"); !ok {
 		t.Error("the legacy server token must keep authenticating")
 	}
-	// The derivation of the reloaded config is visible through the same snapshot: every
-	// gate is closed, so the users grants reach each caller.
-	if !s.authzDerivation().Has("agent-dev", authz.PermConfigWrite) {
-		t.Error("gate closed: the users grants must reach every caller")
+	// The derivation of the reloaded config is visible through the same snapshot: it gives
+	// a non-root caller nothing (permissions come from database grants).
+	if got := s.authzDerivation().Effective("agent-dev"); len(got) != 0 {
+		t.Errorf("the config must derive nothing for a non-root caller, got %v", got)
 	}
 
 	// A nil config is ignored: the snapshot stays as it was.
@@ -90,6 +90,7 @@ func TestServerConfigSnapshotHints(t *testing.T) {
 				"key=server.callers[].can_answer",
 				"key=server.governance.require_answer_capability",
 				"key=server.governance.require_tunnel_capability",
+				"no longer takes effect",
 				"remove_in=" + authz.DeprecatedRemoveIn,
 			},
 		},
@@ -97,13 +98,13 @@ func TestServerConfigSnapshotHints(t *testing.T) {
 			name:       "no root administrator",
 			cfg:        &config.ServerConfig{Callers: []config.CallerConfig{{ID: "agent-dev", Token: "tok-agent"}}},
 			want:       []string{"no root administrator"},
-			wantAbsent: []string{"deprecated"},
+			wantAbsent: []string{"no longer takes effect"},
 		},
 		{
 			name:        "root administrator, nothing deprecated",
 			legacyToken: true,
 			cfg:         &config.ServerConfig{Token: "t"},
-			wantAbsent:  []string{"no root administrator", "deprecated"},
+			wantAbsent:  []string{"no root administrator", "no longer takes effect"},
 		},
 	}
 	for _, tc := range tests {

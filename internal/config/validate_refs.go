@@ -22,8 +22,6 @@ import (
 //     (the server definitions themselves are still checked)
 //   - the whole trigger check (owner caller, project, template), because a trigger
 //     references callers and projects
-//   - the capability gates require_{answer,admin,attach,tunnel}_capability (they need the
-//     callers and the root administrator)
 //   - mail.agents.<k>.agent must be an acp-agent (needs the agent entry)
 //
 // The `extends` reference of an agent is deferred the same way (see applyAgentExtends'

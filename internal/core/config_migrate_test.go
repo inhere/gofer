@@ -254,29 +254,21 @@ func TestMigrateRefusals(t *testing.T) {
 		return fmt.Sprintf("storage:\n  db_path: %s\nserver:\n  token: %s\n  governance:\n    require_answer_capability: true\n  callers:\n    - id: ops\n      token: %s\n      can_admin: true\n    - id: bob\n      token: %s\n      can_answer: true\n",
 			filepath.ToSlash(db), strongTokenA, strongTokenB, "Zx8-4cVb6NmA1sDfG7hJkL2qWe5RtYu3")
 	}
-	t.Run("capability bit not converted to a grant", func(t *testing.T) {
+	t.Run("capability bit already converted to a grant", func(t *testing.T) {
 		d := newFileDeployment(t, capBits)
+		// core.New converted the old can_answer bit into caller:bob grants at the first start,
+		// before any caller could move out of the file, so the migration has nothing to block.
 		cr, st := d.build(t)
-		before := readBytes(t, d.cfgPath)
+		for _, perm := range []string{"job.review", "job.wake.others", "interaction.answer", "session.reply.others"} {
+			gs, err := st.ListActiveAuthGrants("caller:bob")
+			assert.NoErr(t, err)
+			found := false
+			for _, g := range gs {
+				found = found || g.Pattern == perm
+			}
+			assert.True(t, found, perm)
+		}
 		res, err := cr.MigrateConfig(config.MigrateOptions{DryRun: true})
-		assert.NoErr(t, err)
-		assert.Len(t, res.Blockers, 1)
-		assert.Contains(t, res.Blockers[0], "bob")
-		_, err = cr.MigrateConfig(config.MigrateOptions{})
-		assert.True(t, errors.Is(err, config.ErrMigrateRefused))
-		assert.Eq(t, before, readBytes(t, d.cfgPath))
-		assert.Eq(t, 0, readDBState(t, st).callers)
-
-		// grant them to caller:bob and the migration goes through
-		_, err = st.CreateAuthGrant(jobstore.AuthGrant{Subject: "caller:bob", Pattern: "job.review", Scope: "*", GrantedBy: "ops"})
-		assert.NoErr(t, err)
-		_, err = st.CreateAuthGrant(jobstore.AuthGrant{Subject: "caller:bob", Pattern: "job.wake.others", Scope: "*", GrantedBy: "ops"})
-		assert.NoErr(t, err)
-		_, err = st.CreateAuthGrant(jobstore.AuthGrant{Subject: "caller:bob", Pattern: "interaction.answer", Scope: "*", GrantedBy: "ops"})
-		assert.NoErr(t, err)
-		_, err = st.CreateAuthGrant(jobstore.AuthGrant{Subject: "caller:bob", Pattern: "session.reply.others", Scope: "*", GrantedBy: "ops"})
-		assert.NoErr(t, err)
-		res, err = cr.MigrateConfig(config.MigrateOptions{DryRun: true})
 		assert.NoErr(t, err)
 		assert.Empty(t, res.Blockers)
 	})

@@ -78,9 +78,10 @@ func TestAuthWhoamiReportsPermissionsAndSources(t *testing.T) {
 	if got := sourced[authz.PermJobSubmit].GrantID; got != "seed:users:"+authz.PermJobSubmit {
 		t.Errorf("%s grant = %q, want the seeded row", authz.PermJobSubmit, got)
 	}
-	// The config-derived floor keeps its own source, so a console can say READ-ONLY.
-	if got := sourced[authz.PermConfigWrite].Source; got != sourceConfig {
-		t.Errorf("%s source = %q, want %q", authz.PermConfigWrite, got, sourceConfig)
+	// The admin group is a database grant now too (the upgrade conversion of the closed
+	// require_admin_capability switch), revocable like any other.
+	if got := sourced[authz.PermConfigWrite].Source; got != sourceDB {
+		t.Errorf("%s source = %q, want %q", authz.PermConfigWrite, got, sourceDB)
 	}
 	// A root-only permission is held by nobody else, whatever the switches say.
 	if _, ok := sourced[authz.PermAuthManage]; ok {
@@ -371,34 +372,31 @@ func TestAuthGrantListShowsDerivedAndNewPermissions(t *testing.T) {
 	if seeded != 1 {
 		t.Errorf("the seeded %s is missing from the grant list", authz.PermJobSubmit)
 	}
-	// The config-derived half is read-only and is what a caller gets without any database row.
-	var derivedUsers, derivedCaller bool
-	for _, d := range list.Derived {
-		if !d.ReadOnly || d.Source != sourceConfig {
-			t.Errorf("derived %s = %+v, want a read-only config entry", d.ID, d)
-		}
-		switch d.Subject {
-		case jobstore.SubjectUsers:
-			derivedUsers = true
-			if !slices.Contains(d.Permissions, authz.PermConfigWrite) {
-				t.Errorf("the derived `users` set should carry the admin group with the switch closed: %v", d.Permissions)
-			}
-		case "caller:alice":
-			derivedCaller = true
-			// The open answer gate derives the answer group for the caller that holds the bit,
-			// and NOT for everybody (the `session.reply.others` row of design §3).
-			for _, p := range []string{authz.PermJobReview, authz.PermSessionReplyOthers} {
-				if !slices.Contains(d.Permissions, p) {
-					t.Errorf("alice's derived set misses %s: %v", p, d.Permissions)
-				}
+	// Nothing is derived from the configuration any more: the half is empty, and the old
+	// switch state shows up as ordinary database rows (the conversion of the open answer
+	// gate: the group for the bit holder, nothing for `users`; the closed admin gate: the
+	// admin group for `users`).
+	if len(list.Derived) != 0 {
+		t.Errorf("the config derives no grants any more: %+v", list.Derived)
+	}
+	has := func(subject, perm string) bool {
+		for _, g := range list.Grants {
+			if g.Subject == subject && slices.Contains(g.Permissions, perm) {
+				return true
 			}
 		}
+		return false
 	}
-	if !derivedUsers {
-		t.Error("the grant list must show the config-derived `users` set")
+	if !has(jobstore.SubjectUsers, authz.PermConfigWrite) {
+		t.Error("the closed admin gate must have become a `users` grant of config.write")
 	}
-	if !derivedCaller {
-		t.Error("the grant list must show a declared caller's own derived set")
+	if has(jobstore.SubjectUsers, authz.PermJobReview) {
+		t.Error("the open answer gate must not grant the answer group to `users`")
+	}
+	for _, p := range []string{authz.PermJobReview, authz.PermSessionReplyOthers} {
+		if !has("caller:alice", p) {
+			t.Errorf("alice's grants miss %s", p)
+		}
 	}
 
 	// 「有新权限待确认」: a grant saved when tracker.* meant tracker.sync only. The comparison is
@@ -486,12 +484,13 @@ func TestAuthGrantCreateValidation(t *testing.T) {
 			}
 		})
 	}
-	// Nothing was written by any of them: only the seed is in the table.
+	// Nothing was written by any of them: only the seed and the upgrade conversion of the
+	// old switches are in the table.
 	rows, err := st.ListAuthGrants()
 	if err != nil {
 		t.Fatalf("list grants: %v", err)
 	}
-	if len(rows) != len(authz.Seeded(authz.SeedV1))+len(authz.Seeded(authz.SeedV2))+len(authz.Seeded(authz.SeedV3)) {
+	if len(rows) != len(authz.Seeded(authz.SeedV1))+len(authz.Seeded(authz.SeedV2))+len(authz.Seeded(authz.SeedV3))+len(authz.LegacyCapabilityGrants(s.serverCfg())) {
 		t.Errorf("a refused create wrote a row: %d rows in auth_grants", len(rows))
 	}
 

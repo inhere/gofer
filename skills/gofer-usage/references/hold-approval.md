@@ -76,4 +76,4 @@ gofer job show <id>                          # 多出 hold_reason / hold_origin 
 
 ## 权限：护栏不是安全边界
 
-CLI 在 agent 环境拒绝 approve、MCP 不给 approve 工具，只是护栏：容器里的 agent 往往和人共用同一个用户 token，server 分不清是谁。要真正隔离，按 [server-config.md](server-config.md)「待批 job 的审批权限」的推荐：**给 agent 配独立 token（不带 `can_answer`）**，并开 `server.governance.require_answer_capability: true`，只给人自己的 token `can_answer: true`。
+CLI 在 agent 环境拒绝 approve、MCP 不给 approve 工具，只是护栏：容器里的 agent 往往和人共用同一个用户 token，server 分不清是谁。要真正隔离，按 [server-config.md](server-config.md)「待批 job 的审批权限」的推荐：**给 agent 配独立 token**，并在 web「设置 → 权限」把答复 / 验收那组权限（`interaction.answer`、`job.review`、`job.wake.others`）从全体用户的授权里撤销，只授给人自己的 caller。

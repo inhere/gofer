@@ -6,7 +6,9 @@ import (
 	"github.com/inhere/gofer/internal/config"
 )
 
-// Truth-table test of plan T1.2 / design §3「配置推出的授权（真值表）」.
+// Truth-table test of plan T1.2 / design §3「配置推出的授权（真值表）」, restated for
+// the one-time conversion of the old keys into database grants (gofer-rzd1): the new
+// model must still agree with the pre-design decisions cell by cell.
 //
 // Every cell of {4 switches} × {4 capability bits} × {declared callers, single-token,
 // allow_empty_token} × {resource has an owner, someone else's, no owner} is decided
@@ -20,6 +22,45 @@ import (
 // has migrated the handlers, and this file is then the only place that still states what
 // the old behaviour was.
 
+// callerBit reads one capability bit of a declared caller, the way the pre-design
+// ServerConfig.CallerCan* helpers (since deleted) did.
+func callerBit(cfg *config.ServerConfig, callerID string, bit func(config.CallerConfig) bool) bool {
+	if callerID == "" {
+		return false
+	}
+	for _, cc := range cfg.Callers {
+		if cc.ID == callerID {
+			return bit(cc)
+		}
+	}
+	return false
+}
+
+// truthModel is the NEW permission model for one configuration: the root administrator
+// holds everything, everybody else holds what the one-time conversion of the old keys
+// (LegacyCapabilityGrants) wrote as database grants — the config derives nothing itself.
+type truthModel struct {
+	d      *Derivation
+	grants []LegacyGrant
+}
+
+func newTruthModel(cfg *config.ServerConfig, legacyToken bool) truthModel {
+	return truthModel{d: Derive(cfg, legacyToken), grants: LegacyCapabilityGrants(cfg)}
+}
+
+// Has reports whether callerID holds perm in the new model.
+func (m truthModel) Has(callerID, perm string) bool {
+	if m.d.IsRoot(callerID) {
+		return true
+	}
+	for _, g := range m.grants {
+		if g.Permission == perm && (g.Subject == string(SubjectUsers) || g.Subject == SubjectOf(SubjectCaller, callerID)) {
+			return true
+		}
+	}
+	return false
+}
+
 // oldServer carries the pre-design decisions: those helpers only ever read the server
 // config, so the copies take the caller id (and the resource owner) explicitly instead of
 // a rux context. The caller is always a user-class caller here — a worker or job
@@ -32,7 +73,7 @@ func (s oldServer) callerMayAdmin(caller string) bool {
 	if s.cfg == nil || !s.cfg.Governance.RequireAdminCapability {
 		return true
 	}
-	return s.cfg.CallerCanAdmin(caller)
+	return callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAdmin })
 }
 
 // callerMayAnswer — copy of internal/httpapi/interaction_handler.go callerMayAnswer.
@@ -40,7 +81,7 @@ func (s oldServer) callerMayAnswer(caller string) bool {
 	if s.cfg == nil || !s.cfg.Governance.RequireAnswerCapability {
 		return true
 	}
-	return s.cfg.CallerCanAnswer(caller)
+	return callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAnswer })
 }
 
 // humanReviewer — copy of internal/httpapi/job_handler.go humanReviewer, minus its worker
@@ -59,7 +100,7 @@ func (s oldServer) canWakeJob(jobID, jobOwner, caller string) bool {
 	if s.cfg == nil || !s.cfg.Governance.RequireAnswerCapability {
 		return true
 	}
-	return s.cfg.CallerCanAnswer(caller)
+	return callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAnswer })
 }
 
 // sessionMayAnswer — copy of internal/httpapi/session_handler.go sessionMayAnswer, minus
@@ -68,24 +109,24 @@ func (s oldServer) sessionMayAnswer(sessionOwner, caller string) bool {
 	if sessionOwner == "" || sessionOwner == caller {
 		return true
 	}
-	return s.cfg != nil && s.cfg.Governance.RequireAnswerCapability && s.cfg.CallerCanAnswer(caller)
+	return s.cfg != nil && s.cfg.Governance.RequireAnswerCapability && callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAnswer })
 }
 
 // callerMayAttach — copy of internal/httpapi/attach_ticket_handler.go callerMayAttach.
 func (s oldServer) callerMayAttach(jobOwner, caller string) bool {
 	if s.cfg != nil && s.cfg.Governance.RequireAttachCapability &&
-		!s.cfg.CallerCanAttach(caller) && !s.cfg.CallerCanAdmin(caller) {
+		!callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAttach }) && !callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAdmin }) {
 		return false
 	}
 	if jobOwner == "" {
-		return s.cfg != nil && s.cfg.CallerCanAdmin(caller)
+		return s.cfg != nil && callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAdmin })
 	}
-	return jobOwner == caller || (s.cfg != nil && s.cfg.CallerCanAdmin(caller))
+	return jobOwner == caller || (s.cfg != nil && callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAdmin }))
 }
 
 // mayOpenTunnel — copy of the gate in internal/httpapi/tunnel_handler.go tunnelConnect.
 func (s oldServer) mayOpenTunnel(caller string) bool {
-	return !(s.cfg != nil && s.cfg.Governance.RequireTunnelCapability && !s.cfg.CallerCanTunnel(caller))
+	return !(s.cfg != nil && s.cfg.Governance.RequireTunnelCapability && !callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanTunnel }))
 }
 
 // callerOwnsOrAdmins — copy of internal/httpapi/ownership.go callerOwnsOrAdmins: the
@@ -95,7 +136,7 @@ func (s oldServer) callerOwnsOrAdmins(owner, caller string) bool {
 	if caller == owner {
 		return true
 	}
-	return s.cfg != nil && s.cfg.CallerCanAdmin(caller)
+	return s.cfg != nil && callerBit(s.cfg, caller, func(c config.CallerConfig) bool { return c.CanAdmin })
 }
 
 // Decision points compared cell by cell. Each one is a question an old helper and a
@@ -155,7 +196,7 @@ func oldDecide(s oldServer, act, caller string, own ownership, ownerID string) b
 // T1.5's InHandler check ask for. The no-owner rules of design §1 are in the switch — a
 // terminal session without an owner treats every user caller as its owner, a job without
 // an owner needs the `.others` permission (which only the root administrator has).
-func newDecide(d *Derivation, act, caller string, own ownership, ownerID string) bool {
+func newDecide(d truthModel, act, caller string, own ownership, ownerID string) bool {
 	switch own {
 	case ownResource:
 		switch act {
@@ -253,9 +294,9 @@ func TestDeriveTruthTableMatchesOldDecisions(t *testing.T) {
 
 	var cells, diffs int
 	for _, sc := range scenarios {
-		d := Derive(sc.cfg, sc.legacy)
+		d := newTruthModel(sc.cfg, sc.legacy)
 		old := oldServer{cfg: sc.cfg}
-		isRoot := d.IsRoot(sc.caller)
+		isRoot := d.d.IsRoot(sc.caller)
 
 		ownerships := []struct {
 			name  string

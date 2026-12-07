@@ -956,61 +956,6 @@ func validateWith(cfg *Config, refs bool) error {
 	if g.DefaultRateBurst < 0 {
 		return fmt.Errorf("server.governance.default_rate_burst must be >= 0")
 	}
-	// The capability gates: a gate that is open must leave somebody able to pass it.
-	// The old rule was「at least one caller carries the bit」; design §3「loader 规则」
-	// replaces it with「a root administrator exists satisfies it」, because the root
-	// administrator holds every permission (the extra bit holder stays valid, so an
-	// existing deployment keeps loading unchanged). Deciding this by hand here — not by
-	// calling authz, which imports this package — is the only way the loader can hold
-	// the rule; authz.Derive derives the same root set for the entry layer.
-	if g.RequireAnswerCapability && refs {
-		var hasAnswerCaller bool
-		for _, cc := range cfg.Server.Callers {
-			if cc.CanAnswer {
-				hasAnswerCaller = true
-				break
-			}
-		}
-		if !hasAnswerCaller && !cfg.Server.HasRootAdmin() {
-			return fmt.Errorf("server.governance.require_answer_capability is on but no caller has can_answer: true and the deployment has no root administrator (would lock out all answers)")
-		}
-	}
-	if g.RequireAdminCapability && refs {
-		var hasAdminCaller bool
-		for _, cc := range cfg.Server.Callers {
-			if cc.CanAdmin {
-				hasAdminCaller = true
-				break
-			}
-		}
-		if !hasAdminCaller && !cfg.Server.HasRootAdmin() {
-			return fmt.Errorf("server.governance.require_admin_capability is on but no caller has can_admin: true and the deployment has no root administrator (would lock out all config edits)")
-		}
-	}
-	if g.RequireAttachCapability && refs {
-		var hasAttachCaller bool
-		for _, cc := range cfg.Server.Callers {
-			if cc.CanAttach {
-				hasAttachCaller = true
-				break
-			}
-		}
-		if !hasAttachCaller && !cfg.Server.HasRootAdmin() {
-			return fmt.Errorf("server.governance.require_attach_capability is on but no caller has can_attach: true and the deployment has no root administrator (would lock out all attach)")
-		}
-	}
-	if g.RequireTunnelCapability && refs {
-		has := false
-		for _, cc := range cfg.Server.Callers {
-			if cc.CanTunnel {
-				has = true
-				break
-			}
-		}
-		if !has && !cfg.Server.HasRootAdmin() {
-			return fmt.Errorf("server.governance.require_tunnel_capability is on but no caller has can_tunnel: true and the deployment has no root administrator (would lock out all tunnels)")
-		}
-	}
 	for i, pattern := range g.AttachOrigins {
 		trimmed := strings.TrimSpace(pattern)
 		if trimmed == "" {

@@ -10,9 +10,10 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 
 - **根管理员**持有全部权限，不受任何开关限制：`server.callers` 里标了 `can_admin: true` 的调用方；
   一个调用方都没声明的部署里，唯一的 `default` 就是根管理员。用 `allow_empty_token` 且没有 callers 的部署没有根管理员。
-- 其他用户类调用方的有效权限 = 「来源」为「配置」的那些（每次加载配置重算，只读）
-  ∪ 数据库里的授权：发给全体用户类调用方的（首次启用时把「来源」为「种入」的那些发给它们），
-  以及发给这个调用方自己的；`gofer auth whoami` 显示当前持有哪些、每项从哪来。
+- 其他用户类调用方的有效权限 = 数据库里的授权：发给全体用户类调用方的（首次启用时把「来源」为「种入」的那些发给它们），
+  以及发给这个调用方自己的（含当前会话的会话授权）；`gofer auth whoami` 显示当前持有哪些、每项从哪来。
+  配置里的 `require_*_capability` 开关与 `can_answer` / `can_attach` / `can_tunnel` 能力位已不再生效：升级后首次启动时，
+  它们当时的状态被一次性转成数据库授权（开关关闭或缺省 = 授给全体用户；开关打开 = 只授给带对应能力位的调用方），之后可在 web 上增删，配置里的旧键可以删除。
 - 授权存的是**模式**（`tunnel.*`、`job.*.others`、`*`）：任何模式都匹配不到 `auth.manage`；通配符不会命中
   「危险」级权限——危险级只能字面写出（例如 `job.submit`），这样以后目录新增危险级权限时，旧的通配符不会悄悄扩大。
 - **过滤型**权限（例如 `job.read.others`、`session.read.others`）缺少时不报错，只返回调用方自己的数据；
@@ -27,15 +28,15 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `job.cancel.others` | 取消他人 job、workflow、retry | 中 | 是 | 是 | 种入 |
 | `job.manage.others` | 他人 job 的 resume / rebuild / say / end / title / worktree 删除与合并 / deliver / workflow pick / 注入 interaction，以及对**会话 job**（ACP / pty）说话：session-ask / report-request / workbench 线程中目标为会话 job 的（产生 job 的另需 `job.submit`） | 高 | 否 | 是 | 种入 |
 | `job.delete.others` | 删除、脱敏他人 job | 高 | 否 | 是 | 仅根 |
-| `job.attach` | attach 自己的交互 job、看自己的 pty 录像与会话 | 中 | 是 | 是 | 配置 |
+| `job.attach` | attach 自己的交互 job、看自己的 pty 录像与会话 | 中 | 是 | 是 | 授权 |
 | `job.attach.others` | attach 他人 job、他人录像；全局 pty 会话列表（过滤型） | 高 | 否 | 是 | 仅根 |
-| `job.review` | 验收、拒绝、批准 hold（只有人签收） | 中 | 否 | 是 | 配置 |
+| `job.review` | 验收、拒绝、批准 hold（只有人签收） | 中 | 否 | 是 | 授权 |
 | `repo.push` | 推送分支与 tag：提交含 `uses: gofer/push` 步骤的 workflow（分支推 `refs/heads/`、tag 推 `refs/tags/`，永不强推，推后 `ls-remote` 核对）；另需项目 `delivery.allow_push` | 中 | 否 | 是 | 仅根 |
 | `job.review.others` | 审阅（accept / reject / approve）**他人提交的** job；自己的 job 仍只需 `job.review` | 中 | 否 | 是 | 种入 |
-| `job.wake.others` | 唤醒他人 job | 中 | 是 | 是 | 配置 |
-| `interaction.answer` | 回答 job 的工具审批与提问、punt、非中继类决策、推送通知按钮 | 中 | 是 | 是 | 配置 |
+| `job.wake.others` | 唤醒他人 job | 中 | 是 | 是 | 授权 |
+| `interaction.answer` | 回答 job 的工具审批与提问、punt、非中继类决策、推送通知按钮 | 中 | 是 | 是 | 授权 |
 | `session.read.others` | 他人会话的列表 / 详情 / 消息 / tail / turn / nudge / 收件箱（过滤型；outbox 不在此列） | 中 | 是 | 否 | 种入 |
-| `session.reply.others` | 向他人**终端会话**说话或读其待发内容：say / messages / ack / deliver / relay / outbox / 中继类决策回答 / workbench 终端会话线程 / 目标为终端会话的 session-ask 与 report-request | 高 | 是 | 否 | 配置 |
+| `session.reply.others` | 向他人**终端会话**说话或读其待发内容：say / messages / ack / deliver / relay / outbox / 中继类决策回答 / workbench 终端会话线程 / 目标为终端会话的 session-ask 与 report-request | 高 | 是 | 否 | 授权 |
 | `mail.send.others` | 向他人的某个明确 `session:<id>` 发一封普通（非加急）信；读 / 确认 / 取消 / 改投他人的信、加急信与其他类型的地址仍需 `session.reply.others` / `job.manage.others` | 中 | 否 | 否 | 仅根 |
 | `session.manage.others` | 删除他人会话、开 / 释放 turn、release-takeover | 中 | 否 | 否 | 种入 |
 | `session.permission.answer` | 回答**他人**终端的工具权限提示（会话 owner 自己不需要） | 高 | 否 | 否 | 仅根 |
@@ -49,18 +50,18 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `memory.write` | 写、删 tracker 记忆与 scoped 记忆（会注入所有 job 的 prompt），采纳记忆建议 | 危险 | 否 | 是 | 种入 |
 | `memory.synthesis.run` | 手动触发每日记忆综合（`POST /v1/memory-syntheses/run`，含 `force` 重跑）：会按 `memory.synthesis` 配置调用一次只读、无工具的模型并产生费用；另需 `memory.synthesis.enabled` | 危险 | 否 | 是 | 仅根 |
 | `tracker.sync` | 推快照、repo sync | 低 | 否 | 是 | 种入 |
-| `tracker.delete` | 删除 tracker 镜像 | 高 | 否 | 是 | 配置 |
-| `tunnel.open` | 开隧道连接 | 中 | 是 | 第二期 | 配置 |
+| `tracker.delete` | 删除 tracker 镜像 | 高 | 否 | 是 | 授权 |
+| `tunnel.open` | 开隧道连接 | 中 | 是 | 第二期 | 授权 |
 | `tunnel.hosted` | 托管转发启停、写或删预设、导入预设、autostart（另需 `tunnel.open`） | 高 | 否 | 否 | 种入 |
 | `tunnel.manage.others` | 停他人的转发与托管转发（隧道与转发的列表为 Public，保持现状） | 高 | 否 | 否 | 仅根 |
 | `xfer.write` | 创建传输（在执行主机读写文件） | 危险 | 否 | 是 | 种入 |
 | `xfer.manage.others` | 读取、下载、删除他人的传输 | 高 | 否 | 是 | 仅根 |
 | `secret.scan.all` | 跨调用方秘密扫描与脱敏（过滤型） | 高 | 否 | 否 | 仅根 |
 | `update.check` | 触发检查新版本（`GET /v1/update` 为 Public） | 低 | 是 | 否 | 种入 |
-| `update.apply` | 一键更新执行与取消；带 workers 时另需 `worker.upgrade` | 高 | 是 | 否 | 配置 |
-| `worker.upgrade` | 用 server 自身二进制升级 worker | 高 | 是 | 否 | 配置 |
-| `worker.upgrade.upload` | 上传二进制；`source=staged` 也需要 | 危险 | 否 | 否 | 配置 |
-| `worker.manage` | 注册、删除、重载 worker | 危险 | 否 | 否 | 配置 |
+| `update.apply` | 一键更新执行与取消；带 workers 时另需 `worker.upgrade` | 高 | 是 | 否 | 授权 |
+| `worker.upgrade` | 用 server 自身二进制升级 worker | 高 | 是 | 否 | 授权 |
+| `worker.upgrade.upload` | 上传二进制；`source=staged` 也需要 | 危险 | 否 | 否 | 授权 |
+| `worker.manage` | 注册、删除、重载 worker | 危险 | 否 | 否 | 授权 |
 | `config.read` | `GET /v1/config`、MCP 注册表读取（`/meta`、`/agents`、`/runners` 为 Public） | 低 | 是 | 否 | 种入 |
 | `mcp.test` | 测试 MCP server 连接（会在 server 上起进程） | 中 | 否 | 否 | 种入 |
 | `settings.read` | 读取扩展设置（`GET /v1/settings`、单个键、导出）：键表、默认值、当前值、说明 | 低 | 是 | 是 | 种入 |
@@ -68,10 +69,10 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `trigger.read` | 读入站触发器的脱敏视图（`GET /v1/triggers`、单个触发器、投递记录；MCP `gofer_trigger_list` / `gofer_trigger_show`）：名称、owner、项目、模板、限流 / 去重策略与最近状态，不含密钥与 payload；job 凭据不可读 | 中 | 否 | 否 | 仅根 |
 | `thread.read` | 读触发器排队的外部线程（`GET /v1/threads`、单个线程及其最近事件）：来源、键、承接方、状态与排队事件的文本（外部消息原文）；job 凭据不可读 | 中 | 否 | 是 | 仅根 |
 | `audit.read` | 读管理操作审计（`GET /v1/audit`、`gofer auth audit`）：谁在何时调用了哪条写路由、作用于哪个资源，含状态码与客户端 IP；不含请求体与查询值 | 中 | 否 | 否 | 仅根 |
-| `config.write` | 写配置（含 steward / work）、校验、重载 | 危险 | 否 | 否 | 配置 |
-| `project.write` | 项目增删改 | 危险 | 否 | 否 | 配置 |
-| `rules.write` | 规则库写入 | 危险 | 否 | 否 | 配置 |
-| `skills.write` | skills 导入、更新、删除 | 危险 | 否 | 否 | 配置 |
+| `config.write` | 写配置（含 steward / work）、校验、重载 | 危险 | 否 | 否 | 授权 |
+| `project.write` | 项目增删改 | 危险 | 否 | 否 | 授权 |
+| `rules.write` | 规则库写入 | 危险 | 否 | 否 | 授权 |
+| `skills.write` | skills 导入、更新、删除 | 危险 | 否 | 否 | 授权 |
 | `auth.manage` | 管理授权（仅根管理员，任何授权都匹配不到） | 根 | 否 | 否 | 仅根 |
 
 「覆盖」是这项权限管到哪些入口与数据。风险：「危险」= 持有者能在 server 或 worker 上执行任意代码，
@@ -79,9 +80,8 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 「根」只有根管理员持有，任何授权（含通配符）都匹配不到它。
 
 来源：「种入」= 首次启用时发给全体用户类调用方（保持升级前的行为，以后目录新增这类权限时按版本补发）；
-「配置」= 由 `server.governance` 的 `require_answer_capability` / `require_attach_capability` /
-`require_tunnel_capability` / `require_admin_capability` 与 `server.callers` 的 `can_answer` / `can_attach` /
-`can_tunnel` 能力位推出，只读；「仅根」= 只属于根管理员，与开关无关。
+「授权」= 只能靠数据库授权（web 上授予）或根管理员获得，配置不再推出（升级时旧开关 / 能力位的状态已一次性转成授权）；
+「仅根」= 只属于根管理员，与开关无关。
 
 「授予会话」= 这项权限能不能授予一个终端会话（会话授权只在该会话内生效）；「可限定范围」= 以后能不能限定到某个
 项目 / agent / runner，现阶段授权一律作用于全部范围。

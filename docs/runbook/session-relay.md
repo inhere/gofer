@@ -52,7 +52,7 @@ Codex 额外条件：`config.toml` 里 `[features] hooks = true`（旧版本键�
 
 **中继关闭时仍等 job 事件（Y1）**：Stop 被放行（`off`，或 `auto` 未布防/监督中）并不等于没人等 job——会话只要还有**未投递的 job watch**（PostToolUse 看到 `job X submitted` 自动登记 / `gofer session watch`；`auto`+监督中时 Stop 还会认领名下尚无人 watch 的在跑 job），hook 就**只等 job 事件**：不开 turn、不转发 web 输入，job 到终态即以 block 反馈送入（`[gofer · job 完成] …`，与 turn 内一致）；所有 watch 清空或 `--wait` 上限到达才放行。`hook.log`：`relay not waiting (mode=…) but N watched job(s) pending … waiting up to …`。兜底：放行后才完成的 job，下一次 UserPromptSubmit / SessionStart 把未投递的通知作为 additionalContext 补投并标记已投递（只补一次；仅 claude / codex，omp 扩展不接收 hook 输出、jcode 只观察，所以它们不消费 watch）。放行时若仍有监督中 job 但无 watch，日志写明 `supervising N jobs but no watched job to wait for`。
 
-顺带：会话的 `caller_id` 同时也是**作答权**——`say` / `deliver` / `relay set-mode` 只允许该会话 owner 的 caller（governance `require_answer_capability` 开启时 `can_answer` 也可；`caller_id` 为空的老会话放行），worker token 一律 403（h-aii-esus）。
+顺带：会话的 `caller_id` 同时也是**作答权**——`say` / `deliver` / `relay set-mode` 只允许该会话 owner 的 caller（持有 `session.reply.others` 授权的调用方也可；`caller_id` 为空的老会话放行），worker token 一律 403（h-aii-esus）。
 
 | 时机 | 做法 |
 |---|---|
@@ -153,7 +153,7 @@ web：会话抽屉输入框上方的「催办」区块（列出 / 新建 / 暂�
 - **停滞判定**：会话 `running`，或 `idle` 但关联的工作项未结（状态不是 done / dropped / parked）；并且「最后进展」距今 ≥ 阈值。最后进展 = `last_seen_at`（任何 hook 心跳，含 Stop / 子 agent 起止 / 提示）、`progress_at`（进行中文本）、`usage_at`（用量有增长，N2 §A 的 `usage_delta` 触发）三者中最近的一个，并且不早于该 nudge 创建 / 上次发送的时刻——所以有进展不会催，同一次停滞每个阈值周期只催一次。`needs_attention` / `waiting_reply` 不算停滞（人在等或该人处理）。
 - **送达**：与 web「发消息给会话」同一条阶梯：会话在等回复 → 直接作答该 turn；否则传话人（Claude SendMessage）；无 Claude 地址的 agent 走 deliver_command / tmux。结果记入会话 outbox（operator 为 `gofer-nudge:<nudge-id>`，在会话对话流里和普通 web 消息一起显示）。`offline` 的会话跳过且不计失败；`ended` / `handed_off` 的会话，以及到了 `--until` 的 nudge，自动变为 `ended`。
 - **失败处理**：不重试轰炸。同一个 nudge 连续 3 次送达失败 → 自动 `paused`，记 `pause_reason` / `last_error`，并发通知事件 `session.nudge_paused`；成功一次失败计数清零。**该事件不在默认通知集**，要手机收到请把它写进 webhook 的 `events`（见 3.1）。会话恢复可达后用 `nudge resume`（或 web「恢复」）清零继续。
-- **权限**：只有人（user / admin caller，且是会话属主或持有 `can_answer`）能创建与管理。worker token 与所有 job 凭证（member / leader / steward）都是 403——**管家不拍板**，不替人设定时器去打断一个正在工作的会话；steward 对 nudges 连读也不行。
+- **权限**：只有人（user / admin caller，且是会话属主或持有 `session.reply.others` 授权）能创建与管理。worker token 与所有 job 凭证（member / leader / steward）都是 403——**管家不拍板**，不替人设定时器去打断一个正在工作的会话；steward 对 nudges 连读也不行。
 - **注意**：催办文本会被目标 agent 当作「另一个会话转达的消息」（传话人路径）或终端输入（tmux 路径）读到，不是你本人的授权——别在里面放需要审批的指令。
 
 ## 4. 排障

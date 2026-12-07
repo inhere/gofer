@@ -69,9 +69,10 @@ const (
 	// SourceSeed: seeded to `users` once, so that an upgrade keeps today's behaviour
 	// (design §3「数据库种入」).
 	SourceSeed Source = "seed"
-	// SourceConfig: derived from the old capability bits / governance switches on every
-	// config load, read-only in the UI (design §3「配置推出」).
-	SourceConfig Source = "config"
+	// SourceGrant: held only through a database grant (or as the root administrator); the
+	// old capability bits / governance switches no longer derive it. An upgrade converted
+	// their state into grants once (legacy_caps.go).
+	SourceGrant Source = "grant"
 	// SourceRoot: only the root administrator has it, independent of any switch.
 	SourceRoot Source = "root"
 )
@@ -92,7 +93,7 @@ func (s Source) LabelIn(lang i18n.Lang) string {
 // Valid reports whether s is one of the sources the catalog may use.
 func (s Source) Valid() bool {
 	switch s {
-	case SourceSeed, SourceConfig, SourceRoot:
+	case SourceSeed, SourceGrant, SourceRoot:
 		return true
 	default:
 		return false
@@ -332,7 +333,7 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermJobAttach, Risk: RiskMedium, SessionGrantable: true,
-		Scope: ScopeYes, Source: SourceConfig,
+		Scope: ScopeYes, Source: SourceGrant,
 	},
 	{
 		Name: PermJobAttachOthers, Risk: RiskHigh, SessionGrantable: false,
@@ -340,7 +341,7 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermJobReview, Risk: RiskMedium, SessionGrantable: false,
-		Scope: ScopeYes, Source: SourceConfig,
+		Scope: ScopeYes, Source: SourceGrant,
 	},
 	{
 		Name: PermRepoPush, Risk: RiskMedium, SessionGrantable: false,
@@ -352,11 +353,11 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermJobWakeOthers, Risk: RiskMedium, SessionGrantable: true,
-		Scope: ScopeYes, Source: SourceConfig,
+		Scope: ScopeYes, Source: SourceGrant,
 	},
 	{
 		Name: PermInteractionAnswer, Risk: RiskMedium, SessionGrantable: true,
-		Scope: ScopeYes, Source: SourceConfig,
+		Scope: ScopeYes, Source: SourceGrant,
 	},
 	{
 		Name: PermSessionReadOthers, Risk: RiskMedium, SessionGrantable: true,
@@ -364,7 +365,7 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermSessionReplyOthers, Risk: RiskHigh, SessionGrantable: true,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		// Narrower than session.reply.others: POST /v1/mail may send ONE non-urgent letter to
@@ -430,11 +431,11 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermTrackerDelete, Risk: RiskHigh, SessionGrantable: false,
-		Scope: ScopeYes, Source: SourceConfig,
+		Scope: ScopeYes, Source: SourceGrant,
 	},
 	{
 		Name: PermTunnelOpen, Risk: RiskMedium, SessionGrantable: true,
-		Scope: ScopePhase2, Source: SourceConfig,
+		Scope: ScopePhase2, Source: SourceGrant,
 	},
 	{
 		Name: PermTunnelHosted, Risk: RiskHigh, SessionGrantable: false,
@@ -462,19 +463,19 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermUpdateApply, Risk: RiskHigh, SessionGrantable: true,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermWorkerUpgrade, Risk: RiskHigh, SessionGrantable: true,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermWorkerUpgradeUpload, Risk: RiskDangerous, SessionGrantable: false,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermWorkerManage, Risk: RiskDangerous, SessionGrantable: false,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermConfigRead, Risk: RiskLow, SessionGrantable: true,
@@ -509,19 +510,19 @@ var catalog = []Permission{
 	},
 	{
 		Name: PermConfigWrite, Risk: RiskDangerous, SessionGrantable: false,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermProjectWrite, Risk: RiskDangerous, SessionGrantable: false,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermRulesWrite, Risk: RiskDangerous, SessionGrantable: false,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermSkillsWrite, Risk: RiskDangerous, SessionGrantable: false,
-		Scope: ScopeNo, Source: SourceConfig,
+		Scope: ScopeNo, Source: SourceGrant,
 	},
 	{
 		Name: PermAuthManage, Risk: RiskRoot, SessionGrantable: false,

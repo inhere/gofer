@@ -56,7 +56,7 @@ risk dangerous	Dangerous
 risk root	Root
 risk x	x
 source seed	Seeded
-source config	Config
+source grant	Grant
 source root	Root only
 source x	x
 scope no	No

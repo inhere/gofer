@@ -42,27 +42,22 @@
 
 准入字段（`allowed_agents`/`allowed_runners`/`allow_exec`）真源恒在**全局** config（不进项目 overlay，配置简化 design D2）；Web 编辑正是落全局，合规。
 
-## 写鉴权：can_admin 能力位
+## 写鉴权：config.write / project.write 权限
 
-项目 / 配置的 create/update/delete 端点走 `can_admin` 能力闸，**opt-in、默认关闭**（=任何认证 caller 可编辑，向后兼容）。要把配置编辑收敛到 admin token：
+项目 / 配置的 create/update/delete 端点需要 `config.write` / `project.write` 等权限。根管理员（`can_admin: true` 的 caller，或只用 `server.token` 时的 `default`）持有全部权限；其余 caller 持有哪些由数据库授权决定：升级前没开 `require_admin_capability` 的部署，升级时这组权限已转成授给「全体用户」的授权。要把配置编辑收敛到 admin：
 
 ```yaml
 server:
-  governance:
-    require_admin_capability: true    # 开闸：仅 can_admin:true 的 caller 可写配置/项目
   callers:
     - id: web-admin
       token_env: GOFER_ADMIN_TOKEN
-      can_admin: true                 # 可编辑配置/项目
-      can_answer: true                # （按需）也可应答交互
+      can_admin: true                 # 根管理员：可编辑配置/项目
     - id: web-op
-      token_env: GOFER_WEBOP_TOKEN
-      can_answer: true                # 只应答交互，不能改配置（无 can_admin）
+      token_env: GOFER_WEBOP_TOKEN    # 普通 caller：权限由 web 上的授权决定
 ```
 
-- 开闸后，无 `can_admin` 的 caller 调写端点返回 **403**（前端就地提示，不崩页）。
-- **防锁死**：开闸但无任何 caller `can_admin: true` 时，serve **加载即 fail-fast** 报错。
-- 闸与 `can_answer` 相互独立：一个 caller 可同时具备或分别具备两种能力。
+- 在 web「设置 → 权限」（或 `gofer auth grant`）撤销授给「全体用户」的 admin 组权限（`config.write`、`project.write`、`rules.write`、`skills.write` 等），之后没有这些权限的 caller 调写端点返回 **403**（前端就地提示，不崩页）。
+- 根管理员始终持有全部权限，不会被锁在外面。
 
 ## 端点
 
