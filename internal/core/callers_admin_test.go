@@ -370,7 +370,7 @@ func TestListCallersShowsEveryState(t *testing.T) {
 	assert.Eq(t, []string{"self"}, byID["ci"].Ceiling.Projects)
 	assert.Eq(t, config.CallerStateDisabled, byID["gone"].State)
 	assert.True(t, byID["gone"].Ceiling == nil, "an unlimited caller reports no ceiling")
-	// No ceiling + governance off: the caller can still edit agents.*.command, and is told so.
+	// No ceiling + a config.write grant (the converted closed switch): the caller can still edit agents.*.command, and is told so.
 	found := false
 	for _, w := range byID["gone"].Warnings {
 		if strings.Contains(w, "no ceiling") {

@@ -56,7 +56,7 @@ risk dangerous	危险
 risk root	根
 risk x	x
 source seed	种入
-source config	配置
+source grant	授权
 source root	仅根
 source x	x
 scope no	否

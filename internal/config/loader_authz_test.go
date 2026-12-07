@@ -8,133 +8,61 @@ import (
 
 // Loader rules of the permission design (plan T1.2, design §3「loader 规则」/「类型隔离」).
 
-// TestLoadGateSatisfiedByRootAdmin: an open capability gate is satisfied by a root
-// administrator (`can_admin: true`), which holds every permission — the extra per-bit
-// holder stays valid too, so an existing deployment keeps loading unchanged.
-func TestLoadGateSatisfiedByRootAdmin(t *testing.T) {
+// TestLoadOldCapabilityKeysStillLoad: the old governance switches and capability bits no
+// longer decide anything (they are read once by the upgrade conversion), so a file that
+// still carries them loads — including the shapes the loader used to reject because a
+// switch was on with nobody able to pass it.
+func TestLoadOldCapabilityKeysStillLoad(t *testing.T) {
 	tests := []struct {
 		name string
 		src  string
 	}{
-		{
-			name: "answer gate + root",
-			src: `
+		{"switch on, declared callers, no root", `
 server:
-  governance:
-    require_answer_capability: true
-  callers:
-    - id: boss
-      token: b
-      can_admin: true
-`,
-		},
-		{
-			name: "admin gate + root",
-			src: `
-server:
-  governance:
-    require_admin_capability: true
-  callers:
-    - id: boss
-      token: b
-      can_admin: true
-`,
-		},
-		{
-			name: "attach gate + root",
-			src: `
-server:
-  governance:
-    require_attach_capability: true
-  callers:
-    - id: boss
-      token: b
-      can_admin: true
-`,
-		},
-		{
-			name: "tunnel gate + root",
-			src: `
-server:
-  governance:
-    require_tunnel_capability: true
-  callers:
-    - id: boss
-      token: b
-      can_admin: true
-`,
-		},
-		{
-			name: "all four gates open, single root, no capability bits",
-			src: `
-server:
-  token: t
   governance:
     require_answer_capability: true
     require_admin_capability: true
     require_attach_capability: true
     require_tunnel_capability: true
-  callers:
-    - id: boss
-      token: b
-      can_admin: true
-    - id: agent-dev
-      token: a
-`,
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			p := filepath.Join(t.TempDir(), "cfg.yaml")
-			write(t, p, tc.src)
-			if _, _, err := Load(p); err != nil {
-				t.Fatalf("Load should accept a root administrator in place of the capability bit: %v", err)
-			}
-		})
-	}
-}
-
-// TestLoadGateWithoutBitOrRootStillFails: the relaxed rule does not give up the lockout
-// guard — with no bit holder and no root administrator the gate would refuse everybody.
-func TestLoadGateWithoutBitOrRootStillFails(t *testing.T) {
-	tests := []struct {
-		name string
-		src  string
-		want string
-	}{
-		{
-			name: "declared callers, no root",
-			src: `
-server:
-  governance:
-    require_answer_capability: true
   callers:
     - id: readonly
       token: ro
-`,
-			want: "no root administrator",
-		},
-		{
-			name: "anonymous deployment has no root",
-			src: `
+`},
+		{"switch on, anonymous deployment", `
 server:
   allow_empty_token: true
   governance:
     require_tunnel_capability: true
-`,
-			want: "no root administrator",
-		},
+`},
+		{"bits with the switches on and a root", `
+server:
+  governance:
+    require_answer_capability: true
+    require_attach_capability: true
+  callers:
+    - id: boss
+      token: tb
+      can_admin: true
+    - id: bob
+      token: tk
+      can_answer: true
+      can_attach: true
+      can_tunnel: true
+`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			p := filepath.Join(t.TempDir(), "cfg.yaml")
 			write(t, p, tc.src)
-			_, _, err := Load(p)
-			if err == nil {
-				t.Fatal("Load should reject a gate nobody can pass")
+			cfg, _, err := Load(p)
+			if err != nil {
+				t.Fatalf("Load rejected a file with the old capability keys: %v", err)
 			}
-			if !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("error %q does not mention %q", err, tc.want)
+			if tc.name == "bits with the switches on and a root" {
+				g := cfg.Server.Governance
+				if !g.RequireAnswerCapability || !g.RequireAttachCapability || !cfg.Server.Callers[1].CanAnswer {
+					t.Errorf("the old keys must still be parsed for the one-time conversion: %+v", cfg.Server)
+				}
 			}
 		})
 	}

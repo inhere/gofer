@@ -19,7 +19,7 @@ func catalogText(lang i18n.Lang) string {
 	for _, r := range []Risk{RiskLow, RiskMedium, RiskHigh, RiskDangerous, RiskRoot, "x"} {
 		sb.WriteString("risk " + string(r) + "\t" + r.LabelIn(lang) + "\n")
 	}
-	for _, r := range []Source{SourceSeed, SourceConfig, SourceRoot, "x"} {
+	for _, r := range []Source{SourceSeed, SourceGrant, SourceRoot, "x"} {
 		sb.WriteString("source " + string(r) + "\t" + r.LabelIn(lang) + "\n")
 	}
 	for _, r := range []Scope{ScopeNo, ScopeYes, ScopePhase2, "x"} {

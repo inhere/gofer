@@ -7,111 +7,6 @@ import (
 	"github.com/inhere/gofer/internal/config"
 )
 
-// without returns every name of all that is not in drop, keeping the order of all.
-func without(all []string, drop ...string) []string {
-	out := make([]string, 0, len(all))
-	for _, name := range all {
-		if slices.Contains(drop, name) {
-			continue
-		}
-		out = append(out, name)
-	}
-	return out
-}
-
-// designAllGatesOff is the design §3 table with every switch closed: the `users` subject
-// gets exactly these, so no caller needs a capability bit. Written out literally (not
-// recomputed from the group variables) so an accidental group edit fails here.
-var designAllGatesOff = []string{
-	PermJobAttach,
-	PermJobReview,
-	PermJobWakeOthers,
-	PermInteractionAnswer,
-	PermTrackerDelete,
-	PermTunnelOpen,
-	PermUpdateApply,
-	PermWorkerUpgrade,
-	PermWorkerUpgradeUpload,
-	PermWorkerManage,
-	PermConfigWrite,
-	PermProjectWrite,
-	PermRulesWrite,
-	PermSkillsWrite,
-}
-
-// TestDeriveGateGroups pins the「配置推出」columns of design §3 row by row: with a gate
-// closed the group goes to `users`, with a gate open only the matching capability holder
-// gets it (and the admin group goes to nobody but the root administrator).
-func TestDeriveGateGroups(t *testing.T) {
-	t.Parallel()
-	all := []config.CallerConfig{
-		{ID: "bob", Token: "tok-bob"},
-		{ID: "answ", Token: "tok-answ", CanAnswer: true},
-		{ID: "att", Token: "tok-att", CanAttach: true},
-		{ID: "tun", Token: "tok-tun", CanTunnel: true},
-	}
-	tests := []struct {
-		name      string
-		gates     config.GovernanceConfig
-		wantUsers []string
-		want      map[string][]string
-	}{
-		{
-			name:      "all gates closed",
-			wantUsers: designAllGatesOff,
-			want:      map[string][]string{},
-		},
-		{
-			name:      "answer gate open",
-			gates:     config.GovernanceConfig{RequireAnswerCapability: true},
-			wantUsers: without(designAllGatesOff, answerGroup...),
-			// `session.reply.others` follows can_answer too (design §3), and nobody else.
-			want: map[string][]string{"answ": {PermJobReview, PermJobWakeOthers, PermInteractionAnswer, PermSessionReplyOthers}},
-		},
-		{
-			name:      "attach gate open",
-			gates:     config.GovernanceConfig{RequireAttachCapability: true},
-			wantUsers: without(designAllGatesOff, attachGroup...),
-			want:      map[string][]string{"att": {PermJobAttach}},
-		},
-		{
-			name:      "tunnel gate open",
-			gates:     config.GovernanceConfig{RequireTunnelCapability: true},
-			wantUsers: without(designAllGatesOff, tunnelGroup...),
-			want:      map[string][]string{"tun": {PermTunnelOpen}},
-		},
-		{
-			name:      "admin gate open",
-			gates:     config.GovernanceConfig{RequireAdminCapability: true},
-			wantUsers: without(designAllGatesOff, adminGroup...),
-			// Only the root administrator keeps the admin group when the gate is open, so
-			// there is no per-caller grant to record.
-			want: map[string][]string{},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := &config.ServerConfig{Callers: all, Governance: tc.gates}
-			d := Derive(cfg, true)
-			if got := d.Users(); !slices.Equal(got, tc.wantUsers) {
-				t.Errorf("users grants = %v, want %v", got, tc.wantUsers)
-			}
-			for _, cc := range all {
-				want := tc.want[cc.ID]
-				if got := d.For(cc.ID); !slices.Equal(got, want) {
-					t.Errorf("caller %s grants = %v, want %v", cc.ID, got, want)
-				}
-				// A caller's own grants also reach Effective with the gate-independent
-				// `users` floor underneath.
-				if got, wantEff := d.Effective(cc.ID), catalogOrder(append(slices.Clone(tc.wantUsers), want...)); !slices.Equal(got, wantEff) {
-					t.Errorf("caller %s effective = %v, want %v", cc.ID, got, wantEff)
-				}
-			}
-		})
-	}
-}
-
 // TestDeriveRoots pins the root-administrator rule of design §2/§3 across the three
 // deployment shapes: declared can_admin callers, a single-token deployment (implicit
 // `default`), and an anonymous allow_empty_token deployment (no root at all).
@@ -215,19 +110,14 @@ func TestDeriveRootHasEveryPermission(t *testing.T) {
 	if got := d.Effective("boss"); !slices.Equal(got, want) {
 		t.Errorf("root effective = %v, want the whole catalog %v", got, want)
 	}
-	// Every gate is open and bob holds no bit, so he only has what the database gives
-	// him — nothing here.
+	// The configuration gives bob nothing: what he holds comes from database grants only.
 	if got := d.Effective("bob"); len(got) != 0 {
-		t.Errorf("bob effective = %v, want none with every gate open", got)
-	}
-	// Grant management is never derived: nobody but a root administrator has it.
-	if d.Has("bob", PermAuthManage) {
-		t.Error("auth.manage must never be derived for a non-root caller")
+		t.Errorf("bob effective = %v, want none from the configuration", got)
 	}
 }
 
 // TestDeriveDeprecations: the capability bits and the four governance switches of the old
-// style are reported while in use (G032), and can_admin is not one of them.
+// style are still reported while set (they no longer do anything) (G032), and can_admin is not one of them.
 func TestDeriveDeprecations(t *testing.T) {
 	t.Parallel()
 	cfg := &config.ServerConfig{
@@ -269,9 +159,9 @@ func TestCatalogGroupsCoverEveryConfigPermission(t *testing.T) {
 	}
 	for _, p := range catalog {
 		switch p.Source {
-		case SourceConfig:
+		case SourceGrant:
 			if grouped[p.Name] != 1 {
-				t.Errorf("config-source permission %s is in %d gate groups, want exactly 1", p.Name, grouped[p.Name])
+				t.Errorf("grant-source permission %s is in %d gate groups, want exactly 1", p.Name, grouped[p.Name])
 			}
 		case SourceRoot:
 			if p.Name == PermAuthManage {
@@ -288,8 +178,8 @@ func TestCatalogGroupsCoverEveryConfigPermission(t *testing.T) {
 			t.Errorf("gate group names unknown permission %s", name)
 			continue
 		}
-		if p.Source != SourceConfig {
-			t.Errorf("gate group holds %s, whose catalog source is %s, want config", name, p.Source)
+		if p.Source != SourceGrant {
+			t.Errorf("gate group holds %s, whose catalog source is %s, want grant", name, p.Source)
 		}
 	}
 }

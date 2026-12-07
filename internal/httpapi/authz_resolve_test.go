@@ -56,9 +56,9 @@ func TestEffectiveNonRootUnionsConfigAndDatabase(t *testing.T) {
 	if d.CallerID() != "alice" {
 		t.Errorf("caller id = %q, want alice", d.CallerID())
 	}
-	// Config-derived: every gate is closed, so the admin group reaches the `users` subject.
-	if got := d.Source(authz.PermConfigWrite); got != sourceConfig {
-		t.Errorf("%s source = %q, want %q", authz.PermConfigWrite, got, sourceConfig)
+	// Every gate was closed, so the upgrade conversion gave the admin group to `users`.
+	if got := d.Source(authz.PermConfigWrite); got != sourceDB {
+		t.Errorf("%s source = %q, want %q", authz.PermConfigWrite, got, sourceDB)
 	}
 	// Database: the v1 seed.
 	if got := d.Source(authz.PermJobSubmit); got != sourceDB {
