@@ -1,7 +1,7 @@
 # 常驻会话与团队：会话名册、流程推进、主动找人、Team（总设计）
 
 > issue：gofer-0py5（吸收 gofer-ayas Squad 重做、gofer-9dbh 工作区代理、gofer-hzz3 推送同口径）
-> 状态：**方向已批准**（2026-11-19，Q1–Q6 按推荐）；**一期已完成**（v0.217.0 / v0.218.0，后续批次待发版，见 §10）；二期待设计
+> 状态：**已完成**（2026-12-07 核对关闭）。一期 v0.217.0 / v0.218.0（§10）；二期流程推进与三期 Team 的实施与验收记录见 §11 所列计划
 > 参考：`docs/refer/2026-11-18-team-sop-ui-survey.md`（LoopForge / Multica / LobeHub）；RV2 复盘结论见 gofer-cnxy 评论。
 
 | 版本 | 日期 | 作者 | 说明 |
@@ -173,3 +173,12 @@
 - 仍为 open 的 issue：gofer-msm5（通知设置里「会话回复延迟」填 0 被兜底成 120）、gofer-3hrf（preview 用例在 race 全量下偶发 EOF）。
 - 未登记的待办：httpapi / job 包 race 测试偏慢。
 - 二期（§6 流程推进）需要先出计划，再评审。
+
+## 11. 二期、三期去向（2026-12-07 核对）
+
+- **二期 流程推进（`gofer stage`）**：计划 `docs/plans/2026-11-26-flow-progression-plan.md`。2a、2b 已发版；2b 收尾时发现的 ACP 会话 id 投递缺口已修（remind「继续」经 `job say` 送达）。之后第 29 批补了任务书生成、派活与 web 流程入口，第 30–32 批补了流程与工作项一起收尾。
+- **三期 Team**：计划 `docs/plans/2026-11-26-team-plan.md`（§5 为 3a 验收记录）。3a 随 v0.221.0 前后发版，3b（web 团队页、名册按团队分组、「等我」团队卡）单独成批完成，另加了 `gofer_team_send` / `gofer_team_eval` MCP 工具。
+- **AgentTeams 借鉴项**（打回改派、送达口径、巡检回执、中断现场、反复追问）另立 gofer-n5h4，随 v0.230.0 发布，设计见 `docs/design/2026-12-04-handoff-reliability-design.md`。
+- **吸收的 issue**：gofer-hzz3（推送同口径）已在一期完成。gofer-ayas（Squad 重做）的「leader 带成员、建在信箱之上」已由三期 Team 实现；gofer-9dbh（工作区代理替人做判断）不在本设计已交付范围内，归入自主推进方向另行处理。
+- **与设计的差异**：§6 的放权等级只做到「记录 + 提醒」（remind 档），`auto` 档按计划不在二期范围；§4.3 固定用途会话迁 ACP 只提供能力，未代为迁移。
+
