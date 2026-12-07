@@ -4,14 +4,12 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/testutil/testcmd"
-	"github.com/inhere/gofer/internal/testutil/wait"
 )
 
 // stageDispatchSleepAgent runs for as long as its prompt says ("30s"), so a job it is given
@@ -49,11 +47,12 @@ func onlyDispatchedJob(t *testing.T, s *Server) string {
 
 func waitJobCancelled(t *testing.T, s *Server, id string) {
 	t.Helper()
-	s.jobs.Wait(id)
-	wait.Until(t, 10*time.Second, "the refused dispatch job to be cancelled", func() bool {
-		r, _ := s.jobs.Get(id)
-		return r.Status == job.StatusCancelled
-	})
+	// Wait returns the terminal snapshot, which never changes afterwards: assert it directly
+	// and say what it was, so a failure under load shows how the job really ended.
+	final, ok := s.jobs.Wait(id)
+	if !ok || final.Status != job.StatusCancelled {
+		t.Fatalf("refused dispatch job %s ended %s (error %q, exit %v, found %v), want cancelled", id, final.Status, final.Error, final.ExitCode, ok)
+	}
 }
 
 // TestStageDispatchStaleAfterSubmitCancelsTheJob: the flow moves on between the dispatch's
