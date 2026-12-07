@@ -1,8 +1,6 @@
 package work
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,6 +8,7 @@ import (
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/util"
 )
 
 // ErrPlanNotFound is returned by ToTodo when the chosen plan does not exist.
@@ -44,12 +43,7 @@ type ToTodoResult struct {
 }
 
 func newID(prefix string, now time.Time) string {
-	var b [4]byte
-	suffix := fmt.Sprintf("%08x", now.UnixNano()&0xffffffff)
-	if _, err := rand.Read(b[:]); err == nil {
-		suffix = hex.EncodeToString(b[:])
-	}
-	return prefix + now.Format("20060102-150405") + "-" + suffix
+	return util.ShortID(prefix, now)
 }
 
 // ExistingTodo returns the todo (and its plan) an item was already converted into.

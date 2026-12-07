@@ -106,6 +106,23 @@ func TestListWorkflowsStatusFilter(t *testing.T) {
 	assert.Len(t, all, 3)
 }
 
+// TestListWorkflowsSameSecondFallsBackToInsertionOrder: a short workflow id carries only a
+// minute, so it cannot say which of two workflows of one second came first. The tie is
+// broken by insertion order (rowid DESC = newest inserted first) instead.
+func TestListWorkflowsSameSecondFallsBackToInsertionOrder(t *testing.T) {
+	s := openTest(t)
+	// Inserted oldest first; both stamped the same second, with ids whose string order
+	// would put them the other way round.
+	assert.NoErr(t, s.InsertWorkflow(Workflow{ID: "wf-2612072300-ffffff", Status: WorkflowDone, CurrentStep: 1, TotalSteps: 1, SpecJSON: "{}", CreatedAt: 100, UpdatedAt: 100}))
+	assert.NoErr(t, s.InsertWorkflow(Workflow{ID: "wf-2612072300-000000", Status: WorkflowDone, CurrentStep: 1, TotalSteps: 1, SpecJSON: "{}", CreatedAt: 100, UpdatedAt: 100}))
+
+	got, err := s.ListWorkflows("", 0)
+	assert.NoErr(t, err)
+	assert.Len(t, got, 2)
+	assert.Eq(t, "wf-2612072300-000000", got[0].ID) // inserted last = newest
+	assert.Eq(t, "wf-2612072300-ffffff", got[1].ID)
+}
+
 // TestListWorkflowsPage covers the paged list the HTTP route uses: limit / offset cut a
 // page out of the newest-first order, total counts every row the same filter matches
 // (status + caller) independent of the page, and an offset past the end yields an empty

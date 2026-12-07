@@ -714,10 +714,11 @@ func rejectInteractiveStepRequest(stepIndex int, req job.JobRequest) error {
 	return nil
 }
 
-// genWorkflowID returns a collision-resistant workflow id, "wf-" prefixed so it
-// is visually distinct from a job id (which shares the same time+random scheme).
+// genWorkflowID returns a collision-resistant workflow id on the short object shape
+// ("wf-<yymmddHHMM>-<6 hex>", util.ShortID): the "wf-" prefix keeps it visually distinct
+// from a job id, which still uses the longer time+random scheme.
 func (e *Engine) genWorkflowID() string {
-	return "wf-" + e.now().Format(job.JobIDLayout) + "-" + job.RandomSuffix()
+	return util.ShortID("wf-", e.now())
 }
 
 // defaultStepRunners fills an empty StepSpec.Runner from the step's project: the

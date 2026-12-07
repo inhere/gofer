@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"database/sql"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -94,10 +95,14 @@ func TestDecisionInsertGetListAnswer(t *testing.T) {
 func TestDecisionInsertNormalisation(t *testing.T) {
 	s := openTest(t)
 
-	// id generated in-store with dec- prefix (MCP standalone bypasses httpapi).
+	// id generated in-store with dec- prefix (MCP standalone bypasses httpapi), on the
+	// shared short object shape: dec-<yymmddHHMM>-<6 hex>.
 	d := PlanDecision{Title: "t", Question: "q"}
 	assert.NoErr(t, s.InsertDecision(&d))
 	assert.True(t, strings.HasPrefix(d.ID, "dec-"))
+	if !regexp.MustCompile(`^dec-[0-9]{10}-[0-9a-f]{6}$`).MatchString(d.ID) {
+		t.Fatalf("generated decision id = %q, want dec-<10 digits>-<6 hex> (short ids)", d.ID)
+	}
 	assert.Eq(t, int64(DefaultDecisionTimeoutSec), d.TimeoutSec) // <=0 -> default
 	assert.Eq(t, DecisionOpen, d.State)
 	assert.True(t, d.AskedAt > 0)

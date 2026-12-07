@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/inhere/gofer/internal/util"
 )
 
 // Decision lifecycle states (decision channel, Part C §C3). A decision starts
@@ -158,7 +160,7 @@ func decisionRandomSuffix() string {
 
 // InsertDecision persists a new decision. It is the single收口 point for the
 // invariants every entry face relies on (plan HIGH-2 + 二审补丁③④):
-//   - an empty ID is generated here ("dec-<ts>-<rand>") because the MCP
+//   - an empty ID is generated here (util.ShortID("dec-", now)) because the MCP
 //     standalone deployment reaches the store directly, bypassing httpapi;
 //   - TimeoutSec is clamped to [2, 86400]; <= 0 falls back to the 1800s default;
 //   - an empty OptionsJSON array "[]" is normalised to NULL (= free-text) so a
@@ -173,7 +175,7 @@ func (s *Store) InsertDecision(d *PlanDecision) error {
 		return errors.New("jobstore: InsertDecision: empty question")
 	}
 	if d.ID == "" {
-		d.ID = "dec-" + time.Now().Format("20060102-150405") + "-" + decisionRandomSuffix()
+		d.ID = util.ShortID("dec-", time.Now())
 	}
 	switch {
 	case d.TimeoutSec <= 0:
@@ -279,7 +281,7 @@ func (s *Store) ListDecisions(state, planID string) ([]*PlanDecision, error) {
 	if where != "" {
 		query += " WHERE" + where
 	}
-	query += " ORDER BY asked_at ASC, id ASC"
+	query += " ORDER BY asked_at ASC, rowid ASC"
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list decisions: %w", err)

@@ -91,7 +91,7 @@ func TestHotQueriesUseIndexes(t *testing.T) {
 	cases := []struct{ query, index string }{
 		{`SELECT id FROM jobs WHERE workflow_id = 'w' ORDER BY step_index ASC, id ASC`, "idx_jobs_workflow_id"},
 		{`SELECT id FROM jobs WHERE status = 'needs_review' ORDER BY started_at DESC, id DESC LIMIT 500`, "idx_jobs_status_started"},
-		{`SELECT id FROM workflows WHERE parent_workflow_id = 'w' AND parent_step_index = 1 ORDER BY created_at DESC, id DESC LIMIT 1`, "idx_workflows_parent"},
+		{`SELECT id FROM workflows WHERE parent_workflow_id = 'w' AND parent_step_index = 1 ORDER BY created_at DESC, rowid DESC LIMIT 1`, "idx_workflows_parent"},
 	}
 	for _, tc := range cases {
 		rows, err := s.db.Query("EXPLAIN QUERY PLAN " + tc.query)

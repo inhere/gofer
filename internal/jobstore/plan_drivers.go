@@ -133,9 +133,11 @@ func (s *Store) DeletePlanDriver(planID string) (bool, error) {
 }
 
 // ListPlanDrivers returns every enabled driver, oldest first (the order they were turned
-// on in — what a sweep that replays them wants).
+// on in — what a sweep that replays them wants). Drivers turned on in the same second are
+// separated by insertion order (rowid); a plan id cannot do that any more, since the short
+// shape only carries a minute.
 func (s *Store) ListPlanDrivers() ([]PlanDriver, error) {
-	rows, err := s.db.Query(selectPlanDriverCols + " ORDER BY enabled_at ASC, plan_id ASC")
+	rows, err := s.db.Query(selectPlanDriverCols + " ORDER BY enabled_at ASC, rowid ASC")
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list plan drivers: %w", err)
 	}

@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+// shortObjectIDRe is the short object id shape plans, todos, workflows, decisions and
+// schedules mint: "<prefix><yymmddHHMM>-<6 lowercase hex>". Ids created before the change
+// keep the longer "<prefix>20060102-150405-<8 hex>" form and stay valid, so tests use this
+// only to pin freshly generated ids.
+var shortObjectIDRe = regexp.MustCompile(`^[a-z]+-[0-9]{10}-[0-9a-f]{6}$`)
+
 func TestNewScheduleIDIsShortAndTimeStamped(t *testing.T) {
 	now := time.Date(2026, 12, 3, 10, 7, 0, 0, time.Local)
 	id := newScheduleID(now)

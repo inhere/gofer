@@ -232,8 +232,9 @@ func (s *Store) GetWorkflow(id string) (Workflow, bool, error) {
 }
 
 // ListWorkflows returns workflows, optionally filtered by status (exact match
-// when non-empty), newest first (created_at desc, id desc as a stable
-// tiebreaker), capped at limit (<= 0 => DefaultListLimit). It feeds both the
+// when non-empty), newest first (created_at desc, rowid desc as a stable
+// tiebreaker — the id carries only a minute, so it can no longer break a tie),
+// capped at limit (<= 0 => DefaultListLimit). It feeds both the
 // list API and the sweeper's running-workflow scan (ListWorkflows("running", N)).
 func (s *Store) ListWorkflows(status string, limit int) ([]Workflow, error) {
 	query := selectWorkflowCols
@@ -242,7 +243,7 @@ func (s *Store) ListWorkflows(status string, limit int) ([]Workflow, error) {
 		query += " WHERE status = ?"
 		args = append(args, status)
 	}
-	query += " ORDER BY created_at DESC, id DESC"
+	query += " ORDER BY created_at DESC, rowid DESC"
 	if limit <= 0 {
 		limit = DefaultListLimit
 	}
@@ -334,7 +335,7 @@ func (s *Store) ListWorkflowsPage(f WorkflowListFilter, limit, offset int) ([]Wo
 		// A negative / non-numeric offset skips nothing (same tolerance as the job list).
 		offset = 0
 	}
-	query := selectWorkflowCols + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+	query := selectWorkflowCols + where + " ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?"
 	rows, err := s.db.Query(query, append(append([]any{}, args...), limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("jobstore: list workflow page: %w", err)
@@ -368,7 +369,7 @@ type TemplateRunStat struct {
 // WorkflowTemplateStats groups the workflows submitted from a template (template <> ”)
 // by template name, applying f's visibility conditions (caller / project) so a run the
 // caller cannot see is not counted. f.Template and f.Status are ignored. The newest run
-// is by created_at, then id.
+// is by created_at, then insertion order (rowid: a short workflow id is minute-granular).
 func (s *Store) WorkflowTemplateStats(f WorkflowListFilter) (map[string]TemplateRunStat, error) {
 	f.Template, f.Status = "", ""
 	where, args := workflowFilter(f)
@@ -379,7 +380,7 @@ func (s *Store) WorkflowTemplateStats(f WorkflowListFilter) (map[string]Template
 	}
 	rows, err := s.db.Query(`SELECT template, cnt, id, status, created_at, updated_at FROM (
   SELECT template, id, status, created_at, updated_at,
-    ROW_NUMBER() OVER (PARTITION BY template ORDER BY created_at DESC, id DESC) AS rn,
+    ROW_NUMBER() OVER (PARTITION BY template ORDER BY created_at DESC, rowid DESC) AS rn,
     COUNT(*) OVER (PARTITION BY template) AS cnt
   FROM workflows`+where+`) WHERE rn = 1`, args...)
 	if err != nil {
@@ -529,11 +530,13 @@ func (s *Store) SetWorkflowStatus(id, status, errMsg string) error {
 // Pairs with the deterministic child-workflow id (the submit path derives a stable
 // id from parent+step), but this query is the authoritative locator: it tolerates a
 // child created with a different id scheme and never relies on the parent knowing
-// the exact id. Newest first (a re-submit would only ever be an idempotent no-op via
-// the deterministic id, so at most one row exists in practice).
+// the exact id. Newest first by created_at, then insertion order (rowid): the id is
+// minute-granular, so it cannot order two children of one second (a re-submit would
+// only ever be an idempotent no-op via the deterministic id, so at most one row
+// exists in practice).
 func (s *Store) FindChildWorkflow(parentID string, parentStep int) (Workflow, bool, error) {
 	w, err := scanWorkflow(s.db.QueryRow(
-		selectWorkflowCols+" WHERE parent_workflow_id = ? AND parent_step_index = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+		selectWorkflowCols+" WHERE parent_workflow_id = ? AND parent_step_index = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
 		parentID, parentStep,
 	))
 	if errors.Is(err, sql.ErrNoRows) {

@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"regexp"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
@@ -18,6 +19,11 @@ func TestToTodoNewPlanLinksBothWays(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.True(t, res.PlanCreated)
 	assert.NotEmpty(t, res.TodoID)
+	// Both ids a to-todo mints use the shared short object shape (plan-/todo-<yymmddHHMM>-<6 hex>).
+	shortObjectID := regexp.MustCompile(`^(plan|todo)-[0-9]{10}-[0-9a-f]{6}$`)
+	if !shortObjectID.MatchString(res.PlanID) || !shortObjectID.MatchString(res.TodoID) {
+		t.Fatalf("to-todo ids = plan %q todo %q, want <plan|todo>-<10 digits>-<6 hex> (short ids)", res.PlanID, res.TodoID)
+	}
 
 	todo, ok, err := st.GetTodo(res.TodoID)
 	assert.NoErr(t, err)

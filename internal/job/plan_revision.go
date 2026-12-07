@@ -15,6 +15,7 @@ import (
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/util"
 )
 
 // EventPlanTodoRevised is recorded on the plan when an item is sent back:
@@ -94,7 +95,7 @@ func (s *Service) RejectTodo(todoID, note string, replaces []TodoSpec, by string
 	in := jobstore.ReviseTodoInput{TodoID: todoID, Reason: note}
 	ids := make([]string, 0, len(specs))
 	for _, sp := range specs {
-		id := "todo-" + s.nowFn().Format(JobIDLayout) + "-" + RandomSuffix()
+		id := util.ShortID("todo-", s.nowFn())
 		ids = append(ids, id)
 		in.New = append(in.New, jobstore.RevisedTodo{
 			TodoID: id, Title: strings.TrimSpace(sp.Title), Assignee: sp.Assignee, Model: sp.Model, Note: revNote,
