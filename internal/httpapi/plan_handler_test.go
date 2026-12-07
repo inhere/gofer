@@ -45,6 +45,11 @@ func TestCreateListGetPlanAndAttachJob(t *testing.T) {
 	if generated.PlanID == "" || len(generated.PlanID) < len("plan-") || generated.PlanID[:5] != "plan-" {
 		t.Fatalf("generated plan id = %q, want plan-*", generated.PlanID)
 	}
+	// A generated plan id uses the short object shape (plan-<yymmddHHMM>-<6 hex>), so a
+	// list column shows it whole; an explicit id above keeps whatever was given.
+	if !shortObjectIDRe.MatchString(generated.PlanID) {
+		t.Fatalf("generated plan id = %q, want plan-<10 digits>-<6 hex> (short ids)", generated.PlanID)
+	}
 	resp = do(t, s, http.MethodGet, "/v1/plans/"+generated.PlanID, testToken, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get empty plan status=%d, want 200", resp.StatusCode)
@@ -364,6 +369,9 @@ func TestPlanTodoAPI(t *testing.T) {
 	if plain.TodoID == "" || plain.PlanID != "plan-todos" || plain.JobID != "" ||
 		plain.Title != "plain todo" || plain.Done || plain.Sort != 20 {
 		t.Fatalf("plain todo mismatch: %+v", plain)
+	}
+	if !shortObjectIDRe.MatchString(plain.TodoID) || plain.TodoID[:5] != "todo-" {
+		t.Fatalf("todo id = %q, want todo-<10 digits>-<6 hex> (short ids)", plain.TodoID)
 	}
 
 	resp = do(t, s, http.MethodPost, "/v1/plans/plan-todos/todos", testToken, map[string]any{

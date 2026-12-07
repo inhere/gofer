@@ -17,6 +17,7 @@ import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/stage"
+	"github.com/inhere/gofer/internal/util"
 )
 
 var planIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
@@ -349,7 +350,7 @@ func (s *Server) handleCreatePlan(c *rux.Context) {
 		return
 	}
 	if planID == "" {
-		planID = "plan-" + time.Now().Format(job.JobIDLayout) + "-" + job.RandomSuffix()
+		planID = util.ShortID("plan-", time.Now())
 	}
 	if body.SupervisorSessionID != "" && callerFromCtx(c) == "" {
 		writeError(c, http.StatusUnauthorized, "authenticated caller required", "supervisor_session_id cannot be bound without an authenticated caller")
@@ -1152,7 +1153,7 @@ func (s *Server) handleAddPlanTodo(c *rux.Context) {
 	}
 	now := time.Now()
 	t := jobstore.PlanTodo{
-		TodoID: "todo-" + now.Format(job.JobIDLayout) + "-" + job.RandomSuffix(),
+		TodoID: util.ShortID("todo-", now),
 		PlanID: id,
 		JobID:  strings.TrimSpace(body.JobID),
 		Title:  body.Title,

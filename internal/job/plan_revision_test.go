@@ -2,6 +2,7 @@ package job
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,13 @@ func TestRejectTodoWithTwoReplacesChainsThemInPlace(t *testing.T) {
 	}
 	if len(res.NewIDs) != 2 || len(res.Successors) != 1 || res.Successors[0] != "rv-s" {
 		t.Fatalf("result = %+v", res)
+	}
+	// Replacements mint their ids on the shared short object shape (todo-<yymmddHHMM>-<6 hex>).
+	shortTodoID := regexp.MustCompile(`^todo-[0-9]{10}-[0-9a-f]{6}$`)
+	for _, id := range res.NewIDs {
+		if !shortTodoID.MatchString(id) {
+			t.Fatalf("replacement todo id = %q, want todo-<10 digits>-<6 hex> (short ids)", id)
+		}
 	}
 	orig := revTodoOf(t, s, "rv-t")
 	if orig.Status != jobstore.TodoRevision || orig.JobID != "job-rv-t" {

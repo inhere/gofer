@@ -133,6 +133,33 @@ func TestMetricsHTTPRequestsLabelled(t *testing.T) {
 // routeLabelRe extracts the route="..." label value from a sample line.
 var routeLabelRe = regexp.MustCompile(`route="([^"]*)"`)
 
+// TestIsIDSegmentFoldsShortAndLongObjectIDs: the route-label fallback must fold a path
+// segment that names an object back to "{id}" whatever id shape it has — the short
+// object ids (plan-2612072300-5693cc, dec-…, wf-…, sch-…) minted from now on and the
+// older long form that stays valid.
+func TestIsIDSegmentFoldsShortAndLongObjectIDs(t *testing.T) {
+	cases := []struct {
+		seg  string
+		want bool
+	}{
+		{"plan-2612072300-5693cc", true},
+		{"todo-2612072300-5693cc", true},
+		{"wf-2612072300-5693cc", true},
+		{"dec-2612072300-5693cc", true},
+		{"sch-2612031007-0a1b2c", true},
+		{"plan-20261207-230031-5693cc63", true},
+		{"job-20261028-235959-0123abcd", true},
+		{"42", true},
+		{"plans", false},
+		{"{id}", false},
+	}
+	for _, tc := range cases {
+		if got := isIDSegment(tc.seg); got != tc.want {
+			t.Fatalf("isIDSegment(%q) = %v, want %v", tc.seg, got, tc.want)
+		}
+	}
+}
+
 // knownRouteTemplates is the cardinality whitelist: every route label the metrics
 // middleware may emit for the routes exercised by the integration tests. They are
 // rux MATCHED route templates (colon-syntax placeholders), never raw paths — so a

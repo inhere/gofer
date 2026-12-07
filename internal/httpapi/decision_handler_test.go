@@ -52,6 +52,10 @@ func TestDecisionStatusMatrix(t *testing.T) {
 	if asked.ID == "" || asked.ID[:4] != "dec-" {
 		t.Fatalf("asked id = %q, want dec-*", asked.ID)
 	}
+	// The store mints the id on the short object shape (dec-<yymmddHHMM>-<6 hex>).
+	if !shortObjectIDRe.MatchString(asked.ID) {
+		t.Fatalf("asked id = %q, want dec-<10 digits>-<6 hex> (short ids)", asked.ID)
+	}
 	if asked.State != "OPEN" || asked.PlanID != "plan-decision" {
 		t.Fatalf("asked state/plan mismatch: %+v", asked)
 	}

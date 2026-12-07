@@ -44,6 +44,10 @@ func TestCreateWorkflow(t *testing.T) {
 	if created.ID == "" {
 		t.Fatal("create returned empty workflow id")
 	}
+	// New workflows use the shared short object shape (wf-<yymmddHHMM>-<6 hex>).
+	if !shortObjectIDRe.MatchString(created.ID) {
+		t.Fatalf("created workflow id = %q, want wf-<10 digits>-<6 hex> (short ids)", created.ID)
+	}
 	if created.Status != "running" || created.CurrentStep != 1 || created.TotalSteps != 3 {
 		t.Fatalf("created = %+v, want running/1/3", created)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/inhere/gofer/internal/delivery"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/util"
 )
 
 // createScheduleReq is the POST /v1/schedules body. enabled/catch_up default to
@@ -885,8 +886,9 @@ func scheduleTypeOrDefault(t string) string {
 
 // newScheduleID returns sch-<yymmddHHMM>-<6 hex>: short enough for a list column to show
 // whole (the old nanosecond form was cut off by the CLI table), readable as a creation time.
+// Plans, todos, workflows and decisions mint the same shape through util.ShortID.
 func newScheduleID(now time.Time) string {
-	return fmt.Sprintf("sch-%s-%s", now.Format("0601021504"), job.RandomSuffix()[:6])
+	return util.ShortID("sch-", now)
 }
 
 func scheduleStatus(err error) int {

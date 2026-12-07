@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,11 @@ import (
 	"github.com/inhere/gofer/internal/testutil/testcmd"
 	"github.com/inhere/gofer/internal/testutil/wait"
 )
+
+// shortMCPServerID is the short object id shape the in-process backend mints for plans and
+// todos: "<prefix><yymmddHHMM>-<6 lowercase hex>". Older long ids stay valid; this only pins
+// freshly generated ones.
+var shortMCPServerID = regexp.MustCompile(`^(plan|todo)-[0-9]{10}-[0-9a-f]{6}$`)
 
 // testCore builds the registries + job.Service over a temp result root with a
 // single project "self" that allows the built-in exec agent and the local
@@ -507,6 +513,10 @@ func TestPlanToolsRoundTrip(t *testing.T) {
 	if !strings.HasPrefix(createdPlan.PlanID, "plan-") || createdPlan.Title != "MCP plan" || createdPlan.Status != jobstore.PlanOpen {
 		t.Fatalf("created plan mismatch: %+v", createdPlan)
 	}
+	// The in-process backend mints the short object shape (plan-<yymmddHHMM>-<6 hex>).
+	if !shortMCPServerID.MatchString(createdPlan.PlanID) {
+		t.Fatalf("created plan id = %q, want plan-<10 digits>-<6 hex> (short ids)", createdPlan.PlanID)
+	}
 	if createdPlan.Jobs == nil || len(createdPlan.Jobs) != 0 ||
 		createdPlan.Todos == nil || len(createdPlan.Todos) != 0 || createdPlan.Counts.Total != 0 {
 		t.Fatalf("created plan should be header-only with zero counts: %+v", createdPlan)
@@ -527,6 +537,9 @@ func TestPlanToolsRoundTrip(t *testing.T) {
 	if !strings.HasPrefix(plainTodo.TodoID, "todo-") || plainTodo.PlanID != createdPlan.PlanID ||
 		plainTodo.JobID != "" || plainTodo.Title != "plain todo" || plainTodo.Done {
 		t.Fatalf("plain todo mismatch: %+v", plainTodo)
+	}
+	if !shortMCPServerID.MatchString(plainTodo.TodoID) {
+		t.Fatalf("plain todo id = %q, want todo-<10 digits>-<6 hex> (short ids)", plainTodo.TodoID)
 	}
 
 	updateTodoRes, err := session.CallTool(context.Background(), &mcp.CallToolParams{

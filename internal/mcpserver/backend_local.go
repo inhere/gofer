@@ -22,6 +22,7 @@ import (
 	"github.com/inhere/gofer/internal/template"
 	"github.com/inhere/gofer/internal/tracker"
 	"github.com/inhere/gofer/internal/trigger"
+	"github.com/inhere/gofer/internal/util"
 	"github.com/inhere/gofer/internal/work"
 )
 
@@ -303,11 +304,11 @@ func (b *localBackend) GetResult(id string) (string, error) {
 // --- plan grouping (local 直驱 jobstore via Meta) ---------------------------
 
 func newPlanID() string {
-	return "plan-" + time.Now().Format(job.JobIDLayout) + "-" + job.RandomSuffix()
+	return util.ShortID("plan-", time.Now())
 }
 
 func newTodoID() string {
-	return "todo-" + time.Now().Format(job.JobIDLayout) + "-" + job.RandomSuffix()
+	return util.ShortID("todo-", time.Now())
 }
 
 func (b *localBackend) CreatePlan(title, description string, tags ...[]string) (planView, error) {
