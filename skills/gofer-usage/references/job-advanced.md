@@ -353,7 +353,7 @@ gofer job wait <id>... [--any] [--timeout 30m]             # 等到终态，输�
 
 `job wait` 用来代替手写轮询：默认等到全部 job 终态，`--any` 任一终态即返回；`--timeout` 到点非零退出并列出还在跑的 job。
 
-**目录锁**：同一工作目录（含祖先 / 子目录）上不许两个**可写 agent job** 同时跑，后来的停在 `waiting_dir`（不占执行位，可取消），`job show` 打出持有者。exec 与只读 job 默认共享。持续会话只在**跑一轮**时占锁，等输入期间让出（见「ACP 持续会话」的 `--keep-dir-lock`）。
+**目录锁**：同一工作目录（含祖先 / 子目录）上不许两个**可写 agent job** 同时跑，后来的停在 `waiting_dir`（不占执行位，可取消），`job show` 打出持有者。提交时就已经排上锁的，`gofer job run` 在 `submitted` 那行之后直接打出持锁 job、锁住的路径与建议，不用再跑 `job show` 才发现。exec 与只读 job 默认共享。持续会话只在**跑一轮**时占锁，等输入期间让出（见「ACP 持续会话」的 `--keep-dir-lock`）。
 
 - **首选 `--scope '<glob>,…'`**：同一 checkout 改不同目录时，独占 job 会把目录锁收窄到 scope 推出的路径；声明多大就锁多大，scope 不相交的 job 可以并行。空前缀（如 `**/*.go`）、不在 git 仓库内或推导路径越出项目根时，退回锁 cwd，并记录 `job.lock_scope_fallback` 事件。
 - **需要独立提交或同一处并行改，用 `--worktree`**：同一 checkout 的并行提交仍可能争用 `.git/index.lock`，worktree 能隔离分支与索引。`--worktree` job 不取目录锁；`--lock` 与 `--worktree` 同用时，锁声明不生效。
