@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 待答问题的判定建议（工作区代理第一步）设计
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.1 / 已暂停（2026-12-07 用户定：生产带选项的计划决策为 0 条，等真实流量再做；评审意见 7 条 CORE_CORRECTIVE 未修订）
 > issue：gofer-9dbh（工作区代理）；关联 gofer-8jqg（入站准入，已挂起）
 > 思考模式：RIGOROUS。核心目标：agent 提出的带选项问题在「等我」里附带一条模型给出的建议，并量出建议与人的回答的一致率。scope freeze：只做「建议档」（只记录与显示，不自动作答）；只覆盖带选项的计划决策；review budget：两轴独立评审一轮，无 `CORE_BLOCKING` 即停。
 
