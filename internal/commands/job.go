@@ -1884,6 +1884,12 @@ func runJobRun(c *gcli.Command, _ []string) error {
 	} else {
 		c.Printf("job %s submitted: status=%s result_dir=%s%s\n", res.ID, res.Status, res.ResultDir, timeoutClampSuffix(res))
 	}
+	// gofer-rge0: a job that queues on the DIRECTORY LOCK at submit must say so here.
+	// Without it `job run` prints only "submitted: status=queued" and the caller has no
+	// idea the work is parked behind another job (holding the lock) for possibly hours.
+	if locked, ok := jobRunWaitingDir(cli, res); ok {
+		printWaitingDir(c, locked)
+	}
 	// gofer-3db4: say WHICH session the end-notification will reach, so a wrong
 	// target is visible at submit rather than only after the job is over.
 	if target := jobRunNotifyTargetOf(res); target != "" {
@@ -1932,6 +1938,71 @@ func runJobRun(c *gcli.Command, _ []string) error {
 	}
 	return nil
 }
+
+// printWaitingDir prints the two lines of a job queued on the directory lock (JOB-11):
+// WHO holds it and on which paths, then what the caller can do about it. `job show` and
+// the `job run` submit (gofer-rge0) print the same two lines from here, so the wording
+// and the i18n keys cannot drift apart.
+func printWaitingDir(c *gcli.Command, res job.JobResult) {
+	lockPaths := res.LockPaths
+	if len(lockPaths) == 0 {
+		lockPaths = []string{res.Cwd}
+	}
+	lockSource := "cli.job.show.waiting_dir_source_cwd"
+	if res.LockSource == "scope" {
+		lockSource = "cli.job.show.waiting_dir_source_scope"
+	} else if len(res.LockPaths) > 0 {
+		lockSource = "cli.job.show.waiting_dir_source_lock"
+	}
+	c.Printf("waiting_dir: holder=%s lock_paths=%s %s\n", res.WaitingOnJob, strings.Join(lockPaths, ", "), cliText(lockSource))
+	c.Println(cliText("cli.job.show.waiting_dir_help"))
+}
+
+// jobRunWaitingDir reports the submit snapshot to print the waiting_dir lines from
+// (gofer-rge0), when the job this submit created is queued on a directory lock.
+//
+// A submit answers before the job's own goroutine takes the lock, so the response's
+// status is normally `queued` even when the job is about to park on the holder — and
+// under load that goroutine may not have run yet when the first read arrives. A job that
+// has not started yet (queued / waiting_dir) is therefore read back until it either shows
+// `waiting_dir` or leaves that window (running, or another queue). A running / finished
+// or non-exclusive job costs no request at all: it cannot be waiting on the lock (JOB-11).
+func jobRunWaitingDir(cli *client.Client, res job.JobResult) (job.JobResult, bool) {
+	switch {
+	case res.Status == job.StatusWaitingDir:
+	case res.Status == job.StatusQueued && res.DirExclusive:
+	default:
+		return job.JobResult{}, false
+	}
+	deadline := time.Now().Add(waitingDirProbeWindow)
+	for {
+		fresh, err := cli.GetJob(res.ID)
+		if err != nil {
+			// The submit itself succeeded: a failed read only costs the hint, never the job.
+			if res.Status == job.StatusWaitingDir {
+				return res, true // the submit already said so — print what it said
+			}
+			return job.JobResult{}, false
+		}
+		if fresh.Status == job.StatusWaitingDir {
+			return fresh, true
+		}
+		// No longer queued: it took the lock and is running (or ended), so this job is not
+		// waiting for anybody.
+		if fresh.Status != job.StatusQueued || !time.Now().Before(deadline) {
+			return job.JobResult{}, false
+		}
+		time.Sleep(waitingDirProbeInterval)
+	}
+}
+
+// waitingDirProbeWindow bounds the read-back above: long enough for a submitted job's own
+// goroutine to reach the directory lock on a loaded server, short enough that a job queued
+// on a concurrency SLOT (not the lock) does not visibly stall `job run`.
+const (
+	waitingDirProbeWindow   = time.Second
+	waitingDirProbeInterval = 50 * time.Millisecond
+)
 
 // warnJobRunEnvIgnoredByRunner warns when --env cannot reach the job's runner
 // (F-f). --env is applied by the server process that spawns the job, so a worker
@@ -3015,18 +3086,7 @@ func runJobShow(c *gcli.Command, _ []string) error {
 	}
 	c.Printf("dir:        %s\n", dirLabel)
 	if res.Status == job.StatusWaitingDir {
-		lockPaths := res.LockPaths
-		if len(lockPaths) == 0 {
-			lockPaths = []string{res.Cwd}
-		}
-		lockSource := "cli.job.show.waiting_dir_source_cwd"
-		if res.LockSource == "scope" {
-			lockSource = "cli.job.show.waiting_dir_source_scope"
-		} else if len(res.LockPaths) > 0 {
-			lockSource = "cli.job.show.waiting_dir_source_lock"
-		}
-		c.Printf("waiting_dir: holder=%s lock_paths=%s %s\n", res.WaitingOnJob, strings.Join(lockPaths, ", "), cliText(lockSource))
-		c.Println(cliText("cli.job.show.waiting_dir_help"))
+		printWaitingDir(c, res)
 	}
 	// GATE-01 S3：人工验收——是否要求人验收，以及已经做出的裁决（谁/何时/为什么）。
 	// needs_review 时 reviewed_* 为空，正说明"还没人裁"。
