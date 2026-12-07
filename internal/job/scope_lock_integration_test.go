@@ -149,7 +149,10 @@ func TestScopeLockIntegrationResumeKeepsLock(t *testing.T) {
 		Agents: map[string]config.AgentConfig{"agent": {
 			Type: agent.TypeCLIAgent, Command: bin, Args: []string{"exit", "0", "{{prompt}}"},
 			// The resume argv is [Command] + this template, so only the subcommand goes here.
-			SessionResume: []string{"excl-guard", "marker", "5s"},
+			// Held far longer than the test needs: the continuation must still be running
+			// after the other jobs settled, so the hold is not a race against a loaded
+			// host. The test cancels it once the assertions are done.
+			SessionResume: []string{"excl-guard", "marker", "60s"},
 		}},
 	}
 	s := newServiceFromCfg(t, root, cfg)
@@ -174,9 +177,13 @@ func TestScopeLockIntegrationResumeKeepsLock(t *testing.T) {
 	if r, _ := s.Get(cont.ID); r.Status != StatusRunning {
 		t.Fatalf("continuation = %s (%s), want it still running (the disjoint job did not wait for it)", r.Status, r.Error)
 	}
-	for _, j := range []JobResult{cont, overlap} {
-		if final, _ := s.Wait(j.ID); final.Status != StatusDone {
-			t.Fatalf("job %s = %s (%s), want done", final.ID, final.Status, final.Error)
-		}
+	if err := s.Cancel(cont.ID); err != nil {
+		t.Fatalf("Cancel(%s): %v", cont.ID, err)
+	}
+	if final, _ := s.Wait(cont.ID); final.Status != StatusCancelled {
+		t.Fatalf("continuation = %s (%s), want cancelled", final.Status, final.Error)
+	}
+	if final, _ := s.Wait(overlap.ID); final.Status != StatusDone {
+		t.Fatalf("job %s = %s (%s), want done once the continuation released the lock", final.ID, final.Status, final.Error)
 	}
 }

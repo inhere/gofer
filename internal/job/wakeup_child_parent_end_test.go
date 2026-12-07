@@ -3,12 +3,14 @@ package job
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/testutil/testcmd"
+	"github.com/inhere/gofer/internal/testutil/wait"
 )
 
 // T7 (design 2026-11-03 关键流程: 父 job 结束): every way a parent job goes away — a plain
@@ -128,8 +130,19 @@ func TestChildWakeParentEndTakeover(t *testing.T) {
 	// endParentChildWakes records job.child_wake_failed for the automatic receipts BEFORE
 	// job.wakeup_failed for the parked manual one, so waiting for the first event alone
 	// leaves the manual report (and its disarm) racing a slower write. Wait for the order.
-	waitForJobEvents(t, s, parent.ID, EventJobChildWakeFailed, EventJobWakeupFailed)
-	src := waitAutoResumed(t, s, parent.ID, true)
+	// Both waits sit on ONE budget: the parent has to start, fail, end its receipts and only
+	// then submit the continuation, and in a fully loaded -race run each stage stretches, so
+	// two separate 10-15s windows are tighter than the chain they wait on.
+	var src JobResult
+	wait.For(t, 45*time.Second, "parent "+parent.ID+" receipts reported and work taken over", func() (bool, any) {
+		types := eventTypes(t, s, parent.ID)
+		got, ok := s.Get(parent.ID)
+		if !ok {
+			t.Fatalf("job %s vanished", parent.ID)
+		}
+		src = got
+		return contains(types, EventJobChildWakeFailed) && contains(types, EventJobWakeupFailed) && got.AutoResumedBy != "", types
+	})
 	assertParentEndReported(t, s, src.ID, auto, manual)
 	// The takeover is the AGENT's continuation, not a receipt-driven one: the ended parent
 	// keeps its own id and the receipts reported, they did not resume anything.
