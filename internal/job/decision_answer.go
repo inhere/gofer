@@ -87,7 +87,8 @@ func (s *Service) notifyDecisionAnswered(ctx context.Context, id string) {
 	if ctx != nil {
 		base = context.WithoutCancel(ctx)
 	}
-	go func() {
+	// GoBackground (not a bare go): Drain / Shutdown wait for it before the store closes (G051).
+	s.GoBackground(func() {
 		ctx, cancel := context.WithTimeout(base, decisionNoticeTimeout)
 		defer cancel()
 		if err := s.decisionAnswered.NotifyDecisionAnswered(ctx, n); err != nil {
@@ -96,7 +97,7 @@ func (s *Service) notifyDecisionAnswered(ctx context.Context, id string) {
 			slog.Warn("decision answer notice: send", "decision_id", n.DecisionID,
 				"session_id", n.TargetSession, "err", err)
 		}
-	}()
+	})
 }
 
 // decisionNoticeFor decides whether an answered decision is announced, and to whom. It
