@@ -81,6 +81,11 @@ func TestAnsweredDecisionReachesThePlanSupervisor(t *testing.T) {
 	wait.Until(t, wait.Timeout(t, 10*time.Second), "the supervisor session to be told", func() bool {
 		return len(goferNotices(t, s, sid)) == 1
 	})
+	// The outbox row is written before the messenger is called, so wait for the
+	// messenger too rather than reading it right after the row appears (G052).
+	wait.Until(t, wait.Timeout(t, 10*time.Second), "the messenger to receive the notice", func() bool {
+		return strings.Contains(msgr.delivered(), "[gofer · 决策已答]")
+	})
 	delivered := msgr.delivered()
 	for _, want := range []string{"[gofer · 决策已答]", asking.ID, "pick a branch", "→ b", "default"} {
 		if !strings.Contains(delivered, want) {
