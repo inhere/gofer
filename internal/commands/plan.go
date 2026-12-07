@@ -1655,6 +1655,10 @@ func printPlanTodos(c *gcli.Command, todos []client.Todo) {
 		if t.Revises != "" {
 			chain += "  revises=" + t.Revises
 		}
+		// R1 打回改派: what `[!]` means and who took over (plan_todo_revision.go).
+		if status == "revision" {
+			chain += planShowRevision(t.TodoID, todos)
+		}
 		c.Printf("  %s %-26s %s%s%s%s\n", box, t.TodoID, t.Title, assign, chain, bind)
 		if t.ContinueNote != "" {
 			c.Printf("      continue_note: %s\n", t.ContinueNote)
