@@ -448,7 +448,7 @@ func (s *Store) listWorkbenchDecisions(relay bool) ([]PlanDecision, error) {
 		query += ` AND COALESCE(kind,'')<>? AND COALESCE(plan_id,'')<>''`
 		args = append(args, DecisionKindRelay)
 	}
-	query += ` ORDER BY asked_at ASC, id ASC`
+	query += ` ORDER BY asked_at ASC, rowid ASC`
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list workbench decisions: %w", err)
@@ -469,7 +469,7 @@ func (s *Store) listWorkbenchDecisions(relay bool) ([]PlanDecision, error) {
 }
 
 func (s *Store) listWorkbenchBlockedPlans() ([]Plan, error) {
-	rows, err := s.db.Query(selectPlanCols+` WHERE status=? ORDER BY updated_at ASC, plan_id ASC`, PlanBlocked)
+	rows, err := s.db.Query(selectPlanCols+` WHERE status=? ORDER BY updated_at ASC, rowid ASC`, PlanBlocked)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list workbench blocked plans: %w", err)
 	}
@@ -488,11 +488,14 @@ func (s *Store) listWorkbenchBlockedPlans() ([]Plan, error) {
 	return out, nil
 }
 
+// listWorkbenchDecisionPlans returns the plans holding an open decision, oldest plan first.
+// The order is by created_at, then insertion order (rowid): a plan id carries only a minute
+// on the short shape, so ordering by it would not follow creation.
 func (s *Store) listWorkbenchDecisionPlans() ([]Plan, error) {
 	rows, err := s.db.Query(selectPlanCols + ` WHERE plan_id IN (
   SELECT DISTINCT plan_id FROM plan_decisions
   WHERE state='OPEN' AND COALESCE(kind,'')<>'relay' AND COALESCE(plan_id,'')<>''
-) ORDER BY plan_id ASC`)
+) ORDER BY created_at ASC, rowid ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list workbench decision plans: %w", err)
 	}

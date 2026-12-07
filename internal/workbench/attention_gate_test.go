@@ -32,6 +32,22 @@ func TestRelayThreadAttentionWaitsOutTheGracePeriod(t *testing.T) {
 	assert.True(t, got[0].thread.Attention)
 }
 
+// Two open turns asked in the SAME second still come out oldest-first: the tie is broken by
+// insertion order (RowID), not by the id — a short id carries only a minute, so comparing ids
+// would order two turns of one minute arbitrarily, and decisions[0] is the turn a person is
+// shown as the oldest.
+func TestRelayThreadTurnsOfOneMinuteKeepInsertionOrder(t *testing.T) {
+	decisions := []jobstore.PlanDecision{
+		{ID: "dec-2612072300-000002", RowID: 2, SessionID: "s1", AskedAt: gateNow - waitgate.GraceSec, NeedsReply: true},
+		{ID: "dec-2612072300-000001", RowID: 1, SessionID: "s1", AskedAt: gateNow - waitgate.GraceSec, NeedsReply: true},
+	}
+	got := projectRelayThread("r:s1", relaySession(), jobstore.WorkbenchThreadPref{}, decisions, nil, gateNow)
+	if got.attention == nil {
+		t.Fatal("two open turns that need a reply produced no attention")
+	}
+	assert.Eq(t, "dec-2612072300-000001", got.attention.DecisionID)
+}
+
 func acpJob(status string) jobstore.JobRecord {
 	return jobstore.JobRecord{ID: "acp1", ProjectKey: "p", Agent: "claude-acp", SessionID: "sid-1", Status: status,
 		SessionStateJSON: `{"session":true,"turn_no":1}`}

@@ -602,7 +602,10 @@ func projectRelayThread(id string, session jobstore.AgentSession, pref jobstore.
 		if decisions[i].AskedAt != decisions[j].AskedAt {
 			return decisions[i].AskedAt < decisions[j].AskedAt
 		}
-		return decisions[i].ID < decisions[j].ID
+		// Same second: insertion order, not the id. Ids carry only a minute (the short
+		// object id shape), so comparing them would put two turns of one minute in random
+		// order and decisions[0] below reads "the oldest open turn".
+		return decisions[i].RowID < decisions[j].RowID
 	})
 	// An open turn only needs a person when the agent marked it needs_reply, and not while
 	// something supervises the session (same facts as the waiting list). A turn that does
