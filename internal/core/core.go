@@ -356,6 +356,10 @@ func Build(cfg *config.Config, opts ...BuildOption) (*Core, error) {
 		}
 		store = opened
 	}
+	if err := migrateLegacyCapabilities(cfg, store); err != nil {
+		_ = store.Close()
+		return nil, err
+	}
 	// Text the store writes (work journal lines, ...) is in the project's language; the
 	// serve process replaces this with the live, reloadable resolution.
 	store.SetLanguageFor(cfg.LanguageFor)

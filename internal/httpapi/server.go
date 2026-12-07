@@ -636,7 +636,8 @@ func logSnapshotHints(log *slog.Logger, derived *authz.Derivation) {
 			"hint", "give a caller `can_admin: true`, or keep the single server token")
 	}
 	for _, dep := range derived.Deprecations() {
-		log.Warn("httpapi: deprecated server config, grant permissions on the web instead",
+		log.Warn("httpapi: this config key no longer takes effect: it was converted into database grants "+
+			"at the first upgrade start and can be deleted (manage permissions on the web)",
 			"key", dep.Key, "caller", dep.Caller, "remove_in", authz.DeprecatedRemoveIn)
 	}
 }

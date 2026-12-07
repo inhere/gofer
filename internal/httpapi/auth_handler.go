@@ -658,7 +658,7 @@ func (s *Server) handleAuthListGrants(c *rux.Context) {
 	out := authGrantsView{
 		Roots:       s.authzRoots(),
 		Grants:      make([]authGrantView, 0, len(rows)),
-		Derived:     s.derivedGrants(),
+		Derived:     []authDerivedView{},
 		CallerNames: s.callerNames(),
 	}
 	if v, err := st.AuthGrantsVersion(); err == nil {
@@ -674,33 +674,6 @@ func (s *Server) handleAuthListGrants(c *rux.Context) {
 		out.Grants = append(out.Grants, v)
 	}
 	c.JSON(http.StatusOK, out)
-}
-
-// derivedGrants renders the config-derived half (design §3「配置推出的授权」): the `users` set
-// and each declared caller's own set, each read-only. A configuration that derives nothing for a
-// caller produces no row for it, so the list stays readable.
-func (s *Server) derivedGrants() []authDerivedView {
-	d := s.authzDerivation()
-	if d == nil {
-		return nil
-	}
-	var out []authDerivedView
-	if perms := d.Users(); len(perms) > 0 {
-		out = append(out, authDerivedView{
-			ID: configGrantPrefix + jobstore.SubjectUsers, Subject: jobstore.SubjectUsers,
-			Source: sourceConfig, ReadOnly: true, Permissions: perms,
-		})
-	}
-	for _, id := range s.declaredCallerIDList() {
-		if perms := d.For(id); len(perms) > 0 {
-			out = append(out, authDerivedView{
-				ID:      configGrantPrefix + authz.SubjectOf(authz.SubjectCaller, id),
-				Subject: authz.SubjectOf(authz.SubjectCaller, id),
-				Source:  sourceConfig, ReadOnly: true, Permissions: perms,
-			})
-		}
-	}
-	return out
 }
 
 // authGrantCreateReq is the body of POST /v1/auth/grants. The subject is written the way it is

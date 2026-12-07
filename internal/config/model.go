@@ -1885,28 +1885,33 @@ type GovernanceConfig struct {
 	// DefaultRateBurst is the token-bucket capacity when the caller has no own
 	// RateBurst. <= 0 falls back to max(1, ceil(rate)) at use time (CallerRate).
 	DefaultRateBurst int `yaml:"default_rate_burst,omitempty"`
-	// RequireAnswerCapability gates interaction answer/punt to callers with
-	// can_answer:true. false = any authenticated caller may answer (legacy).
+	// RequireAnswerCapability was the switch for the answer permissions (interaction
+	// answer/punt): on = only can_answer callers, off = every caller.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. The switch only exists while the old
-	// capability bits do; grant the answer permissions on the web instead and leave
-	// the switch on (the recommended style: switches on, everything else on the web).
+	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
+	// v0.231 converted this switch's state into database grants (internal/authz
+	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
 	RequireAnswerCapability bool `yaml:"require_answer_capability,omitempty"`
-	// RequireAdminCapability gates config/project edits to callers with
-	// can_admin:true. false = any authenticated caller may edit config (legacy).
+	// RequireAdminCapability was the switch for the admin permissions (config/project
+	// edits): on = only root administrators, off = every caller.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. Root administrators keep the admin
-	// permissions whatever this switch says, so setting it only matters to the
-	// capability bits it gates.
+	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
+	// v0.231 converted this switch's state into database grants (internal/authz
+	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
 	RequireAdminCapability bool `yaml:"require_admin_capability,omitempty"`
-	// RequireAttachCapability gates interactive attach to callers with
-	// can_attach:true. false = any authenticated caller may attach (legacy).
+	// RequireAttachCapability was the switch for interactive attach (`job.attach`): on =
+	// only can_attach callers, off = every caller.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. Grant `job.attach` on the web instead.
+	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
+	// v0.231 converted this switch's state into database grants (internal/authz
+	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
 	RequireAttachCapability bool `yaml:"require_attach_capability,omitempty"`
-	// RequireTunnelCapability gates tunnels to callers with can_tunnel:true.
+	// RequireTunnelCapability was the switch for tunnels (`tunnel.open`): on = only
+	// can_tunnel callers, off = every caller.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. Grant `tunnel.open` on the web instead.
+	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
+	// v0.231 converted this switch's state into database grants (internal/authz
+	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
 	RequireTunnelCapability bool `yaml:"require_tunnel_capability,omitempty"`
 	// AttachOrigins is the Origin allowlist for attach websocket requests.
 	AttachOrigins []string `yaml:"attach_origins,omitempty"`
@@ -2201,28 +2206,28 @@ type CallerConfig struct {
 	Name     string `yaml:"name,omitempty"`
 	Token    string `yaml:"token,omitempty"`
 	TokenEnv string `yaml:"token_env,omitempty"`
-	// CanAnswer permits this caller to answer/punt interactions when
-	// governance.require_answer_capability is enabled.
+	// CanAnswer let this caller answer/punt interactions while
+	// governance.require_answer_capability was enabled.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. Grant the answer permissions
-	// (`interaction.answer`, `job.review`, `job.wake.others`) to the caller on the web
-	// instead; a migration keeps the same behaviour by declaring the bit holder as a
-	// root administrator (`can_admin: true`).
+	// DEPRECATED(v0.231): remove in v0.234. Only read by the one-time conversion into
+	// database grants (`interaction.answer`, `job.review`, `job.wake.others`,
+	// `session.reply.others` for `caller:<id>`); no longer decides anything.
 	CanAnswer bool `yaml:"can_answer,omitempty"`
-	// CanAdmin permits this caller to edit config/projects when
-	// governance.require_admin_capability is enabled.
+	// CanAdmin makes this caller a root administrator.
 	//
 	// can_admin is NOT deprecated: it is what names a root administrator (design §2),
 	// which holds every permission and is the only subject that may manage grants.
 	CanAdmin bool `yaml:"can_admin,omitempty"`
-	// CanAttach permits this caller to attach to interactive sessions when
-	// governance.require_attach_capability is enabled.
+	// CanAttach let this caller attach to interactive sessions while
+	// governance.require_attach_capability was enabled.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. Grant `job.attach` on the web instead.
+	// DEPRECATED(v0.231): remove in v0.234. Only read by the one-time conversion into a
+	// `job.attach` database grant for `caller:<id>`; no longer decides anything.
 	CanAttach bool `yaml:"can_attach,omitempty"`
-	// CanTunnel permits TCP tunnel connections when governance requires it.
+	// CanTunnel let this caller open TCP tunnels while governance required it.
 	//
-	// DEPRECATED(v0.161): remove in v0.164. Grant `tunnel.open` on the web instead.
+	// DEPRECATED(v0.231): remove in v0.234. Only read by the one-time conversion into a
+	// `tunnel.open` database grant for `caller:<id>`; no longer decides anything.
 	CanTunnel bool `yaml:"can_tunnel,omitempty"`
 	// E17 per-caller quota overrides (design §7.1). Each 0/empty value falls back to
 	// the server.governance default; if that is also 0 the dimension is unlimited
@@ -2312,19 +2317,6 @@ func (sc *ServerConfig) CallerConcurrencyLimit(callerID string) int {
 	return sc.Governance.DefaultCallerMaxConcurrent
 }
 
-// CallerCanAnswer reports whether callerID has the can_answer capability bit.
-// The governance gate itself is checked by callers of this helper.
-func (sc *ServerConfig) CallerCanAnswer(callerID string) bool {
-	if callerID != "" {
-		for _, cc := range sc.Callers {
-			if cc.ID == callerID {
-				return cc.CanAnswer
-			}
-		}
-	}
-	return false
-}
-
 // CallerCanAdmin reports whether callerID has the can_admin capability bit.
 // The governance gate itself is checked by callers of this helper.
 func (sc *ServerConfig) CallerCanAdmin(callerID string) bool {
@@ -2333,32 +2325,6 @@ func (sc *ServerConfig) CallerCanAdmin(callerID string) bool {
 			if cc.ID == callerID {
 				return cc.CanAdmin
 			}
-		}
-	}
-	return false
-}
-
-// CallerCanAttach reports whether callerID has the can_attach capability bit.
-// The governance gate itself is checked by callers of this helper.
-func (sc *ServerConfig) CallerCanAttach(callerID string) bool {
-	if callerID != "" {
-		for _, cc := range sc.Callers {
-			if cc.ID == callerID {
-				return cc.CanAttach
-			}
-		}
-	}
-	return false
-}
-
-// CallerCanTunnel reports whether callerID has tunnel capability.
-func (sc *ServerConfig) CallerCanTunnel(callerID string) bool {
-	if callerID == "" {
-		return false
-	}
-	for _, cc := range sc.Callers {
-		if cc.ID == callerID {
-			return cc.CanTunnel
 		}
 	}
 	return false

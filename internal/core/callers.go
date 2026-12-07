@@ -816,21 +816,13 @@ func (c *Core) storedCallerView(cfg *config.Config, row jobstore.StoredCaller,
 // so the console and the CLI can show them instead of an operator finding out later:
 //
 //   - a ceiling that admits the machine runner is not a security boundary (the load reports the
-//     same through LoadWarnings);
-//   - a caller with NO ceiling may edit the configuration through the ordinary write permission
-//     while governance.require_admin_capability is off (design「剩余风险」: no new limit, but the
-//     operator should know what an unlimited token can do).
+//     same through LoadWarnings).
 func callerWarnings(cfg *config.Config, view config.CallerView) []string {
 	var out []string
 	if view.Ceiling != nil {
 		if w, ok := config.CallerCeilingWarning("caller", config.CallerConfig{ID: view.ID, Ceiling: view.Ceiling}); ok {
 			out = append(out, w)
 		}
-	}
-	if view.Ceiling == nil && cfg != nil && !cfg.Server.Governance.RequireAdminCapability {
-		out = append(out, fmt.Sprintf(
-			"caller %q has no ceiling: while governance.require_admin_capability is off, this caller "+
-				"holds `config.write` and can set `agents.*.command`", view.ID))
 	}
 	return out
 }
