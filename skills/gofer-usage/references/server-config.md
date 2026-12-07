@@ -319,8 +319,8 @@ server:
 
   # path_view: host|container          # 执行视角(默认 host=用 host_path)
   # read_dir_allow: [D:/reference]      # 允许 job --read-dir 使用的额外绝对目录
-  # callers: [...]                     # 多调用方鉴权 + 每个 caller 的权限(can_admin / can_answer)与限流
-  # governance: {...}                  # 限流全局兜底、require_answer_capability、attach_origins
+  # callers: [...]                     # 多调用方鉴权 + 根管理员(can_admin)与限流；其余权限在 web / `gofer auth grant` 授予
+  # governance: {...}                  # 限流全局兜底、attach_origins
   # max_job_timeout_sec: 3600          # job --timeout 上限; 超出被截断并明示(结果带 timeout_limit_source/timeout_limit_key 指出是哪个上限; job run --strict-timeout 改为直接报错); 项目 max_timeout_sec 可覆盖
   # job_recover_window_sec: 120        # worker 断线后在途 job 停在 recovering 等重连的窗口; 0 = 断线即 failed
   # dir_lock: true                     # 同目录串行锁(见下); false = 所有 job 共享目录
@@ -429,7 +429,7 @@ storage:
 
 ## 待批 job 的审批权限
 
-批准 / 拒绝走与验收相同的「人」判定（worker token、job 凭据一律拒绝）。CLI 在 agent 会话里拒绝 `job approve`、MCP 不提供 approve 工具只是护栏——容器里的 agent 若和人共用同一个用户 token，server 分不清谁在批。要真正隔离：给 agent 配一个**独立 token**（`server.callers` 里单独一项，不带 `can_answer`），人的 token 带 `can_answer: true`，并开 `server.governance.require_answer_capability: true`（开了却没有任何 caller 带 `can_answer` 会被配置校验拒绝）。用法见 [hold-approval.md](hold-approval.md)。
+批准 / 拒绝走与验收相同的「人」判定（worker token、job 凭据一律拒绝）。CLI 在 agent 会话里拒绝 `job approve`、MCP 不提供 approve 工具只是护栏——容器里的 agent 若和人共用同一个用户 token，server 分不清谁在批。要真正隔离：给 agent 配一个**独立 token**（`server.callers` 里单独一项），在 web「设置 → 权限」把「答复 / 验收」那组权限（`interaction.answer`、`job.review`、`job.wake.others`）从全体用户的授权里撤销，只授给人自己的 caller。用法见 [hold-approval.md](hold-approval.md)。
 
 ## 故障转移与健康度
 
@@ -836,23 +836,17 @@ server:
   callers:
     - id: default                   # 不写 token：只给上面的 server token 声明能力
       name: admin                   # 可选显示名：界面与 whoami 显示 admin，id 仍是 default
-      can_admin: true               # 根管理员：持有全部权限，与开关无关
-      can_answer: true              # 已弃用：仍是配置推出的只读授权
-      can_attach: true
-      can_tunnel: true
+      can_admin: true               # 根管理员：持有全部权限
     - id: agent-dev                 # agent 会话用的 token
       token_env: GOFER_AGENT_TOKEN
       max_concurrent_jobs: 6        # 同时在跑的上限（超出排队）
       rate_limit: 2                 # 每秒提交次数
   governance:
-    require_admin_capability: true  # 改配置 / 项目 / 规则 / skill、升级与 reload worker、一键更新
-    require_attach_capability: true # 接入交互终端
-    require_tunnel_capability: true # TCP 隧道
+    default_caller_max_concurrent: 4  # 限流 / 并发的全局兜底（权限不在这里设）
 ```
 
-- 权限改成一份固定名称的目录（`job.submit`、`tunnel.open`、`config.write`……），每条 `/v1` 路由声明它需要哪些权限。**`can_answer` / `can_attach` / `can_tunnel` 与四个 `require_*` 开关已弃用**（三个版本后移除）：留着照旧生效（它们就是「配置推出的只读授权」），启动日志对每个仍在用的键给一条「请改用 web 授权」的提示。
-- **`can_admin` 是根管理员**，它不在弃用之列：持有目录里的全部权限，与四个开关无关 —— 开关打开时也能答复 / 验收 / 开隧道 / 接入终端，开关关闭时也能代答他人终端会话、回答他人终端的工具权限提示、attach 无主 job。只声明 `server.token`、不写 `callers` 的部署里那个 `default` 就是根管理员；`allow_empty_token` 且没有 callers 的部署没有根管理员（那里的权限只读，没人能管理授权）。
-- 开了某个 `require_*` 时，只要有根管理员就能通过校验（不再要求「至少一个调用方带对应能力位」）；既没有带对应能力位的调用方、也没有根管理员才会被拒绝（防止把自己锁在外面）。
+- 权限改成一份固定名称的目录（`job.submit`、`tunnel.open`、`config.write`……），每条 `/v1` 路由声明它需要哪些权限。**`can_answer` / `can_attach` / `can_tunnel` 与四个 `require_*` 开关不再生效**：升级后第一次启动时，它们当时的状态被一次性转成数据库授权（开关关闭或没写 = 把该组权限授给全体用户；开关打开 = 不授给全体用户，只把该组授给带对应能力位的调用方），之后权限完全由根管理员、数据库授权和会话授权决定，可在 web「设置 → 权限」或 `gofer auth grant` 增删。配置里还留着这些键不会报错，启动日志会提示「已不生效，可以删除」。
+- **`can_admin` 是根管理员**：持有目录里的全部权限 —— 答复 / 验收 / 开隧道 / 接入终端，也能代答他人终端会话、回答他人终端的工具权限提示、attach 无主 job。只声明 `server.token`、不写 `callers` 的部署里那个 `default` 就是根管理员；`allow_empty_token` 且没有 callers 的部署没有根管理员（那里的权限只读，没人能管理授权）。
 - **`name` 是可选显示名**（只改显示）：job / 授权 / 审计里记的仍是 `id`，权限判定也只认 `id`，没有数据迁移。加载时去首尾空白，非空时在所有 caller 间唯一（忽略大小写）、至多 64 个字符、不含控制字符，否则配置校验拒绝。主 token 的调用方 `default` 的显示名写在 `id: default` 那一项上。`gofer auth whoami` 与 web（设置 → 权限、配置页的 callers 表）显示名称，悬停可见 id；没配 `name` 就显示 id。
 - 调用方 id 与 worker id 不得重名：`server.callers[].id` 撞上 `server.workers` 的键时配置校验直接拒绝。
 - agent 一侧把 `GOFER_SERVER_TOKEN` 换成 agent 的 token；人的 web / CLI 不用改。
@@ -892,7 +886,7 @@ gofer auth caller audit --limit 20                                            # 
 - **到期之后**：这个 token 的请求一律 401，`GET /v1/auth/audit` 里记 `request.denied reason=token_expired`；用户行仍在列表里（上限继续约束它已经跑起来的 job）。要恢复就 `rotate --expires <新到期>`（换新 token 并给新的到期时间）；轮换不改变停用状态，停用的还得 `enable`。
 - **到期提醒**：**到期前 7 天**在「等我」出一张「调用方 token 即将到期」卡（动作：轮换 / 看详情），过期当天同一张卡改成「已过期」；停用与已被文件接管的用户不提醒（没什么可轮的）。web「设置 → 用户」的行同时显示到期与最近使用，**超过 30 天没用过的行标灰**，方便淘汰。
 - **最近使用**：命中 token 时在内存里记时间，每分钟批量落库一次，所以列表里的「最近使用」最多差一分钟。从没用过的显示 `-`。
-- **上限（ceiling）必须二选一**：给一块 `--ceiling-*`，或明确 `--no-ceiling`。两样都不给、或给一个空上限块都是 400——空块读成「有限制」却什么都没限。四个列表是 glob，留空的维度不限制；**特例是 runner**：不给 `--ceiling-runner` 就是不允许本机 runner（`local` / `server`，它跑在 server 主机上、能读配置与所有 token），只允许远程 worker，要允许必须写名字。不设上限的新用户如果没开 `require_admin_capability`，还能改 `agents.*.command` 这类配置，接口会在 `warnings` 里提醒。
+- **上限（ceiling）必须二选一**：给一块 `--ceiling-*`，或明确 `--no-ceiling`。两样都不给、或给一个空上限块都是 400——空块读成「有限制」却什么都没限。四个列表是 glob，留空的维度不限制；**特例是 runner**：不给 `--ceiling-runner` 就是不允许本机 runner（`local` / `server`，它跑在 server 主机上、能读配置与所有 token），只允许远程 worker，要允许必须写名字。不设上限的新用户如果持有 `config.write` 授权（例如授给了全体用户），还能改 `agents.*.command` 这类配置，接口会在 `warnings` 里提醒。
 - **id 不复用**：已有的用户（含停用、被接管）、配置文件里的用户、worker id 都不能再用；`default` / `system` / `root` 与 `job-` 前缀是保留的。
 - **改并发上限不用重启**：下一个 job 就按新容量排队，已在跑的照旧跑完。
 - **审计**：每次改动写一行（谁、何时、哪一项、打码后的前后值），`gofer auth caller audit` 或 web 用户页可见，保留 90 天。
@@ -1107,7 +1101,7 @@ gofer config migrate --root-admin ops   # 还没有任何 caller 带 can_admin �
 
 步骤与规则：
 
-1. **前置检查**（不满足就拒绝，dry-run 把它们列在「blockers」）：部署还不是存储模式；有根管理员（没有就必须 `--root-admin`）；会移入用户表、又靠 `can_answer` / `can_attach` / `can_tunnel`（对应 `require_*_capability` 打开）拿到权限的用户，这些权限已经授给 `caller:<id>`（入库用户没有能力位）；移走的用户不能与别的身份共用 token（移走会改变请求匹配到谁）。
+1. **前置检查**（不满足就拒绝，dry-run 把它们列在「blockers」）：部署还不是存储模式；有根管理员（没有就必须 `--root-admin`）；移走的用户不能与别的身份共用 token（移走会改变请求匹配到谁）。
 2. **条目**：改了立即生效的条目移入数据库；重启才生效的条目、会执行命令的条目（hooks、triggers、MCP servers、项目的 `verify` 等高危字段）这一阶段仍留在文件，dry-run 里单独标出。根管理员、`server.token`、`storage` / `server.addr` 等启动前要读的项一直在文件。
 3. **用户**：文件里不是根管理员的 `server.callers` 移入用户表，token 在 server 进程里算哈希；`token_env` 在 server 进程的环境里取值，取不到就留在文件并列出。迁移后改环境变量不再能轮换这些用户的 token，改用 `gofer auth caller rotate`。
 4. **备份**：每个被替换的文件先复制成同目录的 `<文件名>.pre-migrate-<时间>.bak`（权限 0600，**含明文 token**）：确认迁移无误后保管或销毁。

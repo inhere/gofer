@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **旧的权限开关不再生效，升级时自动转成等价的数据库授权**：`server.governance.require_answer_capability` / `require_admin_capability` / `require_attach_capability` / `require_tunnel_capability` 与 `server.callers[].can_answer` / `can_attach` / `can_tunnel` 不再推导任何权限；权限只来自根管理员（`can_admin`）、目录的种入和数据库授权（web「设置 → 权限」或 `gofer auth grant`）。新版本第一次启动时，会按当时配置里这些键的值做一次性迁移（在一个事务里写入并记录已执行，只做一次，失败则整体回滚、下次启动重试），所以升级前后每个调用方的实际权限不变：开关关闭或没写的，把对应权限组（答复 / 验收 / 唤醒，`job.attach`，`tunnel.open`，管理类的 `config.write` 等）授给「全体用户」——这些授权此后可以在 web 上撤销；开关打开的，不授给全体用户，只把对应权限组授给带 `can_answer` / `can_attach` / `can_tunnel` 的配置调用方（`caller:<id>`）。迁移之后这些键可以从配置里删掉：留着不会报错，只在启动日志里提示「已不生效」，也不再被读取；`can_admin` 不受影响。因此原来开关关闭的部署，升级后这些权限以数据库授权的形式授给所有用户，可按需在 web 上逐项撤销。同时配置加载不再因「开关打开却没有人能通过」而拒绝，`config migrate` 也不再要求先把能力位转成授权。
+
 ## [0.230.0] - 2026-12-05
 
 ### 新增

@@ -229,7 +229,7 @@ Get-Content sample.json -Raw | python3 D:\ops\gofer_audit.py; "exit=$LASTEXITCOD
 
 钩子等于在 server 主机上以 serve 进程的用户身份执行命令，所以：
 
-- **只能在配置文件里改**。web 配置页只读展示（env 只显示键名），`PUT /v1/config/server` 与 `POST /v1/config/validate` 对 `event_hooks` 一律返回 `field not editable`。否则在没开 `governance.require_admin_capability` 时，任何已认证调用方都能远程执行命令。
+- **只能在配置文件里改**。web 配置页只读展示（env 只显示键名），`PUT /v1/config/server` 与 `POST /v1/config/validate` 对 `event_hooks` 一律返回 `field not editable`。否则任何持有 `config.write` 授权的调用方都能远程执行命令。
 - 信任模型与 git hooks 相同：能改 server 配置文件的人写的命令视为可信。
 - `env` 里可以放密钥，它的值不会出现在任何 API 读视图里；但不要让脚本把密钥打到 stderr——虽然会脱敏，也只是尽力而为。
 

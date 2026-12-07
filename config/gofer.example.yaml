@@ -252,11 +252,12 @@ server:
   #   default_caller_max_concurrent: 4
   #   default_rate_limit: 5          # 每秒 5 次提交
   #   default_rate_burst: 10
-  #   require_tunnel_capability: false # true = 只有 can_tunnel: true 的 caller 能建隧道
+  # 权限(建隧道、接入终端、答复 / 验收、改配置等)不在配置里开关：根管理员(callers 里
+  # can_admin: true，或只写 server.token 时的 default)持有全部权限，其余调用方的权限在 web
+  # 「设置 → 权限」(或 `gofer auth grant`)里授予，见 docs/reference/permissions.md。
   # callers:
   #   - id: operator
   #     token_env: GOFER_CALLER_OPERATOR_TOKEN
-  #     can_tunnel: true
 
   # web_base_url：人从外部访问本控制台的地址(如 https://gofer.example.com)。
   # 只有外发通知需要它：server 在反向代理 / 内网 IP 后面时无法自己推断公网地址。
