@@ -169,6 +169,78 @@ func TestPrintPlanTodos(t *testing.T) {
 	}
 }
 
+// TestPlanShowTodoRevision: a sent-back (`revision`) todo reads as a bare `[!]` box on
+// screen, which says nothing about the state and never names the items that took the
+// work over (that link only sat in the item's note). The mark and the replacement ids
+// belong on the item's own line, in the language of the session, and no other status
+// may grow them.
+func TestPlanShowTodoRevision(t *testing.T) {
+	todos := []client.Todo{
+		{TodoID: "todo-old", Title: "first cut", Status: "revision"},
+		{TodoID: "todo-new", Title: "redo", Status: "ready", Revises: "todo-old"},
+		{TodoID: "todo-new-2", Title: "redo again", Status: "doing", Revises: "todo-old"},
+	}
+	for _, tc := range []struct{ lang, mark, by string }{
+		{"en", "(sent back)", "replaced by: todo-new,todo-new-2"},
+		{"zh-CN", "（已打回）", "接替项：todo-new,todo-new-2"},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			t.Setenv("GOFER_LANG", tc.lang)
+			out := captureOutput(t, func() {
+				printPlanTodos(gcli.NewCommand("show", "", nil), todos)
+			})
+			mark := findPlanTodoLine(t, out, "todo-old")
+			for _, want := range []string{"[!]", tc.mark, tc.by} {
+				if !strings.Contains(mark, want) {
+					t.Fatalf("sent-back todo line missing %q:\n%s", want, mark)
+				}
+			}
+			// A replacement keeps its own `revises=` link and gains no mark of its own.
+			for _, id := range []string{"todo-new", "todo-new-2"} {
+				line := findPlanTodoLine(t, out, id)
+				if !strings.Contains(line, "revises=todo-old") {
+					t.Fatalf("%s lost its revises link:\n%s", id, line)
+				}
+				if strings.Contains(line, tc.mark) {
+					t.Fatalf("%s is not sent back but carries the mark:\n%s", id, line)
+				}
+			}
+		})
+	}
+}
+
+// TestPlanShowTodoRevisionWithoutReplacement: a sent-back todo whose replacements are
+// not on the plan (or were never made) still says what state it is in — only the
+// replacement list is dropped.
+func TestPlanShowTodoRevisionWithoutReplacement(t *testing.T) {
+	t.Setenv("GOFER_LANG", "en")
+	out := captureOutput(t, func() {
+		printPlanTodos(gcli.NewCommand("show", "", nil), []client.Todo{
+			{TodoID: "todo-old", Title: "first cut", Status: "revision"},
+		})
+	})
+	line := findPlanTodoLine(t, out, "todo-old")
+	if !strings.Contains(line, "(sent back)") || !strings.Contains(line, "[!]") {
+		t.Fatalf("sent-back todo lost its mark:\n%s", line)
+	}
+	if strings.Contains(line, "replaced by") {
+		t.Fatalf("a todo with no replacement must not claim one:\n%s", line)
+	}
+}
+
+// findPlanTodoLine returns the `plan show` line of one todo — the box line, matched on
+// the id column so `todo-new` never answers for `todo-new-2`.
+func findPlanTodoLine(t *testing.T, out, todoID string) string {
+	t.Helper()
+	for _, line := range strings.Split(out, "\n") {
+		if f := strings.Fields(line); len(f) >= 2 && f[1] == todoID {
+			return line
+		}
+	}
+	t.Fatalf("no line for %s in:\n%s", todoID, out)
+	return ""
+}
+
 // TestPlanListPagingFlags pins `plan list`'s paging surface (F-d): --limit/--project/--q
 // travel as query params (limit defaulting to 20), the footer names how many plans
 // matched and which slice is shown, and --all pages through the server's page cap
