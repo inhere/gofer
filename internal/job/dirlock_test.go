@@ -472,7 +472,7 @@ func TestDirLockCrossOrderNoDeadlock(t *testing.T) {
 		}
 	}
 	s := dirlockService(t, root, nil, func(cfg *config.Config) {
-		cfg.Server.DirLockMaxWaitSec = intPtr(8)
+		cfg.Server.DirLockMaxWaitSec = intPtr(30)
 	})
 	bin := testcmd.Path(t)
 	lockJob := func(sleep string, paths ...string) JobRequest {
@@ -482,8 +482,10 @@ func TestDirLockCrossOrderNoDeadlock(t *testing.T) {
 			ExclusiveDir: boolPtr(true), LockPaths: paths,
 		}
 	}
-	h1 := mustSubmit(t, s, lockJob("700ms", "a"))
-	h2 := mustSubmit(t, s, lockJob("2s", "b"))
+	// The holders must still be running when they are observed and when A / B queue up
+	// behind them: under a loaded race run a 700ms holder finished before the poll saw it.
+	h1 := mustSubmit(t, s, lockJob("3s", "a"))
+	h2 := mustSubmit(t, s, lockJob("5s", "b"))
 	waitForStatus(t, s, h1.ID, StatusRunning, 10*time.Second)
 	waitForStatus(t, s, h2.ID, StatusRunning, 10*time.Second)
 
