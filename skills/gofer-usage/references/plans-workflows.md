@@ -46,6 +46,7 @@ gofer plan comment <plan> "…" [--todo <todo>] / comments <plan>
 ```
 
 - `plan show` 在每个 todo 下列出挂接的 job（状态 / agent / 用时）、assignee 与派发错误，头部有用量汇总，并打出 `complete_on:`（见下文「完成时机」）。`plan set <plan> --complete-on merge|job` 随时改这一项（默认 `job`）。
+- **ID 格式**：新建的计划 / 待办 / 工作流 / 决策 ID 形如 `plan-2612072300-5693cc`（前缀 + 年月日时分 + 6 位随机），在列表里能整列显示、直接看出建于哪一分钟；定时任务（`sch-…`）一直如此。**已有 ID 不变**，两种格式都能照常引用、查询。因为 ID 只精确到分钟，不要拿 ID 字符串判断两个对象的先后（服务端 / 列表按创建时间排序）。
 - `set-todo --status doing` 记开始时间，`done` / `skipped` 记完结时间；裸调用 = done，`--undone` = pending；`--note` 写**结果 / 验收一句话**，过程在 job logs。
 - todo 状态：`pending`（不会自动派发）→ `ready`（可派发）→ `doing` → `done` / `skipped`。除写入时派发外，serve 每 60 秒还有一次补推进扫描（重启后同样先扫一次），把「已就绪却没派出 job」的项补派出去，见下文「推进的可靠性」。
 - 退回一项：`plan reject-todo` 把 `done` / `doing` 的项打回，原项变 `revision`（终态，保留 job 与备注，`plan show` / `brief` 显示「已打回」），由新的项在原位置接替——不带 `--replace` 时复制一份（标题加「（返工）」），带多个 `--replace` 时按顺序串成链（`--assign` / `--model` 对每一项生效），原项的后继改等链尾。原项是根项且新链头已指派时，新链头当即由 gofer 派出；任一后继已在 doing / done 时整个请求被拒（先处理后继）。它**不算** done/skipped，等它的项不会提前放行。
