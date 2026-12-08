@@ -389,7 +389,9 @@ func TestJobDeadlineStartsWhenTheJobStartsRunning(t *testing.T) {
 	exclusive := true
 	holder := mustSubmit(t, s, JobRequest{
 		ProjectKey: "self", Agent: "exec", Runner: "local",
-		Cmd: testcmd.Cmd(t, "sleep", "1s"), Cwd: ".", TimeoutSec: 60, ExclusiveDir: &exclusive,
+		// Holds the lock long enough for the waiter to be seen in waiting_dir: a 1s holder
+		// finished first under a loaded race run.
+		Cmd: testcmd.Cmd(t, "sleep", "5s"), Cwd: ".", TimeoutSec: 60, ExclusiveDir: &exclusive,
 	})
 	waitForStatus(t, s, holder.ID, StatusRunning, 10*time.Second)
 

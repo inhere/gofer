@@ -17,7 +17,9 @@ func createSleepJob(t *testing.T, s *Server) job.JobResult {
 	t.Helper()
 	resp := do(t, s, http.MethodPost, "/v1/jobs", testToken, job.JobRequest{
 		ProjectKey: "self", Agent: "exec", Runner: "local",
-		Cmd: []string{"sleep", "0.4"}, Cwd: ".", TimeoutSec: 30,
+		// Long enough to still be running when the caller writes session_id into its result dir:
+		// at 0.4s a loaded race run finished the job first and the session was never recorded.
+		Cmd: []string{"sleep", "3"}, Cwd: ".", TimeoutSec: 30,
 	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("create status=%d, want 200", resp.StatusCode)
