@@ -2188,6 +2188,12 @@ onUnmounted(() => {
         <span class="meta-k mono">runner</span>
         <span class="meta-v mono" :class="{ remote: job.runner !== 'local' }">{{ runnerLabel(job.runner) }}</span>
       </div>
+      <!-- 允许脱离：job 起的进程在 job 结束后继续运行。不标出来的话，它留下的后台服务
+           会被当成上一个 job 的残留。false / 缺省整行不渲染。 -->
+      <div v-if="job.allow_detach" class="meta-item">
+        <span class="meta-k mono">detach</span>
+        <span class="allow-detach-badge" data-test="allow-detach-badge" :title="t('jobs.detail.allowDetachHint')">{{ t('jobs.detail.allowDetach') }}</span>
+      </div>
       <div v-if="job.worker_id" class="meta-item">
         <span class="meta-k mono">worker_id</span>
         <span class="meta-v mono remote" :title="job.worker_id">{{ job.worker_id }}</span>
@@ -3262,7 +3268,8 @@ onUnmounted(() => {
   white-space: pre-wrap;
   word-break: break-all;
 }
-.hosted-badge {
+.hosted-badge,
+.allow-detach-badge {
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 999px;
