@@ -38,6 +38,9 @@ type Brief struct {
 	// flow whose project lets it (stage.small_self_verify), so the reminder names both routes.
 	SelfVerify bool `json:"self_verify,omitempty"`
 	Enabled    bool `json:"enabled,omitempty"`
+	// NoWork says the session has just lost the work item it was on (the item ended): the next turn
+	// tells it once that it is on no work item, and nothing is created for it automatically.
+	NoWork bool `json:"no_work,omitempty"`
 	// DocHint says a repository document names an issue that has no flow in progress, so the
 	// session is told to start one (once per document issue, see internal/stage).
 	DocHint *DocHint `json:"doc_hint,omitempty"`
@@ -98,10 +101,13 @@ func cutBytes(s string, n int) string {
 // system prefix, so a session reads it as gofer speaking.
 func Line(lang i18n.Lang, b Brief) string {
 	if !b.InFlow() {
-		if b.DocHint == nil {
-			return ""
+		switch {
+		case b.NoWork:
+			return NoWorkLine(lang)
+		case b.DocHint != nil:
+			return HintLine(lang, *b.DocHint)
 		}
-		return HintLine(lang, *b.DocHint)
+		return ""
 	}
 	key := "stage.note.active"
 	if b.Status == "blocked" {
@@ -138,6 +144,12 @@ func HintLine(lang i18n.Lang, h DocHint) string {
 	return msgprefix.FormatIn(lang, msgprefix.Stage, "", i18n.T(lang, "stage.doc.no_flow", "doc", h.Doc, "issue", h.Issue))
 }
 
+// NoWorkLine is the one line a session reads after the work item it was on ended: it is on no work
+// item now, and starting new work opens a flow first.
+func NoWorkLine(lang i18n.Lang) string {
+	return msgprefix.FormatIn(lang, msgprefix.Stage, "", i18n.T(lang, "stage.note.no_work"))
+}
+
 // SessionStartLine is what SessionStart adds for b: the current step of a flow in progress,
 // else — with no flow — the hint a document of the repository gives (start the flow it names),
 // else the start hint when the project has the flow on, else "".
@@ -147,6 +159,8 @@ func SessionStartLine(lang i18n.Lang, b *Brief) string {
 		return ""
 	case b.InFlow():
 		return Line(lang, *b)
+	case b.NoWork:
+		return NoWorkLine(lang)
 	case b.DocHint != nil:
 		return HintLine(lang, *b.DocHint)
 	case b.Enabled:

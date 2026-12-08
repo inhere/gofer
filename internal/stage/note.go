@@ -59,6 +59,10 @@ func (s *Service) BriefForSession(sid, projectKey string) *stagenote.Brief {
 // may also carry the one hint a document of the session's repository gives (dochint.go): it
 // names an issue whose flow nobody started, and this session has not been told about it yet.
 // The hint is recorded here, so a web page reading the session does not use it up.
+//
+// A session that has just lost its work item (the item ended) is told that once, and the marker
+// the item's final write left is consumed here (nowork.go) — reading the session on the web uses
+// it up no more than the document hint.
 func (s *Service) BriefForTurn(sid, projectKey, cwd string) *stagenote.Brief {
 	v, ok, err := s.ForSession(sid, false)
 	if err != nil {
@@ -68,10 +72,14 @@ func (s *Service) BriefForTurn(sid, projectKey, cwd string) *stagenote.Brief {
 		b := s.BriefOfFlow(v)
 		return &b
 	}
+	noWork := s.takeNoWork(sid)
 	if projectKey == "" || !s.Enabled(projectKey) {
-		return nil
+		if !noWork {
+			return nil
+		}
+		return &stagenote.Brief{NoWork: true}
 	}
-	b := stagenote.Brief{Enabled: true}
+	b := stagenote.Brief{Enabled: true, NoWork: noWork}
 	if b.DocHint = s.docHintFor(sid, projectKey, cwd); b.DocHint != nil {
 		b = b.Fit()
 	}
