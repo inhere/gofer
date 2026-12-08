@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
@@ -70,10 +71,7 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 	// F12: contain the command's whole process tree, so a cancel/timeout kills the
 	// descendants too instead of leaving orphans behind (proven by
 	// TestLocalCancelKillsProcessTree: the survivor held the job's own log file).
-	tree := proctree.New()
-	if selfDetaching(cmd.Path) {
-		tree = proctree.NewAllowBreakaway()
-	}
+	tree, killTree := containment(req, cmd.Path)
 	tree.Configure(cmd)
 	defer tree.Release()
 
@@ -92,7 +90,7 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 	// tree kill finishes the job — no descendant of a cancelled/timed-out job may
 	// survive it. A command that exited on its own is left alone (whatever it detached
 	// deliberately is not ours to kill).
-	if ctx.Err() != nil {
+	if killTree && ctx.Err() != nil {
 		tree.Kill()
 	}
 	if err == nil {
@@ -122,12 +120,35 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 	// status is the command's own; only output written after that moment is lost, so
 	// say so instead of failing a job whose answer is complete.
 	if errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil {
-		writeRunnerNote(req.Stderr, "gofer: the command exited, but a process it started kept the output open; output written after the exit was not captured")
+		note := "gofer: the command exited, but a process it started kept the output open; output written after the exit was not captured"
+		if req.AllowDetach {
+			note = "gofer: the command exited, but a background process it started still holds the job's output pipe; redirect that process's output to a file (output written after the exit was not captured)"
+		}
+		writeRunnerNote(req.Stderr, note)
 		return runner.Result{ExitCode: cmd.ProcessState.ExitCode()}
 	}
 
 	// Could not start (command not found, bad cwd, etc.).
 	return runner.Result{ExitCode: -1, Err: err}
+}
+
+// containment decides how the command's process tree is held. Normally it is contained
+// (Windows job object, unix process group) and killed with a cancelled / timed-out job.
+// With req.AllowDetach the descendants must outlive the job: Windows builds no job
+// object (closing its handle would end them), unix still gives the command its own
+// process group (so it is not in the server's group) but never signals it. The returned
+// tree is nil-safe on every platform.
+func containment(req runner.Request, path string) (tree *proctree.Tree, kill bool) {
+	if req.AllowDetach {
+		if runtime.GOOS == "windows" {
+			return nil, false
+		}
+		return proctree.New(), false
+	}
+	if selfDetaching(path) {
+		return proctree.NewAllowBreakaway(), true
+	}
+	return proctree.New(), true
 }
 
 // writeRunnerNote appends one line to the job's stderr (best effort).

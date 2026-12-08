@@ -168,6 +168,10 @@ type Request struct {
 	// (the local runner; the pty runner ignores it — use InitialInput there).
 	Stdin string
 
+	// AllowDetach (the job's --allow-detach) tells the local runner not to contain the
+	// command's process tree: descendants survive the job's end, timeout and cancel.
+	AllowDetach bool
+
 	// EnvDeny / EnvAllow are SEC-01's env-privacy decision for this job, resolved by
 	// the job service from the process's own config (server.job_env_denylist) and the
 	// project's (projects.<k>.job_env_allow). Every runner that spawns a child filters
@@ -607,6 +611,9 @@ type Forward struct {
 	// Hosted marks a persistent session that is never ended for being idle; the executor's own
 	// Submit applies it (protocol v32).
 	Hosted bool
+	// AllowDetach lets the job's processes outlive it; the executor's own Submit applies it
+	// (protocol v34).
+	AllowDetach bool
 	// WaitWorkerOnline makes the runner wait up to this long for the target worker to be
 	// connected before it dispatches, instead of failing at once when it is offline. Set only
 	// for the re-dispatch of a session whose worker process restarted (the new process may

@@ -167,6 +167,10 @@ func unsupportedDispatchFields(proto int, f *runner.Forward) []string {
 	if f.Hosted && !wsproto.SupportsHosted(proto) {
 		lacks = append(lacks, "hosted")
 	}
+	// An old worker would drop allow_detach and kill the job's descendants at its end.
+	if f.AllowDetach && !wsproto.SupportsAllowDetach(proto) {
+		lacks = append(lacks, "allow_detach")
+	}
 	if f.InitialInput != "" && !wsproto.SupportsInitialInput(proto) {
 		lacks = append(lacks, "initial_input")
 	}
@@ -539,6 +543,7 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 		// The tier travels so the worker's own Submit tightens its approval gate with it.
 		PermissionTier: f.PermissionTier,
 		Hosted:         f.Hosted,
+		AllowDetach:    f.AllowDetach,
 		// CFG-16: the worker renders its own tools section and skips it on --no-rules.
 		NoRules: f.NoRules,
 		// Session relay §9.1 B: the worker starts the pty, so path B's priming text
