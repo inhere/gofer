@@ -735,6 +735,9 @@ func (s *Service) cliCarrierRequest(req JobRequest, src JobResult, ac config.Age
 	req.Cmd = argv
 	// 交互形态走 pty runner，命令用交互模板；前端据新 job 的 interactive 决定是否 ?attach=1。
 	req.Interactive = interactive
+	// A non-interactive continuation of a detach-allowed job stays detach-allowed; an
+	// interactive one cannot be (Submit refuses allow_detach on a pty).
+	req.AllowDetach = src.AllowDetach && !interactive
 	// 访问门按 SOURCE agent 判定：resume 只是用 exec 载体跑原 agent 的受限续接 argv，
 	// 故豁免 exec/allow_exec 门（2026-06-26 决策）。仅 ResumeJob 设置，不入 request_json、不可伪造。
 	req.ResumeSourceAgent = targetAgent

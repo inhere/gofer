@@ -811,6 +811,11 @@ type runJobInput struct {
 	// no maximum length (the same field the HTTP body carries): use it like an open
 	// terminal. Refused without Session or together with an idle / max limit.
 	Hosted bool `json:"hosted,omitempty"`
+	// AllowDetach lets the processes the job starts keep running after the job ends, times
+	// out or is cancelled (the same field the HTTP body carries). A background service must
+	// redirect its own stdin/stdout/stderr. Refused for interactive, session, worktree and
+	// ACP-agent jobs.
+	AllowDetach bool `json:"allow_detach,omitempty"`
 	// KeepDirLock keeps a persistent session's directory lock while it waits for input.
 	KeepDirLock    bool   `json:"keep_dir_lock,omitempty"`
 	IdleTimeoutSec int    `json:"idle_timeout_sec,omitempty"`
@@ -960,6 +965,7 @@ func runJobHandler(b Backend, scoped string) mcp.ToolHandlerFor[runJobInput, job
 			StrictTimeout:   in.StrictTimeout,
 			Session:         in.Session,
 			Hosted:          in.Hosted,
+			AllowDetach:     in.AllowDetach,
 			KeepDirLock:     in.KeepDirLock,
 			IdleTimeoutSec:  in.IdleTimeoutSec,
 			MaxSessionSec:   in.MaxSessionSec,

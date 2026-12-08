@@ -624,3 +624,47 @@ func TestPeerRunnerSendsResumedFrom(t *testing.T) {
 		}
 	}
 }
+
+// TestPeerRunnerForwardsAllowDetach pins the WIRE of allow_detach: the forwarded request
+// carries it so the peer's own Submit and local runner apply it; a plain job's body does
+// not grow the key.
+func TestPeerRunnerForwardsAllowDetach(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/jobs":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("decode forwarded request: %v", err)
+			}
+			bodies = append(bodies, body)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "peer-job-1", "status": "running"})
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/jobs/peer-job-1":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "peer-job-1", "status": "done", "exit_code": 0})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	r := peerhttp.New("stub-peer", srv.URL, "")
+	for _, detach := range []bool{true, false} {
+		res := r.Run(context.Background(), runner.Request{Forward: &runner.Forward{
+			ProjectKey: "demo", Agent: "exec", Cmd: []string{"true"}, Cwd: ".", AllowDetach: detach,
+		}})
+		if res.ExitCode != 0 || res.Err != nil {
+			t.Fatalf("run (allow_detach=%v): exit=%d err=%v", detach, res.ExitCode, res.Err)
+		}
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("peer received %d submits, want 2", len(bodies))
+	}
+	if got := bodies[0]["allow_detach"]; got != true {
+		t.Fatalf("forwarded allow_detach = %v, want true", got)
+	}
+	if _, ok := bodies[1]["allow_detach"]; ok {
+		t.Fatalf("a plain job must not forward allow_detach: %v", bodies[1])
+	}
+}

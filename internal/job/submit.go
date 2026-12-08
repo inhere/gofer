@@ -283,6 +283,16 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 		}
 	}
 	tm.mark("validate")
+	if req.AllowDetach {
+		if req.Interactive || req.Session {
+			return JobResult{}, fmt.Errorf("%w: allow_detach is only supported for non-interactive commands without --session", ErrInvalidRequest)
+		}
+		if !remote {
+			if ac, ok := agent.ResolveAgent(cfg, req.Agent); ok && ac.Type == agent.TypeACPAgent {
+				return JobResult{}, fmt.Errorf("%w: allow_detach is not supported for ACP agents", ErrInvalidRequest)
+			}
+		}
+	}
 	if req.Session {
 		if remote && !isWorkerRunner(cfg, req.Runner) {
 			return JobResult{}, fmt.Errorf("%w: %s", ErrInvalidRequest, i18n.T(s.notifyLang(req.ProjectKey), "job.errors.session_local_only"))
@@ -466,6 +476,9 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	if err := s.checkHostedWorker(cfg, req); err != nil {
 		return JobResult{}, err
 	}
+	if err := s.checkAllowDetachWorker(cfg, req); err != nil {
+		return JobResult{}, err
+	}
 	if err := s.checkWorkflowStepWorker(cfg, req); err != nil {
 		return JobResult{}, err
 	}
@@ -475,6 +488,9 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	// Forward, request_json and the executing machine all act on one explicit
 	// decision (a worker then never has to re-derive a default from its own config).
 	req.Worktree = worktreeRequested(cfg, &req)
+	if req.AllowDetach && (req.Worktree || req.Ref != "" || req.WorktreeFrom != "") {
+		return JobResult{}, fmt.Errorf("%w: allow_detach cannot be combined with a worktree (including the project's worktree_default)", ErrInvalidRequest)
+	}
 
 	// GATE-01 S3: resolve the人工验收 request NOW (--review / the project's
 	// require_review default / a workflow step's explicit override), so the Forward,
@@ -837,6 +853,7 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	runReq.InitialInput = req.InitialInput
 	runReq.InitialInputQuietMs = req.InitialInputQuietMs
 	runReq.Stdin = req.Stdin
+	runReq.AllowDetach = req.AllowDetach
 	if req.InitialInput != "" && runReq.InitialInputQuietMs == 0 {
 		runReq.InitialInputQuietMs = cfg.EffectiveSessionTakeoverInputDelayMs()
 	}
@@ -1146,6 +1163,7 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 			KnowledgeCapture: req.KnowledgeCapture,
 			Budget:           req.Budget,
 			ReadDirs:         req.ReadDirs,
+			AllowDetach:      req.AllowDetach,
 			// bd h-aii-0ql3：只读是 job 的持久属性（jobs.read_only），resume 继承、show/web 可见。
 			ReadOnly: req.ReadOnly,
 			// JOB-10: the decided skill bindings (jobs.skills_json) — the row answers
@@ -1342,13 +1360,7 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	// fact. Detail carries the identity/routing fields (no secrets, SR403). An approved
 	// held job recorded its job.submitted (and linked its todo) when it was held.
 	if req.heldJobID == "" {
-		s.recordEvent(jobID, EventJobSubmitted, map[string]any{
-			"project":   req.ProjectKey,
-			"agent":     req.Agent,
-			"runner":    req.Runner,
-			"caller_id": req.CallerID,
-			"tags":      req.Tags,
-		})
+		s.recordEvent(jobID, EventJobSubmitted, submittedDetail(&req))
 		// The same submission, for the log file (job.submitted): the event log answers
 		// "what did gofer do", the log file answers "what did THIS process do" — an
 		// operator watching serve.log needs the job id without opening the DB.

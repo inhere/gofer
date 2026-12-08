@@ -74,7 +74,8 @@ const (
 	// v33 lists a finished job whose Result is still owed in the resume ack, with the
 	// hub's durable log offsets, so its disconnected-period log tail is re-sent (see
 	// TerminalLogResumeMinProtocolVersion).
-	CurrentProtocolVersion = 33
+	// v34 adds the optional dispatch.allow_detach (see AllowDetachMinProtocolVersion).
+	CurrentProtocolVersion = 34
 )
 
 // UpgradeMinProtocolVersion is the first protocol version that can receive a
@@ -194,6 +195,15 @@ const HostedMinProtocolVersion = 32
 
 // SupportsHosted reports whether a worker understands dispatch.hosted.
 func SupportsHosted(proto int) bool { return proto >= HostedMinProtocolVersion }
+
+// AllowDetachMinProtocolVersion is the first protocol version whose Dispatch carries
+// allow_detach (the job's processes may outlive it). A worker below it would ignore the
+// field and kill the job's descendants at the end, so the hub REFUSES such a dispatch
+// instead of downgrading it (see job.checkAllowDetachWorker).
+const AllowDetachMinProtocolVersion = 34
+
+// SupportsAllowDetach reports whether a worker understands dispatch.allow_detach.
+func SupportsAllowDetach(proto int) bool { return proto >= AllowDetachMinProtocolVersion }
 
 // ReadDirsMinProtocolVersion is the first protocol version whose Dispatch carries
 // read_dirs. An older worker would ignore the field and run without the requested
@@ -773,6 +783,9 @@ type Dispatch struct {
 	// no maximum length. The worker's own Submit applies it, which is what keeps it from
 	// filling in the idle default. A worker below HostedMinProtocolVersion is refused it.
 	Hosted bool `json:"hosted,omitempty"`
+	// AllowDetach lets the job's processes outlive it (the executor's local runner then
+	// does not end them). A worker below AllowDetachMinProtocolVersion is refused it.
+	AllowDetach bool `json:"allow_detach,omitempty"`
 	// NoRules carries the caller's `--no-rules` ("no gofer-injected context"). The hub
 	// already applied it to the rules it rendered into Prompt; the worker needs it only
 	// to skip the section IT renders — its own declared tools (CFG-16). An old worker

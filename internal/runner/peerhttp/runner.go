@@ -93,6 +93,8 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 		// bd h-aii-0ql3: read-only reaches the peer with its own admission deciding
 		// whether its agent can honour it (same rule as the worker dispatch).
 		ReadOnly: f.ReadOnly,
+		// The peer's own Submit validates allow_detach and its local runner applies it.
+		AllowDetach: f.AllowDetach,
 		// GATE-01 S3: 人工验收 belongs to the HUB that owns the job (its own finish
 		// parks the row in needs_review); this forwarded job is a proxy execution, so
 		// the peer's local row must finish normally — a needs_review row here would

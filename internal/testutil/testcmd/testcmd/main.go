@@ -456,6 +456,37 @@ func main() {
 			must(tracker.AtomicWriteFile(pidFile, []byte(strconv.Itoa(child.Process.Pid))))
 		}
 		time.Sleep(hold)
+	case "spawn-detached":
+		// spawn-detached <pidfile> <hold> [stay]: start a CHILD (`tick <pidfile>.tick <hold>`)
+		// with NO inherited stdio, publish its pid to <pidfile> (renamed into place whole), then
+		// exit 0 at once — or, with the third argument "stay", sleep <hold> here too. It is
+		// the descendant an allow_detach test needs: a background service that outlived
+		// its command and holds none of the job's output pipes, so the job returns
+		// promptly and the child's survival is the only thing left to observe.
+		pidFile := arg(2)
+		hold := durationArg(3)
+		if hold <= 0 {
+			hold = time.Minute
+		}
+		self, err := os.Executable()
+		must(err)
+		child := exec.Command(self, "tick", pidFile+".tick", hold.String())
+		must(child.Start())
+		must(tracker.AtomicWriteFile(pidFile, []byte(strconv.Itoa(child.Process.Pid))))
+		if len(os.Args) > 4 && os.Args[4] == "stay" {
+			time.Sleep(hold)
+		}
+	case "tick":
+		// tick <file> <hold>: for <hold>, rewrite <file> with an ever-growing counter
+		// every 20ms. A test that must prove a process is STILL RUNNING (not merely a
+		// not-yet-reaped zombie, which a pid probe also reports as alive) waits for the
+		// counter to move.
+		file := arg(2)
+		deadline := time.Now().Add(durationArg(3))
+		for n := 1; time.Now().Before(deadline); n++ {
+			_ = tracker.AtomicWriteFile(file, []byte(strconv.Itoa(n)))
+			time.Sleep(20 * time.Millisecond)
+		}
 	case "exit-leave-holder":
 		// exit-leave-holder <hold>: print, start a child that keeps this process's
 		// stdout/stderr open for <hold>, and exit 0 at once — an agent whose descendant

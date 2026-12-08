@@ -92,6 +92,9 @@ export interface Job {
   turn_no?: number
   // hosted: the session never ends for being idle and has no maximum length.
   hosted?: boolean
+  // allow_detach（后端 omitempty）：job 起的进程在 job 结束 / 超时 / 取消后继续运行（T1 的
+  // --allow-detach）。概览里据此打「允许脱离」徽标；false / 缺省 = 仍随 job 一起结束。
+  allow_detach?: boolean
   idle_timeout_sec?: number
   max_session_sec?: number
   idle_deadline_at?: number
@@ -2319,6 +2322,10 @@ export interface SubmitJobReq {
   // 托管常驻会话（仅 --session 有效）：不按空闲结束、不限最长时长——像开着的终端一样用。
   // 与 idle_timeout_sec / max_session_sec 同用后端 400。
   hosted?: boolean
+  // 允许脱离（T1 的 --allow-detach）：job 起的进程在 job 结束 / 超时 / 取消后继续运行，
+  // 默认全部结束。只支持非交互命令（不能带 session / interactive），不能与 worktree 组合，
+  // 本机 ACP agent 被拒；后台服务须自行重定向 stdin / stdout / stderr。
+  allow_detach?: boolean
   idle_timeout_sec?: number
   max_session_sec?: number
   title?: string

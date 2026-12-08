@@ -318,3 +318,28 @@ func TestRunJobInputCarriesPermissionTier(t *testing.T) {
 		t.Fatalf("result = %+v, want an admission error naming permission_tier", res)
 	}
 }
+
+// gofer_run_job carries allow_detach through to the submitted job.
+func TestRunJobInputCarriesAllowDetach(t *testing.T) {
+	jobs, projects, agents := testCore(t)
+	session := connectTo(t, newServer(newLocalBackend(jobs, projects, agents), ""))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "gofer_run_job",
+		Arguments: map[string]any{
+			"project_key": "self", "agent": "exec", "runner": "local",
+			"cmd": testcmd.Cmd(t, "sleep", "10ms"), "cwd": ".", "allow_detach": true,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("run_job with allow_detach failed: %s", toolText(res))
+	}
+	var view jobView
+	structured(t, res, &view)
+	got, ok := jobs.Get(view.ID)
+	if !ok || !got.AllowDetach {
+		t.Fatalf("job %s = %+v (found=%v), want allow_detach carried from the tool input", view.ID, got, ok)
+	}
+}

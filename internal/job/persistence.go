@@ -425,6 +425,7 @@ func fromRecord(rec jobstore.JobRecord) JobResult {
 		KnowledgeCapture: request.KnowledgeCapture,
 		Budget:           request.Budget.Normalize(),
 		ReadDirs:         request.ReadDirs,
+		AllowDetach:      request.AllowDetach,
 		Title:            TitleFromRequestJSON(rec.RequestJSON),
 		Interactive:      rec.Interactive,
 		ReadOnly:         rec.ReadOnly,
