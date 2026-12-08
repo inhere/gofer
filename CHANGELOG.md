@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **`gofer job run --allow-detach`：让 job 起的进程在 job 结束后继续运行**（HTTP / MCP / 任务文件同名字段 `allow_detach`）。job 超时或取消会结束它起的全部进程（Windows 上正常结束也结束），所以用 job 起一个要长期跑的后台服务（预览服务、临时代理等）只能看着它被收走。加上这个参数后，job 结束、超时、取消都不再结束后代；不带参数时行为不变，默认仍是全部结束。后台服务**必须自己重定向 stdin / stdout / stderr**（`nohup <服务> > svc.log 2>&1 < /dev/null &` 之类）：继承了 job 输出管道的进程在 job 结束后再写输出，unix 上会被 SIGPIPE 结束，Windows 上写入报错。只支持非交互执行——`--interactive`、`--session` 与本机 ACP agent 一律 `400`；不能与 `--worktree` 组合（项目配了 `worktree_default` 的也算，仓库没有 `--no-worktree`，这类项目暂时用不了它）。gofer 不跟踪脱出去的进程，残留与端口占用要自己停。`job show` 与 web 任务详情概览会标出「允许脱离」。跑在 worker 上需要该 worker 协议 v34 及以上，旧 worker 提交时被拒并提示升级（**worker 需与本版本同步升级**）。
+
 ### 修复
 
 - **Windows 上 job 超时 / 取消后，经 Git Bash 启动的进程不再残留**：以前 `bash -lc "python -m http.server …"` 这类 job 超时后，python 仍在后台占着端口，重开只能换端口，残留越积越多。原因是 job 的进程管控允许子进程主动脱离，而 Git Bash 的运行时每次启动程序都会请求脱离。现在普通 job 不再允许脱离，超时或取消会把它起的进程全部结束；只有命令本身是 `gofer`（`serve upgrade`、`worker -d` 等需要在 job 之后继续运行的）才放行。
