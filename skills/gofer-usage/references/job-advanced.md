@@ -51,7 +51,7 @@
   - **只适用于非交互执行**：`exec` 命令与一次性的 cli agent job。`--interactive`（pty）、`--session`（ACP 持续会话）与本机 ACP agent 一律 `400` 拒绝，不静默忽略。
   - **不能与 worktree 组合**：带 `--worktree`，或项目配置了 `worktree_default`，都是 `400`（仓库没有 `--no-worktree`，所以开了默认 worktree 的项目暂时用不了它）——worktree 会在 job 后清理或交付，留在里面跑的服务会让清理失败或失去 cwd。
   - **gofer 不跟踪这些进程**：没有租约、没有到期清理、也没有「一键停止」。`job show` 与 web 任务详情概览只标一行「允许脱离」（`allow_detach: true`），残留、端口占用与停止都由你负责——用自己的 pid 文件或服务管理器，**不要按进程名结束进程**（会连带杀掉同机的其它 job）。
-  - **存活边界**：到 gofer server / worker 所在服务重启为止（以实测为准）。脱离出去的进程仍在服务自己的进程容器里（Windows 任务计划程序的作业对象、systemd cgroup 等），服务重启时可能被一并结束；要活过重启请改用系统自带的服务管理器。
+  - **存活边界**：job 正常结束、超时、取消后都继续运行，gofer server 进程退出也不会带走它们；但它们仍在 server / worker 所在服务的进程容器里（Windows 任务计划程序的作业对象、systemd 的 cgroup 等），服务被停止或重启时可能被一并结束。要活过服务重启，请交给系统自带的服务管理器。
   - 跑在 worker 上需要该 worker 协议 **v34** 及以上；旧 worker 在提交时被拒并提示升级，不会静默降级成受管控。
 - **agent 知道自己的时限**：有时限的 job 在环境里能读到 `GOFER_JOB_TIMEOUT_SEC`（生效秒数，已截到上限）与 `GOFER_JOB_DEADLINE`（RFC3339，带时区）；两者都从**真正开始执行**那一刻算起（排队等并发槽位 / 目录锁的时间不计入），排队很久的 job 也不会误以为只剩几分钟。一次性的 cli / acp agent job（非 exec）的 prompt 末尾还会多一行「本 job 时限 N 分钟，从开始执行算起（排队等锁的时间不计入）；截止时刻与环境变量 `$GOFER_JOB_DEADLINE` 一致，也可运行 `gofer job show $GOFER_JOB_ID` 查看。接近时限时先提交已完成的部分，汇报里写清未完成项」。续接 job 按它自己生效的时限算（继承源 job 的超时），持续会话（`--session`）带 `max_session` 时按它算；没带时只注入每一轮的 `GOFER_JOB_TIMEOUT_SEC`，不注入 `GOFER_JOB_DEADLINE`；完全没有时限的 job（如没显式给 `--timeout` 的交互 pty job）两个变量都不注入。`gofer job show` 的 `queued_at` / `started_at` 与「排队 X」可看出排了多久、跑了多久。
 - `-f task.md`：任务文件（YAML frontmatter 给参数 + 正文即 prompt）。
