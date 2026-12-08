@@ -752,6 +752,13 @@ func (s *Store) UpdateWorkItem(id string, p WorkItemPatch, expectedRev int64, by
 	if err := s.recordFieldSources(id, cur, next, by, now); err != nil {
 		return cur, "", err
 	}
+	// The item ended: its current sessions become history, so nothing they do afterwards reaches a
+	// finished item (work_detach.go).
+	if !WorkStatusFinal(cur.Status) && WorkStatusFinal(next.Status) {
+		if err := s.detachSessionsOnFinal(s.db, id, now); err != nil {
+			return cur, "", err
+		}
+	}
 	summary := joinChanges(lang, changes)
 	if !p.Quiet {
 		// WORK-06 §3.3: a status change made by a person, a report or the steward is a

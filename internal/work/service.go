@@ -500,6 +500,11 @@ func (s *Service) SyncItem(id string) {
 	if err != nil {
 		return
 	}
+	// Every linked issue is closed: the goal is met, so the item keeps the status it has instead of
+	// following the sessions still running on it (issue_settled.go).
+	if s.noteIssuesSettled(w) {
+		return
+	}
 	var jobs map[string]JobState
 	if s.probe != nil {
 		if jids := s.linkedJobIDs(id, ids); len(jids) > 0 {
