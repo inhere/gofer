@@ -65,6 +65,7 @@ type jobRunFlags struct {
 	interactive     bool
 	session         bool
 	hosted          bool
+	allowDetach     bool
 	idleTimeout     int
 	maxSession      int
 	noParentWake    bool
@@ -1559,6 +1560,7 @@ func bindJobRunFlags(c *gcli.Command) {
 	c.IntOpt2(&jobRunOpts.maxSession, "max-session", "whole session ceiling in seconds (0 = unlimited)", jobRunOptCategory("Execution", 0))
 	// 托管常驻会话（第 6 批）：不按空闲结束、不限最长时长。只在 --session 下有效，
 	// 与 --idle-timeout / --max-session 同用报错——判定由 Submit 做，CLI 不另判。
+	c.BoolOpt2(&jobRunOpts.allowDetach, "allow-detach", "processes the job starts keep running after the job ends, times out or is cancelled (default: they are all ended). A background service must redirect its own stdin/stdout/stderr (e.g. nohup cmd > svc.log 2>&1 < /dev/null &), or it holds the job's output open. Non-interactive commands only: not with --session, --worktree or an ACP agent", gflag.WithCategory("Execution"))
 	c.BoolOpt2(&jobRunOpts.hosted, "hosted", "persistent session (--session) that never ends for being idle and has no maximum length: use it like an open terminal (cannot be combined with --idle-timeout / --max-session)", gflag.WithCategory("Execution"))
 	// Resi dent-job child receipts (design 2026-11-03): a resident job that submits a job
 	// with its own credential is woken when that job has a result. These two shape or turn
@@ -2516,6 +2518,7 @@ func buildJobRunRequest(c *gcli.Command, cli *client.Client) (job.JobRequest, er
 		StrictTimeout:  jobRunOpts.strictTimeout,
 		Session:        jobRunOpts.session,
 		Hosted:         jobRunOpts.hosted,
+		AllowDetach:    jobRunOpts.allowDetach,
 		IdleTimeoutSec: jobRunOpts.idleTimeout,
 		MaxSessionSec:  jobRunOpts.maxSession,
 		// Child receipt of the resident job that submits this one (server-side: the parent
@@ -3051,6 +3054,10 @@ func runJobShow(c *gcli.Command, _ []string) error {
 	// 托管会话（不按空闲结束、不限最长时长）——回答"这个会话为什么一直没结束"。
 	if res.Hosted {
 		c.Printf("hosted:     true\n")
+	}
+	// 允许脱离：job 起的进程在 job 结束 / 超时 / 取消后继续运行，不再随 job 结束。
+	if res.AllowDetach {
+		c.Printf("allow_detach: true\n")
 	}
 	// gofer-gk74：agent 自己的收尾原因（步数 / 用量 / 时限到顶）。status 仍是 done、汇报也在，
 	// 但任务很可能没做完——不说出来就与正常成功分不开。

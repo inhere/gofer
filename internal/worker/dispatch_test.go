@@ -72,6 +72,8 @@ type stubJobs struct {
 	gotKeepDirLock bool
 	// gotHosted captures the request's hosted flag (protocol v32).
 	gotHosted bool
+	// gotAllowDetach captures the request's allow_detach flag (protocol v34).
+	gotAllowDetach bool
 
 	// interactions returned by GetInteractions (drives the worker→hub open bridge).
 	interactions []job.Interaction
@@ -96,6 +98,7 @@ func (s *stubJobs) Submit(req job.JobRequest) (job.JobResult, error) {
 	s.gotCredentialJobID, s.gotJobToken = req.CredentialJobID, req.JobToken
 	s.gotKeepDirLock = req.KeepDirLock
 	s.gotHosted = req.Hosted
+	s.gotAllowDetach = req.AllowDetach
 	s.mu.Unlock()
 	if s.submitErr != nil {
 		return job.JobResult{}, s.submitErr

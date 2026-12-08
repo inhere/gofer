@@ -525,13 +525,7 @@ func (s *Service) parkJob(cfg *config.Config, proj config.ProjectConfig, req *Jo
 		return JobResult{}, fmt.Errorf("persist parked job: %w", perr)
 	}
 
-	s.recordEvent(jobID, EventJobSubmitted, map[string]any{
-		"project":   req.ProjectKey,
-		"agent":     req.Agent,
-		"runner":    req.Runner,
-		"caller_id": req.CallerID,
-		"tags":      req.Tags,
-	})
+	s.recordEvent(jobID, EventJobSubmitted, submittedDetail(req))
 	// A resident parent's credential submitted this job: its receipt is registered here —
 	// after the parked row exists and before the job.awaiting_approval event below, so a
 	// tool approval parked before the child ever ran already has a recipient. A parked job

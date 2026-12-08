@@ -72,6 +72,8 @@ func remoteForward(req JobRequest, prompt string, timeoutSec int, runReq runner.
 		PermissionTier: req.PermissionTier,
 		// Hosted rides to the executor: its own Submit is what keeps the idle default off.
 		Hosted: req.Hosted,
+		// AllowDetach rides to the executor, whose local runner decides not to contain the tree.
+		AllowDetach: req.AllowDetach,
 		// CFG-16: `--no-rules` also turns off the tools section the EXECUTING
 		// machine renders, so the switch travels with the job.
 		NoRules: req.NoRules,

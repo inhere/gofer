@@ -136,6 +136,11 @@ type JobRequest struct {
 	// and has no maximum length: it ends only when someone ends it, the agent exits or
 	// it fails. Submit refuses it without Session or together with an idle or max limit.
 	Hosted bool `json:"hosted,omitempty" yaml:"hosted,omitempty"`
+	// AllowDetach lets the processes the job starts outlive it: they are not ended when
+	// the job finishes, times out or is cancelled (the local runner builds no process-tree
+	// containment). Only for non-interactive commands without a session or a worktree;
+	// Submit refuses it elsewhere. A background service must redirect its own stdio.
+	AllowDetach bool `json:"allow_detach,omitempty" yaml:"allow_detach,omitempty"`
 	// Messenger is an internal worker dispatch hint. Cmd remains populated so a
 	// v13 worker executes the marked one-shot fallback while v14 handles this
 	// payload with its resident process.
@@ -791,6 +796,9 @@ type JobResult struct {
 	// ReadDirs mirrors JobRequest.ReadDirs: the additional directories made available
 	// to the agent for reading. It is derived from request_json and needs no column.
 	ReadDirs []string `json:"read_dirs,omitempty"`
+	// AllowDetach mirrors JobRequest.AllowDetach: the job's processes may outlive it.
+	// Derived from request_json and needs no column.
+	AllowDetach bool `json:"allow_detach,omitempty"`
 	// ReadOnly mirrors JobRequest.ReadOnly and is persisted to jobs.read_only (bd
 	// h-aii-0ql3): whether THIS job ran under a read-only sandbox, inheritable by a
 	// resume and visible in `job show` / the web console after the fact.
@@ -1247,7 +1255,7 @@ func StatusLabelIn(lang i18n.Lang, status string) string {
 // recordEvent at the corresponding state transition's persist-success point. The
 // detail payload per type is documented at each insertion site.
 const (
-	EventJobSubmitted         = "job.submitted"          // {project,agent,runner,caller_id,tags}
+	EventJobSubmitted         = "job.submitted"          // {project,agent,runner,caller_id,tags[,allow_detach]}
 	EventJobTitleChanged      = "job.title_changed"      // {old_title,new_title,operator}
 	EventJobDispatched        = "job.dispatched"         // {runner,worker_id} (remote only)
 	EventJobRunning           = "job.running"            // nil
