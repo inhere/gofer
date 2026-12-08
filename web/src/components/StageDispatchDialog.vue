@@ -15,6 +15,7 @@ import { runnerOptionText } from '../utils/runnerDisplay'
 import { projectRunnerOptions } from '../utils/runnerChoice'
 import { useWhoami } from '../store/whoami'
 import {
+  briefRefreshAction,
   buildStageDispatchRequest,
   EMPTY_STAGE_DISPATCH_FORM,
   stageAgentOptions,
@@ -127,18 +128,33 @@ onMounted(() => {
     .catch(() => {})
 })
 
-// 调用方重新取到任务书（流程已变、换了一步）时跟着换掉文本框里的那份：旧任务书不能再派出去。
+// 调用方重新取到任务书时：详情页每次刷新（工作项上任何变化，如会话活动、journal）都会重取一份，
+// 流程没变时不能把用户正在改的文本冲掉——只有门禁指纹 expect 变了（流程真的变了）才换任务书；
+// 用户已经改过文本时也不覆盖，改为提示「任务书已更新」，由用户点一下载入新版本。
+const briefUpdated = ref(false)
 watch(
   () => props.brief,
   (b) => {
     if (!b) return
-    brief.value = b
-    form.text = b.text
+    const action = briefRefreshAction(brief.value, form.text, b)
     loading.value = false
+    brief.value = b
+    if (action === 'keep') return
     busyJob.value = ''
     again.value = false
+    if (action === 'notify') {
+      briefUpdated.value = true
+      return
+    }
+    form.text = b.text
+    briefUpdated.value = false
   },
 )
+
+function useNewBrief(): void {
+  if (brief.value) form.text = brief.value.text
+  briefUpdated.value = false
+}
 // 步变了（流程在别处推进）：对话框对新的那一步不成立，直接关掉让详情页重新给按钮。
 watch(
   () => props.step,
@@ -209,6 +225,10 @@ async function submit(): Promise<void> {
           <span>{{ t('flows.dispatch.brief') }}</span>
           <textarea v-model="form.text" class="sd-in sd-brief mono" rows="10" data-test="stage-dispatch-text"></textarea>
         </label>
+        <p v-if="briefUpdated" class="sd-hint mono" data-test="stage-dispatch-brief-updated">
+          {{ t('flows.dispatch.briefUpdated') }}
+          <button type="button" class="sd-link" data-test="stage-dispatch-use-new-brief" @click="useNewBrief">{{ t('flows.dispatch.useNewBrief') }}</button>
+        </p>
         <p class="sd-hint mono">{{ t('flows.dispatch.briefHint') }}</p>
         <label class="sd-field mono">
           <span>{{ t('flows.dispatch.extra') }}</span>
@@ -315,6 +335,7 @@ async function submit(): Promise<void> {
 .sd-in { width: 100%; box-sizing: border-box; padding: 6px 8px; color: var(--ink); background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-chip); font: inherit; font-size: 13px; }
 .sd-in:focus { outline: none; border-color: var(--accent); }
 .sd-brief { min-height: 160px; resize: vertical; line-height: 1.5; }
+.sd-link { background: none; border: 0; padding: 0; color: var(--accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; }
 .sd-hint { margin: 0; font-size: 11px; line-height: 1.5; color: var(--ink-3); }
 .sd-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
 .sd-rec { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

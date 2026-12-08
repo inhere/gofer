@@ -8,6 +8,7 @@ import type { StageBrief } from '../api/stage'
 import type { MetaAgent, MetaProject, StageHistoryEvent, WorkLink, WorkStageView } from '../api/types'
 import { flowEventLink, flowEventText } from './flows'
 import {
+  briefRefreshAction,
   buildStageDispatchRequest,
   dispatchQueryRequested,
   EMPTY_STAGE_DISPATCH_FORM,
@@ -313,5 +314,22 @@ describe('the dispatch event on the timeline', () => {
     expect(flowEventLink(event({ session: 's 1' }))).toBe('/sessions?sid=s%201')
     expect(flowEventLink(event({}))).toBe('')
     expect(flowEventLink({ at: 1, kind: 'approve', step: 'review' })).toBe('')
+  })
+})
+
+describe('briefRefreshAction', () => {
+  const prev = { text: '服务端任务书', expect: 'fp-1' }
+  it('keeps what the user is typing when the page re-fetches an unchanged gate', () => {
+    expect(briefRefreshAction(prev, '服务端任务书 + 我写了一半', { text: '服务端任务书', expect: 'fp-1' })).toBe('keep')
+    expect(briefRefreshAction(prev, '服务端任务书', { text: '服务端任务书', expect: 'fp-1' })).toBe('keep')
+  })
+  it('replaces an untouched text when the gate moved', () => {
+    expect(briefRefreshAction(prev, '服务端任务书', { text: '新任务书', expect: 'fp-2' })).toBe('replace')
+  })
+  it('only flags an edited text when the gate moved', () => {
+    expect(briefRefreshAction(prev, '我改过', { text: '新任务书', expect: 'fp-2' })).toBe('notify')
+  })
+  it('loads the first brief', () => {
+    expect(briefRefreshAction(null, '', { text: 't', expect: 'fp' })).toBe('replace')
   })
 })

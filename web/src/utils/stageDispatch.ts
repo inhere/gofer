@@ -340,3 +340,20 @@ export function shouldAutoDispatch(
   if (stageFinished(v)) return false
   return stageDispatchable(v.step)
 }
+
+// briefRefreshAction decides what a freshly fetched task book does to the dialog's text box.
+// The flow detail page re-fetches the brief on every change of the work item (a session's
+// activity, a journal line), so an unchanged gate (same `expect`) must never overwrite what the
+// user is typing; a changed gate replaces an untouched text, but only flags an edited one.
+//   keep    — same gate: keep the text as it is
+//   replace — the gate moved and the text was not edited: load the new task book
+//   notify  — the gate moved but the user edited the text: keep it, offer the new one
+export function briefRefreshAction(
+  prev: { text: string; expect: string } | null,
+  formText: string,
+  next: { text: string; expect: string },
+): 'keep' | 'replace' | 'notify' {
+  if (!prev) return 'replace'
+  if (prev.expect === next.expect) return 'keep'
+  return formText !== prev.text ? 'notify' : 'replace'
+}
