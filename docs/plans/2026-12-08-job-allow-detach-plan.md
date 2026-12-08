@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # job 允许脱离管控运行（--allow-detach）实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 > issue：gofer-q0cj；设计：[2026-12-08-job-allow-detach-design.md](../design/2026-12-08-job-allow-detach-design.md)（0.2，已批准）
 > 思考模式：RIGOROUS。核心目标：按设计 0.2 交付 `allow_detach`。scope freeze：设计 0.2 的范围与非目标，不扩展到进程跟踪 / 租约（gofer-ad2u）。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 
@@ -10,6 +10,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-08 | Claude | 初稿 |
+| 0.2 | 2026-12-08 | Claude | 按评审（无阻断，5 条纠正）：worktree / ref 拒绝挪到 worktree 判定之后（含项目默认 worktree）；补 `runner.Forward` 与 `job/forward.go`、`runReq` 赋值、`job.submitted` 两处事件；钉版本测试 7 个；resume 只在非交互续接继承；MCP 工具名改正；测试补「正常退出后孙进程存活」；T4 第 (4) 项结论限定为嵌套作业内，Q1 以作业核查为准 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -69,24 +70,24 @@
 
 ### T1 后端：字段、校验、runner、worker 协议、peer 转发
 
-- 文件: `internal/job/{model.go,submit.go,persistence.go,resume.go,hosted_worker.go 或同目录新文件}`；`internal/runner/runner.go`；`internal/runner/local/runner.go`；`internal/runner/worker/runner.go`；`internal/runner/peerhttp/runner.go`；`internal/wsproto/frames.go` 与钉住版本 33 的 6 个测试（credential / file_xfer / messenger / policy / session / skills）；`internal/worker/dispatch.go`；`internal/commands/job.go`（`--allow-detach` 选项与 `job show` 行）；`internal/mcpserver/server.go`（工具参数）；对应 `_test.go`。
+- 文件: `internal/job/{model.go,submit.go,hold.go,forward.go,persistence.go,resume.go,hosted_worker.go 或同目录新文件}`；`internal/runner/runner.go`（`Request` 与 `Forward`）；`internal/testutil/testcmd`（`spawn-child` 加「父进程立即退出、子进程长睡并写 pid」模式）；`internal/runner/local/runner.go`；`internal/runner/worker/runner.go`；`internal/runner/peerhttp/runner.go`；`internal/wsproto/frames.go` 与钉住版本 33 的 7 个测试；`internal/worker/dispatch.go`；`internal/commands/job.go`（`--allow-detach` 选项与 `job show` 行）；`internal/mcpserver/server.go`（工具参数）；对应 `_test.go`。
 - 动作:
   1. `JobRequest.AllowDetach bool` — `json:"allow_detach,omitempty" yaml:"allow_detach,omitempty"`；`JobResult.AllowDetach bool`（`json:"allow_detach,omitempty"`），`fromRecord` 与内存结果从请求读回。
-  2. `Submit` 中与 hosted / session 同段：`AllowDetach && (Interactive || Session || Worktree)` → `ErrInvalidRequest`，文案 `allow_detach is only supported for non-interactive commands without --session or --worktree`；本机（`!remote`）且解析出的 agent 为 ACP 类 → 同一错误族，文案 `allow_detach is not supported for ACP agents`。
-  3. `runner.Request.AllowDetach`；local runner：Windows 上 `AllowDetach` 时不建 proctree；unix 上照常 `Configure` / `Attach`，`ctx.Err()!=nil` 时不 `tree.Kill()`。用一个小函数 `containment(req) (tree *proctree.Tree, kill bool)` 收口，不在多处分支。`ErrWaitDelay` 提示行在 `AllowDetach` 时改为说明「后台进程仍持有 job 的输出管道，请把它的输出重定向到文件」。
-  4. wsproto：Dispatch 帧加 `allow_detach`；`AllowDetachMinProtocolVersion = 34`、`SupportsAllowDetach`；`CurrentProtocolVersion = 34`，6 个钉版本测试改为 34 并改说明。
-  5. 提交时提前拒绝（同 `hosted_worker.go` 的检查处）+ `internal/runner/worker/runner.go` 的 `lacks` 加 `allow_detach`、组帧带字段；`internal/worker/dispatch.go` 重建 `JobRequest` 带字段。
-  6. peerhttp `Forward` 重建请求带 `AllowDetach`。
-  7. resume 继承源 job 的 `AllowDetach`。
-  8. CLI：`job run --allow-detach`（Execution 分类，帮助说明「job 起的进程在 job 结束 / 超时 / 取消后继续运行；后台服务须自行重定向输出」）；`job show` 在 true 时输出 `allow_detach: true`。MCP `gofer_job_run` 加同名布尔参数。
-- 验证: 在 worktree 根运行 `go build ./cmd/... ./internal/...`；`GOOS=windows go vet ./internal/runner/... ./internal/job/... ./internal/worker/...`；focused：`go test ./internal/runner/local/ -run AllowDetach`、`go test ./internal/job/ -run AllowDetach`、`go test ./internal/runner/worker/ -run AllowDetach`、`go test ./internal/wsproto/`、`go test ./internal/commands/ -run 'JobRun.*AllowDetach|JobShow'`。新增用例至少：(a) unix：`AllowDetach` 时取消后孙进程仍存活（复用 `spawn-child` + `waitChildPID`，结束时由测试按 pid 清理），不带时被结束（已有用例）；(b) Windows 版同 (a)（`_windows_test.go`）；(c) Submit 拒绝 interactive / session / worktree / 本机 ACP；(d) 旧协议 worker 被拒（提交时与派发时各一）；(e) `request_json` 往返后 `JobResult.AllowDetach` 为 true；(f) CLI 经 `app.Run` 分发（GR110）提交带 `--allow-detach` 的请求体含字段；(g) resume 继承。
+  2. 校验分两处：(i) `Submit` 中与 hosted / session 同段（submit.go 约 286–306）：`AllowDetach && (Interactive || Session)` → `ErrInvalidRequest`，文案 `allow_detach is only supported for non-interactive commands without --session`；本机（`!remote`）且 `agent.ResolveAgent` 得到 `TypeACPAgent` → `allow_detach is not supported for ACP agents`。(ii) worktree 判定（`worktreeRequested`，submit.go 约 477，含项目 `worktree_default`）之后、workDir 解析之前：`AllowDetach && (Worktree || Ref != "" || WorktreeFrom != "")` → `allow_detach cannot be combined with a worktree (including the project's worktree_default)`。开了 `worktree_default` 的项目因此一律拒绝 allow_detach（仓库没有 `--no-worktree`），T2 文档写明。
+  3. `runner.Request.AllowDetach`；local runner：Windows 上 `AllowDetach` 时不建 proctree；unix 上照常 `Configure` / `Attach`，`ctx.Err()!=nil` 时不 `tree.Kill()`。用一个小函数 `containment(req) (tree *proctree.Tree, kill bool)` 收口，不在多处分支；不建管控时返回对 nil 安全的 tree（`Configure` / `Attach` / `Kill` / `Release` 在各平台都容忍 nil 接收者，补测试固定）。`ErrWaitDelay` 提示行在 `AllowDetach` 时改为说明「后台进程仍持有 job 的输出管道，请把它的输出重定向到文件」。
+  4. wsproto：Dispatch 帧加 `allow_detach`；`AllowDetachMinProtocolVersion = 34`、`SupportsAllowDetach`；`CurrentProtocolVersion = 34`，7 个钉版本测试（credential / file_xfer / messenger / policy / session / skills / image_say）改为 34 并改说明。
+  5. `runner.Forward` 加 `AllowDetach`，`internal/job/forward.go` 的 `remoteForward` 赋值（同 `Hosted: req.Hosted`）；提交时提前拒绝（照 `checkHostedWorker` 新增一个 check，在 submit.go 约 466 同处调用）；派发时 `internal/runner/worker/runner.go` 的 `unsupportedDispatchFields` 的 `lacks` 加 `allow_detach`、组帧带字段；`internal/worker/dispatch.go` 的 `JobRequest{...}` 字面量显式带字段。submit.go 组装 `runReq` 处（约 813 起）显式 `runReq.AllowDetach = req.AllowDetach`；`job.submitted` 事件详情在 submit.go（约 1345）与 hold.go（约 528，held 路径）两处都带 `allow_detach`。
+  6. peerhttp（runner.go 约 70 起，由 `runner.Forward` 重建 `JobRequest`）带 `AllowDetach`。
+  7. resume：只在 CLI 非交互续接时继承源 job 的 `AllowDetach`；交互续接与 ACP 会话续接不继承（否则会被新的 Submit 校验拒绝）。
+  8. CLI：`job run --allow-detach`（Execution 分类，帮助说明「job 起的进程在 job 结束 / 超时 / 取消后继续运行；后台服务须自行重定向输出」）；`job show` 在 true 时输出 `allow_detach: true`。MCP `gofer_run_job`：`runJobInput` 结构加 `allow_detach` 字段，handler（server.go 约 945）手写映射到 `JobRequest`。
+- 验证: 在 worktree 根运行 `go build ./cmd/... ./internal/...`；`GOOS=windows go vet ./internal/runner/... ./internal/job/... ./internal/worker/...`；focused：`go test ./internal/runner/local/ -run AllowDetach`、`go test ./internal/job/ -run AllowDetach`、`go test ./internal/runner/worker/ -run AllowDetach`、`go test ./internal/runner/peerhttp/ ./internal/worker/ ./internal/mcpserver/ -run AllowDetach`、`go test ./internal/wsproto/`、`go test ./internal/commands/ -run 'JobRun.*AllowDetach|JobShow'`；Windows 侧由 Claude 在主机跑 `./internal/runner/local/`。新增用例至少：(a) `AllowDetach` 时取消后孙进程仍存活，Run 返回后立即断言 `proctree.Alive(pid)`（`tree.Kill` 在 Run 返回前同步执行，无需 sleep）；不带时被结束（已有用例）；(b) `AllowDetach` 时命令正常退出后孙进程仍存活（Windows 默认在此时结束后代，是关键差异）；(a)(b) 同一测试文件两端都跑，清理按 G051：在所有 `t.TempDir()` 之后注册 `t.Cleanup` 按 pid 结束孙进程并 `wait.For(!proctree.Alive(pid))`；(c) Submit 拒绝 interactive / session / `--worktree` / 项目 `worktree_default` / 本机 ACP；(d) 旧协议 worker 被拒（提交时与派发时各一）；(e) `request_json` 往返后 `JobResult.AllowDetach` 为 true；(f) CLI 经 `app.Run` 分发（GR110）提交带 `--allow-detach` 的请求体含字段；(g) 非交互 resume 继承、交互续接不继承；(h) `job.submitted` 事件详情带 `allow_detach`（普通与 held 两条路径）。
 - 完成标准: 上述命令全部通过；`git diff --stat` 无无关文件、无注释删除；未改 jobstore schema、未新增路由或权限。
 - 依赖: 无。
 - 推荐执行者: sonnet 子 agent（进程管控与协议门槛属核心）。
 
 ### T2 显示与文档
 
-- 文件: `web/src/api/types.ts`（job 类型加 `allow_detach?: boolean`）；`web/src/views/JobDetail.vue`（概览徽标，参照 `hosted-badge`）；`web/src/i18n/pages/*.ts`（中英成对）；对应 web 测试；`skills/gofer-usage/references/job-advanced.md`（替换 jj6h 时加的「超时 / 取消会结束 job 起的全部进程」段，补 `--allow-detach` 用法、输出重定向硬性要求、适用范围、与 `--worktree` 不可组合、重启边界占位待 T4 填）；`docs/reference/http-api.md`（`allow_detach` 请求 / 响应字段、400 文案）；`CHANGELOG.md`「[未发布] / 新增」一条。
+- 文件: `web/src/api/types.ts`（job 类型加 `allow_detach?: boolean`）；`web/src/views/JobDetail.vue`（概览徽标，参照 `hosted-badge`）；`web/src/i18n/pages/*.ts`（中英成对）；对应 web 测试；`skills/gofer-usage/references/job-advanced.md`（替换 jj6h 时加的「超时 / 取消会结束 job 起的全部进程」段，补 `--allow-detach` 用法、输出重定向硬性要求、适用范围（exec 与一次性 cli agent）、与 `--worktree` / 项目 `worktree_default` 不可组合、重启边界占位待 T4 填）；`docs/reference/http-api.md`（`allow_detach` 请求 / 响应字段、400 文案）；`CHANGELOG.md`「[未发布] / 新增」一条。
 - 动作: 按上列逐项修改；文档示例用通用占位（G046），不写个人环境。
 - 验证: 主机运行 `cd web && npx vue-tsc --noEmit && npx vitest run`（Claude 在主机跑）；`go test ./internal/changelog/`。
 - 完成标准: web 详情页对 `allow_detach: true` 的 job 显示徽标、false 不显示（测试覆盖）；文档三处更新。
@@ -105,7 +106,7 @@
 ### T4 主机实测（Windows）
 
 - 文件: `tmp/q0cj/`（WP 根，测试脚本与临时配置）；结论回填 `skills/gofer-usage/references/job-advanced.md`。
-- 动作: 用合并后构建的 `gofer.exe`，在主机以临时配置起一个测试 server（临时端口、临时数据目录，前台进程，不动生产服务）：(1) 提交 `--allow-detach` 的 `bash -lc "nohup python -m http.server <port> > svc.log 2>&1 < /dev/null &"`，job 结束后端口仍在监听；(2) 不带参数同样提交，job 结束后端口不在；(3) 带参数且 `--timeout 10` 让 job 超时，服务仍在；(4) 停掉测试 server，看 (1)(3) 的服务是否仍在；全部完成后按 PID 结束测试进程。受管 Windows server（任务计划程序作业）下的重启行为：只读核查生产 server 进程是否在作业对象里（`IsProcessInJob`），并在文档中按结论写明边界，不重启生产服务。
+- 动作: 用合并后构建的 `gofer.exe`，在主机以临时配置起一个测试 server（`GOFER_CONFIG` 与 `GOFER_CONFIG_DIR` 都指向 `tmp/q0cj/`，临时端口、临时数据目录、不配 workers，前台进程，不动生产服务；脚本先探测 python 可用（排除 Windows Store 占位程序）与端口空闲，不满足直接报环境不满足而非 FAIL）。注意：该测试本身作为 gofer job 运行在生产 server 的作业对象内，T4 job 结束时作业对象会兜底清掉所有测试进程（安全网），因此第 (4) 项结论只代表「嵌套作业内」：(1) 提交 `--allow-detach` 的 `bash -lc "nohup python -m http.server <port> > svc.log 2>&1 < /dev/null &"`，job 结束后端口仍在监听；(2) 不带参数同样提交，job 结束后端口不在；(3) 带参数且 `--timeout 10` 让 job 超时，服务仍在；(4) 停掉测试 server，看 (1)(3) 的服务是否仍在（结论标注为嵌套作业内）；全部完成后按 PID 结束测试进程。Q1 的文档结论以此为准：只读核查生产 server 进程是否在作业对象里（`IsProcessInJob`）及该作业的限制（是否 KILL_ON_JOB_CLOSE / 拒绝 breakaway），结合升级路径（`internal/serve/update_apply.go`）写明「脱离进程存活到受管服务重启为止」或实测更宽的边界；不重启生产服务。
 - 验证: 脚本输出逐项 PASS / 实测结论；残留核查脚本确认测试端口全部释放。
 - 完成标准: (1)(2)(3) 符合预期；(4) 与受管作业核查的结论写入 skill 文档；无残留进程。
 - 依赖: T3。
@@ -128,11 +129,12 @@
 |---|---|---|
 | 字段贯通 CLI / HTTP / MCP / 任务文件 | T1-1、T1-8 | T1 (f)、HTTP 经 BindJSON 自动透传（T1 (e) 往返） |
 | 存储读出不改 schema（D5） | T1-1 | T1 (e) |
-| local runner 不结束后代；unix 保留进程组（D2） | T1-3 | T1 (a)(b)、T3 反向验证、T4 (1)–(3) |
-| 拒绝 pty / 会话 / worktree / ACP（D3、D6） | T1-2 | T1 (c) |
+| local runner 不结束后代（正常结束 / 超时 / 取消）；unix 保留进程组（D2） | T1-3 | T1 (a)(b)、T3 反向验证、T4 (1)–(3) |
+| 拒绝 pty / 会话 / worktree（含项目默认）/ ACP（D3、D6） | T1-2 | T1 (c) |
 | worker 协议门槛提前 + 兜底（D4） | T1-4、T1-5 | T1 (d) |
-| peer 转发 | T1-6 | T1 build + 字段往返（在 T1 测试里覆盖 Forward 重建） |
-| resume 继承 | T1-7 | T1 (g) |
+| worker / peer 转发 | T1-5、T1-6 | T1 (d) 与 peerhttp / worker 字段测试 |
+| `job.submitted` 事件带字段 | T1-5 | T1 (h) |
+| resume 非交互继承 | T1-7 | T1 (g) |
 | 显示（job show / web） | T1-8、T2 | T1 (f)、T2 web 测试 |
 | 输出重定向硬性要求、重启边界（Q1） | T1-3、T2、T4 | T4 结论回填文档 |
 
