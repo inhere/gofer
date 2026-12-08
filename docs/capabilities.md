@@ -2,7 +2,7 @@
 
 > 一句话定位：把 codex / claude 等 agent 与普通命令桥接成可追踪、可验收的异步任务（job）的控制平面，提供 CLI / HTTP / MCP / Web 四种入口；自身不内置模型。
 >
-> **适用版本：截至 v0.230.0**（CHANGELOG 最新已发布版本，2026-12-05）。
+> **适用版本：截至 v0.231.0**（CHANGELOG 最新已发布版本，2026-12-08）。
 
 ## 维护说明
 
@@ -93,7 +93,7 @@
 | 巡检回执 | 定时 agent job 用 `gofer_submit_result` 报 `skip`（必须带理由）表示本轮无新内容：不发结束通知、不进「等我」，记 `schedule.run_skipped`；连续 N 轮（`missing_receipt_alert`，默认 3）没有回执时「等我」出「巡检没有回执」卡；Web 定时详情显示连续无回执轮数与运行历史 | MCP `gofer_submit_result`、CLI `job result`；CLI `schedule add\|edit --missing-receipt-alert N`；HTTP schedule `missing_receipt_alert` | 实验（v0.230.0） | commands.md「schedule」 |
 | 定时任务跨轮上下文 | 开启后每轮拿到 `GOFER_SCHEDULE_ID` / `GOFER_SCHEDULE_RUN` / `GOFER_PREV_JOB_ID` / `GOFER_PREV_STATUS` / `GOFER_PREV_RECEIPT`（v0.230.0）（带模板的请求另有 `{{schedule_run}}` 等小写变量），agent job 的 prompt 前多一段说明这是第几次、上一轮结果如何（引用上一轮最后一条回复末尾，并注明不是指令） | CLI `schedule add\|edit --context on\|off`；HTTP `context` | 变化中（v0.214.0） | commands.md「schedule」 |
 | 计划看板 | plan 总览（分段进度条）、自动驾驶看板；详情页任务页签分页；总览默认筛选「进行中 + 受阻」，受阻计划不再从默认列表消失 | Web「计划」 | 变化中（部分 Web 页面） | [design/2026-09-22-plan-autopilot-board-and-container-worker-design.md](design/2026-09-22-plan-autopilot-board-and-container-worker-design.md)、web-console.md |
-| 决策点问人 | agent 阻塞提问，人在 Web 作答；可带问题标识 `key`，同一 todo / job 用同一 key 重复问时合并到原卡并累计次数（web 显示「已问 N 次」），满 3 次计划置 blocked（v0.230.0） | MCP `gofer_ask_human`；CLI `plan ask [--key]` / `decisions` / `answer`；HTTP `POST /v1/decisions` | 稳定（随 plan） | plans-workflows.md「决策点问人」 |
+| 决策点问人 | agent 阻塞提问，人在 Web 作答；可带问题标识 `key`，同一 todo / job 用同一 key 重复问时合并到原卡并累计次数（web 显示「已问 N 次」），满 3 次计划置 blocked（v0.230.0）；人作答后计划的监督会话收到一条系统通知（v0.231.0） | MCP `gofer_ask_human`；CLI `plan ask [--key]` / `decisions` / `answer`；HTTP `POST /v1/decisions` | 稳定（随 plan） | plans-workflows.md「决策点问人」 |
 | 打回改派 | 把 `done` / `doing` 的 todo 退回（理由必填），原项进终态 `revision`（保留记录、不放行后继），由复制项或指定的新 todo 链在原位置接替，依赖在一个事务里改写并查环 | CLI `plan reject-todo <todo> --note [--replace]… [--assign] [--model]`；HTTP `POST /v1/todos/{todo_id}/reject`；Web 计划详情「打回」 | 实验（v0.230.0） | plans-workflows.md |
 | 推进可靠性 | 推进事件先落库再执行；serve 启动后与每 60 秒扫描补推进：重放残留事件、补派已就绪未派出的待办、补链接「job 已结束但待办仍在进行中」（serve 重启中断的 job 会让 plan 正确进入 blocked）；失败事件最多重试 5 次后丢弃并记审计 | 自动 | 变化中（v0.215.0） | plans-workflows.md |
 | plan 推进引擎（只记录） | 每条计划可开推进引擎；本版只有 `record` 等级：记录每个推进事件上它本来会做的动作（带规则与风险），24 小时内与实际处理比对出一致率与「连续 20 次 ≥ 90%」升级建议；三项预算只计数 | CLI `plan drive on\|off\|status\|report`；HTTP `/v1/plans/{id}/driver`、`/driver/report`；Web 计划详情「推进记录」、计划列表等级徽标；`plan drive report --recent N` 列最近动作，被中断的 job 判为重试（v0.216.0） | 实验（v0.215.0） | plans-workflows.md、[design/2026-11-16-plan-driver-autonomy-design.md](design/2026-11-16-plan-driver-autonomy-design.md) |
