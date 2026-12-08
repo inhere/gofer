@@ -23,16 +23,14 @@ import {
 import { useRepoSync } from '../utils/useRepoSync'
 import { pageWriteBlock } from '../utils/pageGate'
 import { useWhoami } from '../store/whoami'
-import { fmtTrackerTime, trackerIssueMatches } from '../utils/trackerView'
+import { fmtTrackerTime, trackerForIssueId, trackerIssueMatches } from '../utils/trackerView'
 import { normalizeDocBase } from '../utils/docPath'
 import { t, te } from '../i18n'
-import Tabs from '../ui/Tabs.vue'
 import FilterChips from '../ui/FilterChips.vue'
 import StatusPill from '../ui/StatusPill.vue'
 import TrackerRepoPath from '../ui/TrackerRepoPath.vue'
 import TrackerRepoPicker from '../ui/TrackerRepoPicker.vue'
 import type { FilterChipItem } from '../ui/filterChips'
-import type { TabItem } from '../ui/tabs'
 
 type IssueRow = TrackerIssue & { data: TrackerIssue['body'] }
 
@@ -72,12 +70,6 @@ function toggleExpand(id: string, current: boolean): void {
   expandOverrides.value = next
 }
 const saving = ref(false)
-
-// 页签：Issues 是本站内容；记忆已独立成 /memory（tab.to 由 Tabs 组件直接跳过去，不写 ?tab=）。
-const tabItems = computed<TabItem[]>(() => [
-  { value: 'issues', label: t('issues.tab.issues') },
-  { value: 'memories', label: t('issues.tab.memories'), to: '/memory' },
-])
 
 // 分页（前端）：列表接口本就整仓返回（过滤/树形也依赖全量），~1000 条下切页成本可忽略。
 const PAGE_SIZE_KEY = 'gofer.issues.pagesize'
@@ -300,8 +292,14 @@ onMounted(async () => {
     const requestedTracker = typeof route.query.tracker === 'string' ? route.query.tracker : ''
     if (requestedTracker) trackerId.value = requestedTracker
     await loadRepos()
-    await load()
     const issueId = String(route.query.issue || '')
+    // ?issue=<id> without ?tracker=: open the repo whose prefix the id carries (suga-fvj6 → the
+    // `suga` repo), not whatever repo synced last — otherwise the issue is not in the list.
+    if (!requestedTracker && issueId) {
+      const owner = trackerForIssueId(repos.value, issueId)
+      if (owner) trackerId.value = owner
+    }
+    await load()
     const row = issues.value.find((item) => item.id === issueId)
     if (row) await openIssue(row)
   } catch (e) {
@@ -368,9 +366,6 @@ onMounted(async () => {
         </template>
       </div>
     </section>
-
-    <!-- 「记忆」页签已独立成 /memory（tabItems 里的 to），点它直接跳过去。 -->
-    <Tabs :tabs="tabItems" />
 
     <section v-if="repos.length === 0" class="empty-panel">
       <span>{{ t('issues.empty.noRepos') }}</span>

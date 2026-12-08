@@ -182,16 +182,14 @@ describe('记忆页的分页与抽屉接线', () => {
 })
 
 describe('Issues 页的记忆入口（不重复维护第二份列表）', () => {
-  it('keeps the 记忆 tab as a link to /memory instead of an in-page panel', async () => {
+  it('no longer shows an issues / memory switch on the Issues page (memory lives at /memory)', async () => {
     setLocale('zh-CN')
     const html = await render(Issues, '/issues')
-    expect(html).toContain('data-value="issues"')
-    expect(html).toContain('data-value="memories"')
-    // 页面里不再有记忆面板与记忆筛选（它们搬到了 /memory）
+    expect(html).not.toContain('data-value="memories"')
     expect(html).not.toContain('data-test="memory-kind-filter"')
     expect(html).not.toContain('data-test="sync-clients"')
     const source = SRC['./Issues.vue'] ?? ''
-    expect(source).toContain("{ value: 'memories', label: t('issues.tab.memories'), to: '/memory' }")
+    expect(source).not.toContain("import Tabs from '../ui/Tabs.vue'")
     expect(source).not.toContain("import MemoryList from '../components/MemoryList.vue'")
   })
 

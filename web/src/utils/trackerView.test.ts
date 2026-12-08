@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   doctorLabel,
   fmtTrackerTime,
+  trackerForIssueId,
   memoryAge,
   memoryKind,
   memoryKindMatches,
@@ -115,5 +116,23 @@ describe('memory list helpers (P4)', () => {
     const now = 1_000_000
     expect(syncClientLine({ client_host: 'box-a', caller: 'alice', last_sync_at: now - 180, summary: '同步完成' }, now)).toBe('box-a · alice · 3m前同步 · 同步完成')
     expect(syncClientLine({ client_host: '', caller: '', last_sync_at: 0, summary: '' }, now)).toBe('unknown · — · — · —')
+  })
+})
+
+describe('trackerForIssueId', () => {
+  const repos = [
+    { tracker_id: 't-my', prefix: 'my', last_sync_at: 9 },
+    { tracker_id: 't-mytools', prefix: 'my-tools', last_sync_at: 1 },
+    { tracker_id: 't-suga-old', prefix: 'suga', last_sync_at: 1 },
+    { tracker_id: 't-suga', prefix: 'suga', last_sync_at: 5 },
+  ]
+  it('picks the repo whose prefix the id carries, longest prefix first, then the latest sync', () => {
+    expect(trackerForIssueId(repos, 'suga-fvj6')).toBe('t-suga')
+    expect(trackerForIssueId(repos, 'my-tools-a087')).toBe('t-mytools')
+    expect(trackerForIssueId(repos, 'my-x1')).toBe('t-my')
+  })
+  it('returns empty when no repo owns the id', () => {
+    expect(trackerForIssueId(repos, 'gofer-e1u4')).toBe('')
+    expect(trackerForIssueId(repos, 'suga')).toBe('')
   })
 })

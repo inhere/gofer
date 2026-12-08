@@ -23,14 +23,13 @@ async function render(comp: unknown, route: string): Promise<string> {
 afterEach(() => setLocale('zh-CN'))
 
 describe('Issues 页（§7.3）', () => {
-  it('uses the shared tabs, the project chip and no tracker eyebrow', async () => {
+  it('has no issues / memory switch, uses the project chip and no tracker eyebrow', async () => {
     setLocale('zh-CN')
     const html = await render(Issues, '/issues')
     expect(html).toContain('data-test="issues-page"')
-    // 页签：统一 Tabs（Issues / 记忆），带 role 与 data-value
-    expect(html).toContain('role="tablist"')
-    expect(html).toContain('data-value="issues"')
-    expect(html).toContain('data-value="memories"')
+    // 记忆已独立成 /memory，Issues 页不再有「Issues / 记忆」切换
+    expect(html).not.toContain('role="tablist"')
+    expect(html).not.toContain('data-value="memories"')
     // 仓库选择是仓库专用下拉（项目 / 目录）与完整路径信息条
     expect(html).toContain('data-test="tracker-repo-picker"')
     expect(html).toContain('data-test="tracker-repo-info"')

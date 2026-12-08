@@ -150,3 +150,20 @@ export function syncClientLine(
   const ago = c.last_sync_at > 0 ? t('memory.sync.ago', { ago: fmtAgo(c.last_sync_at, nowSec) }) : '—'
   return [c.client_host || 'unknown', c.caller || '—', ago, c.summary || '—'].join(' · ')
 }
+
+// trackerForIssueId picks the repo an issue id belongs to by its prefix (`suga-fvj6` → the repo
+// whose prefix is `suga`). The longest matching prefix wins (`my-tools-a087` belongs to
+// `my-tools`, not to a `my` repo); among repos sharing it, the most recently synced. '' = none.
+export function trackerForIssueId(
+  repos: { tracker_id: string; prefix?: string; last_sync_at?: number }[],
+  issueId: string,
+): string {
+  let best: { tracker_id: string; prefix?: string; last_sync_at?: number } | undefined
+  for (const r of repos) {
+    const p = (r.prefix ?? '').trim()
+    if (!p || !issueId.startsWith(p + '-')) continue
+    const bp = (best?.prefix ?? '').trim()
+    if (!best || p.length > bp.length || (p.length === bp.length && (r.last_sync_at ?? 0) > (best.last_sync_at ?? 0))) best = r
+  }
+  return best?.tracker_id ?? ''
+}
