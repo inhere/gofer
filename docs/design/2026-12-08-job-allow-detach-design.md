@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # job 允许脱离管控运行（--allow-detach）设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.2 / 已批准（用户 2026-12-08「批准设计 0.2」）
 > issue：gofer-q0cj（关联 gofer-jj6h：Windows 上 job 的进程管控收紧）
 > 思考模式：RIGOROUS。核心目标：job 可显式声明「它起的进程可以在 job 结束后继续运行」，默认仍全部受管控。scope freeze：一个布尔开关贯通 CLI / HTTP / MCP / 存储 / worker 派发 / 显示 / 文档；不做进程跟踪、租约、到期清理（属 gofer-ad2u）。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 
