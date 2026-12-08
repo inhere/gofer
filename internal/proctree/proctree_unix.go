@@ -16,6 +16,10 @@ type Tree struct {
 // New returns an empty containment; Attach records the started process's pid.
 func New() *Tree { return &Tree{} }
 
+// NewAllowBreakaway is New on unix: a process group has no breakaway gate (a child that
+// wants out calls setsid / setpgid itself).
+func NewAllowBreakaway() *Tree { return New() }
+
 // Configure makes the process its own process-group leader BEFORE it starts, so every
 // descendant it spawns is in that group (children inherit the group unless they change
 // it) and one signal can reach all of them.

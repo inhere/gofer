@@ -12,6 +12,9 @@ type Tree struct{}
 // New returns an inert containment.
 func New() *Tree { return &Tree{} }
 
+// NewAllowBreakaway is New: there is no containment to break away from.
+func NewAllowBreakaway() *Tree { return New() }
+
 // Configure does nothing.
 func (t *Tree) Configure(*exec.Cmd) {}
 

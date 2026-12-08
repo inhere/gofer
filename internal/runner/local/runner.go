@@ -71,6 +71,9 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 	// descendants too instead of leaving orphans behind (proven by
 	// TestLocalCancelKillsProcessTree: the survivor held the job's own log file).
 	tree := proctree.New()
+	if selfDetaching(cmd.Path) {
+		tree = proctree.NewAllowBreakaway()
+	}
 	tree.Configure(cmd)
 	defer tree.Release()
 
@@ -132,4 +135,15 @@ func writeRunnerNote(w io.Writer, line string) {
 	if w != nil {
 		_, _ = io.WriteString(w, line+"\n")
 	}
+}
+
+// selfDetaching reports whether a job's command is gofer itself. Only then may its
+// descendants break away from the job's containment on Windows: `gofer serve upgrade`
+// starts an upgrade helper and `gofer worker -d` a daemon, both meant to outlive the job.
+// Anything else — a shell, an agent, a dev server — stays contained, so a timeout or a
+// cancel ends all of it (the MSYS runtime behind Git Bash breaks away whenever allowed).
+func selfDetaching(path string) bool {
+	// Either separator: the decision must not depend on which OS reads the path.
+	name := strings.ToLower(path[strings.LastIndexAny(path, `/\`)+1:])
+	return strings.TrimSuffix(name, ".exe") == "gofer"
 }

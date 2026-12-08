@@ -45,9 +45,9 @@ func managedUpgrade(spec servicemgr.Spec, logDir string) httpapi.ManagedUpgradeF
 		// serve upgrade starts its helper with CREATE_BREAKAWAY_FROM_JOB, since the
 		// helper outlives this server. A managed Windows server runs inside the Task
 		// Scheduler's job object, which refuses that ("Access is denied"); a job object
-		// of our own that allows breakaway — what the local runner gives every job, and
+		// of our own that allows breakaway — what the local runner gives a job whose command is gofer, and
 		// so the path `serve upgrade` takes when run as a job — makes it succeed.
-		tree := proctree.New()
+		tree := proctree.NewAllowBreakaway()
 		tree.Configure(cmd)
 		defer tree.Release()
 		if err := cmd.Start(); err != nil {

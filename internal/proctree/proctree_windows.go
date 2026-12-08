@@ -17,14 +17,37 @@ const stillActive = 259
 
 // Tree contains one process and its descendants through a job object.
 type Tree struct {
-	job windows.Handle
+	job            windows.Handle
+	allowBreakaway bool
 }
 
-const jobLimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK
+// jobLimitFlags contain every descendant: a child asking for CREATE_BREAKAWAY_FROM_JOB
+// is refused (or, like the MSYS / Cygwin runtime behind Git Bash, quietly started inside
+// the job instead). Allowing breakaway here let `bash -lc "python -m http.server"` leave
+// a python that outlived its timed-out job, because that runtime asks for breakaway
+// whenever the job allows it.
+const jobLimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+
+// breakawayLimitFlags additionally let a child that explicitly asks for
+// CREATE_BREAKAWAY_FROM_JOB leave — only for trees whose process is gofer itself
+// starting a daemon or an upgrade helper that must outlive it (see NewAllowBreakaway).
+const breakawayLimitFlags = jobLimitFlags | windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK
 
 // New returns an empty containment. The job object itself is created in Attach, right
 // after the process starts (see the race note there).
 func New() *Tree { return &Tree{} }
+
+// NewAllowBreakaway returns a containment whose job object lets a child that explicitly
+// asks for CREATE_BREAKAWAY_FROM_JOB leave it. Use it only for a gofer process that
+// detaches on purpose (`serve upgrade`'s helper, `worker -d`); everything else uses New.
+func NewAllowBreakaway() *Tree { return &Tree{allowBreakaway: true} }
+
+func (t *Tree) limitFlags() uint32 {
+	if t.allowBreakaway {
+		return breakawayLimitFlags
+	}
+	return jobLimitFlags
+}
 
 // Configure is a no-op on Windows: the containment is a job object, and nothing on
 // exec.Cmd can join one before the process exists.
@@ -48,10 +71,9 @@ func (t *Tree) Attach(cmd *exec.Cmd) error {
 	}
 	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
 		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{
-			// KILL_ON_JOB_CLOSE keeps ordinary descendants contained. BREAKAWAY_OK
-			// permits only a child that explicitly asks for CREATE_BREAKAWAY_FROM_JOB
-			// (the daemon path) to leave this job object.
-			LimitFlags: jobLimitFlags,
+			// KILL_ON_JOB_CLOSE keeps descendants contained; BREAKAWAY_OK only on a
+			// NewAllowBreakaway tree (see limitFlags).
+			LimitFlags: t.limitFlags(),
 		},
 	}
 	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
