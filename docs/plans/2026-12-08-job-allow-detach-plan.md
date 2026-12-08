@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # job 允许脱离管控运行（--allow-detach）实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.2 / 已批准（用户 2026-12-08「已批」，回复「批准计划 0.2 并开始实施」与放行评审的请求）
 > issue：gofer-q0cj；设计：[2026-12-08-job-allow-detach-design.md](../design/2026-12-08-job-allow-detach-design.md)（0.2，已批准）
 > 思考模式：RIGOROUS。核心目标：按设计 0.2 交付 `allow_detach`。scope freeze：设计 0.2 的范围与非目标，不扩展到进程跟踪 / 租约（gofer-ad2u）。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 
