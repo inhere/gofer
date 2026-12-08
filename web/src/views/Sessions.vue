@@ -556,6 +556,12 @@ onUnmounted(() => {
                   :to="`/work?id=${encodeURIComponent(workFor(thread)!.id)}`"
                   :title="t('sessions.card.workItemTitle', { title: workFor(thread)!.title })"
                 >{{ t('sessions.card.workItem', { title: workFor(thread)!.title }) }}</RouterLink>
+                <span
+                  v-else-if="threadSessionID(thread)"
+                  class="icard-chip mono"
+                  data-test="history-no-work"
+                  :title="t('sessions.card.noWorkItemTitle')"
+                >{{ t('sessions.card.noWorkItem') }}</span>
               </template>
               <template #actions>
                 <button class="icard-btn icard-btn--primary mono" type="button" data-test="history-open" @click="openThread(thread)">
