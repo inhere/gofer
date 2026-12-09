@@ -120,16 +120,18 @@ func runReviewCheck(ctx context.Context, _ any, _ string) (any, error) {
 	if own == "" {
 		return nil, stepMessage(lang, "review.step.result_dir_required")
 	}
-	root := filepath.Dir(filepath.Clean(own))
-	// Every directory is checked against this run's result root, so a `with:` / env value
+	// A result directory is <jobs root>/<date>/<job-id>: the root is two levels up, not one,
+	// because a workflow that runs across midnight has its jobs under different date
+	// directories. Every directory is checked against that root, so a `with:` / env value
 	// can not make the step read a report from somewhere else on the machine.
+	root := filepath.Dir(filepath.Dir(filepath.Clean(own)))
 	dirOf := func(env string) (string, error) {
 		value := strings.TrimSpace(os.Getenv(env))
 		if value == "" {
 			return "", stepMessage(lang, "review.step.env_required", "env", env)
 		}
 		value = filepath.Clean(value)
-		if !sameDir(filepath.Dir(value), root) {
+		if !sameDir(filepath.Dir(filepath.Dir(value)), root) {
 			return "", stepMessage(lang, "review.step.env_outside_root", "env", env, "dir", value, "own", own)
 		}
 		return value, nil

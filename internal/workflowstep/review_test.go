@@ -122,15 +122,17 @@ func TestReviewScopeStepRefusals(t *testing.T) {
 }
 
 // TestReviewCheckStep reads the manifest and the reports of a run from the directories its
-// env names and reports the coverage and the located findings.
+// env names and reports the coverage and the located findings. The check job lands in the
+// next day's directory (a run across midnight): the other jobs' directories still belong
+// to the same result root.
 func TestReviewCheckStep(t *testing.T) {
 	dir, base, head := reviewRepo(t)
 	root := t.TempDir()
-	own := filepath.Join(root, "job-check")
-	scopeDir := filepath.Join(root, "job-scope")
-	aDir := filepath.Join(root, "job-a")
-	bDir := filepath.Join(root, "job-b")
-	summaryDir := filepath.Join(root, "job-summary")
+	own := filepath.Join(root, "20261210", "job-check")
+	scopeDir := filepath.Join(root, "20261209", "job-scope")
+	aDir := filepath.Join(root, "20261209", "job-a")
+	bDir := filepath.Join(root, "20261209", "job-b")
+	summaryDir := filepath.Join(root, "20261209", "job-summary")
 	for _, d := range []string{own, scopeDir, aDir, bDir, summaryDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
@@ -188,7 +190,7 @@ func TestReviewCheckStep(t *testing.T) {
 func TestReviewCheckStepRefusals(t *testing.T) {
 	dir, _, _ := reviewRepo(t)
 	root := t.TempDir()
-	own := filepath.Join(root, "job-check")
+	own := filepath.Join(root, "20261209", "job-check")
 	if err := os.MkdirAll(own, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +212,7 @@ func TestReviewCheckStepRefusals(t *testing.T) {
 		t.Errorf("missing dir: err = %v, want the variable name", err)
 	}
 
-	t.Setenv(EnvReviewScopeDir, filepath.Join(root, "job-scope"))
+	t.Setenv(EnvReviewScopeDir, filepath.Join(root, "20261209", "job-scope"))
 	t.Setenv("GOFER_RESULT_DIR", "")
 	if _, err := Run(context.Background(), NameReviewCheck, nil, dir); err == nil {
 		t.Error("a run without GOFER_RESULT_DIR must fail")
