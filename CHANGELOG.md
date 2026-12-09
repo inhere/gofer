@@ -17,6 +17,7 @@
 - **issue 独立详情页 `/issues/:id`**：与抽屉同一份正文，可查看、编辑、评论（保存带版本号，并发编辑不会被静默覆盖）；同一个 id 在多个仓库时先让你选仓库。抽屉标题旁多了「在新页面打开」。
 - **issue 页「全部项目」**：仓库下拉里多一项「全部项目」，跨仓库列出 issue（单次最多 200 条，超出时显示「共 N 条，显示前 200 条」），多一列仓库，点行进详情页；这一档下新建与批量编辑置灰并说明要先选仓库。
 - **`GET /v1/todos/{todo_id}`**：按 todo id 读一条待办（与计划详情里的待办同形，含 `plan_id`），只读、无额外权限，项目上限照常生效。
+- **`review-range` 工作流：按区间评审，带确定性的待审清单与结构化发现**。`gofer wf run --template review-range -p <project> --var range=main..feat [--var repo=<子目录>] [--var task="重点看并发"]` 四步跑完：`scope`（内置步 `gofer/review-scope`）把范围解析成 base / head，用 `merge-base` 起算给出待审文件清单（状态、增删行数；按 `.gofer/review-rules.yaml` 的 glob 挂上该看的规则文档；二进制、锁文件、生成代码、vendored 依赖与单文件增删超 2000 行的文件被内置规则排除并写明原因）→ 两路评审按清单只评列出的文件 → 核验 → `check`（内置步 `gofer/review-check`）统计每位评审逐文件的覆盖（`coverage_rate`、`coverage_complete`、`missing`、`per_reviewer`，核验人声称审过而两位评审都没审的单列 `overstated`）、把发现按 `existing_code` 定位到行号（`line_start` / `line_end`，定位不上带 `unlocated`、多处命中带 `ambiguous`），并给出 `summary_md`。报告末尾用 ```` ```gofer-review ```` 代码块写覆盖交代与发现（JSON）；块缺失或 JSON 无效、覆盖不全都**不让步骤失败**，只在结果里标出（`parse_errors`）。范围可写 `A..B`、分支名或单个提交（含根提交）。`review-committee` 行为不变。核验与 `check` 需要读到 server 的结果目录；需要认识这两个内置步的 gofer 版本，旧 worker 会在第一步报未知步骤失败（此时还没开始评审）。
 
 ### 变更
 
