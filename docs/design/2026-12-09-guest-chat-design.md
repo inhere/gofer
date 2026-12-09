@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 访客对话（guest）设计
 
-> 状态：Draft 0.4 / 待人工计划批准
+> 状态：Approved 0.4（用户 2026-12-09「批准 0.4」；0.4 的修订未经复核，计划评审时一并核对 N1–N3 与 R1–R5）
 > issue：gofer-emhi
 
 ## 修订记录
