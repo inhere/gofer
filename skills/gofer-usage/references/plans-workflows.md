@@ -509,6 +509,21 @@ steps:
 | `plan-implement` | planner 只读规划 → 人工 review 闸 → implementer 在 worktree 实现；planner 带上面的「方案规则」并在方案末尾附 gofer-todos 块 | `planner`（claude）、`implementer`（codex） |
 | `review-committee` | 两个 agent 只读评审 → verifier 读各评审报告、对照源码逐条核实后汇总 | `agent_a`、`agent_b`、`verifier` |
 
+`review-committee` 的两条约定：
+
+- **核验只删能被代码证伪的发现**：verifier 只有在被指的代码不存在 / 不在评审范围、或代码直接与发现矛盾时才否决（并引用那段代码）；无法确认、可疑或次要的发现保留并标「未核实」/「次要」，汇总分「已确认 / 未核实 / 被否决 / 遗漏」四类。
+- **按路径的评审规则（可选）**：项目根放 `.gofer/review-rules.yaml`，评审 agent 会先读它，对每个被评审文件再读路径匹配的规则文档并按规则检查。格式是约定（由 agent 读取，gofer 不解析）：
+
+  ```yaml
+  rules:
+    - paths: ["**/*.go"]          # glob，可多个
+      doc: docs/review/go.md      # 规则文档，仓库相对路径
+    - paths: ["web/**/*.vue", "web/**/*.ts"]
+      doc: docs/review/web.md
+  ```
+
+  规则文档写「这个项目在这类文件上要特别看什么」，精度优先；编译器 / lint / 格式化工具能查出的不要写进去。
+
 - 异构扇出：步骤 `agents: [claude, codex]`（第 K 个 fan 用第 K 个 agent）或 `fan: [{agent: claude}, {agent: codex, runner: <r>}]`。
 - 扇出步提交中途失败：这一步算失败、整个 workflow 随即失败，**已经起的那几路 fan 会被一并取消**（状态显示 `cancelled`），不会留下还在跑的孤儿需要手工停。原因看 workflow 的错误（形如 `submit step 1: fan 2 of step 1: …`，点名哪一路没起成）。
 - 每路不同命令（一次并行跑多项检查）：`fan` 的每一项可有自己的 `name`、`cmd`、`env`、`cwd`、`timeout_sec`，未写的沿用步骤上的值；带 `cmd` 时 `agent` 可省（默认 exec）；`name` 在步骤内唯一，之后用 `${steps.<step>.<fan 名>.<field>}` 引用这一路。配合 `join: all`，全部跑完、任一路失败则整体失败：
