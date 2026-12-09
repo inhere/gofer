@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http/httptest"
 	"sort"
 	"strings"
@@ -230,7 +231,8 @@ func TestStewardNotesToolVersionsAndConflicts(t *testing.T) {
 		t.Fatalf("second set: %s", text)
 	}
 	_, out, _ := call("gofer_steward_notes", map[string]any{})
-	if v, _ := out["version"].(float64); v != 2 || out["body"] != "# 笔记 v2" {
+	// Compare as text: the in-process transport may hand back the version as any numeric type.
+	if fmt.Sprint(out["version"]) != "2" || out["body"] != "# 笔记 v2" {
 		t.Fatalf("latest = %v", out)
 	}
 	_, out, _ = call("gofer_steward_notes", map[string]any{"action": "get", "version": 1})
