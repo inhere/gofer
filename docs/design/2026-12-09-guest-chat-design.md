@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 访客对话（guest）设计
 
-> 状态：Draft 0.5 / 待人工批准（0.4 已获批；0.5 为计划评审引出的授权模型修订）
+> 状态：Approved 0.5（用户 2026-12-09「批准」，与计划 0.2 一并批准）
 > issue：gofer-emhi
 
 ## 修订记录

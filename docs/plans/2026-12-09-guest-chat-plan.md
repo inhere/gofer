@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 访客对话（guest）实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Approved 0.2（用户 2026-12-09「批准」；执行分工：核心 T1–T3、T4a 由 sonnet 子 agent，其余交替派 suga opencode-go / command-code 的 deepseek-v4.1-flash）
 > issue：gofer-emhi
 
 ## 修订记录
