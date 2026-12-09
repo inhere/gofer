@@ -105,6 +105,12 @@ const (
 	NameWorkflowReview = "workflow_review"
 	// NameWorkflowVerify is its verifier (summary) step.
 	NameWorkflowVerify = "workflow_verify"
+	// NameWorkflowRangeReview is the review step of the built-in review-range workflow: it
+	// reads the manifest of a change and writes a gofer-review block.
+	NameWorkflowRangeReview = "workflow_range_review"
+	// NameWorkflowRangeVerify is its verifier (summary) step: the asymmetric check, ending
+	// with the merged gofer-review block.
+	NameWorkflowRangeVerify = "workflow_range_verify"
 	// NameChildReceipt is the receipt gofer speaks into a resident job whose child job
 	// produced a result (job: wakeup_session.go).
 	NameChildReceipt = "child-receipt"
@@ -231,6 +237,17 @@ type (
 	// hold them.
 	WorkflowVerifyData struct {
 		Task, StdoutFile, ResultDir string
+	}
+	// WorkflowRangeReviewData feeds NameWorkflowRangeReview: the result directory of the
+	// step that wrote the manifest (the prompt points the reviewer at its result.json).
+	WorkflowRangeReviewData struct {
+		ScopeDir string
+	}
+	// WorkflowRangeVerifyData feeds NameWorkflowRangeVerify: the manifest's result
+	// directory, the file name each reviewer's report has and the (multi-line) result
+	// directories that hold them.
+	WorkflowRangeVerifyData struct {
+		ScopeDir, StdoutFile, ResultDir string
 	}
 	// ResidentOpeningData feeds NameResidentOpening: the project the session serves
 	// ("" = none), the configured agent name, the letter tag its letters arrive in and

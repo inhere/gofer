@@ -95,6 +95,37 @@ func BuiltinWorkflowTemplatesIn(lang i18n.Lang) []WorkflowTemplate {
 			}},
 		},
 		{
+			// gofer-c0vi: the deterministic half (which files changed, what the rules are,
+			// who covered what) is done by the built-in steps; the agents only judge.
+			Name: "review-range", Desc: "Review the changes of a git range: a file manifest, two reviewers, a verifier, then a coverage check",
+			Spec: Spec{Title: "review-range: ${vars.range}", Vars: map[string]gotemplate.Var{
+				"project": {Required: true, Desc: "project key"},
+				"range":   {Required: true, Desc: "what to review: A..B, a branch name or one commit"},
+				"task":    {Desc: "review focus, added to the file manifest"},
+				"repo":    {Desc: "sub-directory of the project root holding the repository to review (a nested repository)"},
+				"agent_a": {Default: "claude", Desc: "first reviewer"}, "agent_b": {Default: "codex", Desc: "second reviewer"},
+				"verifier": {Default: "claude", Desc: "verifier agent key"},
+				"runner":   runnerVar,
+			}, Steps: []StepSpec{
+				{Name: "scope", ProjectKey: "${vars.project}", Runner: "${vars.runner}", Uses: "gofer/review-scope",
+					With: map[string]any{"range": "${vars.range}", "repo": "${vars.repo}", "task": "${vars.task}"}},
+				{Name: "reviews", ProjectKey: "${vars.project}", Agents: []string{"${vars.agent_a}", "${vars.agent_b}"}, Runner: "${vars.runner}",
+					Prompt: prompts.MustRender(lang, prompts.NameWorkflowRangeReview, prompts.WorkflowRangeReviewData{ScopeDir: "${steps.scope.result_dir}"}), ReadOnly: true},
+				// The reports reach the verifier and the check step as FILE PATHS, never
+				// interpolated into a command line.
+				{Name: "summary", ProjectKey: "${vars.project}", Agent: "${vars.verifier}", Runner: "${vars.runner}", ReadOnly: true,
+					Prompt: prompts.MustRender(lang, prompts.NameWorkflowRangeVerify, prompts.WorkflowRangeVerifyData{ScopeDir: "${steps.scope.result_dir}", StdoutFile: store.StdoutFile, ResultDir: "${steps.reviews.result_dir}"})},
+				{Name: "check", ProjectKey: "${vars.project}", Runner: "${vars.runner}", Uses: "gofer/review-check",
+					// ${steps…} is not resolved inside `with`, so the directories ride the env.
+					Env: map[string]string{
+						"GOFER_REVIEW_SCOPE_DIR":   "${steps.scope.result_dir}",
+						"GOFER_REVIEW_A_DIR":       "${steps.reviews.f1.result_dir}",
+						"GOFER_REVIEW_B_DIR":       "${steps.reviews.f2.result_dir}",
+						"GOFER_REVIEW_SUMMARY_DIR": "${steps.summary.result_dir}",
+					}},
+			}},
+		},
+		{
 			Name: "verify", Desc: "Check one commit with a single command in a temporary checkout",
 			Spec: Spec{Title: "verify ${vars.commit}", Vars: map[string]gotemplate.Var{
 				"project": {Required: true, Desc: "project key"},

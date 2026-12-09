@@ -76,3 +76,52 @@ func TestBuiltinTemplatePromptsEnglishHaveNoCJK(t *testing.T) {
 		t.Errorf("English plan prompt = %q", got.Steps[0].Prompt)
 	}
 }
+
+// TestReviewRangeTemplate pins the review-range template: the two built-in steps, the
+// reviewer fan results the check reads, and the rule that a prompt never shows a
+// gofer-review block of its own (an agent quoting it would be read as the result) and
+// never carries a variable it can not see (prompts are rendered at template time).
+func TestReviewRangeTemplate(t *testing.T) {
+	t.Parallel()
+	for _, lang := range i18n.Supported() {
+		spec, err := ResolveBuiltinWorkflowTemplateIn(lang, "review-range", map[string]string{"project": "p", "range": "main..feat"})
+		if err != nil {
+			t.Fatalf("%s: %v", lang, err)
+		}
+		if len(spec.Steps) != 4 {
+			t.Fatalf("%s: %d steps, want 4", lang, len(spec.Steps))
+		}
+		scope, reviews, check := spec.Steps[0], spec.Steps[1], spec.Steps[3]
+		if scope.Uses != "gofer/review-scope" || check.Uses != "gofer/review-check" {
+			t.Errorf("%s: uses = %q / %q", lang, scope.Uses, check.Uses)
+		}
+		if scope.With["range"] != "main..feat" {
+			t.Errorf("%s: scope with.range = %v", lang, scope.With["range"])
+		}
+		wantEnv := map[string]string{
+			"GOFER_REVIEW_SCOPE_DIR":   "${steps.scope.result_dir}",
+			"GOFER_REVIEW_A_DIR":       "${steps.reviews.f1.result_dir}",
+			"GOFER_REVIEW_B_DIR":       "${steps.reviews.f2.result_dir}",
+			"GOFER_REVIEW_SUMMARY_DIR": "${steps.summary.result_dir}",
+		}
+		if len(check.Env) != len(wantEnv) {
+			t.Errorf("%s: check env = %v", lang, check.Env)
+		}
+		for k, want := range wantEnv {
+			if check.Env[k] != want {
+				t.Errorf("%s: check env %s = %q, want %q", lang, k, check.Env[k], want)
+			}
+		}
+		if len(reviews.Agents) != 2 {
+			t.Errorf("%s: reviewers = %v", lang, reviews.Agents)
+		}
+		for _, st := range spec.Steps {
+			if strings.Contains(st.Prompt, "```gofer-review") {
+				t.Errorf("%s step %q: the prompt carries a gofer-review block", lang, st.Name)
+			}
+			if strings.Contains(st.Prompt, "${vars.task}") {
+				t.Errorf("%s step %q: the prompt carries ${vars.task}, which it can not see", lang, st.Name)
+			}
+		}
+	}
+}

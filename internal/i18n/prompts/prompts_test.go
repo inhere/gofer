@@ -64,6 +64,8 @@ var goldenData = map[string]any{
 	NameWorkflowImplement:     WorkflowImplementData{Plan: "${steps.plan.stdout}"},
 	NameWorkflowReview:        WorkflowReviewData{Task: "${vars.task}"},
 	NameWorkflowVerify:        WorkflowVerifyData{Task: "${vars.task}", StdoutFile: "stdout.txt", ResultDir: "${steps.reviews.result_dir}"},
+	NameWorkflowRangeReview:   WorkflowRangeReviewData{ScopeDir: "${steps.scope.result_dir}"},
+	NameWorkflowRangeVerify:   WorkflowRangeVerifyData{ScopeDir: "${steps.scope.result_dir}", StdoutFile: "stdout.txt", ResultDir: "${steps.reviews.result_dir}"},
 }
 
 // TestRenderGolden pins the rendered text of every template in both languages.
