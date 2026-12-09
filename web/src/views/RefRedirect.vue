@@ -70,7 +70,10 @@ onMounted(() => {
 
 <style scoped>
 .ref-redirect {
-  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
 }
 .ref-missing {
   margin: 0 0 var(--s3);

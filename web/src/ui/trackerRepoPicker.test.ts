@@ -70,6 +70,23 @@ describe('仓库下拉（TrackerRepoPicker）', () => {
     const html = await render(TrackerRepoPicker, { modelValue: 'tracker-from-url', repos: [] })
     expect(html).toContain('>tracker-from-url</span>')
   })
+
+  // 「全部项目」（设计 2026-12-09 §0.4）：默认不开，只在 issue 页传 allow-all。
+  it('offers no "all projects" option unless the page opts in', async () => {
+    setLocale('zh-CN')
+    const html = await render(TrackerRepoPicker, { modelValue: 'tracker-aaaa1111', repos: REPOS })
+    expect(html).not.toContain('data-test="tracker-repo-option-all"')
+    expect(html).not.toContain('data-tracker="all"')
+  })
+
+  it('shows the "all projects" option and label when allowAll is set', async () => {
+    setLocale('zh-CN')
+    const html = await render(TrackerRepoPicker, { modelValue: 'all', repos: REPOS, allowAll: true })
+    expect(html).toContain('data-test="tracker-repo-option-all"')
+    expect(html).toContain('data-tracker="all"')
+    // 选中「全部项目」时 chip 显示它（旁边还有下拉箭头图标，所以只断文字含在 chip 里）
+    expect(html).toMatch(/class="trp-chip-label"[^>]*>全部项目</)
+  })
 })
 
 describe('仓库信息条（TrackerRepoPath）', () => {

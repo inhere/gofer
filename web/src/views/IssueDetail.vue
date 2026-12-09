@@ -157,9 +157,6 @@ function openIssue(id: string): void {
 </template>
 
 <style scoped>
-.issue-detail {
-  max-width: 760px;
-}
 .detail-head {
   display: flex;
   align-items: flex-start;
