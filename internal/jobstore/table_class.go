@@ -55,6 +55,7 @@ var (
 		"workbench_thread_prefs", "worker_enrollments", "workflow_events", "workflows",
 		"xfers",
 		"doc_annotations", "stage_review_rounds", "work_stage_runs",
+		"guest_groups", "guest_members", "guest_messages", "guest_files", "guest_events",
 	}
 
 	// userDataSeedFilter narrows a user data table whose fresh database already holds rows

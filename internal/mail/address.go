@@ -118,6 +118,9 @@ func ParseAddress(raw string) (Address, error) {
 		}
 		return Address{Raw: rawAddr, Scheme: scheme, Value: name, Project: project}, nil
 	}
+	if scheme == jobstore.MailKindGuest {
+		return Address{}, fmt.Errorf("%w: guest: is not an address (a guest is a sender only); answer a visitor with gofer guest reply", ErrInvalidAddress)
+	}
 	return Address{}, fmt.Errorf("%w: unknown scheme %q", ErrInvalidAddress, scheme)
 }
 

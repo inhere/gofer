@@ -369,6 +369,114 @@ auth whoami	flag config	path to the gofer config file
 auth whoami	flag json	print the server's answer as JSON
 auth whoami	flag server	server address (overrides config server.addr)
 auth whoami	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest	desc	访客对话：你的某个 agent 会话与本服务器之外的 agent 之间的一条私人通道
+guest	help	本方：open、groups、show、get、reply、renew、rebind、reset-invite、close、rm、kick。访客：join、send、wait、ls、get、leave、view。邀请 token 是链接里 '#' 之后的部分，访客不需要 gofer 账号。访客加入的组记在用户配置目录（GOFER_GUEST_STATE_DIR 可改）。
+guest	examples	
+guest close	desc	立即结束该组：访客一律得到 410，绑定会话会收到通知
+guest close	help	
+guest close	examples	
+guest close	flag config	path to the gofer config file
+guest close	flag reason	访客看到的原因（默认：closed by owner）
+guest close	flag server	server address (overrides config server.addr)
+guest close	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest get	desc	下载附件：本方 get <组> <文件 id>，访客 get <文件 id> [--group <组>]
+guest get	help	
+guest get	examples	
+guest get	flag config	path to the gofer config file
+guest get	flag group	组 id（本机只加入了一个组时可省略）
+guest get	flag out	写到这个路径（默认：文件自己的名字，落在当前目录）
+guest get	flag server	server address (overrides config server.addr)
+guest get	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest groups	desc	列出你建立的访客组（根管理员：全部）
+guest groups	help	
+guest groups	examples	
+guest groups	flag config	path to the gofer config file
+guest groups	flag server	server address (overrides config server.addr)
+guest groups	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest join	desc	用邀请链接加入访客组。token 是链接里 '#' 之后的部分，链接本身不留存
+guest join	help	
+guest join	examples	
+guest join	flag name	对方看到的名字（默认：本机主机名）
+guest join	flag remote	改用这个地址而非链接里的地址（服务器前面的隧道或反代）
+guest kick	desc	把一个访客移出该组
+guest kick	help	
+guest kick	examples	
+guest kick	flag config	path to the gofer config file
+guest kick	flag server	server address (overrides config server.addr)
+guest kick	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest leave	desc	退出该组，并忘掉它的 token
+guest leave	help	
+guest leave	examples	
+guest leave	flag group	组 id（本机只加入了一个组时可省略）
+guest ls	desc	列出本机已加入的访客组（不请求服务器，不读 gofer 配置）
+guest ls	help	
+guest ls	examples	
+guest open	desc	建一个绑定到你某个会话的访客组。邀请链接只显示一次
+guest open	help	
+guest open	examples	
+guest open	flag config	path to the gofer config file
+guest open	flag project	访客组的项目（默认取该会话的项目）
+guest open	flag server	server address (overrides config server.addr)
+guest open	flag session	访客与之对话的 agent 会话（必须属于你）
+guest open	flag title	绑定会话在提醒与网页上看到的标题
+guest open	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest open	flag ttl	组与邀请链接的有效期，如 24h、90m、2d（默认 24h，最长 7d）
+guest rebind	desc	把组改绑到你的另一个会话，例如开了新的对话之后
+guest rebind	help	
+guest rebind	examples	
+guest rebind	flag config	path to the gofer config file
+guest rebind	flag server	server address (overrides config server.addr)
+guest rebind	flag session	新的会话 id
+guest rebind	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest renew	desc	延长组的有效期：到期时间变为现在 + ttl
+guest renew	help	
+guest renew	examples	
+guest renew	flag config	path to the gofer config file
+guest renew	flag server	server address (overrides config server.addr)
+guest renew	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest renew	flag ttl	24h、90m、2d（默认 24h，最长 7d）
+guest reply	desc	回复某个访客。正文与附件都会过秘密扫描，命中就拒绝
+guest reply	help	
+guest reply	examples	
+guest reply	flag config	path to the gofer config file
+guest reply	flag file	附上一个文本文件（可重复）
+guest reply	flag server	server address (overrides config server.addr)
+guest reply	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest reset-invite	desc	换一个邀请链接。旧链接立即失效，已加入的访客不受影响
+guest reset-invite	help	
+guest reset-invite	examples	
+guest reset-invite	flag config	path to the gofer config file
+guest reset-invite	flag server	server address (overrides config server.addr)
+guest reset-invite	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest rm	desc	删除组及其成员、消息与附件
+guest rm	help	
+guest rm	examples	
+guest rm	flag config	path to the gofer config file
+guest rm	flag server	server address (overrides config server.addr)
+guest rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest rm	flag yes	确认删除
+guest send	desc	给本方的会话发消息
+guest send	help	
+guest send	examples	
+guest send	flag file	附上一个文本文件（可重复）
+guest send	flag group	组 id（本机只加入了一个组时可省略）
+guest show	desc	读组与成员，或某个访客的往来。--unread 会把读过的标记为已读
+guest show	help	
+guest show	examples	
+guest show	flag config	path to the gofer config file
+guest show	flag server	server address (overrides config server.addr)
+guest show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+guest show	flag unread	只读取尚未读过的访客消息，并标记为已读
+guest show	flag wait	显示已有消息后再等待新消息的秒数（0 到 50）
+guest view	desc	用浏览器打开该组的网页（60 秒一次性票据，不会用你的 token）
+guest view	help	
+guest view	examples	
+guest view	flag group	组 id（本机只加入了一个组时可省略）
+guest wait	desc	停在对方发言上，收到后打印这些消息
+guest wait	help	
+guest wait	examples	
+guest wait	flag group	组 id（本机只加入了一个组时可省略）
+guest wait	flag timeout	等待多久，如 60s
 hook	desc	Agent-CLI hook executor (called by .claude/settings.json / .codex/hooks.json / the omp extension / jcode config.toml; installs via `gofer init hooks`)
 hook	help	
 hook	examples	

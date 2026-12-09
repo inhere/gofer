@@ -85,3 +85,32 @@ func TestDeliveryWithoutCeilingOwnerFailsClosedWhenCallersAreRestricted(t *testi
 	assert.Len(t, inj.reqs, 2)
 	assert.Eq(t, "bot", inj.reqs[1].OriginCaller)
 }
+
+// TestGuestLetterDeliversUnderARestrictedDeployment: a guest group's wake letter and notices
+// are delivered for the caller that opened the group (the mailbox stamps it as the letter's
+// owner, see mail.letterOrigin). On a server that restricts callers that owner is what lets the
+// delivery through; without one it would be refused and the visitor's reminder never arrive.
+func TestGuestLetterDeliversUnderARestrictedDeployment(t *testing.T) {
+	s := newSvc(t)
+	inj := &scriptedInjector{}
+	s.SetInjector(inj)
+	s.SetDeliverPlanner(planFor(true))
+	s.SetRestrictedCallers(func() bool { return true })
+	cmdSession(t, s, "sid-guest-wake", "%1")
+
+	// The wake prompt and the letter body both carry the group owner as the ceiling owner.
+	_, err := s.Wake(context.Background(), "sid-guest-wake", "<gofer-mail-wake count=\"1\"/>", "gofer-mail", "carol")
+	assert.NoErr(t, err)
+	_, err = s.DeliverLetter(context.Background(), "sid-guest-wake", "LETTER", "gofer-mail", "carol")
+	assert.NoErr(t, err)
+	assert.Len(t, inj.reqs, 2)
+	assert.Eq(t, "carol", inj.reqs[0].OriginCaller)
+	assert.Eq(t, "carol", inj.reqs[1].OriginCaller)
+
+	// The failure this guards against: a letter with no nameable owner is refused outright.
+	_, err = s.DeliverLetter(context.Background(), "sid-guest-wake", "LETTER", "gofer-mail", "")
+	assert.True(t, errors.Is(err, ErrNoCeilingOwner))
+	_, err = s.Wake(context.Background(), "sid-guest-wake", "<gofer-mail-wake count=\"1\"/>", "gofer-mail", "")
+	assert.True(t, errors.Is(err, ErrNoCeilingOwner))
+	assert.Len(t, inj.reqs, 2)
+}

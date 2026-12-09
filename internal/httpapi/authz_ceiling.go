@@ -24,7 +24,9 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,6 +34,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/job/workflow"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/tracker"
@@ -596,6 +599,21 @@ func mergeSuggestionProjects(s *Server, id string) ([]string, bool, error) {
 	return out, true, nil
 }
 
+// guestGroupProjects: the project of a guest group (the one it was opened for).
+func guestGroupProjects(s *Server, id string) ([]string, bool, error) {
+	if s.guest == nil || id == "" {
+		return nil, false, nil
+	}
+	g, err := s.guest.GetGroup(context.Background(), id)
+	if err != nil {
+		if errors.Is(err, guest.ErrNotFound) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	return []string{g.Project}, true, nil
+}
+
 func memoryCandidateProjects(s *Server, id string) ([]string, bool, error) {
 	n, ok := parseInt64(id)
 	if !ok || s.trackerStore == nil {
@@ -655,6 +673,7 @@ var resourceKinds = map[string]resourceKind{
 	"nudge":            {id: paramID("id"), scope: projectScope(nudgeProjects)},
 	"workbench_thread": {id: paramID("id"), scope: projectScope(workbenchThreadProjects)},
 	"attachment":       {id: paramID("id"), scope: attachmentScope},
+	"guest_group":      {id: paramID("id"), scope: projectScope(guestGroupProjects)},
 	"merge_suggestion": {id: intParam("n"), scope: projectScope(mergeSuggestionProjects)},
 	"memory_candidate": {id: intParam("n"), scope: projectScope(memoryCandidateProjects)},
 	// today_card: the cards are an aggregate over every project and carry no project of

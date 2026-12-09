@@ -39,12 +39,17 @@ const (
 	// that tells a sender its letter could not be delivered. It has no id and no caller, and
 	// nothing is ever delivered INTO it (a bounce is never bounced, a notice is never answered).
 	MailKindGofer = "gofer"
+	// MailKindGuest is a from_kind only (设计 2026-12-09-guest-chat 「总体方案」): a visitor of a
+	// guest group. Only the wake letter and the group notices carry it (from_id "<group>/<member>",
+	// "<group>/-" for a notice); nothing is ever delivered INTO a guest, so it is never a to_kind.
+	MailKindGuest = "guest"
 )
 
-// MailValidKind reports whether k is a letter kind (a from_kind or, except for gofer, a to_kind).
+// MailValidKind reports whether k is a letter kind (a from_kind or, except for gofer and guest,
+// a to_kind).
 func MailValidKind(k string) bool {
 	switch k {
-	case MailKindSession, MailKindCaller, MailKindJob, MailKindGofer:
+	case MailKindSession, MailKindCaller, MailKindJob, MailKindGofer, MailKindGuest:
 		return true
 	}
 	return false
@@ -333,6 +338,11 @@ func validateMailInput(in MailInput) error {
 		// gofer itself: no id, no caller — the row says "machine text" and nothing else.
 		if strings.TrimSpace(in.FromID) != "" || strings.TrimSpace(in.FromCaller) != "" {
 			return fmt.Errorf("%w: a gofer sender has no id and no caller", ErrMailInvalid)
+		}
+	case MailKindGuest:
+		// A guest letter names "<group>/<member>" and the owner whose ceiling it is delivered under.
+		if strings.TrimSpace(in.FromID) == "" || strings.TrimSpace(in.FromCaller) == "" {
+			return fmt.Errorf("%w: a guest sender needs an id and a caller", ErrMailInvalid)
 		}
 	}
 	switch in.ToKind {
@@ -692,6 +702,12 @@ func (s *Store) ExpireOverdue(now int64) ([]Mail, error) {
 		if before.BroadcastID > 0 {
 			to, reason = MailExpired, "broadcast copy expired"
 		}
+		// A wake letter of a guest only reminds: past its deadline it is voided — no capture-box
+		// item, no transition report, no bounce (the visitor's messages are in the guest tables).
+		guestLetter := before.FromKind == MailKindGuest
+		if guestLetter {
+			to, reason = MailExpired, "guest letter expired"
+		}
 		ok, err := s.moveMailLocked(id, to, ", claim_until=0, last_error=?", []any{reason}, "", nil)
 		if err != nil {
 			return out, err
@@ -705,6 +721,9 @@ func (s *Store) ExpireOverdue(now int64) ([]Mail, error) {
 		}
 		if exists && m.State == MailExpired {
 			logMailExpired(m, reason)
+		}
+		if guestLetter {
+			continue
 		}
 		// Only the letters that actually went to the capture box are returned: an expired
 		// broadcast copy is finished, not something a person has to record and assign.

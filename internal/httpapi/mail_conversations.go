@@ -47,6 +47,9 @@ type mailPersonas struct {
 	jobs     map[string]*mailPersonaView
 	// callers maps caller id → its capture-box persona.
 	callers map[string]*mailPersonaView
+	// guests maps a guest party id ("<group>/<member>") to its label, "访客 <name>（<group title>）";
+	// "" is a visitor whose group is gone (the plain "guest <id>" label stays).
+	guests map[string]string
 }
 
 // newMailPersonas resolves the parties of rows. It never fails: a lookup error counts as a party
@@ -54,7 +57,7 @@ type mailPersonas struct {
 func (s *Server) newMailPersonas(lang i18n.Lang, rows []jobstore.Mail) *mailPersonas {
 	p := &mailPersonas{
 		s: s, sessions: make(map[string]*mailPersonaView), jobs: make(map[string]*mailPersonaView),
-		callers: make(map[string]*mailPersonaView),
+		callers: make(map[string]*mailPersonaView), guests: make(map[string]string),
 	}
 	if s.jobs == nil || s.jobs.Meta() == nil {
 		return p
@@ -92,6 +95,10 @@ func (s *Server) newMailPersonas(lang i18n.Lang, rows []jobstore.Mail) *mailPers
 				jobIDs = append(jobIDs, end.id)
 			case jobstore.MailKindCaller:
 				callerIDs[end.caller] = struct{}{}
+			case jobstore.MailKindGuest:
+				if _, done := p.guests[end.id]; !done {
+					p.guests[end.id] = s.guestPartyLabel(lang, end.id)
+				}
 			}
 		}
 	}
@@ -127,6 +134,10 @@ func (p *mailPersonas) forParty(v *mailPartyView) {
 		v.Persona = p.jobs[v.ID]
 	case jobstore.MailKindCaller:
 		v.Persona = p.callers[v.Caller]
+	case jobstore.MailKindGuest:
+		if label := p.guests[v.ID]; label != "" {
+			v.Display = label
+		}
 	}
 }
 

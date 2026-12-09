@@ -29,6 +29,7 @@ import {
   Settings,
   Sun,
   Users,
+  UserRoundPlus,
   Workflow,
   type LucideIcon,
 } from '@lucide/vue'
@@ -58,6 +59,7 @@ export type NavIcon =
   | 'team'
   | 'inbox'
   | 'mail'
+  | 'guests'
   | 'review'
   | 'issues'
   | 'memory'
@@ -81,6 +83,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   team: Users, // 团队：leader 与成员
   inbox: Inbox, // 收件箱：要处理 / 仅知会
   mail: Mail, // 信箱
+  guests: UserRoundPlus, // 访客组：外部访客加入对话
   review: ClipboardCheck, // 待验收
   issues: CircleDot, // Issues：议题圆点
   memory: BookMarked, // 记忆：书签

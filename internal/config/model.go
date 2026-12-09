@@ -80,6 +80,9 @@ type Config struct {
 	// Mail tunes the gofer 信箱 server deliverer (wake thresholds, tick, deadline, lease).
 	// An absent block keeps the design's defaults. See MailConfig.
 	Mail MailConfig `yaml:"mail,omitempty"`
+	// Guest tunes the guest chat (design 2026-12-09-guest-chat): the on switch, the base URL of
+	// the invite links and how long an ended group is kept. See GuestConfig.
+	Guest GuestConfig `yaml:"guest,omitempty"`
 	// Tools are the external tools installed on THIS machine (CFG-16), declared for
 	// the server-local runner only: an agent job this server runs locally gets them
 	// listed in its prompt, and /v1/runners shows them on the local row. A worker

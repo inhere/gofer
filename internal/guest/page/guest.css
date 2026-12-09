@@ -1,0 +1,15 @@
+body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; max-width: 48rem; line-height: 1.4; }
+h1 { font-size: 1.3rem; }
+.note { color: #444; }
+.error { color: #b00020; }
+.messages { list-style: none; padding: 0; }
+.msg { border: 1px solid #ccc; border-radius: 6px; margin: .5rem 0; padding: .5rem .75rem; }
+.msg.in { background: #f2f7ff; }
+.msg.sys { background: #f5f5f5; color: #555; }
+.msg .who { font-weight: 600; margin-right: .5rem; }
+.msg .at { color: #777; font-size: .85rem; }
+.msg .body { white-space: pre-wrap; word-break: break-word; margin: .4rem 0 0; font-family: inherit; }
+.file { margin-top: .4rem; }
+.compose, .join { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+textarea, input[type="text"] { font: inherit; padding: .4rem; }
+button { font: inherit; padding: .4rem .8rem; width: fit-content; }

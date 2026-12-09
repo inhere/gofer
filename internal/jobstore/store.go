@@ -1662,6 +1662,11 @@ func (s *Store) applySchema() error {
 			return fmt.Errorf("jobstore: apply schema: %w", err)
 		}
 	}
+	for _, stmt := range guestSchemaStmts {
+		if _, err := s.db.Exec(stmt); err != nil {
+			return fmt.Errorf("jobstore: apply guest schema: %w", err)
+		}
+	}
 	return nil
 }
 

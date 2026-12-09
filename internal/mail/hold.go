@@ -17,6 +17,9 @@ func (s *Service) HoldLetter(id int64, reason string) (jobstore.Mail, bool, erro
 	if err != nil || !ok {
 		return held, false, err
 	}
+	if held.FromKind == jobstore.MailKindGuest {
+		return held, true, nil // a reminder only: no capture-box item, no bounce
+	}
 	return held, true, s.recordHeldAndBounce(held, reason)
 }
 

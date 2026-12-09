@@ -30,6 +30,15 @@ export const routes: RouteRecordRaw[] = [
   // 信箱（design 2026-10-16「二、gofer 信箱」）：会话 / job / 调用方之间的信件往来。
   // 深链：/mail?state=held（待指派，Today 卡的入口）、/mail?session=<sid>（会话抽屉）。
   { path: '/mail', name: 'mail', component: () => import('./views/Mail.vue') },
+  // 访客组（设计 2026-12-09-guest-chat-design.md）：本方为外部访客开的对话组。
+  // 列表 + 建组在 /guests，单组（成员 / 往来 / 续期 / 改绑 / 删除）在 /guests/:id。
+  { path: '/guests', name: 'guests', component: () => import('./views/GuestGroups.vue') },
+  {
+    path: '/guests/:id',
+    name: 'guest-group-detail',
+    component: () => import('./views/GuestGroupDetail.vue'),
+    props: true,
+  },
   // W1：工作项总览（一张卡 = 一件事，跨会话；按状态 / 工作区看）。
   { path: '/work', name: 'work', component: () => import('./views/Work.vue') },
   { path: '/new', name: 'new-job', component: () => import('./views/NewJob.vue') },

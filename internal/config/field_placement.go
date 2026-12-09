@@ -130,7 +130,7 @@ var fieldPlacements = buildPlacements([]placementGroup{
 	// --- db-hot: top-level sections ------------------------------------------------
 	{owner: OwnerDBHot, timing: TimingHot, paths: []string{
 		"agents", "projects", "runners", "roles",
-		"leader", "wakeup", "session", "work", "steward", "memory", "mail", "pricing",
+		"leader", "wakeup", "session", "work", "steward", "memory", "mail", "guest", "pricing",
 	}},
 	// db-hot: server fields
 	{owner: OwnerDBHot, timing: TimingHot, paths: []string{

@@ -241,4 +241,5 @@
 
 | 能力 | 状态 | 说明 | 设计稿 |
 |---|---|---|---|
+| 访客对话 guest | 已合并，待发版 | 给服务器之外的 agent 开一条私人通道：建访客组并绑一个会话，一条只显示一次的邀请链接（可重置）让对方用 `gofer guest` 或纯 curl 加入，双向收发文本消息与 UTF-8 文本附件，访客在本组里没有别的能力；访客消息唤醒绑定会话（每成员同时只有一封合并提醒，正文里对方提供的片段先转义），本方的读与回复不认 job 凭据；出站秘密扫描命中即拒并给出规则名，入站只标记；默认 24 小时、最长 7 天（可续期、可改绑会话），到期 / 关闭 / 踢出后访客一律 410，结束的组按留存期清理。入口：CLI 本方 `guest open\|groups\|show\|get\|reply\|renew\|rebind\|reset-invite\|close\|rm\|kick`、访客 `guest join\|send\|wait\|ls\|get\|leave\|view`；HTTP `/v1/guest-groups*`、`/g/{group}*`；Web `/guests`；配置 `guest.enabled` / `guest.base_url` / `guest.retention`；权限 `guest.manage`；文档 [../skills/gofer-usage/references/guest.md](../skills/gofer-usage/references/guest.md)、[reference/http-api.md](reference/http-api.md)、[reference/permissions.md](reference/permissions.md) | [design/2026-12-09-guest-chat-design.md](design/2026-12-09-guest-chat-design.md) |
 | IM 入站的自动回复 | 未排期 | 入站只派一次性 job，结果经已有出站通知反馈；回复会话、回答交互、发信另立设计 | [design/2026-10-28-trigger-design.md](design/2026-10-28-trigger-design.md) |

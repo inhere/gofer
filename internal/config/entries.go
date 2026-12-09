@@ -60,7 +60,7 @@ const (
 // (every database-owned row of depth <= 2 is an entry or a map parent).
 var entryWholePaths = []string{
 	// top-level sections
-	"leader", "wakeup", "session", "work", "steward", "memory", "mail", "schedule", "pty", "http_proxy",
+	"leader", "wakeup", "session", "work", "steward", "memory", "mail", "guest", "schedule", "pty", "http_proxy",
 	// server.<field>
 	"server.notification", "server.audit_retention_days", "server.inbox", "server.retry",
 	"server.skills", "server.mcp", "server.skill_limits", "server.rules", "server.rules_max_bytes",

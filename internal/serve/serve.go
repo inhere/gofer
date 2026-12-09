@@ -405,6 +405,12 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		defer dl.Stop()
 		mailDeliverer = dl
 	}
+	// The guest chat's housekeeping (expiry, wake re-sends, retention); stops before the store closes.
+	if cr.Guest != nil {
+		stopGuest := make(chan struct{})
+		waitGuest := startGuestLoop(cr.Guest, guestSweepEvery, stopGuest)
+		defer func() { close(stopGuest); waitGuest() }()
+	}
 	// The external-thread scheduler: dispatches queued thread events to their owner and
 	// resumes pending ones after a restart; stops before the store closes.
 	threadSched := startThreadScheduler(cr, srv.CallerHasPermission)
@@ -495,6 +501,7 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// startup snapshot. Hub bindings and worker admission are updated by core.
 	cr.SetReloadHook(func(next *config.Config) {
 		applyMailSettings(cr.Mail, mailDeliverer, next)
+		cr.Guest.SetRetention(next.EffectiveGuest().Retention)
 		srv.SetServerConfig(&next.Server)
 		srv.SetRunners(next.Runners)
 		srv.SetSessionRelayPolicy(next.EffectiveAutoRelayIdleSec(), next.EffectiveAutoRelayTurnSec(),
@@ -610,6 +617,10 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// The mailbox: the instance core assembled, so the HTTP routes and the delivery paths
 	// share one service (one set of sender limits).
 	srv.SetMail(cr.Mail)
+	// The guest chat: its owner judgement (valid caller, guest.manage, session ownership) lives in
+	// the HTTP layer, so the server installs it on core's service; the live `guest:` block is read
+	// per request so a reload (enabled, base_url) applies at once.
+	srv.SetGuest(cr.Guest, func() config.GuestSettings { return cr.Config().EffectiveGuest() })
 	// Inbound triggers (P0): the engine is assembled over the live config and the owner's
 	// effective permissions; no HTTP route reaches it yet. The loop settles interrupted
 	// claims at startup and then prunes / reconciles receipts periodically.

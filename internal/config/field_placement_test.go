@@ -229,6 +229,7 @@ var sensitiveKeyAssessments = map[string]assessment{
 	"server.update.latest_url":                      {verdictExec, "update source the server fetches from"},
 	"server.update.url_template":                    {verdictExec, "update source the server fetches from"},
 	"server.web_base_url":                           {verdictOrdinary, "base of links in notifications; no execution"},
+	"guest.base_url":                                {verdictOrdinary, "base of guest invite links; no execution, no secret"},
 	"server.session_messaging.messenger_command":    {verdictExec, "starts a process on the server"},
 	"server.attachments.hourly_per_caller":          {verdictOrdinary, "counter (name contains 'url' by accident)"},
 	"server.job_env_denylist":                       {verdictOrdinary, "already editable; only adds to the built-in deny list"},

@@ -44,6 +44,12 @@ func (o Origin) Validate() (Origin, error) {
 		if norm.ID != "" || norm.Caller != "" {
 			return Origin{}, fmt.Errorf("%w: a gofer sender has no id and no caller", ErrInvalidOrigin)
 		}
+	case jobstore.MailKindGuest:
+		// A visitor of a guest group (wake letters and notices only): "<group>/<member>" and the
+		// owner whose ceiling the delivery runs under.
+		if norm.ID == "" || norm.Caller == "" {
+			return Origin{}, fmt.Errorf("%w: a guest sender needs an id and a caller", ErrInvalidOrigin)
+		}
 	case "":
 		return Origin{}, fmt.Errorf("%w: kind required", ErrInvalidOrigin)
 	default:
@@ -72,6 +78,8 @@ func (o Origin) DisplayLang(lang i18n.Lang) string {
 		return i18n.T(lang, "mail.origin.caller") + " " + o.Caller
 	case jobstore.MailKindGofer:
 		return "gofer"
+	case jobstore.MailKindGuest:
+		return i18n.T(lang, "mail.origin.guest", "id", o.ID)
 	}
 	return i18n.T(lang, "mail.origin.unknown")
 }
@@ -95,6 +103,10 @@ func AddressOf(kind, id, caller string) string {
 		// gofer has no id and no caller: the address is just its name, so a 退信 still has a
 		// party to show (and a conversation to belong to). Nothing sends INTO it.
 		return "gofer"
+	case jobstore.MailKindGuest:
+		// Display and conversation grouping only: ParseAddress refuses "guest:", so nothing can
+		// be sent to this address.
+		return "guest:" + id
 	}
 	return ""
 }

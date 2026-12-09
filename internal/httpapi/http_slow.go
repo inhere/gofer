@@ -37,6 +37,9 @@ var neverSlowRoutes = map[string]struct{}{
 	"/v1/sessions/:sid/wait":      {},
 	"/v1/sessions/:sid/turns/:id": {},
 	"/v1/worker-enroll/:id":       {},
+	// guest chat: the visitor's long poll and websocket (the route also takes the plain POST / GET)
+	"/g/:group/messages": {},
+	"/g/:group/ws":       {},
 }
 
 // ctxSlowExempt marks a request whose handler is EXPECTED to wait by the request's

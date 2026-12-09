@@ -9,6 +9,7 @@ import (
 	"github.com/inhere/gofer/internal/attachment"
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/sessionrelay"
@@ -40,6 +41,7 @@ type ceilWorld struct {
 	seatID                                        string
 	teamID                                        string
 	threadID                                      string
+	guestGroupID                                  string
 }
 
 // allPermissionNames lists every permission of the catalog: a caller granted all of them is
@@ -79,6 +81,7 @@ func newCeilingServer(t *testing.T) *Server {
 	s.SetTrackerStore(s.jobs.Meta())
 	setTransferManager(t, s)
 	s.SetAttachments(attachment.New(t.TempDir(), s.jobs.Meta(), nil))
+	s.SetGuest(guest.New(guest.Config{Store: s.jobs.Meta(), Dir: t.TempDir()}), nil)
 	return s
 }
 
@@ -215,6 +218,11 @@ func seedCeilingWorld(t *testing.T, s *Server, project string) ceilWorld {
 	must("thread", err)
 	w.threadID = th.ID
 
+	w.guestGroupID = "gg-" + project
+	_, err = st.InsertGuestGroup(jobstore.GuestGroup{ID: w.guestGroupID, Title: "guests " + project, Project: project,
+		SessionID: w.sessionID, Owner: ceilOwner, Status: jobstore.GuestGroupOpen, LimitsJSON: "{}", CreatedAt: now, ExpiresAt: now + 3600})
+	must("guest group", err)
+
 	// A SENT attachment: bound to the world's job thread, so it belongs to this project.
 	w.attachmentID = "att00000000000000-" + project
 	must("attachment", st.InsertAttachment(jobstore.Attachment{
@@ -231,7 +239,7 @@ func (w ceilWorld) ids() []string {
 		w.jobID, w.planID, w.todoID, w.scheduleID, w.workflowID, w.sessionID, w.workItemID, w.workItem2ID,
 		w.trackerID, w.issueID, w.xferID, w.wakeupID, w.retryID, w.nudgeID,
 		"item " + w.project, "plan " + w.project, "sch " + w.project, "issue " + w.project,
-		"content " + w.project, "candidate " + w.project, "mailbody-" + w.project, w.seatID, "seat " + w.project, w.teamID, "team " + w.project, w.threadID,
+		"content " + w.project, "candidate " + w.project, "mailbody-" + w.project, w.seatID, "seat " + w.project, w.teamID, "team " + w.project, w.threadID, w.guestGroupID, "guests " + w.project,
 	}
 }
 

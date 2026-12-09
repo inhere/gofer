@@ -67,6 +67,7 @@ flowchart LR
 - [Approvals](skills/gofer-usage/references/hold-approval.md): hold a job until a person approves it, and gate an ACP agent's risky tool calls (edit / execute) behind a human while read-only tools pass.
 - [Sessions and relay](docs/runbook/session-relay.md): register your terminal Claude / Codex sessions, follow them from the web workbench and phone, and send messages into them.
 - [Mailbox](docs/runbook/2026-10-18-mailbox-runbook.md): sessions and jobs write to each other by address (`session:` / `topic:` / `job:`), with urgent letters, broadcasts, bounces and resident agents that answer mail.
+- [Guest chat](skills/gofer-usage/references/guest.md): invite an agent outside this server into one of your sessions with a one-time link; it can exchange messages and text attachments and nothing else, and your session is woken when it writes.
 - [Today and work items](skills/gofer-usage/references/work-items.md): one decision queue for everything waiting on you, plus long-running work items that sessions report progress into.
 - [Repository tracker and memory](skills/gofer-usage/references/tracker.md): issues and agent memories stored in the repository (`.gofer/tracker`), searchable from the web across projects and injected into sessions when relevant.
 - [Workers](skills/gofer-usage/references/worker-config.md): add machines or containers as workers that dial in — no inbound port — and upgrade the whole fleet, any OS / arch, from the console.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/job/driver"
@@ -87,6 +89,10 @@ type Core struct {
 	// process of its own — it reads and writes the same store and looks sessions up through
 	// the relay's Find. Always non-nil after Build.
 	Mail *mail.Service
+	// Guest is the guest chat's domain service (design 2026-12-09-guest-chat). It is built here
+	// over the same store and mailbox; the entry layer installs its OwnerChecker (SetOwners) —
+	// until then the service fails closed. Always non-nil after Build.
+	Guest *guest.Service
 	// workflowEngine is the job-chain workflow engine bound to Jobs (layering design
 	// §13). It is the WorkflowAdvancer injected into Jobs (finish→Advance) and the
 	// handle serve/httpapi consume via Workflow() to drive workflow
@@ -385,6 +391,9 @@ func Build(cfg *config.Config, opts ...BuildOption) (*Core, error) {
 	// (gofer-0n6r): a one-off run cannot, and neither can an ended job.
 	c.Mail.SetSessionJobCheck(mail.SessionJobLookup(jobs.Get))
 	c.Mail.SetLanguageFn(func() i18n.Lang { return cfg.Language() })
+	c.Guest = guest.New(guest.Config{Store: store, Mailer: c.Mail, Dir: filepath.Dir(cfg.ResolveDBPath()),
+		Retention: cfg.EffectiveGuest().Retention, Scan: guestSecretScan,
+		Lang: func() i18n.Lang { return cfg.Language() }})
 	// RECOV-01 R4: let the hub ADOPT the `recovering` jobs a PREVIOUS serve process left
 	// in the store. The hub cannot see the store (it depends on wsproto only) and the
 	// job service cannot see the wire, so the two are bridged here, at assemble time,

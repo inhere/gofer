@@ -36,6 +36,7 @@ import (
 	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/desktop"
+	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/install"
 	"github.com/inhere/gofer/internal/job"
@@ -401,6 +402,10 @@ type Server struct {
 	// mail is the gofer 信箱 (internal/mail) behind /v1/mail*; built next to the relay (it
 	// resolves topic: / path: addresses through it) and nil only for a store-less server.
 	mail *mail.Service
+	// guest is the guest chat's domain service (internal/guest) behind /g/* and /v1/guest-groups*;
+	// nil without serve wiring (then both answer 404). guestCfg resolves the live `guest:` block.
+	guest    *guest.Service
+	guestCfg func() config.GuestSettings
 	// triggers is the inbound trigger engine (P0: assembled and reachable in process, no
 	// HTTP route yet).
 	triggers *trigger.Engine
@@ -713,6 +718,18 @@ func (s *Server) SetMail(m *mail.Service) {
 	if m != nil {
 		s.mail = m
 		m.SetLeaderTurns(lazyProtocol{s})
+	}
+}
+
+// SetGuest wires the guest chat: the domain service core built and the live `guest:` settings
+// (read on every request, so a reload takes effect at once). The server installs its own owner
+// judgement on the service (guestOwners: the owner is still a valid caller holding guest.manage
+// and the bound session is still theirs); until this runs the service refuses everything and the
+// guest routes answer 404.
+func (s *Server) SetGuest(svc *guest.Service, settings func() config.GuestSettings) {
+	s.guest, s.guestCfg = svc, settings
+	if svc != nil {
+		svc.SetOwners(guestOwners{s})
 	}
 }
 
@@ -1374,6 +1391,7 @@ func (s *Server) buildRouter() *rux.Router {
 	// checked inside internal/trigger. Outside the /v1 auth group for the same reason.
 	r.POST("/v1/triggers/{name}/invoke", s.handleTriggerInvoke)
 	r.POST("/v1/push/actions", s.handlePushAction)
+	s.registerGuestVisitorRoutes(r)
 	// Worker self-enrollment: the applicant has no gofer credential yet, so these four routes
 	// sit OUTSIDE the /v1 auth group like the schedule trigger above; the per-request enroll
 	// secret (or, for the first one, nothing) is the credential and the handlers answer 404
@@ -1536,6 +1554,9 @@ func (s *Server) buildRouter() *rux.Router {
 		r.GET("/mcp-servers", s.handleListMCPServers)
 		r.GET("/mcp-servers/{name}", s.handleGetMCPServer)
 		r.POST("/mcp-servers/{name}/test", s.handleTestMCPServer)
+		// Guest chat, owner side (design 2026-12-09-guest-chat-design.md「接口」): user callers
+		// only; a job credential is refused in the handlers.
+		s.registerGuestOwnerRoutes(r)
 		// Inbound triggers: redacted read views (trigger.read; a job credential is refused).
 		r.GET("/triggers", s.handleTriggerList)
 		r.GET("/triggers/{name}", s.handleTriggerGet)
@@ -2172,9 +2193,19 @@ func (s *Server) RunCtxTLS(ctx context.Context, addr string, tlsCfg *config.TLSC
 	return s.runCtx(ctx, addr, tlsCfg)
 }
 
+// serverReadHeaderTimeout is how long a connection may take to send its request headers: the
+// guest routes face strangers, and a slow-header connection must not hold a slot forever. Bodies
+// and long-lived streams are not limited by it.
+const serverReadHeaderTimeout = 10 * time.Second
+
+// newHTTPServer is the http.Server both listeners run.
+func (s *Server) newHTTPServer(addr string) *http.Server {
+	return &http.Server{Addr: addr, Handler: s.router, ReadHeaderTimeout: serverReadHeaderTimeout}
+}
+
 func (s *Server) runCtx(ctx context.Context, addr string, tlsCfg *config.TLSConfig) error {
 	s.startedAt = time.UnixMilli(nowMillis())
-	srv := &http.Server{Addr: addr, Handler: s.router}
+	srv := s.newHTTPServer(addr)
 	httpLn, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -2207,7 +2238,7 @@ func (s *Server) runCtx(ctx context.Context, addr string, tlsCfg *config.TLSConf
 			return fmt.Errorf("listen server.tls: %w", err)
 		}
 		listeners = append(listeners, tls.NewListener(tlsLn, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}))
-		servers = append(servers, &http.Server{Addr: tlsCfg.Addr, Handler: s.router})
+		servers = append(servers, s.newHTTPServer(tlsCfg.Addr))
 	}
 	go func() {
 		<-ctx.Done()

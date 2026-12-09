@@ -254,7 +254,7 @@ func (s *Service) Send(in SendInput) (SendResult, error) {
 	if err != nil {
 		return SendResult{}, err
 	}
-	if err := s.checkBody(in.Body); err != nil {
+	if err := s.checkBodyOf(org, in.Body); err != nil {
 		return SendResult{}, err
 	}
 	if err := s.checkRate(org); err != nil {
@@ -307,6 +307,9 @@ func (s *Service) Reply(in ReplyInput) (SendResult, error) {
 	}
 	if !ok {
 		return SendResult{}, ErrMailNotFound
+	}
+	if orig.FromKind == jobstore.MailKindGuest {
+		return SendResult{}, fmt.Errorf("%w: letter %d comes from a guest; answer with: gofer guest reply <group>/<member> \"<text>\"", ErrNotAnswerable, orig.ID)
 	}
 	if orig.FromKind == jobstore.MailKindGofer {
 		return SendResult{}, fmt.Errorf("%w: letter %d is a gofer notice (退信), there is no sender to answer", ErrNotAnswerable, orig.ID)

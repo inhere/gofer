@@ -391,12 +391,27 @@ func (s *Server) mayTouchMail(c *rux.Context, m jobstore.Mail, write bool) (bool
 	if callerKindFromCtx(c) != callerKindUser {
 		return false, ""
 	}
+	if m.FromKind == jobstore.MailKindGuest {
+		// A letter of a guest group: only the owner who opened the group and root. The
+		// recipient-side rule and session.reply.others do not apply (the bound session may be
+		// ownerless, and "others" must not read what a visitor wrote to somebody else's group).
+		return s.mailGuestVisible(c, m), ""
+	}
 	caller := callerFromCtx(c)
 	if m.FromCaller == caller || s.mailIsRecipientSide(caller, m) {
 		return true, ""
 	}
 	perm := mailOthersPerm(m, write)
 	return s.can(c, perm), perm
+}
+
+// mailGuestVisible: a guest letter (from_kind guest) is visible to the caller that opened the
+// group (the letter's from_caller) and to a root administrator, nobody else.
+func (s *Server) mailGuestVisible(c *rux.Context, m jobstore.Mail) bool {
+	if callerKindFromCtx(c) != callerKindUser {
+		return false
+	}
+	return (m.FromCaller != "" && m.FromCaller == callerFromCtx(c)) || s.callerIsRootAdmin(c)
 }
 
 // requireMailAccess loads the letter and applies mayTouchMail, answering 404 / 403 itself.
@@ -418,6 +433,8 @@ func (s *Server) requireMailAccess(c *rux.Context, write bool) (jobstore.Mail, b
 	if allowed, perm := s.mayTouchMail(c, m, write); !allowed {
 		if perm != "" {
 			s.writePermissionDenied(c, perm)
+		} else if m.FromKind == jobstore.MailKindGuest {
+			writeError(c, http.StatusForbidden, "mail not permitted", "a guest letter is visible to the owner of the guest group and root only")
 		} else {
 			writeError(c, http.StatusForbidden, "mail not permitted", "this credential may only touch the letters of its own job")
 		}
@@ -1186,6 +1203,13 @@ func (s *Server) mailListKeep(c *rux.Context, box, session string) func(jobstore
 		}
 		if ceil != nil && !s.mailInCeiling(ceil, m) {
 			return false
+		}
+		if m.FromKind == jobstore.MailKindGuest {
+			// Guest letters are listed to the owner of the group and root only (see mailGuestVisible).
+			if isJob || callerKindFromCtx(c) != callerKindUser || box == "out" {
+				return false
+			}
+			return (m.FromCaller != "" && m.FromCaller == caller) || s.callerIsRootAdmin(c)
 		}
 		if isJob {
 			switch box {
