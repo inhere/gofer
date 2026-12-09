@@ -28,5 +28,6 @@ import { shared } from './shared'
 import { errors } from './errors'
 import { docReader } from './docReader'
 import { flows } from './flows'
+import { guestGroups } from './guestGroups'
 
-export const pages: PageDict[] = [today, inbox, jobs, plans, workbench, sessions, team, seatForm, review, mail, work, flows, workflows, schedules, issues, memory, stats, newjob, runners, agents, projects, settings, access, refs, shared, errors, docReader, conversation]
+export const pages: PageDict[] = [today, inbox, jobs, plans, workbench, sessions, team, seatForm, review, mail, work, flows, workflows, schedules, issues, memory, stats, newjob, runners, agents, projects, settings, access, refs, shared, errors, docReader, conversation, guestGroups]

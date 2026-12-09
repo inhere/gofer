@@ -4911,3 +4911,114 @@ export interface TeamTimelineResp {
   // 上一页的 next_before：填进下一请求的 before 翻更早的一页；空 = 到底了。
   next_before?: string
 }
+
+// ---- 访客对话（设计 2026-12-09-guest-chat-design.md）----
+//
+// 本方接口 /v1/guest-groups* 的形状。标题、名字、消息正文、文件名都是访客提供的内容，
+// 页面一律按纯文本渲染（不许 v-html / markdown）。
+
+// GuestLimits 是一组的限额（服务端建组时已按默认值收口，只可调小）。
+export interface GuestLimits {
+  max_members: number
+  per_minute: number
+  max_body: number
+  max_msgs_member: number
+  max_body_member: number
+  max_body_group: number
+  max_file: number
+  max_files_member: number
+  max_files_group: number
+  polls_member: number
+  sockets_member: number
+  joins_minute: number
+  owner_polls_per_group: number
+}
+
+// GuestGroupView：status 是 open / closed；open 另外说明「现在是否还能收发」（到期即 false）。
+export interface GuestGroupView {
+  id: string
+  title: string
+  project: string
+  session_id: string
+  owner: string
+  status: string
+  open: boolean
+  close_reason?: string
+  created_at: number
+  expires_at: number
+  closed_at?: number
+  limits: GuestLimits
+  members: number
+}
+
+// GuestMemberView：unread 是这一个访客发来、本方还没读的条数。
+export interface GuestMemberView {
+  id: string
+  name: string
+  status: string
+  client_info?: string
+  ip?: string
+  joined_at: number
+  left_at?: number
+  unread: number
+}
+
+// GuestFileRef 是消息里带的一个附件。
+export interface GuestFileRef {
+  id: string
+  name: string
+  size: number
+}
+
+// GuestOwnerMessage：dir 是 in（访客发来）/ out（本方回复）/ sys（gofer 的系统行，如续期）；
+// secret_hit 是入站消息命中的秘密规则名（只列规则名，不含命中的文本）。
+export interface GuestOwnerMessage {
+  id: number
+  member: string
+  member_name?: string
+  dir: 'in' | 'out' | 'sys'
+  text: string
+  files?: GuestFileRef[]
+  author?: string
+  secret_hit?: string[]
+  at: number
+  read_at?: number
+}
+
+export interface GuestGroupsResp {
+  groups: GuestGroupView[]
+}
+
+export interface GuestGroupShowResp {
+  group: GuestGroupView
+  members: GuestMemberView[]
+}
+
+export interface GuestMessagesResp {
+  messages: GuestOwnerMessage[]
+}
+
+// GuestOpenReq：session 必填（要绑定的专用会话）；ttl 形如 24h / 90m / 2d，空 = 默认 24h。
+export interface GuestOpenReq {
+  title?: string
+  project?: string
+  session: string
+  ttl?: string
+}
+
+// GuestOpenResp：invite_url 只在这一个响应里出现一次（关闭后不可再取，只能重置邀请链接）。
+export interface GuestOpenResp {
+  group: GuestGroupView
+  invite_url: string
+  warnings: string[]
+}
+
+export interface GuestReplyResp {
+  id: number
+  member: string
+  at: number
+}
+
+export interface GuestInviteResp {
+  invite_url: string
+}

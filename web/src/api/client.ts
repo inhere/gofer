@@ -34,6 +34,15 @@ import type {
   FileContent,
   ProjectDoc,
   GitStatus,
+  GuestFileRef,
+  GuestGroupShowResp,
+  GuestGroupView,
+  GuestGroupsResp,
+  GuestInviteResp,
+  GuestMessagesResp,
+  GuestOpenReq,
+  GuestOpenResp,
+  GuestReplyResp,
   HealthResp,
   Interaction,
   Job,
@@ -2428,4 +2437,115 @@ export function getPlanDriverReport(id: string): Promise<PlanDriverReport> {
 // 不重跑任何东西；服务端按请求语言给出标签与建议文案。
 export function getJobDiagnosis(id: string): Promise<JobDiagnosis> {
   return request<JobDiagnosis>(`/v1/jobs/${encodeURIComponent(id)}/diagnosis`)
+}
+
+// ---- 访客对话（本方侧 /v1/guest-groups*，设计 2026-12-09-guest-chat-design.md）----
+//
+// 这些接口只认「建组人（或 root）的 user token」：job 凭据一律 403。邀请链接只出现在
+// openGuestGroup / resetGuestInvite 的响应里一次，页面不把它发给别处（不进 URL / 存储）。
+
+const guestGroupPath = (id: string): string => `/v1/guest-groups/${encodeURIComponent(id)}`
+
+export function listGuestGroups(): Promise<GuestGroupsResp> {
+  return request<GuestGroupsResp>('/v1/guest-groups')
+}
+
+export function getGuestGroup(id: string): Promise<GuestGroupShowResp> {
+  return request<GuestGroupShowResp>(guestGroupPath(id))
+}
+
+export function openGuestGroup(body: GuestOpenReq): Promise<GuestOpenResp> {
+  return request<GuestOpenResp>('/v1/guest-groups', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+// GuestMessagesQuery：member 是成员 id 或名字（空 = 全部成员）；wait 给秒数即为长轮询。
+export interface GuestMessagesQuery {
+  member?: string
+  after?: number
+  wait?: number
+  unread?: boolean
+}
+
+export function listGuestMessages(id: string, q: GuestMessagesQuery = {}): Promise<GuestMessagesResp> {
+  const query = new URLSearchParams()
+  if (q.member) query.set('member', q.member)
+  if (q.after && q.after > 0) query.set('after', String(q.after))
+  if (q.wait && q.wait > 0) query.set('wait', String(q.wait))
+  if (q.unread) query.set('unread', '1')
+  const qs = query.toString()
+  return request<GuestMessagesResp>(`${guestGroupPath(id)}/messages${qs ? `?${qs}` : ''}`)
+}
+
+// replyGuestGroup：files 是先经 uploadGuestFile 上传拿到的文件 id。服务端在出站正文或附件
+// 命中秘密规则时 422（错误体带 rules[]），页面只显示规则名、不回显内容。
+export function replyGuestGroup(id: string, body: { member: string; text: string; files?: string[] }): Promise<GuestReplyResp> {
+  return request<GuestReplyResp>(`${guestGroupPath(id)}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+// uploadGuestFile 传一个附件（原始字节 + ?name=），返回可挂到回复上的 FileRef。
+export function uploadGuestFile(id: string, member: string, file: Blob, name: string): Promise<GuestFileRef> {
+  const query = new URLSearchParams({ member, name })
+  return request<GuestFileRef>(`${guestGroupPath(id)}/files?${query.toString()}`, {
+    method: 'POST',
+    body: file,
+  })
+}
+
+// fetchGuestFile 取附件字节：下载要带 Authorization，所以不能把裸 URL 给 <a href>。
+export async function fetchGuestFile(id: string, fileId: string): Promise<Blob> {
+  const res = await send(`${guestGroupPath(id)}/files/${encodeURIComponent(fileId)}`)
+  return res.blob()
+}
+
+// markGuestRead 把某个成员（或全部）的入站消息标为已读，upTo 为 0 表示全部。
+export function markGuestRead(id: string, member?: string, upTo = 0): Promise<{ marked: number }> {
+  return request<{ marked: number }>(`${guestGroupPath(id)}/read`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ member: member ?? '', up_to: upTo }),
+  })
+}
+
+export function renewGuestGroup(id: string, ttl: string): Promise<GuestGroupView> {
+  return request<GuestGroupView>(`${guestGroupPath(id)}/renew`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ttl }),
+  })
+}
+
+export function rebindGuestGroup(id: string, session: string): Promise<GuestGroupView> {
+  return request<GuestGroupView>(`${guestGroupPath(id)}/rebind`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session }),
+  })
+}
+
+export function resetGuestInvite(id: string): Promise<GuestInviteResp> {
+  return request<GuestInviteResp>(`${guestGroupPath(id)}/reset-invite`, { method: 'POST' })
+}
+
+export function closeGuestGroup(id: string, reason = ''): Promise<{ closed: boolean }> {
+  return request<{ closed: boolean }>(`${guestGroupPath(id)}/close`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export function deleteGuestGroup(id: string): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(guestGroupPath(id), { method: 'DELETE' })
+}
+
+export function kickGuestMember(id: string, member: string): Promise<{ kicked: string }> {
+  return request<{ kicked: string }>(`${guestGroupPath(id)}/members/${encodeURIComponent(member)}/kick`, { method: 'POST' })
 }
