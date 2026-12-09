@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 评审覆盖清单与结构化发现 实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 > issue：gofer-c0vi；设计：[2026-12-09-review-coverage-findings-design.md](../design/2026-12-09-review-coverage-findings-design.md)（0.3 已批准）
 > 思考模式：RIGOROUS。核心目标：按设计 0.3 交付内置模板 `review-range` 与内置步 `gofer/review-scope`、`gofer/review-check`。scope freeze：只做设计「范围」所列内容；`review-committee`、存储、接口、worker 协议不动。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 
@@ -10,6 +10,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-09 | Claude | 初稿 |
+| 0.2 | 2026-12-09 | Claude | 按计划评审（job-20261209-155358-4d1a9c1c）修订：`task` 经 scope 的 `With` 进清单，空时不出重点段；check 阶段对待定位文件补一次 `git diff -U0` 取 hunk，`Check` 带 ctx 与清单里的仓库目录；补 `prompts_test.go` goldenData、`TestReviewRangeTemplate`、`tool_step_test.go`；`repo` 与 env 目录的边界校验；`Desc` 用英文常量；skill 补提示词语言一句 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -77,7 +78,7 @@
 - 文件: `internal/review/scope.go`、`internal/review/glob.go`、`internal/review/rules.go`、对应 `_test.go`
 - 动作:
   - `ResolveRange(ctx, dir, spec string) (Range, error)`：`Range{Base, Head, Kind}`；拒绝 `-` 开头；先查 `refs/heads/<spec>`、`refs/remotes/<spec>` 判分支，`A..B` 判区间，其余按单个提交；根提交 base 为空树 sha；默认分支按 `origin/HEAD` → `main` → `master`。
-  - `BuildManifest(ctx, dir string, r Range, rulesPath string) (Manifest, error)`：两次 `git diff -z -M`（`--name-status`、`--numstat`，均 `--relative`）；内置排除 `builtin:binary|lockfile|generated|vendored|too_large`（阈值 2000 行）；删除文件状态 `deleted` 留在待审清单；`Manifest.SummaryMD` 生成。
+  - `BuildManifest(ctx, dir string, r Range, rulesPath, task string) (Manifest, error)`：`Manifest` 带 `RepoDir`（绝对路径）、`Base`、`Head`、`Task`；两次 `git diff -z -M`（`--name-status`、`--numstat`，均 `--relative`）；内置排除 `builtin:binary|lockfile|generated|vendored|too_large`（阈值 2000 行）；删除文件状态 `deleted` 留在待审清单；`Manifest.SummaryMD` 生成，`Task` 非空时才有「评审重点」段。
   - `MatchGlob(pattern, path string) bool`：支持 `**`、`*`、`?`；`LoadRules(path) ([]Rule, error)`，文件不存在返回空、格式错返回错误。
 - 验证: `inhere-tools/gofer` 下 `GOWORK=off go test ./internal/review -run 'TestResolveRange|TestBuildManifest|TestMatchGlob|TestLoadRules'`；用例在 `t.TempDir()` 里 `git init` 建仓库（不带 GIT_DIR 环境），覆盖三种写法、分支先于提交、根提交、main 前进后的区间、改名、二进制、删除、超阈值。
 - 完成标准: 上述用例全部通过；`main` 前进后 `main..feat` 的清单不含 main 新增文件。
@@ -88,35 +89,36 @@
 - 文件: `internal/review/block.go`、`internal/review/locate.go`、`internal/review/coverage.go`、对应 `_test.go`
 - 动作:
   - `ParseBlock(report string) (Block, error)`：取最后一个 ```` ```gofer-review ```` 围栏块；`Block{Coverage []CoverageItem; Findings []Finding}`，字段按设计「评审块字段」表。
-  - `Locate(ctx, dir, head string, f Finding, hunks []Hunk) Location`：`git show <head>:<path>` 取内容，去首尾空白的整行序列逐字匹配，多处命中优先在 hunk 内；失败 `Unlocated=true`。
-  - `Check(m Manifest, reviewers map[string]string, verifier string) Result`：输入为各报告正文；按评审人统计覆盖，核验人声称 reviewed 而评审都没审的单列；`Result` 字段按设计（含 `summary_md`、`parse_errors`、上限 200 条与 `truncated`）。
-- 验证: `GOWORK=off go test ./internal/review -run 'TestParseBlock|TestLocate|TestCheck'`；覆盖：块缺失、JSON 坏、多个块取最后一个、提示词回显的说明文字不被误解析、多处命中、未命中、核验人越权声称。
+  - `Hunks(ctx, dir, base, head, path string) ([]Hunk, error)`：`git diff -U0 <base> <head> -- <path>` 取 head 侧行区间（只对有待定位发现的文件调用；这是清单两次 diff 之外的第三类调用，只在 check 阶段）。
+  - `Locate(ctx, dir, head string, f Finding, hunks []Hunk) Location`：`git show <head>:<path>` 取内容，去首尾空白的整行序列逐字匹配，多处命中优先在 hunk 内，仍有多处记 `Ambiguous`；失败 `Unlocated=true`，保留 agent 自报 `line`。
+  - `Check(ctx context.Context, m Manifest, reports Reports) Result`：`Reports{A, B, Summary string}` 为各报告正文；在 `m.RepoDir` 里先对核验块的发现取 hunk 并 `Locate`，再统计覆盖；按评审人统计覆盖，核验人声称 reviewed 而评审都没审的单列；`Result` 字段按设计（含 `summary_md`、`parse_errors`、上限 200 条与 `truncated`）。
+- 验证: `GOWORK=off go test ./internal/review -run 'TestParseBlock|TestLocate|TestCheck'`；覆盖：块缺失、JSON 坏、多个块取最后一个、提示词回显的说明文字不被误解析、多处命中（hunk 内优先、仍多处记歧义）、未命中保留自报行号、核验人越权声称。
 - 完成标准: 用例通过；块缺失时 `Check` 返回结果而非错误。
 - 依赖: T1
 
 ### T3 内置步 review-scope / review-check
 
-- 文件: `internal/workflowstep/review.go`（新）、`internal/workflowstep/steps.go`（注册两项）、`internal/workflowstep/review_test.go`
+- 文件: `internal/workflowstep/review.go`（新）、`internal/workflowstep/steps.go`（注册两项）、`internal/workflowstep/review_test.go`、`internal/commands/tool_step_test.go`
 - 动作:
-  - `review-scope`：`With{range, repo}`，`dir` 为项目目录（有 `repo` 时进子目录），调用 T1，结果为 `Manifest`。
-  - `review-check`：从环境变量读 `GOFER_REVIEW_SCOPE_DIR`、`GOFER_REVIEW_A_DIR`、`GOFER_REVIEW_B_DIR`、`GOFER_REVIEW_SUMMARY_DIR`（结果目录），读 scope 的 `result.json` 与各报告的 stdout 文件，调用 T2。
-  - 两步的 `Desc` 与说明文字走现有中英文机制（照 `tool_step.go` 的 `cliText`）。
-- 验证: `GOWORK=off go test ./internal/workflowstep -run 'TestReview'`；另跑一次经真实分发的 `gofer tool step review-scope`（`internal/commands` 里的 app.Run 用例，GR110），`GOWORK=off go test ./internal/commands -run TestToolStepReview`。
+  - `review-scope`：`With{range, repo, task}`，`dir` 为项目目录（有 `repo` 时进子目录），调用 T1，结果为 `Manifest`。`Validate` 拒绝绝对路径或含 `..` 的 `repo`，并要求清理后仍在项目目录内。
+  - `review-check`：从环境变量读 `GOFER_REVIEW_SCOPE_DIR`、`GOFER_REVIEW_A_DIR`、`GOFER_REVIEW_B_DIR`、`GOFER_REVIEW_SUMMARY_DIR`（结果目录），每个目录必须与本 job 的结果目录（`GOFER_RESULT_DIR`）同在一个结果根目录下，否则拒绝；读 scope 的 `result.json`（取 `RepoDir` 等）与各报告的 stdout 文件，调用 T2 的 `Check`。
+  - 两步的 `Desc` 与兄弟步一致用英文常量；错误信息随 `i18n.FromContext`。
+- 验证: `GOWORK=off go test ./internal/workflowstep -run 'TestReview'`；另跑一次经真实分发的 `gofer tool step review-scope`（`internal/commands` 里的 app.Run 用例，GR110），`GOWORK=off go test ./internal/commands -run TestToolStepReview`（在 TempDir 建 git 仓库、`t.Setenv("GOFER_RESULT_DIR", …)`，经 app.Run 跑完断言 `result.json`）。拒绝用例：`repo` 为绝对路径 / 含 `..`、env 目录不在结果根下、范围解析失败时步骤失败。
 - 完成标准: 两步可经 `gofer tool step` 运行，结果 JSON 写入结果目录；`Names()` 含新名字。
 - 依赖: T1、T2
 
 ### T4 内置模板 review-range 与提示词
 
-- 文件: `internal/job/workflow/templates.go`、`internal/i18n/prompts/{en,zh-CN}/workflow_range_review.md.tmpl`、`workflow_range_verify.md.tmpl`、`internal/i18n/prompts/prompts.go`（新名字与数据结构）、`internal/i18n/prompts/testdata/{en,zh-CN}/` golden、`internal/job/workflow/i18n_templates_test.go`
-- 动作: 新模板四步：`scope`（`Uses: gofer/review-scope`，`With: {range: ${vars.range}, repo: ${vars.repo}}`）→ `reviews`（扇出 `agent_a`、`agent_b`，只读）→ `summary`（只读）→ `check`（`Uses: gofer/review-check`，`env` 传四个结果目录，评审分别用 `${steps.reviews.f1.result_dir}`、`${steps.reviews.f2.result_dir}`）。提示词：清单读 `${steps.scope.result_dir}/result.json`；评审块格式用文字与字段表描述，不写成 gofer-review 围栏；`task` 为空时不出现重点说明段；核验沿用 m72y 的不对称标准。
-- 验证: `GOWORK=off go test ./internal/i18n/prompts ./internal/job/workflow -run 'Golden|Template|Chinese|Verbatim'`。
+- 文件: `internal/job/workflow/templates.go`、`internal/i18n/prompts/{en,zh-CN}/workflow_range_review.md.tmpl`、`workflow_range_verify.md.tmpl`、`internal/i18n/prompts/prompts.go`（新名字与数据结构）、`internal/i18n/prompts/prompts_test.go`（`goldenData` 加两项）、`internal/i18n/prompts/testdata/{en,zh-CN}/` golden、`internal/job/workflow/i18n_templates_test.go`
+- 动作: 新模板四步：`scope`（`Uses: gofer/review-scope`，`With: {range: ${vars.range}, repo: ${vars.repo}, task: ${vars.task}}`）→ `reviews`（扇出 `agent_a`、`agent_b`，只读）→ `summary`（只读）→ `check`（`Uses: gofer/review-check`，`env` 传四个结果目录，评审分别用 `${steps.reviews.f1.result_dir}`、`${steps.reviews.f2.result_dir}`）。提示词：清单读 `${steps.scope.result_dir}/result.json`；评审块格式用文字与字段表描述，不写成 gofer-review 围栏；`task` 不进提示词（提示词是构造模板时渲染的，拿不到变量值），改由 `scope` 的 `With: {…, task: ${vars.task}}` 写进清单，提示词用固定文字说明「清单有 `task` 时按它补充重点」；核验沿用 m72y 的不对称标准。
+- 验证: 新增 `TestReviewRangeTemplate`（`i18n_templates_test.go`）断言：`scope` / `check` 的 `Uses` 正确、`check` 的 env 含四个目录且评审分别用 `f1`、`f2`、中英提示词都不含 gofer-review 围栏、提示词不含 `${vars.task}`。golden 首次运行会生成文件并失败，人工核对后再跑。`GOWORK=off go test ./internal/i18n/prompts ./internal/job/workflow -run 'Golden|Template|Chinese|Verbatim|ReviewRange'`。中文提示词里的字段名用反引号单独写，避免被「成串英文」检查报出。
 - 完成标准: 新模板可解析；中文提示词无英文成句；`review-committee` 的 golden 不改仍通过。
 - 依赖: T3
 
 ### T5 文档
 
 - 文件: `skills/gofer-usage/references/plans-workflows.md`、`CHANGELOG.md`
-- 动作: 内置模板表加 `review-range` 一行与一段用法（变量、范围三种写法、评审块字段、结果字段、内置排除、前提：核验与 check 需读到 server 结果目录、旧 worker 第一步失败）；CHANGELOG `[未发布]` 新增一条。按 G046 写成通用用法。
+- 动作: 内置模板表加 `review-range` 一行与一段用法，并在「内置模板的提示词语言」一句补上 `review-range`（变量、范围三种写法、评审块字段、结果字段、内置排除、前提：核验与 check 需读到 server 结果目录、旧 worker 第一步失败）；CHANGELOG `[未发布]` 新增一条。按 G046 写成通用用法。
 - 验证: `GOWORK=off go test ./internal/changelog ./internal/testutil/cjkscan`。
 - 完成标准: 两项测试通过；文档不出现个人环境信息。
 - 依赖: T4

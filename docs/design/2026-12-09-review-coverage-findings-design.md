@@ -84,7 +84,7 @@ scope (uses: gofer/review-scope) → reviews (扇出两路，只读) → summary
 4. **review-check**（经 `env` 收到 scope、两位评审（`${steps.reviews.f1.result_dir}`、`${steps.reviews.f2.result_dir}`，分别传入以区分评审人）、summary 的结果目录）：
    - 解析每位评审与核验人报告里**最后一个** gofer-review 块；缺失或 JSON 无效的记为「未能核对」，不让步骤失败。
    - 覆盖按评审人分别统计：每个清单文件 × 每位评审 → reviewed / skipped / missing；一个文件至少一位评审标 reviewed 才算已审；核验人声称 reviewed 而两位评审都没审的，单独标出。
-   - 定位：核验块里每条发现按 `existing_code` 在 `git show <head>:<path>` 的内容里逐字匹配（比较去掉首尾空白的整行序列，命中多处时优先落在改动 hunk 内），得到 `line_start` / `line_end`；匹配不上记 `unlocated`，保留 agent 给的行号作参考。
+   - 定位（对有待定位发现的文件另取一次 `git diff -U0` 的 hunk）：核验块里每条发现按 `existing_code` 在 `git show <head>:<path>` 的内容里逐字匹配（比较去掉首尾空白的整行序列，命中多处时优先落在改动 hunk 内），得到 `line_start` / `line_end`；匹配不上记 `unlocated`，保留 agent 给的行号作参考。
    - 步骤结果：`{coverage_rate, coverage_complete, missing: [...], per_reviewer: {...}, findings: [...], parse_errors: [...], summary_md}`，`summary_md` 是 markdown 摘要（覆盖表、按严重度排列的发现）。发现最多保留 200 条，超出时在结果里记 `truncated`。
 
 **评审块字段**：
@@ -100,7 +100,7 @@ scope (uses: gofer/review-scope) → reviews (扇出两路，只读) → summary
 | `findings[].title` / `detail` / `suggestion?` | 一句话问题 / 为什么、什么场景出错 / 怎么改 |
 | `findings[].verdict` | 只由核验人填：`confirmed` / `unverified` |
 
-`task` 与 `range` 的关系：`range` 决定审哪些文件，`task` 只是附加的评审重点说明，为空时提示词不出现这一段。
+`task` 与 `range` 的关系：`range` 决定审哪些文件，`task` 只是附加的评审重点说明，经 `review-scope` 写进清单（提示词在构造模板时渲染，拿不到变量值），为空时清单摘要不出现这一段（实施计划 0.2 核实后更正）。
 
 ## 架构
 
