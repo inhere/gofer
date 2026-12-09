@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 文本里的 @引用 渲染成跳转链接 设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 > issue：gofer-r1ez
 > 思考模式：RIGOROUS。核心目标：计划描述、todo 标题与备注、issue 备注与评论里写 `@job-…`、`@issue:xyz` 这类引用，web 上自动变成可点的链接，点了跳到对应对象。scope freeze：只改 web 的两个文本渲染组件、一个解析路由，加一个按 id 读 todo 的只读接口；不改存储与 `internal/refs`、不改 CLI / MCP 输出、不做输入补全、不在 web 展示反向引用。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停（0.1 评审有 1 项 `CORE_BLOCKING`，0.2 修订后只复核改动处）。
 
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-09 | Claude | 初稿 |
 | 0.2 | 2026-12-09 | Claude | 按评审（job-20261209-143325-2202e12b）修订：核心字段走 `DocLinkText` 而非 `MarkdownBlock`，两个组件共用一个识别函数；`MarkdownBlock` 的引用改写与点击不依赖 `docContext`，外链改为逐个设置；记忆跳转带 `memory_scope=all`；补上已有的 `internal/refs` / `GET /v1/refs` 与文法对齐；新接口补全文档同步；`@` 前字符规则、路由参数、测试分层 |
+| 0.3 | 2026-12-09 | Claude | 按复核（job-20261209-143855-a64211ce，pass）补纠正项，未再复核：传了 `docContext` 时现有链接循环跳过 `a[data-ref-link]`；补上已有的反向引用面板 `RefsPanel`，非目标改为不扩展它；注明记忆同名 key 的限制 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -45,14 +46,15 @@
 
 - 不带 `@` 的裸 id 自动成链（服务端 `internal/refs` 已能识别裸 id，以后做时复用其文法）。
 - 工作项摘要（`WorkCard.vue:198`，纯文本输出）：本期不纳入。
-- 输入框里的 `@` 补全；web 不展示已有的反向引用；悬停预览卡片。
+- 输入框里的 `@` 补全；不扩展现有的反向引用面板（`RefsPanel`）；悬停预览卡片。
+- `@memory:<作用域>/<key>` 写法：`memory_scope=all` 下同一 key 存在于多个作用域时打开第一条，本期接受这一限制。
 - 不改 `internal/refs` 与 `GET /v1/refs`。
 
 ## 已确认事实与规范
 
 - `MarkdownBlock.vue`：`marked.parse` → `DOMPurify.sanitize` → `rewrite`。不传 `docContext` 时 `rewrite` 不碰 DOM（`:48`），`externalLinks` 用字符串替换把所有 `<a ` 改成新标签页打开；`onClick` 要求 `docContext` 且只拦截 `/projects/` 开头的链接（`:118-124`）。
 - `DocLinkText.vue`：按 `findDocPaths` 把正文切片，文档路径片段用 `RouterLink`；不传 `docContext` 时整段原样输出。
-- 服务端已有引用识别 `internal/refs/refs.go`（`gofer-xxxx`、`job-…`、`plan-…`、`todo-…`、`wf-…`），用于文本引用同步与反向引用，另有 `GET /v1/refs`、`gofer tool refs`。前端文法以它为准，再加 `dec-` 与 `w-<10hex>`；issue 带类型写法接受任意仓库前缀（服务端只认 `gofer-`，差异写进文档）。
+- 服务端已有引用识别 `internal/refs/refs.go`（`gofer-xxxx`、`job-…`、`plan-…`、`todo-…`、`wf-…`），用于文本引用同步与反向引用，另有 `GET /v1/refs`、`gofer tool refs`；web 的 `RefsPanel` 已经通过 `GET /v1/refs` 展示反向引用（`IssueDrawer.vue:69`、`JobDetail.vue:3128`、`PlanDetail.vue:2062`）。前端文法以它为准，再加 `dec-` 与 `w-<10hex>`；issue 带类型写法接受任意仓库前缀（服务端只认 `gofer-`，差异写进文档）。
 - 页面与定位参数（`web/src/router.routes.ts`）：
 
 | 类型 | 省类型时认的形态 | 目标 |
@@ -82,7 +84,7 @@
 2. **DocLinkText**：`findDocPaths` 与 `findRefs` 的结果合并排序（重叠时取先开始、较长的），逐段输出；引用片段 `RouterLink :to="{ name: 'ref', params: { type, value } }"`，显示原文。
 3. **MarkdownBlock**：
    - `rewrite` 在 `typeof document` 检查后**无条件**先做引用改写：遍历文本节点，跳过 `<a>`、`<code>`、`<pre>` 内的文本，用 `createElement` / `textContent` 生成 `<a data-ref-link>`，`href` 取 `router.resolve({ name: 'ref', params }).href`。
-   - 然后再走现有逻辑；`externalLinks` 改为逐个 `<a>` 按 `isExternal` 设置 `target` / `rel`，不再整体字符串替换（引用链接不会被加上新标签页）。
+   - 然后再走现有逻辑；传了 `docContext` 时现有的 `<a>` 循环跳过 `a[data-ref-link]`（否则 `/ref/...` 会被 `resolveDocHref` 判为非文档链接降成文字）；`externalLinks` 改为逐个 `<a>` 按 `isExternal` 设置 `target` / `rel`，不再整体字符串替换（引用链接不会被加上新标签页）。
    - `onClick` 另外接受 `a[data-ref-link]`，不受 `docContext` 限制；带修饰键或非左键的点击照旧交给浏览器。
 4. **解析页**（`views/RefRedirect.vue`，路由名 `ref`，路径 `/ref/:type/:value(.*)`）：按类型 `router.replace`；todo 调 `GET /v1/todos/{todo_id}` 取 `plan_id`；查不到或类型不认识时显示「找不到 <引用>」与返回按钮。
 5. **计划详情页**：加载完成后若有 `?todo=`，用 `openTodoById` 打开抽屉。
@@ -116,7 +118,7 @@ markdown "见 @todo-2612091414-67cca5"
 
 - `refs.ts` 纯函数用例：各类型、省类型、邮箱、`w-docker-claude`、结尾标点、括号 / 加粗包裹、值里带 `/`。
 - `DocLinkText` 用 SSR 渲染断言生成的链接（与文档路径混排）。
-- `MarkdownBlock` 的 DOM 改写：单测环境没有 DOM，实施时做浏览器冒烟（计划里写明步骤），是否引入 DOM 测试环境另由 gofer-zszn 决定。
+- `MarkdownBlock` 的 DOM 改写：单测环境没有 DOM，实施时做浏览器冒烟（计划里写明步骤，含一处传了 `docContext` 的 MarkdownBlock），是否引入 DOM 测试环境另由 gofer-zszn 决定。
 - 接口：httpapi 测试覆盖 200 / 404 / 越权，并跑 httpapi 全包（含权限声明覆盖测试）。
 
 ## 决策
