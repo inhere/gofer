@@ -2,7 +2,7 @@
 
 > 一句话定位：把 codex / claude 等 agent 与普通命令桥接成可追踪、可验收的异步任务（job）的控制平面，提供 CLI / HTTP / MCP / Web 四种入口；自身不内置模型。
 >
-> **适用版本：截至 v0.231.0**（CHANGELOG 最新已发布版本，2026-12-08）。
+> **适用版本：截至 v0.231.0**（CHANGELOG 最新已发布版本，2026-12-09）。
 
 ## 维护说明
 
@@ -87,6 +87,7 @@
 | workflow | 有依赖的多步 YAML 编排，含扇出 / 汇合、子工作流、内置步骤、`if: always`、失败重跑；执行记录会记下来源模板名与来源（`template` / `template_source`），可按模板过滤 | CLI `workflow run` / `list`（`wf ls --template` 按模板过滤）/ `show` / `events` / `cancel` / `export` / `rerun`；HTTP `GET /v1/workflows?template=`；Web「工作流」 | 变化中（stability.md 标实验） | plans-workflows.md「workflow」 |
 | workflow 模板 | 模板库、变量、保存为模板；`workflow init verify\|release` 生成起步文件；模板列表附带每个模板的执行次数与最近一次执行 | CLI `workflow template ls\|show\|save\|rm`（`wf template ls` 显示执行次数与最近执行）、`workflow save-as-template`、`workflow init`；Web 模板向导 | 变化中 | plans-workflows.md「模板的查看与保存」「verify / release 起步 workflow」 |
 | 多 agent 对比与择优 | 同一任务扇出给多个 agent，人工挑选并可合并 worktree | CLI `workflow pick <id> <step> <fan> [--merge]` | 变化中 | plans-workflows.md「多 agent 对比与择优」 |
+| 区间评审 review-range | 按 `A..B` / 分支 / 单个提交评审：内置步给出确定性待审清单（merge-base 起算，按 `.gofer/review-rules.yaml` 挂规则文档，二进制 / 锁文件 / 生成代码 / 超大文件排除并写明原因），两路评审 + 核验，内置步统计逐文件覆盖并把发现按 `existing_code` 定位到行号；`review-committee` 的核验改为只删能被代码证伪的发现 | CLI `wf run --template review-range --var range=…`；内置步 `gofer/review-scope`、`gofer/review-check` | 新增（v0.231.0） | plans-workflows.md、[design/2026-12-09-review-coverage-findings-design.md](design/2026-12-09-review-coverage-findings-design.md) |
 | 定时任务 schedule | cron、一次性（`--delay` / `--at`）、webhook 触发；参数声明与立即运行；Web 编辑时试算下几次运行（`POST /v1/schedules/cron-preview`） | CLI `schedule add` / `list` / `show` / `edit` / `enable` / `disable` / `run` / `rm` / `rotate-token`；HTTP `/v1/schedules`；Web `/schedules` | 稳定 | [runbook/2026-06-30-cron-schedule-runbook.md](runbook/2026-06-30-cron-schedule-runbook.md) |
 | 定时任务运行健康 | 叠跑策略（上一轮未结束就跳过 / 照常提交）、运行次数上限、连续失败自动暂停；`schedule list` 的 `RUNS` 列显示「第 n 次 / 上限」，`schedule show` 另有 `overlap` / `runs` / `failures` 与暂停原因；自动暂停发 `schedule.paused` 通知并在「等我」出卡（可直接启用）；次数与失败只统计定时触发（`schedule run` 与 webhook 不计入也不清零），人工启用清零失败计数 | CLI `schedule add\|edit --overlap --max-runs --max-failures`、`schedule list` / `show`；HTTP 创建与 `PATCH`；Web 定时页与新建页 | 变化中（v0.214.0） | commands.md「schedule」 |
 | 定时任务前置检查 | 到点、提交任务之前先在 server 本机跑一条命令（不经 shell）：退出码 0 提交、2 跳过本轮、其它或超时记一轮失败；输出末尾 4KB 经 `GOFER_PRECHECK_OUTPUT` 与 `{{precheck_output}}` 交给任务，`skip_unchanged` 时输出与上次实际提交的那次相同就跳过；命令环境剥掉 gofer 自己的凭据，远程 runner 的调度设不了（400）；设置或修改需要权限 `schedule.precheck`（默认只有根管理员） | CLI `schedule add\|edit --precheck --precheck-timeout --precheck-skip-unchanged --clear-precheck`；HTTP schedule `precheck {argv, timeout_sec, skip_unchanged}` | 变化中（v0.214.0） | commands.md「schedule」；[reference/permissions.md](reference/permissions.md) |
@@ -201,6 +202,7 @@
 | 信箱 `/mail` | 按对话显示的信件、写信、待指派 | 变化中 |
 | 工作项 `/work` | 工作项与收集箱；「流程」视图按 design / review / plan / doing / verify 分列显示进行中的流程（停留过久标黄，v0.225.0） | 变化中 |
 | Issues / 记忆 `/memory` | tracker 的 issue 与记忆浏览编辑，跨项目搜索；记忆「待整理」视图 | 稳定 |
+| Issue 详情 `/issues/:id` 与 `@引用` 链接 | 独立 issue 详情页（查看 / 编辑 / 评论，带版本号防覆盖）；Issues 页「全部项目」跨仓库列表；计划、待办、issue 与 markdown 内容里的 `@job-…` / `@plan-…` / `@issue:<id>` 等变成跳转链接（v0.231.0） | 新增 |
 | 统计 `/dashboard` | 任务、耗时、用量等统计 | 未标注 |
 | Runners / Agents / 项目 / Tunnels | 执行机（同一 `worker_id` 被顶替时提示）、agent 健康度与探针、项目表单、隧道 | 稳定 |
 | 设置 | 配置编辑与重读 / 重启 server、用户、通知、权限、扩展（菜单隐藏 `web.nav_hidden`） | 稳定 |
