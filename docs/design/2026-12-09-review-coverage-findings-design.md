@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 评审覆盖清单与结构化发现 设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 > issue：gofer-c0vi（前置 gofer-m72y 已完成；后续 gofer-m9t2 PR 评审模板依赖本设计）
 > 思考模式：RIGOROUS。核心目标：评审有明确的「该审哪些文件」，结束时能看出每个文件被谁审了没有；发现带文件、行号、严重度，能被程序读取。scope freeze：新增内置工作流模板 `review-range` 与两个内置步 `gofer/review-scope`、`gofer/review-check`，用确定性代码生成清单、匹配规则、核对覆盖、定位行号；`review-committee` 不变；不调模型、不发 PR 评论、不做增量复审（属 gofer-m9t2）、不改 job / 工作流存储结构。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停（0.1 评审有 2 项 `CORE_BLOCKING`，0.2 修订后只复核改动处）。
 
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-09 | Claude | 初稿 |
 | 0.2 | 2026-12-09 | Claude | 按评审（job-20261209-143325-6833d6d8）修订：改为新增内置模板 `review-range`（引擎不能按变量增删步骤）；范围先解析成 base / head 两个 sha（按 merge-base）；两个工具改为 `uses:` 内置步（不受 exec 权限限制、提交时检查 worker 版本）；结果写进步骤结果而非结果目录里的额外文件；覆盖按评审人分别统计；支持嵌套仓库（`repo` 变量）；写明内置排除列表与 git 解析细节 |
+| 0.3 | 2026-12-09 | Claude | 按复核（job-20261209-143854-09829d73，pass）补纠正项，未再复核：内置步结果读 `result.json`、人能读的摘要放进结果 JSON 的 `summary_md` 字段；写明单个提交与分支名的判定顺序、根提交的 base；两位评审的结果目录分别传入；diff 拆成两次调用；旧 worker 拦截时机说准确 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -28,8 +29,8 @@
 
 - **改动范围（range）**：三种写法，都先解析成两个 sha：
   - `<A>..<B>`：base = `merge-base(A, B)`，head = `B`；
-  - 单个提交 `<C>`：base = `C^`，head = `C`；
-  - 分支名 `<X>`（不是提交写法时）：base = `merge-base(默认分支, X)`，head = `X`。默认分支依次取 `origin/HEAD` 指向的分支、`main`、`master`，都没有则报错。
+  - 分支名 `<X>`（`refs/heads/X` 或 `refs/remotes/X` 存在时，先于单个提交判定）：base = `merge-base(默认分支, X)`，head = `X`。默认分支依次取 `origin/HEAD` 指向的分支、`main`、`master`，都没有则报错；
+  - 单个提交 `<C>`（其余能解析成提交的写法）：base = `C^`，head = `C`；`C` 是根提交时 base 取空树。
 - **清单（manifest）**：`review-scope` 的步骤结果：base / head sha、仓库目录、待审文件（状态、增删行数、匹配到的规则文档）、被排除文件及原因。
 - **评审块**：评审 / 核验报告末尾的一个 ```` ```gofer-review ```` 代码块（JSON），写覆盖交代与发现；沿用现有 ```` ```gofer-todos ```` 块的约定方式。
 - **核对（check）**：读清单、每位评审与核验人的评审块，算覆盖、按 `existing_code` 定位行号，产出步骤结果。
@@ -55,7 +56,7 @@
 ## 已确认事实与规范
 
 - 内置模板是静态数据，变量只做字符串替换，不能按变量增删步骤（`internal/job/workflow/templates.go:248`）；步骤的 `if` 只接受 `always`（`runscript.go:82`）；提示词在构造模板时渲染。
-- 内置步机制：步骤 `Uses: "gofer/<name>"` + `With`，引擎提交内部 `gofer tool step <name>` exec job，stdin 是 `With` 的 JSON，stdout 最后一行是步骤结果（`internal/job/workflow/types.go:92-95`，`internal/commands/tool_step.go`，注册表 `internal/workflowstep/steps.go`）；已有 `gofer/push`、`gofer/wait-ci`。这类步不受调用方 exec 权限限制，提交时检查 worker 版本。`With` 里的 `${steps…}` 引用不会被替换，需要经 `env` 传。
+- 内置步机制：步骤 `Uses: "gofer/<name>"` + `With`，引擎提交内部 `gofer tool step <name>` exec job，stdin 是 `With` 的 JSON；stdout 只有一行包装 JSON（`{ok, step, result}`），未包装的结果写在结果目录的 `result.json`（`writeStepResult`）；`Step.Run` 只返回结果对象，没有输出流（`internal/job/workflow/types.go:92-95`，`internal/commands/tool_step.go`，注册表 `internal/workflowstep/steps.go`）；已有 `gofer/push`、`gofer/wait-ci`。这类步不受调用方 exec 权限限制，worker 版本在提交时检查（worker 不在线或版本未知时放行，到派发时再拦，`workflow_step.go:36-54`）。`With` 里的 `${steps…}` 引用不会被替换，需要经 `env` 传。
 - 普通 exec 步会被不允许 exec 的调用方拒绝（`ceiling.go:191`）。
 - worker 只回传 result.json 与产物清单，结果目录里另写的文件到不了 server。
 - `verify` 内置模板用 `Run` + `Ref` 在临时检出里跑，并有可选 `repo` 变量处理嵌套仓库，可作参照。
@@ -72,19 +73,19 @@ scope (uses: gofer/review-scope) → reviews (扇出两路，只读) → summary
 
 1. **review-scope**（输入 `With: {range, repo}`）：
    - 在项目目录（有 `repo` 时进入该子目录）用 `git rev-parse --verify --end-of-options` 把范围解析成 base / head sha；值以 `-` 开头直接拒绝。
-   - `git diff -z -M --numstat --name-status --relative <base> <head>` 取改动文件，路径统一相对仓库根。
+   - 分两次调用取改动文件：`git diff -z -M --name-status --relative <base> <head>`（状态与改名）和 `git diff -z -M --numstat --relative <base> <head>`（增删行数），路径统一相对仓库根。
    - 删除的文件以 `deleted` 状态列在待审清单里（审的是「删得对不对」），不排除。
    - 内置排除（原因写成 `builtin:<规则>`）：`binary`（numstat 为 `-`）、`lockfile`（`go.sum`、`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`）、`generated`（`*.pb.go`、`*_gen.go`、`*.min.js`）、`vendored`（`vendor/`、`node_modules/`、`dist/`）、`too_large`（单文件增删合计超过 2000 行，仍列出供人决定）。
    - 规则：读仓库根的 `.gofer/review-rules.yaml`（不存在则跳过），按 glob（支持 `**`）给每个文件挂上匹配的规则文档路径。
-   - 结果（stdout 最后一行）即清单 JSON；之前的行输出一份人能读的清单摘要。
+   - 步骤结果即清单 JSON，其中 `summary_md` 字段是一份人能读的清单摘要。
    - 范围解析失败 → 步骤失败，工作流在第一步停下并给出原因。
-2. **reviews**：提示词给出清单（经 `${steps.scope.result_dir}` 下的 stdout 文件读取）：只评清单里的文件，按每个文件列出的规则检查，被评审版本按 head sha 读取；报告末尾附 gofer-review 块。提示词里的格式说明用文字和字段表描述，**不**写成能被解析的 gofer-review 代码块（避免 agent 回显后被当成最后一个块）。
+2. **reviews**：提示词给出清单（读 `${steps.scope.result_dir}` 下的 `result.json`）：只评清单里的文件，按每个文件列出的规则检查，被评审版本按 head sha 读取；报告末尾附 gofer-review 块。提示词里的格式说明用文字和字段表描述，**不**写成能被解析的 gofer-review 代码块（避免 agent 回显后被当成最后一个块）。
 3. **summary**：核验提示词沿用 m72y 的不对称标准，另要求把合并后的发现与覆盖写成 gofer-review 块（被否决的不进块，`verdict` 填 confirmed / unverified）。
-4. **review-check**（经 `env` 收到 scope、reviews、summary 的结果目录）：
+4. **review-check**（经 `env` 收到 scope、两位评审（`${steps.reviews.f1.result_dir}`、`${steps.reviews.f2.result_dir}`，分别传入以区分评审人）、summary 的结果目录）：
    - 解析每位评审与核验人报告里**最后一个** gofer-review 块；缺失或 JSON 无效的记为「未能核对」，不让步骤失败。
    - 覆盖按评审人分别统计：每个清单文件 × 每位评审 → reviewed / skipped / missing；一个文件至少一位评审标 reviewed 才算已审；核验人声称 reviewed 而两位评审都没审的，单独标出。
    - 定位：核验块里每条发现按 `existing_code` 在 `git show <head>:<path>` 的内容里逐字匹配（比较去掉首尾空白的整行序列，命中多处时优先落在改动 hunk 内），得到 `line_start` / `line_end`；匹配不上记 `unlocated`，保留 agent 给的行号作参考。
-   - 结果（stdout 最后一行）：`{coverage_rate, coverage_complete, missing: [...], per_reviewer: {...}, findings: [...], parse_errors: [...]}`；之前的行输出 markdown 摘要（覆盖表、按严重度排列的发现）。发现最多保留 200 条，超出时在结果里记 `truncated`。
+   - 步骤结果：`{coverage_rate, coverage_complete, missing: [...], per_reviewer: {...}, findings: [...], parse_errors: [...], summary_md}`，`summary_md` 是 markdown 摘要（覆盖表、按严重度排列的发现）。发现最多保留 200 条，超出时在结果里记 `truncated`。
 
 **评审块字段**：
 
@@ -125,7 +126,7 @@ gofer wf run --template review-range -p <project> --var range=main..feat [--var 
 - 两个内置步只读 git 与文件，不写仓库、不连网络；`range` 先经 `rev-parse --verify --end-of-options` 解析，再以 sha 传给 git。
 - 规则文件里的 `doc` 路径只作为文字写进清单，工具不读也不执行它们。
 - 无存储结构变化；回滚即删除新模板与两个内置步，`review-committee` 不受影响。
-- 旧 worker 不认识新内置步时，提交阶段按内置步的版本检查被拒，信息直接可见。
+- 旧 worker 不认识新内置步时，按内置步的版本检查拒绝：worker 在线时在提交阶段，不在线或版本未知时在派发阶段，信息直接可见。
 - 与 `review-committee` 相同：核验与 check 需要读到 server 的结果目录，在不能访问 server 结果目录的远程 worker 上不可用（文档写明）。
 - **暴露度**：Full（gofer 有公开发布）；不涉及 Secret、权限或出机器动作。
 
