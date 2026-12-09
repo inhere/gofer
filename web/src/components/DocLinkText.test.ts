@@ -35,4 +35,18 @@ describe('DocLinkText', () => {
     expect(html).toContain('href="/projects/demo/doc?path=docs/a.md&amp;line=3"')
     expect(html).toContain('see ')
   })
+
+  it('links references even without a document context', async () => {
+    const html = await render('依赖 @issue:gofer-c0vi 先合')
+    expect(html).toContain('href="/ref/issue/gofer-c0vi"')
+    expect(html).toContain('依赖 ')
+    expect(html).toContain(' 先合')
+  })
+
+  it('mixes reference links and document path links in one line', async () => {
+    const html = await render('见 @job-20261209-155400-b7f4b5c8 与 docs/a.md:3', { projectKey: 'demo' })
+    expect(html).toContain('href="/ref/job/job-20261209-155400-b7f4b5c8"')
+    expect(html).toContain('href="/projects/demo/doc?path=docs/a.md&amp;line=3"')
+    expect(html.indexOf('/ref/job/')).toBeLessThan(html.indexOf('/projects/demo/doc'))
+  })
 })
