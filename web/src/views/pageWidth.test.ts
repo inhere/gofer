@@ -32,6 +32,9 @@ const PAGE_ROOTS: Record<string, string> = {
   './Sessions.vue': 'page',
   './Team.vue': 'page',
   './Mail.vue': 'page page--full',
+  // 访客组（设计 2026-12-09）：列表 + 建组、单组详情。
+  './GuestGroups.vue': 'page',
+  './GuestGroupDetail.vue': 'page',
   './Work.vue': 'page',
   './Inbox.vue': 'page',
   './NewJob.vue': 'page',

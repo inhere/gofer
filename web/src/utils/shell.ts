@@ -140,6 +140,8 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
       // 收件箱（design 2026-10-28）：要处理 / 仅知会两栏，排在协作组第一位。
       { to: '/inbox', key: 'nav.inbox', icon: 'inbox' },
       { to: '/mail', key: 'nav.mail', icon: 'mail' },
+      // 访客组（设计 2026-12-09）：外部访客的对话组，绑定的专用会话负责唤醒与回复。
+      { to: '/guests', key: 'nav.guests', icon: 'guests' },
       { to: '/review', key: 'nav.review', icon: 'review' },
       { to: '/approvals', key: 'nav.approvals', icon: 'review' },
       { to: '/issues', key: 'nav.issues', icon: 'issues' },
