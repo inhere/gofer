@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 文本里的 @引用 渲染成跳转链接 设计
 
-> 状态：Draft 0.3 / 待人工计划批准
+> 状态：Draft 0.4 / 0.3 已批准（用户 2026-12-09「批准 c0vi 0.3、r1ez 0.3，按建议」）；0.4 为用户同时要求的扩围，随实施计划一并确认
 > issue：gofer-r1ez
 > 思考模式：RIGOROUS。核心目标：计划描述、todo 标题与备注、issue 备注与评论里写 `@job-…`、`@issue:xyz` 这类引用，web 上自动变成可点的链接，点了跳到对应对象。scope freeze：只改 web 的两个文本渲染组件、一个解析路由，加一个按 id 读 todo 的只读接口；不改存储与 `internal/refs`、不改 CLI / MCP 输出、不做输入补全、不在 web 展示反向引用。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停（0.1 评审有 1 项 `CORE_BLOCKING`，0.2 修订后只复核改动处）。
 
@@ -12,6 +12,7 @@
 | 0.1 | 2026-12-09 | Claude | 初稿 |
 | 0.2 | 2026-12-09 | Claude | 按评审（job-20261209-143325-2202e12b）修订：核心字段走 `DocLinkText` 而非 `MarkdownBlock`，两个组件共用一个识别函数；`MarkdownBlock` 的引用改写与点击不依赖 `docContext`，外链改为逐个设置；记忆跳转带 `memory_scope=all`；补上已有的 `internal/refs` / `GET /v1/refs` 与文法对齐；新接口补全文档同步；`@` 前字符规则、路由参数、测试分层 |
 | 0.3 | 2026-12-09 | Claude | 按复核（job-20261209-143855-a64211ce，pass）补纠正项，未再复核：传了 `docContext` 时现有链接循环跳过 `a[data-ref-link]`；补上已有的反向引用面板 `RefsPanel`，非目标改为不扩展它；注明记忆同名 key 的限制 |
+| 0.4 | 2026-12-09 | Claude | 用户要求扩围：issue 引用跳独立详情页 `/issues/:id`；issue 列表页增加「全部项目」；未评审，随实施计划确认 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -65,7 +66,7 @@
 | todo | `todo-` 同上 | 查所属计划后 `/plans/<plan_id>?todo=<id>` |
 | dec | `dec-` 同上 | 建议 `/today` 并提示「决策没有详情页，已跳到今天页」（待确认 2） |
 | work / flow | `w-` 后接恰好 10 位十六进制（`jobstore/work.go:226-231`） | `/flows/:id` |
-| issue | 必须带类型 | `/issues?issue=<id>`（页面按前缀找仓库，`Issues.vue:295-303`） |
+| issue | 必须带类型 | 独立详情页 `/issues/<id>`（0.4，见「issue 详情页与全部项目」） |
 | session | 必须带类型 | `/sessions?sid=<id>` |
 | memory | 必须带类型 | `/memory?memory=<key>&memory_scope=all`（不带作用域时回落到仓库，`utils/memories.ts:35-38`） |
 
@@ -90,6 +91,18 @@
 5. **计划详情页**：加载完成后若有 `?todo=`，用 `openTodoById` 打开抽屉。
 6. **接口** `GET /v1/todos/{todo_id}`：声明照抄 `"GET /v1/todos/{todo_id}/comments": {user: Public(), scope: Resource("todo")}`（`authz_routes.go:614`），返回现有 `todoView`；同步 `http-api.md`，`go generate ./internal/httpapi/...` 更新 `permissions.md`。
 7. **skill**：写法说明、可用类型、哪些必须带类型。
+
+## issue 详情页与全部项目（0.4，用户要求）
+
+- **详情页** `/issues/:id`（`views/IssueDetail.vue`）：
+  - 先调 `GET /v1/issues/{id}` 得到 `tracker_id`（已有接口，跨仓库按 id 查；带 `?tracker=` 时透传为 `tracker_id`）；409（同一 id 在多个仓库）时列出这些仓库让用户选，选后带上 `?tracker=`；404 显示「找不到」。
+  - 再用现有 `getTrackerIssue(trackerId, id)` 取完整内容，编辑、评论、父子关系沿用现有按仓库的接口。
+  - 抽屉与详情页共用同一份内容：把 `IssueDrawer.vue` 的正文抽成 `IssueDetailBody.vue`，抽屉只是外壳；详情页用同一组件，不复制一套。
+  - 列表页的 `?issue=<id>` 旧链接继续有效（打开抽屉）；抽屉里加「在新页面打开」链接到 `/issues/<id>`。
+- **全部项目**：issue 页的仓库选择器加「全部项目」选项（`?tracker=all`）：
+  - 列表调 `GET /v1/issues`（不带仓库条件，状态 / 关键词筛选透传，单次最多 200 条，超出时显示「共 N 条，显示前 200 条」），多一列「仓库」。
+  - 点行跳 `/issues/<id>?tracker=<该行仓库>`；批量编辑、新建在「全部项目」下不可用（需要先选仓库），按钮置灰并说明。
+- 事实：`GET /v1/issues`（`issue_read_handler.go:39`，可按 project / tracker_id / repo / status / type / tag / q 过滤，上限 200）与 `GET /v1/issues/{id}`（`:112`，多仓库同 id 返回 409 并列出仓库）已存在，权限分别为 `Filter()` 与 `Resource("issue")`；本扩围不新增后端接口。
 
 ## 架构
 

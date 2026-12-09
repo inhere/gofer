@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 评审覆盖清单与结构化发现 设计
 
-> 状态：Draft 0.3 / 待人工计划批准
+> 状态：Draft 0.3 / 已批准（用户 2026-12-09「批准 c0vi 0.3、r1ez 0.3，按建议」）
 > issue：gofer-c0vi（前置 gofer-m72y 已完成；后续 gofer-m9t2 PR 评审模板依赖本设计）
 > 思考模式：RIGOROUS。核心目标：评审有明确的「该审哪些文件」，结束时能看出每个文件被谁审了没有；发现带文件、行号、严重度，能被程序读取。scope freeze：新增内置工作流模板 `review-range` 与两个内置步 `gofer/review-scope`、`gofer/review-check`，用确定性代码生成清单、匹配规则、核对覆盖、定位行号；`review-committee` 不变；不调模型、不发 PR 评论、不做增量复审（属 gofer-m9t2）、不改 job / 工作流存储结构。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停（0.1 评审有 2 项 `CORE_BLOCKING`，0.2 修订后只复核改动处）。
 
@@ -140,6 +140,8 @@ gofer wf run --template review-range -p <project> --var range=main..feat [--var 
 6. 自己实现最小的 `**` glob 匹配，不引入新依赖（SR1403）。
 
 ## 待确认事项
+
+已定（用户 2026-12-09「按建议」）：
 
 1. 覆盖不全时 `check` 是否失败？建议不失败，只在摘要顶部和结果里标出（评审同意，并建议加 `coverage_complete` 与缺失列表，已纳入）。
 2. 排除列表本期是否只用内置列表？建议是（评审同意；原因写成 `builtin:<规则>`，以后加 `exclude:` 可直接对接）。
