@@ -3,9 +3,9 @@
 // building the manifest of changed files, matching review rules, parsing the review block
 // an agent writes, locating findings in the reviewed version and counting coverage.
 //
-// It depends on the standard library and the git command only — never on job or
-// job/workflow (G022/G024), so the same code serves the built-in workflow steps today and
-// any other caller later.
+// It depends on the standard library, the git command and the leaf helper internal/procattr
+// only — never on job or job/workflow (G022/G024), so the same code serves the built-in
+// workflow steps today and any other caller later.
 package review
 
 import (
