@@ -32,7 +32,6 @@ function sendComment(): void { if (comment.value.trim()) { emit('comment', comme
 
 <template>
   <div class="drawer-body">
-    <p class="issue-id mono" data-test="drawer-issue-id">{{ issue.id }}</p>
     <label class="field">{{ t('issues.drawer.titleField') }}<input v-model="title" class="in" /></label>
     <dl class="issue-meta">
       <div><dt>{{ t('issues.drawer.type') }}</dt><dd>{{ issue.type || '—' }}</dd></div>
@@ -71,11 +70,6 @@ function sendComment(): void { if (comment.value.trim()) { emit('comment', comme
 </template>
 
 <style scoped>
-.issue-id {
-  margin: 0 0 var(--s2);
-  color: var(--accent);
-  font-size: var(--fs-sm);
-}
 .field {
   display: flex;
   flex-direction: column;

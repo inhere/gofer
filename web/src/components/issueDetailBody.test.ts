@@ -36,9 +36,9 @@ async function render(props: Record<string, unknown>): Promise<string> {
 describe('IssueDetailBody', () => {
   it('renders the issue fields, notes and comments', async () => {
     const html = await render({ issue, saving: false, expectedRev: 3, allIssues: [] })
-    expect(html).toContain('data-test="drawer-issue-id"')
-    expect(html).toContain('gofer-demo')
-    expect(html).toContain('一条 issue')
+    // 编号由外壳显示（抽屉标题行 / 详情页页头），正文里不重复
+    expect(html).not.toContain('data-test="drawer-issue-id"')
+    expect(html).toContain('value="一条 issue"')
     expect(html).toContain('tag-a')
     expect(html).toContain('备注说见')
     expect(html).toContain('评论')
