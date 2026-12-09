@@ -65,9 +65,9 @@ func NewGuestCmd() *gcli.Command {
 		bindServerFlags(c)
 	}
 	return &gcli.Command{
-		Name:  "guest",
-		Desc:  cliText("cli.guest.desc"),
-		Help:  cliText("cli.guest.help"),
+		Name: "guest",
+		Desc: cliText("cli.guest.desc"),
+		Help: cliText("cli.guest.help"),
 		Subs: []*gcli.Command{
 			{
 				Name: "open",
@@ -449,19 +449,16 @@ func runGuestOwnerGet(c *gcli.Command, group, fid string) error {
 // writeGuestDownload writes rc to -o (or to the file's own name in the current directory) and
 // reports where the file landed.
 func writeGuestDownload(c *gcli.Command, rc io.Reader, name, fid string) error {
-	dest := strings.TrimSpace(guestOwnerOpts.out)
-	if dest == "" {
-		if name == "" {
-			return guestFail("%s", cliText("cli.guest.get.err_name", "id", fid))
-		}
-		dest = filepath.Base(name)
+	dest, fromName, err := guestDownloadDest(name, fid)
+	if err != nil {
+		return err
 	}
 	if dir := filepath.Dir(dest); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return guestFail("%v", err)
 		}
 	}
-	f, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(dest, guestDownloadFlags(fromName), 0o600)
 	if err != nil {
 		return guestFail("%v", err)
 	}
@@ -475,6 +472,32 @@ func writeGuestDownload(c *gcli.Command, rc io.Reader, name, fid string) error {
 	}
 	c.Println(cliText("cli.guest.get.saved", "name", dashIfEmpty(name), "size", humanBytes(n), "path", absPath(dest)))
 	return nil
+}
+
+// guestDownloadDest picks where a download goes: -o when given, else the file's own name in the
+// current directory. That name is chosen by the other side, so only its last element is used, "."
+// and ".." are refused, and an existing file is never overwritten (fromName makes the caller open
+// it with O_EXCL): a file named Makefile or .envrc must not replace the one in the working tree.
+func guestDownloadDest(name, fid string) (dest string, fromName bool, err error) {
+	if out := strings.TrimSpace(guestOwnerOpts.out); out != "" {
+		return out, false, nil
+	}
+	base := filepath.Base(strings.TrimSpace(name))
+	if strings.TrimSpace(name) == "" || base == "." || base == ".." || base == string(filepath.Separator) {
+		return "", false, guestFail("%s", cliText("cli.guest.get.err_name", "id", fid))
+	}
+	if _, statErr := os.Lstat(base); statErr == nil {
+		return "", false, guestFail("%s", cliText("cli.guest.get.err_exists", "path", base))
+	}
+	return base, true, nil
+}
+
+// guestDownloadFlags opens a download target; one named by the other side must be a new file.
+func guestDownloadFlags(fromName bool) int {
+	if fromName {
+		return os.O_CREATE | os.O_EXCL | os.O_WRONLY
+	}
+	return os.O_CREATE | os.O_TRUNC | os.O_WRONLY
 }
 
 // runGuestReply answers one visitor, uploading the attachments first.

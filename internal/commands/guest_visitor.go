@@ -160,19 +160,19 @@ func runGuestVisitorGet(c *gcli.Command, fid string) error {
 	if closeErr != nil {
 		return guestFail("%v", closeErr)
 	}
-	dest := strings.TrimSpace(guestOwnerOpts.out)
-	if dest == "" {
-		if strings.TrimSpace(name) == "" {
-			name = fid
-		}
-		dest = filepath.Base(name)
+	if strings.TrimSpace(name) == "" {
+		name = fid
+	}
+	dest, fromName, err := guestDownloadDest(name, fid)
+	if err != nil {
+		return err
 	}
 	if dir := filepath.Dir(dest); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return guestFail("%v", err)
 		}
 	}
-	size, err := moveDownloadedFile(tmpName, dest)
+	size, err := moveDownloadedFile(tmpName, dest, fromName)
 	if err != nil {
 		return guestFail("%v", err)
 	}
@@ -181,21 +181,24 @@ func runGuestVisitorGet(c *gcli.Command, fid string) error {
 }
 
 // moveDownloadedFile puts a finished download at dest, preferring a rename and falling back to a
-// copy when the two live on different volumes.
-func moveDownloadedFile(src, dest string) (int64, error) {
-	if err := os.Rename(src, dest); err == nil {
-		st, statErr := os.Stat(dest)
-		if statErr != nil {
-			return 0, statErr
+// copy when the two live on different volumes. A target named by the other side (excl) is never
+// replaced: rename would overwrite it, so it is always created afresh with O_EXCL.
+func moveDownloadedFile(src, dest string, excl bool) (int64, error) {
+	if !excl {
+		if err := os.Rename(src, dest); err == nil {
+			st, statErr := os.Stat(dest)
+			if statErr != nil {
+				return 0, statErr
+			}
+			return st.Size(), nil
 		}
-		return st.Size(), nil
 	}
 	in, err := os.Open(src)
 	if err != nil {
 		return 0, err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	out, err := os.OpenFile(dest, guestDownloadFlags(excl), 0o600)
 	if err != nil {
 		return 0, err
 	}
@@ -277,4 +280,3 @@ func printGuestVisitorMessages(c *gcli.Command, msgs []guestclient.Message) {
 		}
 	}
 }
-

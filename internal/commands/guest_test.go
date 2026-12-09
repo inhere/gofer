@@ -202,6 +202,27 @@ func TestGuestCommandsRoundTrip(t *testing.T) {
 	if err != nil || string(got) != "# answer from the owner\n" {
 		t.Fatalf("downloaded %q (%v), want the owner's bytes", got, err)
 	}
+	// 7b. without -o the file's own name — chosen by the other side — never replaces a file in the
+	// working directory; in a directory without one it is saved under that name.
+	guestOwnerOpts.out = "" // a fresh process would start without the -o of step 7
+	work := t.TempDir()
+	t.Chdir(work)
+	if err := os.WriteFile("answer.md", []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out = runGuestCLI(t, "guest", "get", fid); code == 0 {
+		t.Fatalf("guest get over an existing answer.md succeeded:\n%s", out)
+	}
+	if b, _ := os.ReadFile("answer.md"); string(b) != "keep me" {
+		t.Fatalf("an existing file was overwritten by the download: %q", b)
+	}
+	t.Chdir(t.TempDir())
+	if code, out = runGuestCLI(t, "guest", "get", fid); code != 0 {
+		t.Fatalf("guest get by name = %d\n%s", code, out)
+	}
+	if b, _ := os.ReadFile("answer.md"); string(b) != "# answer from the owner\n" {
+		t.Fatalf("downloaded by name %q", b)
+	}
 
 	// 8. visitor: ls lists the joined group from the local state file alone.
 	code, out = runGuestCLI(t, "guest", "ls")
