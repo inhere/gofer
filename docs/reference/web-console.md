@@ -84,6 +84,21 @@ gofer 是多项目的，没有全局“当前项目”：
 - **记忆**：只有一处——选过的项目写入 `localStorage gofer.lastProject`，仅作新建表单（新建任务 / 会话 / 计划 / 定时 / 工作流 / 随手记）的默认值：来源列表带筛选时用筛选值，否则用上次的项目。列表页本身不会因为这个记忆自动加筛选。
 - **详情页**：显示所属项目的 tag，点击跳到该项目的任务列表，详情页本身不提供筛选。TODO（请核）：各详情页是否都已带项目 tag，我只核对了筛选与 URL 同步的实现。
 
+## 文本里的 @引用与解析页
+
+- 识别（`web/src/utils/refs.ts` 的 `findRefs`，两个渲染组件共用）：带类型 `@<类型>:<值>`，类型为 `job` / `plan` / `wf` / `todo` / `dec` / `work` / `flow` / `issue` / `session` / `memory`，值取 `[A-Za-z0-9._:/-]+` 再削掉结尾的 `.,;:`；省类型只认前缀已能说明类型的形态：`job-<8 位数字>-<6 位数字>-<8 位字母数字>`、`plan-` / `wf-` / `todo-` / `dec-` + 字母数字与 `_` `-`、`w-` + 恰好 10 位十六进制（`w-docker-claude` 这类 worker 名不识别）。`@` 前一个字符是 `[A-Za-z0-9._%+-]` 时不算（邮箱）。
+- 渲染在哪：`DocLinkText.vue`（计划描述、todo 标题、issue 备注与评论；文档路径与引用合并切片，重叠时取先开始、较长者）与 `MarkdownBlock.vue`（todo 备注、会话 / 记忆 / 验收等 markdown）。MarkdownBlock 在 `DOMPurify.sanitize` 之后、在消毒后的 DOM 上把文本节点改成 `<a data-ref-link>`（跳过 `a` / `code` / `pre`），节点与地址都经 `createElement` / `textContent` 生成，原文不进 HTML；改写前先把内容自带的 `data-ref-link` 属性削掉（`stripForgedRefLinks`），只认自己生成的；不传 `docContext` 时也会生成引用链接（原有的文档阅读增强仍只在有 `docContext` 时生效）。点击只接管 `data-ref-link` 且 `href` 以 `/ref/` 开头的锚点，带修饰键 / 非左键的点击交给浏览器。
+- 解析（`views/RefRedirect.vue`，路由 `/ref/:type/:value(.*)`）：已知类型直接 `router.replace(refTarget(type, value))`；`todo` 先调 `GET /v1/todos/{todo_id}` 取 `plan_id` 再 `router.replace('/plans/<plan_id>?todo=<todo_id>')`（计划详情加载后自动打开该 todo 抽屉，关抽屉时清掉 `?todo=`）；`@dec-…` 去 `/today?notice=dec-no-detail`，今天页显示一行提示并用 `replace` 清掉参数；未知类型 / 查不到时显示「找不到 <引用>」与「返回」。
+- 链接地址与具体页面解耦：以后改页面路径只需改 `refTarget`（`web/src/utils/refs.ts`）。
+
+## Issue 详情页与「全部项目」
+
+- `/issues/:id`（`views/IssueDetail.vue`，props `id`）：正文与抽屉共用 `components/IssueDetailBody.vue`（抽屉 `IssueDrawer.vue` 只剩外壳 + 「在新页面打开」）。数据：`findIssue(id, tracker?)` 调 `GET /v1/issues/{id}` 得 `tracker_id` → `getTrackerIssue` 取正文 → `listTrackerIssues(trackerId)` 取该条的 `rev`（保存时的 `expected_rev`）与该仓库全部 issue（父子关系）→ `listTrackerRepos` 生成 `docContext`；`useWhoami` + `pageWriteBlock` 得 `writeBlock`（只读身份灰显）。
+- 同一 id 在多个仓库时服务端 409，`utils/issueConflict.ts` 的 `parseIssueConflict` 解析 `pass tracker_id: a, b` 列出仓库让用户选（写 `?tracker=`）；解析不出来就显示原始错误；404 显示「找不到」。
+- 监听 `route.params.id` 与 `route.query.tracker`：父子条目链接在页内跳到另一个 id 时重新加载。
+- 保存 / 评论在 `composables/useIssueEditing.ts`（抽屉与详情页共用），保存总是带 `expected_rev`，两个人同时编辑时后到的拿 409 而不是静默覆盖。
+- 「全部项目」（`views/Issues.vue` + `utils/issueListMode.ts`）：`TrackerRepoPicker` 的 `allowAll` 只在 issue 页开；`?tracker=all` 时列表走 `GET /v1/issues`，只发 `q` 与 `limit=200`（状态 / 类型 / 标签仍在前端筛），固定平铺、多一列仓库，`total > 显示条数` 时给出「共 N 条，显示前 M 条」；点行去 `/issues/<id>?tracker=<tracker_id>`；新建、批量编辑与同步置灰。显式选中「全部项目」不会被改回最近同步的仓库；换仓库把 `?tracker=` 写回地址栏。
+
 ## 截图检查脚本
 
 `web/scripts/shots.mjs` 对 6 个代表页（今天、工作台、任务、计划、会话、工作流）加各自的详情页（任务、计划、工作流；id 取列表接口第一条，没有数据或没有 token 则跳过详情），按 4 种宽度（1440 / 1024 / 800 / 390）× 2 种主题 × 2 种语言拍整页截图，默认共 `9 个页面（6 列表 + 3 详情）× 16 = 144` 张。截图给人审阅，不做像素比对，也不进 CI。

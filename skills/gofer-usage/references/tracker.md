@@ -221,6 +221,8 @@ gofer init hooks --remove --prime-only --agent all
 
 - Issues 页（`/issues`）与记忆页（`/memory`）是两个独立页面：Issues 页的「记忆」页签点一下跳到 `/memory`，旧链接 `/issues?tab=memories…` 自动带参数重定向过去。
 - Issues 页：树形（子 issue 挂在父下、可折叠，父行显示「N/M 已关闭」）/ 平铺切换；分页；勾选后批量关闭（可填统一原因）/ 改状态 / 加标签，个别失败逐条列出；抽屉的「关系」区显示父子、阻塞与其它依赖。变更在下次 `repo sync` 拉回本地。
+- issue 有独立详情页 `/issues/<id>`（抽屉标题旁「在新页面打开」、文本里的 `@issue:<id>` 引用都指到这里）：与抽屉同一份正文，可编辑与评论（保存带版本号，并发编辑不会被静默覆盖）；同一个 id 在多个仓库时先让你选仓库（`?tracker=<tracker_id>`）。父子条目链接在页内直接换 id 重新加载。
+- 仓库下拉里的**「全部项目」**（`?tracker=all`）：跨仓库列 issue（单次最多 200 条，超出时显示「共 N 条，显示前 200 条」），多一列仓库、固定平铺，点行进 `/issues/<id>?tracker=<tracker_id>`；这一档下新建与批量编辑置灰并说明（issue 必须落到一个仓库里），已显式选中「全部项目」时不会被改回最近同步的仓库。
 - server 也能新建 issue（`POST /v1/tracker/repos/{tracker_id}/issues`、收集箱转 issue、job 发现建 issue）：它先只在 server 镜像里，标「待同步」，下次 `gofer repo sync` 进本地。若本地在拉到它之前恰好给另一个 issue 分配了同一个 id，同步时 server 的那条会换成新 id（备注里有记录），两条都保留；新 id 的 issue 同步后出现在本地。仓库还没同步过（没有 id 前缀）时 server 不能新建。
 - 「同步」按钮 / `gofer repo sync --remote <tracker_id>`：由 server 派一个内部 exec job 在该仓库目录执行同步（只允许人操作，项目需 `allow_exec`）。
 - Memories 列表（`/memory`，侧栏「协作」组、手机「更多」里也有，命令面板搜「记忆」）：作用域 chip（**全部 / 仓库 / 项目 / 全局**，写进 `?memory_scope=`，项目作用域再带 `?memory_project=`）、关键字（`?q=`）、仓库用仓库下拉（每项「项目 / 仓库目录名」+ tracker id 与路径末两级，选中后显示完整路径并可复制，`?tracker=`），搜索与作用域都可分享、后退可复原；类型筛选、摘要、「N 天前」、doctor 标记（⚠ 久未更新 / 交接已过期 / 缺摘要 / 疑似重复）与「只看有标记的」；全局作用域另有各机器最近一次 `gofer memory sync --global` 的同步状态。
