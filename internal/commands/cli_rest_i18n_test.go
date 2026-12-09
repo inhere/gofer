@@ -24,7 +24,7 @@ var (
 
 // restHelpRoots are the command subtrees this step migrates.
 var restHelpRoots = []string{
-	"agent", "auth", "hook", "issue", "mcp", "memory", "repo", "schedule", "seat",
+	"agent", "auth", "guest", "hook", "issue", "mcp", "memory", "repo", "schedule", "seat",
 	"settings", "stage", "steward", "team", "template", "thread", "tool", "tunnel", "work", "workflow", "doctor",
 }
 

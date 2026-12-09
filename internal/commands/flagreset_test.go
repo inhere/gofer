@@ -24,6 +24,8 @@ import (
 func flagGlobals() map[string]any {
 	return map[string]any{
 		"doctorOpts":            &doctorOpts,
+		"guestOwnerOpts":        &guestOwnerOpts,
+		"guestVisitorOpts":      &guestVisitorOpts,
 		"agentListOpts":         &agentListOpts,
 		"authOpts":              &authOpts,
 		"authGrantOpts":         &authGrantOpts,
