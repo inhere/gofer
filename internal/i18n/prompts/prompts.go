@@ -225,10 +225,12 @@ type (
 	WorkflowReviewData struct {
 		Task string
 	}
-	// WorkflowVerifyData feeds NameWorkflowVerify: the file name each reviewer's report
-	// has and the (multi-line) result directories that hold them.
+	// WorkflowVerifyData feeds NameWorkflowVerify: the review target (so the verifier
+	// checks findings against what was reviewed, not whatever the tree holds now), the
+	// file name each reviewer's report has and the (multi-line) result directories that
+	// hold them.
 	WorkflowVerifyData struct {
-		StdoutFile, ResultDir string
+		Task, StdoutFile, ResultDir string
 	}
 	// ResidentOpeningData feeds NameResidentOpening: the project the session serves
 	// ("" = none), the configured agent name, the letter tag its letters arrive in and

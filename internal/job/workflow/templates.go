@@ -91,7 +91,7 @@ func BuiltinWorkflowTemplatesIn(lang i18n.Lang) []WorkflowTemplate {
 				// The review reports reach the verifier as FILE PATHS (result_dir), never
 				// interpolated into a command line.
 				{Name: "summary", ProjectKey: "${vars.project}", Agent: "${vars.verifier}", Runner: "${vars.runner}", ReadOnly: true,
-					Prompt: prompts.MustRender(lang, prompts.NameWorkflowVerify, prompts.WorkflowVerifyData{StdoutFile: store.StdoutFile, ResultDir: "${steps.reviews.result_dir}"})},
+					Prompt: prompts.MustRender(lang, prompts.NameWorkflowVerify, prompts.WorkflowVerifyData{Task: "${vars.task}", StdoutFile: store.StdoutFile, ResultDir: "${steps.reviews.result_dir}"})},
 			}},
 		},
 		{
