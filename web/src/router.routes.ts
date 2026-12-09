@@ -86,6 +86,13 @@ export const routes: RouteRecordRaw[] = [
   },
   // 记忆：仓库（.gofer/tracker） / 项目 / 全局三档作用域，原 Issues 页的记忆页签。
   { path: '/memory', name: 'memory', component: () => import('./views/Memory.vue') },
+  // issue 独立详情页（设计 2026-12-09 §0.4）：`@issue:…` 与抽屉的「在新页面打开」都指过来。
+  {
+    path: '/issues/:id',
+    name: 'issue-detail',
+    component: () => import('./views/IssueDetail.vue'),
+    props: true,
+  },
   {
     path: '/plans/:id',
     name: 'plan-detail',

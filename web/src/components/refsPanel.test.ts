@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import RefsPanel from './RefsPanel.vue'
 import type { RefItem } from '../api/types'
 
-const sources = import.meta.glob(['../views/JobDetail.vue', '../views/PlanDetail.vue', './IssueDrawer.vue', '../api/client.ts'], {
+const sources = import.meta.glob(['../views/JobDetail.vue', '../views/PlanDetail.vue', './IssueDetailBody.vue', '../api/client.ts'], {
   eager: true,
   query: '?raw',
   import: 'default',
@@ -80,8 +80,8 @@ describe('RefsPanel wiring', () => {
     expect(s).toContain('<RefsPanel v-if="plan" kind="plan" :id="plan.plan_id" />')
   })
 
-  it('is mounted in the issue drawer, kind=issue', () => {
-    const s = src('./IssueDrawer.vue')
+  it('is mounted in the issue drawer and the issue page, kind=issue', () => {
+    const s = src('./IssueDetailBody.vue')
     expect(s).toContain("import RefsPanel from './RefsPanel.vue'")
     expect(s).toContain('<RefsPanel kind="issue" :id="issue.id" />')
   })

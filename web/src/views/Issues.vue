@@ -6,11 +6,9 @@ import IssueDrawer from '../components/IssueDrawer.vue'
 import {
   batchTrackerIssues,
   createTrackerIssue,
-  commentTrackerIssue,
   getTrackerIssue,
   listTrackerIssues,
   listTrackerRepos,
-  updateTrackerIssue,
 } from '../api/client'
 import type { TrackerBatchSet, TrackerIssue, TrackerIssueView, TrackerRepo } from '../api/types'
 import { buildIssueTree, type IssueNode } from '../utils/issueTree'
@@ -21,6 +19,7 @@ import {
   buildNewIssueRequest, ISSUE_PRIORITIES, ISSUE_TYPES, issueRepoLabel, issueRepos,
 } from '../utils/dispatch'
 import { useRepoSync } from '../utils/useRepoSync'
+import { useIssueEditing } from '../composables/useIssueEditing'
 import { pageWriteBlock } from '../utils/pageGate'
 import { useWhoami } from '../store/whoami'
 import { fmtTrackerTime, trackerForIssueId, trackerIssueMatches } from '../utils/trackerView'
@@ -70,6 +69,8 @@ function toggleExpand(id: string, current: boolean): void {
   expandOverrides.value = next
 }
 const saving = ref(false)
+// 保存 / 评论（带 expected_rev 的并发保护）与详情页共用一份实现，错误仍写到本页的错误区。
+const { saveIssue: putIssue, addComment: postComment } = useIssueEditing((message) => { error.value = message })
 
 // 分页（前端）：列表接口本就整仓返回（过滤/树形也依赖全量），~1000 条下切页成本可忽略。
 const PAGE_SIZE_KEY = 'gofer.issues.pagesize'
@@ -263,28 +264,18 @@ function closeDrawer(): void {
 }
 
 async function saveIssue(value: { title: string; status: string; priority: number; description: string }): Promise<void> {
-  if (!selectedRow.value || saving.value) return
-  saving.value = true
-  try {
-    await updateTrackerIssue(trackerId.value, selectedRow.value.id, { ...value, expected_rev: selectedRow.value.rev })
-    await load()
-    const refreshed = issues.value.find((item) => item.id === selectedRow.value?.id)
-    if (refreshed) await openIssue(refreshed)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    saving.value = false
-  }
+  if (!selectedRow.value) return
+  const editTarget = { trackerId: trackerId.value, id: selectedRow.value.id, rev: selectedRow.value.rev }
+  if (!(await putIssue(value, editTarget))) return
+  await load()
+  const refreshed = issues.value.find((item) => item.id === editTarget.id)
+  if (refreshed) await openIssue(refreshed)
 }
 
 async function addComment(text: string): Promise<void> {
   if (!selectedRow.value) return
-  try {
-    await commentTrackerIssue(trackerId.value, selectedRow.value.id, text)
-    await openIssue(selectedRow.value)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  }
+  const editTarget = { trackerId: trackerId.value, id: selectedRow.value.id, rev: selectedRow.value.rev }
+  if (await postComment(text, editTarget)) await openIssue(selectedRow.value)
 }
 
 onMounted(async () => {
@@ -419,7 +410,7 @@ onMounted(async () => {
         <button type="button" class="page-btn" :disabled="currentPage >= pageCount" data-test="page-next" @click="gotoPage(currentPage + 1)">{{ t('issues.pager.next') }}</button>
       </nav>
     </template>
-    <IssueDrawer v-if="selected" :issue="selected" :doc-context="issueDocContext" :all-issues="issueNodes" @open-issue="openById" :saving="saving" :write-block="writeBlock" :expected-rev="selectedRow?.rev ?? 0" @close="closeDrawer" @save="saveIssue" @comment="addComment" />
+    <IssueDrawer v-if="selected" :issue="selected" :doc-context="issueDocContext" :all-issues="issueNodes" :tracker-id="trackerId" @open-issue="openById" :saving="saving" :write-block="writeBlock" :expected-rev="selectedRow?.rev ?? 0" @close="closeDrawer" @save="saveIssue" @comment="addComment" />
   </main>
 </template>
 

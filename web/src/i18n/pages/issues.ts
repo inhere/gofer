@@ -98,6 +98,14 @@ export const issues: PageDict = {
     'issues.drawer.comments': '评论',
     'issues.drawer.comment': '评论',
     'issues.drawer.commentPlaceholder': '发表评论',
+    'issues.drawer.openPage': '在新页面打开',
+
+    // 独立详情页（views/IssueDetail.vue）
+    'issues.detail.back': '返回 issue 列表',
+    'issues.detail.loading': '正在加载…',
+    'issues.detail.missing': '找不到这个 issue（{id}）',
+    'issues.detail.conflict': '这个 id 在多个仓库里，选一个查看：',
+    'issues.detail.pickRepo': '选择仓库',
 
     // utils/trackerView.ts：仓库行
     'issues.tracker.repo.unassigned': '未归属',
@@ -219,6 +227,14 @@ export const issues: PageDict = {
     'issues.drawer.comments': 'Comments',
     'issues.drawer.comment': 'Comment',
     'issues.drawer.commentPlaceholder': 'Write a comment',
+    'issues.drawer.openPage': 'Open in a new page',
+
+    // Issue detail page (views/IssueDetail.vue)
+    'issues.detail.back': 'Back to the issue list',
+    'issues.detail.loading': 'Loading…',
+    'issues.detail.missing': 'No such issue ({id})',
+    'issues.detail.conflict': 'This id exists in several repositories; pick one:',
+    'issues.detail.pickRepo': 'Pick a repository',
 
     'issues.tracker.repo.unassigned': 'Unassigned',
 
