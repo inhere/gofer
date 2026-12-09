@@ -15,6 +15,9 @@ export const refs: PageDict = {
     'refs.field.body': '正文',
     'refs.field.other': '字段 {name}',
     'refs.loadFailed': '被引用列表加载失败',
+    // 引用解析页（views/RefRedirect.vue）：/ref/<类型>/<值> 找不到目标时
+    'refs.notFound': '找不到引用 {ref}',
+    'refs.back': '返回',
   },
   en: {
     'refs.title': 'Referenced by ({n})',
@@ -29,5 +32,7 @@ export const refs: PageDict = {
     'refs.field.body': 'body',
     'refs.field.other': 'field {name}',
     'refs.loadFailed': 'Failed to load references',
+    'refs.notFound': 'No such reference: {ref}',
+    'refs.back': 'Back',
   },
 }

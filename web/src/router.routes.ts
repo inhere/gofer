@@ -61,6 +61,9 @@ export const routes: RouteRecordRaw[] = [
     props: true,
   },
   { path: '/plans', name: 'plans', component: () => import('./views/Plans.vue') },
+  // 引用解析（设计 2026-12-09）：文本里的 `@job-…` / `@issue:xyz` 都指到这里，再由它转去
+  // 真正的页面；值可能有 `/`，所以用 `(.*)`。
+  { path: '/ref/:type/:value(.*)', name: 'ref', component: () => import('./views/RefRedirect.vue') },
   // 流程（设计 2026-12-03）：「流程」侧栏一级入口，列表（含已结束）+ 整页详情与时间线。
   // 数据仍是工作项的一部分，流程 id 就是工作项 id。
   { path: '/flows', name: 'flows', component: () => import('./views/Flows.vue') },

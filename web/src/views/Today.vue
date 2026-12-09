@@ -3,7 +3,7 @@
 // （链到工作台）。没有 digest、整理建议、收集箱这类卡；等我为空时首屏只有一句空态（健康状态不占地方）；
 // 状态条只在有告警时出现。数据与撤销窗口在 store/today.ts，与顶栏「待我决策」浮层共用。
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DecisionQueue from '../components/today/DecisionQueue.vue'
 import TodayStatusBar from '../components/today/TodayStatusBar.vue'
 import TodayPlans from '../components/today/TodayPlans.vue'
@@ -35,6 +35,18 @@ import { useWhoami } from '../store/whoami'
 
 // 只读身份（调用方上限 read_only）只能看：专注处理整页都在做写操作，灰显并说明原因（gofer-darr）。
 const { readOnly } = useWhoami()
+
+// 引用解析页把 @dec-… 送到这里（`?notice=dec-no-detail`）：显示一次提示并把参数从地址里
+// 清掉（replace），刷新后不再重复。
+const route = useRoute()
+const router = useRouter()
+const notice = ref(typeof route.query.notice === 'string' ? route.query.notice : '')
+function clearNoticeQuery(): void {
+  if (!route.query.notice) return
+  const query = { ...route.query }
+  delete query.notice
+  void router.replace({ path: route.path, query })
+}
 
 const nowSec = ref(Math.floor(Date.now() / 1000))
 let clock: ReturnType<typeof setInterval> | null = null
@@ -81,6 +93,7 @@ function onPageHide(): void {
 
 onMounted(() => {
   if (document.visibilityState !== 'hidden') beginTodayVisit()
+  clearNoticeQuery()
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pagehide', onPageHide)
   void refreshToday()
@@ -101,6 +114,7 @@ onUnmounted(() => {
   <div class="today page">
     <section class="today-main">
       <p v-if="todayError" class="today-err mono">{{ todayError }}</p>
+      <p v-if="notice === 'dec-no-detail'" class="today-notice" data-test="today-notice">{{ t('today.notice.decNoDetail') }}</p>
 
       <header class="today-hero">
         <h1 data-test="today-title">
@@ -170,6 +184,15 @@ onUnmounted(() => {
   margin: 0 0 var(--s2);
   color: var(--fail);
   font-size: var(--fs-xs);
+}
+.today-notice {
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  font-size: var(--fs-sm);
 }
 .today-hero {
   margin: 0 0 var(--s4);

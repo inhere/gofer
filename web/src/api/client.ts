@@ -1735,6 +1735,12 @@ export function addTodo(
   })
 }
 
+// 读一个 todo（GET /v1/todos/{id}）：只要拿到 todo id 就要能找到所属计划，web 的
+// @todo-… 引用解析页用它。
+export function getTodo(todoId: string): Promise<Todo> {
+  return request<Todo>(`/v1/todos/${encodeURIComponent(todoId)}`)
+}
+
 // 勾/取消 todo 的 done（PATCH /v1/todos/{id}，旧二态入口）。
 export function updateTodo(todoId: string, done: boolean): Promise<Todo> {
   return request<Todo>(`/v1/todos/${encodeURIComponent(todoId)}`, {
