@@ -611,6 +611,7 @@ var routeDecls = map[string]routeDecl{
 	"GET /v1/plans/{id}/todos/{todo_id}/comments":          {user: Public(), scope: Resource("plan")},
 	"GET /v1/plans/{id}/handoff":                           {user: Public(), scope: Resource("plan")},
 	"GET /v1/plans/{id}/handoff/history":                   {user: Public(), scope: Resource("plan")},
+	"GET /v1/todos/{todo_id}":                              {user: Public(), scope: Resource("todo")},
 	"GET /v1/todos/{todo_id}/comments":                     {user: Public(), scope: Resource("todo")},
 	"GET /v1/work-items/stages":                            {user: Public(), scope: Filter()},
 	"GET /v1/work-items/{id}/stage":                        {user: Public(), scope: Resource("work_item")},

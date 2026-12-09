@@ -1025,6 +1025,10 @@ Pausing an already paused plan replaces the deadline, which is how a watch is ex
 
 The card goes away once the plan is resumed, its deadline moves into the future, or the plan is done / archived. `repo prime`'s focus line shows a watching plan as 「观察中 · 到 <date>（<reason>）」 instead of its next todo, and 「观察期已到，待决定」 once the deadline has passed.
 
+## Reading one plan todo by id (`GET /v1/todos/{todo_id}`)
+
+Answers the todo view of one checklist item, addressed by the todo id alone — the same shape the `todos[]` of `GET /v1/plans/{id}` uses (including `plan_id` and `project`), so a reader holding only a todo id can tell which plan the item belongs to. `404` for an unknown id; the usual project ceiling applies (`Resource("todo")`), so an item of a project outside the caller's ceiling answers the generic `404` like any other out-of-scope record. Read-only, no permission.
+
 ## Plan todo send-back (`POST /v1/todos/{todo_id}/reject`)
 
 Sends a `done` or `doing` checklist item back and puts its replacements in its place in the chain. Body `{note, replaces?[{title, assignee?, model?}]}`:

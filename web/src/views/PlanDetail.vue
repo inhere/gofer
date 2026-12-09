@@ -742,7 +742,15 @@ const todoOpen = computed<Todo | null>(
 const todoDrawerOpen = computed({
   get: () => todoOpen.value !== null,
   set: (v: boolean) => {
-    if (!v) todoOpenId.value = ''
+    if (!v) {
+      todoOpenId.value = ''
+      // 深链 `?todo=` 也一并清掉：关掉抽屉后刷新 / 回退不该再把它打开。
+      if (route.query.todo) {
+        const query = { ...route.query }
+        delete query.todo
+        void router.replace({ path: route.path, query })
+      }
+    }
   },
 })
 function openTodo(todo: Todo): void {
@@ -856,6 +864,9 @@ async function fetchPlan(): Promise<void> {
   }
 	try {
 		plan.value = await getPlan(props.id)
+		// 引用解析页经 `/plans/<id>?todo=<todo>` 进来：条目在这一次加载里才看得到。
+		const wanted = typeof route.query.todo === 'string' ? route.query.todo : ''
+		if (wanted) openTodoById(wanted)
 		jobsPage.value = clampPage(jobsPage.value, jobsPageCount.value)
 		if (jobsPage.value !== readPageQuery(route.query, 'jobsPage')) {
 			writeJobsPageQuery(jobsPage.value)
@@ -1164,6 +1175,14 @@ watch(
   () => route.query.jobsPage,
   (value) => {
     jobsPage.value = readPageQuery({ jobsPage: value }, 'jobsPage')
+  },
+)
+
+// 页内跳转到另一个 `?todo=`（例如从抽屉里点父子条目）也要开对应的抽屉。
+watch(
+  () => route.query.todo,
+  (value) => {
+    if (typeof value === 'string' && value) openTodoById(value)
   },
 )
 

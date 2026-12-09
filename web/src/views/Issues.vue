@@ -6,11 +6,11 @@ import IssueDrawer from '../components/IssueDrawer.vue'
 import {
   batchTrackerIssues,
   createTrackerIssue,
-  commentTrackerIssue,
   getTrackerIssue,
+  listAllIssues,
   listTrackerIssues,
   listTrackerRepos,
-  updateTrackerIssue,
+  type IssueBrief,
 } from '../api/client'
 import type { TrackerBatchSet, TrackerIssue, TrackerIssueView, TrackerRepo } from '../api/types'
 import { buildIssueTree, type IssueNode } from '../utils/issueTree'
@@ -21,6 +21,8 @@ import {
   buildNewIssueRequest, ISSUE_PRIORITIES, ISSUE_TYPES, issueRepoLabel, issueRepos,
 } from '../utils/dispatch'
 import { useRepoSync } from '../utils/useRepoSync'
+import { ALL_TRACKERS, allIssuesQuery, pickTracker, truncationNote } from '../utils/issueListMode'
+import { useIssueEditing } from '../composables/useIssueEditing'
 import { pageWriteBlock } from '../utils/pageGate'
 import { useWhoami } from '../store/whoami'
 import { fmtTrackerTime, trackerForIssueId, trackerIssueMatches } from '../utils/trackerView'
@@ -32,7 +34,7 @@ import TrackerRepoPath from '../ui/TrackerRepoPath.vue'
 import TrackerRepoPicker from '../ui/TrackerRepoPicker.vue'
 import type { FilterChipItem } from '../ui/filterChips'
 
-type IssueRow = TrackerIssue & { data: TrackerIssue['body'] }
+type IssueRow = TrackerIssue & { data: TrackerIssue['body']; trackerId?: string }
 
 const route = useRoute()
 const router = useRouter()
@@ -70,6 +72,8 @@ function toggleExpand(id: string, current: boolean): void {
   expandOverrides.value = next
 }
 const saving = ref(false)
+// 保存 / 评论（带 expected_rev 的并发保护）与详情页共用一份实现，错误仍写到本页的错误区。
+const { saveIssue: putIssue, addComment: postComment } = useIssueEditing((message) => { error.value = message })
 
 // 分页（前端）：列表接口本就整仓返回（过滤/树形也依赖全量），~1000 条下切页成本可忽略。
 const PAGE_SIZE_KEY = 'gofer.issues.pagesize'
@@ -101,6 +105,8 @@ const newMsg = ref('')
 const newForm = ref({ trackerId: '', title: '', description: '', priority: '2', type: 'task' })
 const createRepos = computed(() => issueRepos(repos.value))
 function openNewIssue(): void {
+  // 「全部项目」下不能新建：issue 必须落到一个仓库里。
+  if (isAllMode.value) return
   newOpen.value = !newOpen.value
   newError.value = ''
   newMsg.value = ''
@@ -127,11 +133,20 @@ async function submitNewIssue(): Promise<void> {
 }
 
 const repo = computed(() => repos.value.find((item) => item.tracker_id === trackerId.value))
+// 「全部项目」（设计 2026-12-09 §0.4）：跨仓库列表，固定平铺视图、只读。
+const isAllMode = computed(() => trackerId.value === ALL_TRACKERS)
+const allTotal = ref(0)
+const allTruncation = computed(() => truncationNote(allTotal.value, issues.value.length))
+const showTree = computed(() => !isAllMode.value && viewMode.value === 'tree')
+const repoLabelOf = (id: string | undefined): string => {
+  const found = repos.value.find((item) => item.tracker_id === id)
+  return found ? issueRepoLabel(found) : (id ?? '')
+}
 const issueDocContext = computed(() => repo.value ? { projectKey: repo.value.project_key, base: normalizeDocBase(repo.value.rel_path) } : undefined)
 const filteredIssues = computed(() => issues.value.filter((row) => trackerIssueMatches(row.data, row.id, statuses.value, typeFilter.value, tagFilter.value, query.value)))
 const issueNodes = computed<IssueNode[]>(() => issues.value.map((r) => ({ id: r.id, title: r.data.title, status: r.data.status, parent: r.data.parent, deps: r.data.deps })))
 const issueById = computed(() => new Map(issues.value.map((r) => [r.id, r])))
-const treeRows = computed(() => buildIssueTree(issueNodes.value, new Set(filteredIssues.value.map((r) => r.id)), expandOverrides.value, viewMode.value === 'flat')
+const treeRows = computed(() => buildIssueTree(issueNodes.value, new Set(filteredIssues.value.map((r) => r.id)), expandOverrides.value, !showTree.value)
   .map((e) => ({ e, row: issueById.value.get(e.id)! })))
 function parentLabel(id: string): string {
   const p = issueById.value.get(id)
@@ -195,9 +210,17 @@ async function loadRepos(): Promise<void> {
   const result = await listTrackerRepos()
   repos.value = result.repos ?? []
   const recent = [...repos.value].sort((a, b) => b.last_sync_at - a.last_sync_at)[0]
-  if (!trackerId.value || !repos.value.some((item) => item.tracker_id === trackerId.value)) {
-    trackerId.value = recent?.tracker_id ?? ''
+  // 显式选的「全部项目」不被改回最近同步的仓库。
+  trackerId.value = pickTracker(trackerId.value, repos.value.map((item) => item.tracker_id), recent?.tracker_id ?? '')
+}
+
+// 「全部项目」的行只有 issue 摘要：包成与单仓库行同形的对象，模板与筛选不用分叉。
+function briefRow(brief: IssueBrief): IssueRow {
+  const body: TrackerIssue['body'] = {
+    id: brief.id, title: brief.title, type: brief.type, status: brief.status,
+    priority: brief.priority, tags: brief.tags, updated_at: brief.updated_at,
   }
+  return { id: brief.id, rev: 0, updated_at: brief.updated_at ?? '', body, data: body, trackerId: brief.tracker_id }
 }
 
 async function load(): Promise<void> {
@@ -205,8 +228,15 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const issueResult = await listTrackerIssues(trackerId.value)
-    issues.value = (issueResult.issues ?? []).map((item) => ({ ...item, data: item.body }))
+    if (isAllMode.value) {
+      const result = await listAllIssues(allIssuesQuery(query.value))
+      allTotal.value = result.total ?? 0
+      issues.value = (result.issues ?? []).map(briefRow)
+    } else {
+      allTotal.value = 0
+      const issueResult = await listTrackerIssues(trackerId.value)
+      issues.value = (issueResult.issues ?? []).map((item) => ({ ...item, data: item.body }))
+    }
     const present = new Set(issues.value.map((r) => r.id))
     if ([...selectedIds.value].some((id) => !present.has(id))) selectedIds.value = new Set([...selectedIds.value].filter((id) => present.has(id)))
   } catch (e) {
@@ -242,13 +272,20 @@ async function changeRepo(): Promise<void> {
 }
 
 // repo 选择：仓库视为项目，但下拉要按「项目 / 目录」区分（P6，issue gofer-hez1）。
+// 选中值同步到地址栏（?tracker=），刷新 / 分享链接仍在这一档。
 function pickRepo(value: string): void {
   if (!value || value === trackerId.value) return
   trackerId.value = value
+  void router.replace({ path: route.path, query: { ...route.query, tracker: value } })
   void changeRepo()
 }
 
 async function openIssue(row: IssueRow): Promise<void> {
+  // 「全部项目」下不猜仓库：直接去独立详情页（带上这一行的仓库）。
+  if (isAllMode.value) {
+    void router.push({ path: `/issues/${encodeURIComponent(row.id)}`, query: { tracker: row.trackerId ?? '' } })
+    return
+  }
   selectedRow.value = row
   selected.value = await getTrackerIssue(trackerId.value, row.id)
   void router.replace({ query: { ...route.query, issue: row.id } })
@@ -263,28 +300,18 @@ function closeDrawer(): void {
 }
 
 async function saveIssue(value: { title: string; status: string; priority: number; description: string }): Promise<void> {
-  if (!selectedRow.value || saving.value) return
-  saving.value = true
-  try {
-    await updateTrackerIssue(trackerId.value, selectedRow.value.id, { ...value, expected_rev: selectedRow.value.rev })
-    await load()
-    const refreshed = issues.value.find((item) => item.id === selectedRow.value?.id)
-    if (refreshed) await openIssue(refreshed)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    saving.value = false
-  }
+  if (!selectedRow.value) return
+  const editTarget = { trackerId: trackerId.value, id: selectedRow.value.id, rev: selectedRow.value.rev }
+  if (!(await putIssue(value, editTarget))) return
+  await load()
+  const refreshed = issues.value.find((item) => item.id === editTarget.id)
+  if (refreshed) await openIssue(refreshed)
 }
 
 async function addComment(text: string): Promise<void> {
   if (!selectedRow.value) return
-  try {
-    await commentTrackerIssue(trackerId.value, selectedRow.value.id, text)
-    await openIssue(selectedRow.value)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  }
+  const editTarget = { trackerId: trackerId.value, id: selectedRow.value.id, rev: selectedRow.value.rev }
+  if (await postComment(text, editTarget)) await openIssue(selectedRow.value)
 }
 
 onMounted(async () => {
@@ -318,7 +345,7 @@ onMounted(async () => {
         </p>
       </div>
       <div class="head-actions">
-        <button class="btn" type="button" data-test="new-issue-toggle" :aria-expanded="newOpen" @click="openNewIssue">
+        <button class="btn" type="button" data-test="new-issue-toggle" :aria-expanded="newOpen" :disabled="isAllMode" :title="isAllMode ? t('issues.allNeedsRepo') : undefined" @click="openNewIssue">
           {{ t('issues.new') }}
         </button>
         <button
@@ -354,9 +381,9 @@ onMounted(async () => {
 
     <section class="meta-panel">
       <div class="repo-row">
-        <TrackerRepoPicker :model-value="trackerId" :repos="repos" @update:model-value="pickRepo" />
+        <TrackerRepoPicker :model-value="trackerId" :repos="repos" allow-all @update:model-value="pickRepo" />
         <TrackerRepoPath :repo="repo" :placeholder="t('issues.repoPlaceholder')" />
-        <button class="btn" type="button" data-test="sync-repo" :disabled="syncing || !trackerId" :title="t('issues.repoSyncTitle')" @click="syncRepo">{{ syncing ? t('issues.repoSyncing') : t('issues.repoSync') }}</button>
+        <button class="btn" type="button" data-test="sync-repo" :disabled="syncing || !trackerId || isAllMode" :title="t('issues.repoSyncTitle')" @click="syncRepo">{{ syncing ? t('issues.repoSyncing') : t('issues.repoSync') }}</button>
       </div>
       <div class="sync-summary">
         <template v-if="repo">
@@ -376,16 +403,17 @@ onMounted(async () => {
     <template v-else>
       <section class="filter-panel">
         <div class="seg" role="group" :aria-label="t('issues.view.label')">
-          <button type="button" class="seg-btn" :class="{ 'seg-btn--on': viewMode === 'tree' }" :aria-pressed="viewMode === 'tree'" data-test="view-tree" @click="setViewMode('tree')">{{ t('issues.view.tree') }}</button>
-          <button type="button" class="seg-btn" :class="{ 'seg-btn--on': viewMode === 'flat' }" :aria-pressed="viewMode === 'flat'" data-test="view-flat" @click="setViewMode('flat')">{{ t('issues.view.flat') }}</button>
+          <button type="button" class="seg-btn" :disabled="isAllMode" :class="{ 'seg-btn--on': showTree }" :aria-pressed="showTree" data-test="view-tree" @click="setViewMode('tree')">{{ t('issues.view.tree') }}</button>
+          <button type="button" class="seg-btn" :class="{ 'seg-btn--on': !showTree }" :aria-pressed="!showTree" data-test="view-flat" @click="setViewMode('flat')">{{ t('issues.view.flat') }}</button>
         </div>
         <FilterChips v-model="statuses" multiple :items="statusItems" :label="t('issues.col.status')" />
         <label class="field field--inline">{{ t('issues.filter.type') }}<input v-model="typeFilter" class="in" :placeholder="t('issues.filter.typePlaceholder')" /></label>
         <label class="field field--inline">{{ t('issues.filter.tag') }}<input v-model="tagFilter" class="in" :placeholder="t('issues.filter.tagPlaceholder')" /></label>
         <label class="field field--inline query-field">{{ t('issues.filter.query') }}<input v-model="query" class="in" :placeholder="t('issues.filter.queryIssues')" /></label>
       </section>
-      <p class="hint-line" data-test="select-hint">{{ t('issues.selectHint') }}</p>
-      <IssueBatchBar v-if="selectedIds.size > 0" :count="selectedIds.size" :sample-ids="selectedList.slice(0, 8)" :running="batchRunning" @clear="clearSelection" @run="runBatch" />
+      <p class="hint-line" data-test="select-hint">{{ isAllMode ? t('issues.allNeedsRepo') : t('issues.selectHint') }}</p>
+      <p v-if="isAllMode && allTruncation.truncated" class="hint-line" data-test="all-truncated">{{ t('issues.allTruncated', { total: allTruncation.total, shown: allTruncation.shown }) }}</p>
+      <IssueBatchBar v-if="!isAllMode && selectedIds.size > 0" :count="selectedIds.size" :sample-ids="selectedList.slice(0, 8)" :running="batchRunning" @clear="clearSelection" @run="runBatch" />
       <div v-if="batchResult" class="batch-result" :class="{ bad: batchResult.failed > 0 }" data-test="batch-result">
         <div class="batch-result-head"><strong>{{ batchResult.text }}</strong><button type="button" class="link-btn" @click="batchResult = null">{{ t('issues.batch.dismiss') }}</button></div>
         <ul v-if="batchResult.failures.length" class="batch-failures"><li v-for="f in batchResult.failures" :key="f.id"><code>{{ f.id }}</code> {{ f.error }}</li></ul>
@@ -393,17 +421,18 @@ onMounted(async () => {
       <p v-if="error" class="err panel-err">{{ error }}</p>
       <p v-else-if="loading" class="dim">{{ t('issues.loading') }}</p>
       <p v-if="!loading" class="page-summary" data-test="page-summary">
-        {{ t('issues.summary', { n: filteredIssues.length }) }}<template v-if="viewMode === 'tree'">{{ t('issues.summaryTree') }}</template> · {{ t('issues.summaryPage', { page: currentPage, pages: pageCount }) }}
+        {{ t('issues.summary', { n: filteredIssues.length }) }}<template v-if="showTree">{{ t('issues.summaryTree') }}</template> · {{ t('issues.summaryPage', { page: currentPage, pages: pageCount }) }}
       </p>
       <section v-if="!loading" ref="tableEl" class="table" role="table">
         <div class="thead" role="row">
-          <span class="check-col"><input type="checkbox" :aria-label="t('issues.table.checkPage')" data-test="check-page" :checked="headState === 'all'" :indeterminate="headState === 'some'" :disabled="pageIds.length === 0" @change="selectedIds = togglePage(selectedIds, pageIds)" /></span>
-          <span>{{ t('issues.col.id') }}</span><span>{{ t('issues.col.title') }}</span><span>{{ t('issues.col.status') }}</span><span>{{ t('issues.col.priority') }}</span><span>{{ t('issues.col.type') }}</span><span>{{ t('issues.col.tags') }}</span><span class="updated-col">{{ t('issues.col.updated') }}</span>
+          <span class="check-col"><input type="checkbox" :aria-label="t('issues.table.checkPage')" data-test="check-page" :checked="headState === 'all'" :indeterminate="headState === 'some'" :disabled="isAllMode || pageIds.length === 0" @change="selectedIds = togglePage(selectedIds, pageIds)" /></span>
+          <span>{{ t('issues.col.id') }}</span><span>{{ t('issues.col.title') }}</span><span v-if="isAllMode">{{ t('issues.col.repo') }}</span><span>{{ t('issues.col.status') }}</span><span>{{ t('issues.col.priority') }}</span><span>{{ t('issues.col.type') }}</span><span>{{ t('issues.col.tags') }}</span><span class="updated-col">{{ t('issues.col.updated') }}</span>
         </div>
         <div v-for="{ e, row } in pageRows" :key="row.id" class="trow" :class="{ picked: selectedIds.has(row.id) }" role="button" tabindex="0" data-test="issue-row" :data-depth="e.depth" @click="openIssue(row)" @keydown.enter.self="openIssue(row)">
-          <span class="check-col" @click.stop><input type="checkbox" :aria-label="t('issues.table.checkRow', { id: row.id })" data-test="check-row" :checked="selectedIds.has(row.id)" @click.stop="onCheck(row.id, $event)" /></span>
-          <span class="idcell mono" :style="{ paddingLeft: `${e.depth * 16}px` }"><button v-if="viewMode === 'tree' && e.visibleChildren > 0" type="button" class="caret" :class="{ open: e.expanded }" :aria-label="e.expanded ? t('issues.caret.collapse') : t('issues.caret.expand')" data-test="caret" @click.stop="toggleExpand(e.id, e.expanded)"></button><span v-else-if="viewMode === 'tree'" class="caret-gap"></span>{{ row.id }}</span>
-          <strong class="titlecell"><span>{{ row.data.title || '—' }}</span><small v-if="e.childTotal > 0" class="progress" data-test="progress">{{ t('issues.progress', { closed: e.childClosed, total: e.childTotal }) }}</small><button v-if="viewMode === 'tree' && e.childTotal > 0" type="button" class="family-btn" data-test="family" :title="t('issues.familyTitle')" @click.stop="selectFamily(row.id)">{{ t('issues.family') }}</button><small v-if="e.orphanParent" class="orphan" data-test="orphan"><a href="#" @click.stop.prevent="openById(e.orphanParent!)">{{ t('issues.orphan', { label: parentLabel(e.orphanParent) }) }}</a></small></strong>
+          <span class="check-col" @click.stop><input type="checkbox" :aria-label="t('issues.table.checkRow', { id: row.id })" data-test="check-row" :disabled="isAllMode" :checked="selectedIds.has(row.id)" @click.stop="onCheck(row.id, $event)" /></span>
+          <span class="idcell mono" :style="{ paddingLeft: `${e.depth * 16}px` }"><button v-if="showTree && e.visibleChildren > 0" type="button" class="caret" :class="{ open: e.expanded }" :aria-label="e.expanded ? t('issues.caret.collapse') : t('issues.caret.expand')" data-test="caret" @click.stop="toggleExpand(e.id, e.expanded)"></button><span v-else-if="showTree" class="caret-gap"></span>{{ row.id }}</span>
+          <strong class="titlecell"><span>{{ row.data.title || '—' }}</span><small v-if="e.childTotal > 0" class="progress" data-test="progress">{{ t('issues.progress', { closed: e.childClosed, total: e.childTotal }) }}</small><button v-if="showTree && e.childTotal > 0" type="button" class="family-btn" data-test="family" :title="t('issues.familyTitle')" @click.stop="selectFamily(row.id)">{{ t('issues.family') }}</button><small v-if="e.orphanParent" class="orphan" data-test="orphan"><a href="#" @click.stop.prevent="openById(e.orphanParent!)">{{ t('issues.orphan', { label: parentLabel(e.orphanParent) }) }}</a></small></strong>
+          <span v-if="isAllMode" class="dim" data-test="issue-row-repo">{{ repoLabelOf(row.trackerId) }}</span>
           <span><StatusPill :status="(row.data.status || 'open') as any" /></span>
           <span class="mono">{{ row.data.priority ?? 0 }}</span>
           <span>{{ row.data.type || '—' }}</span>
@@ -419,7 +448,7 @@ onMounted(async () => {
         <button type="button" class="page-btn" :disabled="currentPage >= pageCount" data-test="page-next" @click="gotoPage(currentPage + 1)">{{ t('issues.pager.next') }}</button>
       </nav>
     </template>
-    <IssueDrawer v-if="selected" :issue="selected" :doc-context="issueDocContext" :all-issues="issueNodes" @open-issue="openById" :saving="saving" :write-block="writeBlock" :expected-rev="selectedRow?.rev ?? 0" @close="closeDrawer" @save="saveIssue" @comment="addComment" />
+    <IssueDrawer v-if="selected" :issue="selected" :doc-context="issueDocContext" :all-issues="issueNodes" :tracker-id="trackerId" @open-issue="openById" :saving="saving" :write-block="writeBlock" :expected-rev="selectedRow?.rev ?? 0" @close="closeDrawer" @save="saveIssue" @comment="addComment" />
   </main>
 </template>
 

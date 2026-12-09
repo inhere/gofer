@@ -9,7 +9,7 @@ const work = raw(import.meta.glob('./Work.vue', { eager: true, query: '?raw', im
 const issues = raw(import.meta.glob('./Issues.vue', { eager: true, query: '?raw', import: 'default' }))
 const mail = raw(import.meta.glob('./Mail.vue', { eager: true, query: '?raw', import: 'default' }))
 const issueDrawer = raw(
-  import.meta.glob('../components/IssueDrawer.vue', { eager: true, query: '?raw', import: 'default' }),
+  import.meta.glob('../components/IssueDetailBody.vue', { eager: true, query: '?raw', import: 'default' }),
 )
 const workCard = raw(import.meta.glob('../components/WorkCard.vue', { eager: true, query: '?raw', import: 'default' }))
 

@@ -8,11 +8,14 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import Icon from './Icon.vue'
 import { t } from '../i18n'
+import { ALL_TRACKERS } from '../utils/issueListMode'
 import { trackerRepoLabel, trackerRepoOptions, trackerRepoTitle, type TrackerRepoLike } from '../utils/trackerView'
 
 const props = defineProps<{
   modelValue: string
   repos: TrackerRepoLike[]
+  // 允许「全部项目」（跨仓库列表）：只有 issue 页开，记忆页不传（默认关）。
+  allowAll?: boolean
 }>()
 
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
@@ -25,7 +28,10 @@ const options = computed(() => trackerRepoOptions(props.repos))
 const current = computed(() => props.repos.find((repo) => repo.tracker_id === props.modelValue) ?? null)
 // chip 上只放主文字（项目 / 目录），完整路径在信息条与 title 里。
 // 仓库列表还没拿到（或 ?tracker= 指向已删除的仓库）时退回 tracker id 本身，不丢信息。
-const label = computed(() => (current.value ? trackerRepoTitle(current.value) : props.modelValue || t('util.repo.pick')))
+const label = computed(() => {
+  if (props.modelValue === ALL_TRACKERS && props.allowAll) return t('issues.allProjects')
+  return current.value ? trackerRepoTitle(current.value) : props.modelValue || t('util.repo.pick')
+})
 const title = computed(() => (current.value ? trackerRepoLabel(current.value) : label.value))
 
 function pick(value: string): void {
@@ -73,6 +79,20 @@ onBeforeUnmount(() => {
     </button>
     <!-- v-show 而不是 v-if：选项常驻 DOM（打开时不重建），测试也不必先模拟点击才看得到列表。 -->
     <div v-show="open" :id="menuId" class="trp-menu" role="listbox" :aria-label="t('util.repo.pick')">
+      <button
+        v-if="allowAll"
+        class="trp-item"
+        type="button"
+        role="option"
+        :aria-selected="modelValue === ALL_TRACKERS"
+        :class="{ 'trp-item--active': modelValue === ALL_TRACKERS }"
+        data-test="tracker-repo-option-all"
+        :data-tracker="ALL_TRACKERS"
+        @click="pick(ALL_TRACKERS)"
+      >
+        <span class="trp-item-title">{{ t('issues.allProjects') }}</span>
+        <span class="trp-item-hint mono">{{ t('issues.allProjectsHint') }}</span>
+      </button>
       <button
         v-for="opt in options"
         :key="opt.value"

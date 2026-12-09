@@ -1882,6 +1882,8 @@ func (s *Server) buildRouter() *rux.Router {
 		// MCP-05 阶段 A: a checklist item's comment thread, addressed by todo id alone.
 		r.POST("/todos/{todo_id}/comments", s.handlePostTodoComment)
 		r.GET("/todos/{todo_id}/comments", s.handleListTodoComments)
+		// Read one item by id alone (a web @todo-… reference resolves its plan from it).
+		r.GET("/todos/{todo_id}", s.handleGetTodo)
 
 		// 决策通道 (decision channel, Part C §C3): agent raises a blocking question
 		// (MCP gofer_ask_human), a human answers here. D1: single ask entry with

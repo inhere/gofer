@@ -105,7 +105,7 @@ describe('状态显示集中映射', () => {
     )
     expect(view('Issues')).toContain('issueStatusText(status)')
     expect(
-      raw(import.meta.glob('../components/IssueDrawer.vue', { eager: true, query: '?raw', import: 'default' })),
+      raw(import.meta.glob('../components/IssueDetailBody.vue', { eager: true, query: '?raw', import: 'default' })),
     ).toContain('issueStatusText(s)')
     expect(
       raw(import.meta.glob('../components/IssueBatchBar.vue', { eager: true, query: '?raw', import: 'default' })),

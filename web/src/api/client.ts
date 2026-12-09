@@ -1524,6 +1524,36 @@ export function batchTrackerIssues(trackerId: string, ids: string[], set: import
   return request('/v1/tracker/issues/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tracker_id: trackerId, ids, set }) })
 }
 export function getTrackerIssue(trackerId:string,id:string): Promise<import('./types').TrackerIssueView> { return request(`/v1/tracker/issues/${encodeURIComponent(id)}?tracker_id=${encodeURIComponent(trackerId)}`) }
+
+// 跨仓库读：按 id 查一条 issue（GET /v1/issues/{id}）。同一 id 在多个仓库时服务端 409，
+// detail 里列出仓库（utils/issueConflict.ts 负责解析）。
+export function findIssue(id: string, trackerId?: string): Promise<{ tracker_id: string; issue: import('./types').TrackerIssue['body'] }> {
+  const qs = trackerId ? `?tracker_id=${encodeURIComponent(trackerId)}` : ''
+  return request(`/v1/issues/${encodeURIComponent(id)}${qs}`)
+}
+
+// 跨仓库列表（GET /v1/issues，上限 200）：issue 页「全部项目」用它，多带一个仓库列。
+export interface IssueBrief {
+  tracker_id: string
+  project_key?: string
+  id: string
+  title: string
+  type?: string
+  status: string
+  priority: number
+  assignee?: string
+  tags?: string[]
+  updated_at?: string
+}
+
+export function listAllIssues(params: { q?: string; limit?: number; status?: string } = {}): Promise<{ issues: IssueBrief[]; total: number }> {
+  const qs = new URLSearchParams()
+  if (params.q) qs.set('q', params.q)
+  if (params.status) qs.set('status', params.status)
+  if (params.limit) qs.set('limit', String(params.limit))
+  const query = qs.toString()
+  return request(`/v1/issues${query ? `?${query}` : ''}`)
+}
 export function updateTrackerIssue(trackerId:string,id:string,body:unknown): Promise<unknown> { return request(`/v1/tracker/issues/${encodeURIComponent(id)}?tracker_id=${encodeURIComponent(trackerId)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}) }
 export function commentTrackerIssue(trackerId:string,id:string,text:string): Promise<unknown> { return request(`/v1/tracker/issues/${encodeURIComponent(id)}/comments?tracker_id=${encodeURIComponent(trackerId)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}) }
 export function listTrackerRepos(): Promise<{ repos: import('./types').TrackerRepo[] }> {
@@ -1733,6 +1763,12 @@ export function addTodo(
       ...(readDirs && readDirs.length > 0 ? { read_dirs: readDirs } : {}),
     }),
   })
+}
+
+// 读一个 todo（GET /v1/todos/{id}）：只要拿到 todo id 就要能找到所属计划，web 的
+// @todo-… 引用解析页用它。
+export function getTodo(todoId: string): Promise<Todo> {
+  return request<Todo>(`/v1/todos/${encodeURIComponent(todoId)}`)
 }
 
 // 勾/取消 todo 的 done（PATCH /v1/todos/{id}，旧二态入口）。

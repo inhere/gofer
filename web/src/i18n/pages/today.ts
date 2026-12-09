@@ -11,6 +11,8 @@ export const today: PageDict = {
     'today.sum.idle': '{n} 个空闲会话',
     'today.sum.done': '今天完成 {n}',
     'today.running': '{sessions} 个会话 · {jobs} 个 job 在跑',
+    // @dec-… 引用：决策没有详情页，解析页把人送到今天页并在这里说一句（?notice=dec-no-detail）
+    'today.notice.decNoDetail': '决策没有详情页，已跳到今天页；去「等我」列表里找它。',
     'today.plans.title': '进行中的计划',
     'today.plans.more': '还有 {n} 个计划 · 全部计划',
 
@@ -271,6 +273,7 @@ export const today: PageDict = {
     'today.sum.idle': '{n} idle sessions',
     'today.sum.done': '{n} done today',
     'today.running': '{sessions} sessions · {jobs} jobs running',
+    'today.notice.decNoDetail': 'Decisions have no detail page; you are on Today. Look for it in the waiting list.',
     'today.plans.title': 'Plans in progress',
     'today.plans.more': '{n} more · all plans',
 

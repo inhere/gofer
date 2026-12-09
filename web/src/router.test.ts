@@ -41,4 +41,11 @@ describe('/board → /jobs rename', () => {
     expect(entry('/cluster')?.redirect).toBe('/runners')
     expect(entry('/config')?.redirect).toBe('/settings/config')
   })
+
+  // 引用解析页（设计 2026-12-09）：`/ref/:type/:value(.*)`，值里允许 `/`（@memory:proj/key）。
+  it('serves the reference resolver on /ref/:type/:value', () => {
+    const ref = entry('/ref/:type/:value(.*)')
+    expect(ref?.name).toBe('ref')
+    expect(ref?.component).toBeTypeOf('function')
+  })
 })

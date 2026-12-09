@@ -9,7 +9,8 @@ const raw = (mods: Record<string, unknown>) => Object.values(mods)[0] as string
 const sources = {
   'issues.': [
     raw(import.meta.glob('./Issues.vue', { eager: true, query: '?raw', import: 'default' })),
-    raw(import.meta.glob('../components/IssueDrawer.vue', { eager: true, query: '?raw', import: 'default' })),
+    raw(import.meta.glob('../components/IssueDetailBody.vue', { eager: true, query: '?raw', import: 'default' })),
+    raw(import.meta.glob('./IssueDetail.vue', { eager: true, query: '?raw', import: 'default' })),
   ],
   'stats.': [
     raw(import.meta.glob('./Dashboard.vue', { eager: true, query: '?raw', import: 'default' })),
