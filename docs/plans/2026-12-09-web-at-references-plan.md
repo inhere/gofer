@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 文本里的 @引用 渲染成跳转链接 实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 > issue：gofer-r1ez；设计：[2026-12-09-web-at-references-design.md](../design/2026-12-09-web-at-references-design.md)（0.3 已批准；0.4 为用户要求的扩围：issue 详情页与「全部项目」，随本计划确认）
 > 思考模式：RIGOROUS。核心目标：按设计交付 `@` 引用识别与跳转、todo 只读接口、issue 独立详情页与「全部项目」列表。scope freeze：只做设计「范围」与 0.4 一节；不改 `internal/refs`、存储与 CLI / MCP。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 
@@ -10,6 +10,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-09 | Claude | 初稿 |
+| 0.2 | 2026-12-09 | Claude | 按计划评审（job-20261209-155400-b7f4b5c8，pass + 8 项纠正）修订：防伪造 `data-ref-link`；T4 补 `server.go` 与越权用例；`@dec` 提示经 `?notice=` 由今天页显示；T6 写清详情页数据来源、保存 / 评论抽成共用 composable、按路由参数重载、源码扫描测试改读新文件；T7 选择器加 `allowAll` 只在 issue 页开、筛选语义与平铺视图；验证命令写死文件名；`refRoute` 返回路径字符串；409 解析纯函数；关抽屉清 `?todo=`；文档写明具体文件 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -75,7 +76,7 @@
 ### T1 识别函数 refs.ts
 
 - 文件: `web/src/utils/refs.ts`、`web/src/utils/refs.test.ts`
-- 动作: `export interface RefMatch { start: number; end: number; type: RefType; value: string }`；`export function findRefs(text: string): RefMatch[]`；`export function refRoute(m: { type: RefType; value: string }): RouteLocationRaw`（`{ name: 'ref', params }`）。规则按设计「总体方案 1」与「省类型」表。
+- 动作: `export interface RefMatch { start: number; end: number; type: RefType; value: string }`；`export function findRefs(text: string): RefMatch[]`；`export function refRoute(m: { type: RefType; value: string }): string`（返回 `/ref/<type>/<value>` 路径字符串，值逐段 `encodeURIComponent`，`/` 保留；不依赖命名路由，SSR 测试里也能解析）；`export function refTarget(type, value): string | null`（目标页地址，todo 返回 null 表示需查询）。规则按设计「总体方案 1」与「省类型」表。
 - 验证: `web/` 下 `npx vitest run src/utils/refs.test.ts`；用例：各类型、省类型、邮箱、`w-docker-claude`、`w-` + 10 位十六进制、结尾标点、括号 / `**` 包裹、值含 `/`、中文紧邻。
 - 完成标准: 用例全过。
 - 依赖: 无
@@ -84,55 +85,64 @@
 
 - 文件: `web/src/components/DocLinkText.vue`、`web/src/components/DocLinkText.test.ts`
 - 动作: 合并 `findDocPaths` 与 `findRefs` 结果排序（重叠取先开始、较长者）；引用片段 `RouterLink :to="refRoute(...)"`，沿用 `stopPropagation`；无 `docContext` 时仍识别引用。
-- 验证: `npx vitest run src/components/DocLinkText.test.ts`（SSR 渲染断言引用链接与文档路径混排、无 docContext 也成链）。
+- 验证: `npx vitest run src/components/DocLinkText.test.ts`（SSR 渲染断言引用链接与文档路径混排、无 docContext 也成链；`refRoute` 返回路径字符串，测试路由表无需注册 `ref`）。
 - 完成标准: 用例通过，原有用例不改仍过。
 - 依赖: T1
 
 ### T3 MarkdownBlock 接入
 
 - 文件: `web/src/components/MarkdownBlock.vue`、`web/src/components/markdownBlock.test.ts`
-- 动作: `rewrite` 在 `typeof document` 判断后无条件先改写文本节点里的引用（跳过 `a`、`code`、`pre`），生成 `<a data-ref-link>`，`href` 取 `router.resolve(refRoute(m)).href`；传了 `docContext` 时现有 `<a>` 循环跳过 `a[data-ref-link]`；`externalLinks` 改为逐个 `<a>` 按 `isExternal` 设置属性；`onClick` 接受 `a[data-ref-link]`，不受 `docContext` 限制，修饰键与非左键交还浏览器。
-- 验证: `npx vitest run src/components/markdownBlock.test.ts`（SSR 路径：无 DOM 时输出不变）；DOM 分支由 T8 浏览器冒烟覆盖（UNVERIFIED_REAL_ENV 前披露）。
+- 动作: `rewrite` 在 `typeof document` 判断后无条件先改写文本节点里的引用（跳过 `a`、`code`、`pre`），改写前先删掉消毒后 DOM 里所有已有的 `data-ref-link` 属性（不可信内容可以伪造它），再生成 `<a data-ref-link>`，`href` 取 `refRoute(m)`；传了 `docContext` 时现有 `<a>` 循环跳过 `a[data-ref-link]`；`externalLinks` 改为逐个 `<a>` 按 `isExternal` 设置属性；`onClick` 接受 `a[data-ref-link]` 且地址以 `/ref/` 开头，不受 `docContext` 限制，修饰键与非左键交还浏览器。
+- 验证: `npx vitest run src/components/markdownBlock.test.ts`（SSR 路径：无 DOM 时输出不变）；伪造属性的处理放在可单测的纯函数里（`refs.test.ts` 加「原文带 `data-ref-link` 的 `<a>` 不被当作引用链接」用例）；DOM 分支由 T8 浏览器冒烟覆盖（UNVERIFIED_REAL_ENV 前披露）。
 - 完成标准: 现有用例通过；`npx vue-tsc --noEmit` 通过。
 - 依赖: T1
 
 ### T4 接口 GET /v1/todos/{todo_id}
 
-- 文件: `internal/httpapi/authz_routes.go`、`internal/httpapi/plan_handler.go`（handler 与路由注册处）、`internal/httpapi/*_test.go`、`docs/reference/http-api.md`、`docs/reference/permissions.md`（生成）
+- 文件: `internal/httpapi/authz_routes.go`、`internal/httpapi/server.go`（路由注册，与 `/todos/{todo_id}/comments` 同处）、`internal/httpapi/plan_handler.go`（handler，复用 `toTodoView`）、`internal/httpapi/todo_get_test.go`（新）、`docs/reference/http-api.md`、`docs/reference/permissions.md`（生成）
 - 动作: 声明 `"GET /v1/todos/{todo_id}": {user: Public(), scope: Resource("todo")}`；handler 用 `jobstore.GetTodo`，返回 `todoView`（含 `plan_id`），不存在 404；`go generate ./internal/httpapi/...`。
 - 验证: `inhere-tools/gofer` 下 `GOWORK=off go test ./internal/httpapi -run 'TestTodoGet'`；波次末跑 httpapi 全包（含 `TestEveryRouteIsDeclaredOrPending`、`TestAuthzReferenceIsUpToDate`、`TestInHandlerReverseCases`）。
-- 完成标准: 200 / 404 / 越权用例通过；权限参考文档已更新。
+- 完成标准: 用例通过：200、不存在 404、项目范围受限的调用方读其他项目的 todo 得 404（与 `Resource("todo")` 越界行为一致，不暴露存在性）；权限参考文档已更新。
 - 依赖: 无
 
 ### T5 解析页与计划详情 ?todo=
 
-- 文件: `web/src/views/RefRedirect.vue`（新）、`web/src/router.routes.ts`、`web/src/views/PlanDetail.vue`、`web/src/api/client.ts`（`getTodo`）、`web/src/i18n/pages/*.ts`（新文案）、`web/src/router.test.ts`
-- 动作: 路由 `{ path: '/ref/:type/:value(.*)', name: 'ref' }`；按设计目标表 `router.replace`；todo 调 `getTodo` 后跳 `/plans/<plan_id>?todo=<id>`；dec 跳 `/today` 带一次性提示；issue 跳 `/issues/<id>`；找不到 / 未知类型显示「找不到 <引用>」与返回按钮。计划详情加载完成后读 `?todo=` 调 `openTodoById`。
+- 文件: `web/src/views/RefRedirect.vue`（新）、`web/src/router.routes.ts`、`web/src/views/PlanDetail.vue`、`web/src/views/Today.vue`、`web/src/api/client.ts`（`getTodo`）、`web/src/i18n/pages/*.ts`（新文案）、`web/src/router.test.ts`
+- 动作: 路由 `{ path: '/ref/:type/:value(.*)', name: 'ref' }`；按设计目标表 `router.replace`；todo 调 `getTodo` 后跳 `/plans/<plan_id>?todo=<id>`；dec 跳 `/today?notice=dec-no-detail`，今天页读到该参数显示一行提示并用 `router.replace` 清掉参数；issue 跳 `/issues/<id>`；找不到 / 未知类型显示「找不到 <引用>」与返回按钮。计划详情加载完成后读 `?todo=` 调 `openTodoById`，抽屉关闭时清掉 `?todo=`。
 - 验证: `npx vitest run src/router.test.ts`（路由存在、`.*` 参数）；目标地址映射抽成纯函数 `refTarget(type, value)` 放 `utils/refs.ts` 并在 `refs.test.ts` 覆盖。
 - 完成标准: 用例通过；`vue-tsc` 通过。
 - 依赖: T1、T4
 
 ### T6 issue 独立详情页
 
-- 文件: `web/src/components/IssueDetailBody.vue`（新，从 `IssueDrawer.vue` 抽出正文）、`web/src/components/IssueDrawer.vue`、`web/src/views/IssueDetail.vue`（新）、`web/src/router.routes.ts`、`web/src/api/client.ts`（`findIssue(id, trackerId?)` 调 `GET /v1/issues/{id}`）、`web/src/i18n/pages/issues.ts`
-- 动作: 抽屉只保留外壳，正文与事件（保存、评论、打开父子 issue）由 `IssueDetailBody` 承担；`/issues/:id` 先 `findIssue`，409 时解析错误信息里的仓库列表让用户选（选后带 `?tracker=`），404 显示找不到，成功后 `getTrackerIssue` 取完整内容并复用保存 / 评论逻辑；父子 issue 链接在页面内跳 `/issues/<id>`；抽屉标题旁加「在新页面打开」。列表页 `?issue=` 旧链接行为不变。
-- 验证: `npx vitest run src/components/IssueDrawer*.test.ts src/views/p5bPagesI18n.test.ts`（若无抽屉测试则新增 `issueDetailBody.test.ts` 用 SSR 断言关键区块）；`vue-tsc`。
-- 完成标准: 抽屉行为与改前一致（现有测试通过）；详情页可编辑、评论。
+- 文件: `web/src/components/IssueDetailBody.vue`（新，从 `IssueDrawer.vue` 抽出正文）、`web/src/components/IssueDrawer.vue`、`web/src/composables/useIssueEditing.ts`（新，从 `Issues.vue:264-289` 抽出保存 / 评论）、`web/src/views/Issues.vue`、`web/src/views/IssueDetail.vue`（新）、`web/src/router.routes.ts`、`web/src/api/client.ts`（`findIssue(id, trackerId?)` 调 `GET /v1/issues/{id}`）、`web/src/utils/issueConflict.ts`（新，解析 409 文案里的仓库列表）、`web/src/i18n/pages/issues.ts`；源码扫描测试 `web/src/components/refsPanel.test.ts`、`web/src/views/pageWriteGate.test.ts`、`web/src/views/uiTextWiring.test.ts`、`web/src/views/p5bPagesI18n.test.ts`；新测试 `web/src/components/issueDetailBody.test.ts`、`web/src/utils/issueConflict.test.ts`
+- 动作:
+  - 抽屉只保留外壳，正文与事件由 `IssueDetailBody` 承担；保存 / 评论抽成 `useIssueEditing`，列表页与详情页共用（行为与现在逐一相同，含 `expected_rev` 冲突处理）。
+  - 详情页数据来源：`findIssue` 得 `tracker_id`（409 用 `issueConflict` 解析仓库列表让用户选，解析失败显示原始错误；404 显示找不到）→ `getTrackerIssue` 取完整内容 → `listTrackerIssues(trackerId)` 取该 issue 的 `rev` 与 `allIssues`（父子关系）→ `listTrackerRepos` 生成 `docContext` → `useWhoami` + `pageWriteBlock` 得 `writeBlock`。
+  - 监听 `route.params.id` 与 `route.query.tracker`，变化时重新加载（父子 issue 链接在页面内跳 `/issues/<id>`）。
+  - 抽屉标题旁加「在新页面打开」；列表页 `?issue=` 旧链接行为不变。
+  - 4 个源码扫描测试改读 `IssueDetailBody.vue`（i18n 测试同时读两个文件），断言强度不降。
+- 验证: `web/` 下 `npx vitest run src/components/issueDetailBody.test.ts src/utils/issueConflict.test.ts src/components/refsPanel.test.ts src/views/pageWriteGate.test.ts src/views/uiTextWiring.test.ts src/views/p5bPagesI18n.test.ts`；`npx vue-tsc --noEmit`。
+- 完成标准: 用例通过；抽屉行为不变；详情页编辑带 `expected_rev`、能评论，父子跳转会重新加载。
 - 依赖: T5
 
 ### T7 issue 页「全部项目」
 
-- 文件: `web/src/views/Issues.vue`、`web/src/api/client.ts`（`listAllIssues(params)` 调 `GET /v1/issues`）、`web/src/i18n/pages/issues.ts`、相关测试
-- 动作: 仓库选择器加「全部项目」（`?tracker=all`）；该模式下列表走 `listAllIssues`，状态与关键词筛选透传，`limit=200`，超出显示「共 N 条，显示前 200 条」；表格多一列仓库；点行 `router.push('/issues/<id>?tracker=<tracker_id>')`；新建、批量编辑置灰并提示先选仓库。
-- 验证: 列表模式判断与参数构造抽成纯函数并单测（`npx vitest run src/utils/issues*.test.ts` 或新增文件）；`vue-tsc`。
-- 完成标准: 用例通过；单仓库模式行为不变。
+- 文件: `web/src/views/Issues.vue`、`web/src/ui/TrackerRepoPicker.vue`、`web/src/ui/trackerRepoPicker.test.ts`、`web/src/api/client.ts`（`listAllIssues(params)` 调 `GET /v1/issues`）、`web/src/utils/issueListMode.ts`（新）、`web/src/utils/issueListMode.test.ts`（新）、`web/src/i18n/pages/issues.ts`
+- 动作:
+  - `TrackerRepoPicker` 加可选 prop `allowAll`（默认关），只在 issue 页开启；记忆页不变。
+  - `loadRepos` 遇到 `tracker=all` 不改回最近同步的仓库；切换仓库时把 `?tracker=` 同步到地址栏。
+  - 「全部项目」下只向服务端发 `q` 与 `limit=200`；状态、类型、标签继续在前端筛选；固定平铺视图（不显示树，`issueBrief` 没有父子字段）；用响应的 `total` 显示「共 N 条，显示前 200 条」；多一列仓库；点行 `router.push('/issues/<id>?tracker=<tracker_id>')`；新建、批量编辑置灰并提示先选仓库。
+  - 模式判断、请求参数构造与截断提示抽成 `issueListMode.ts` 纯函数。
+- 验证: `web/` 下 `npx vitest run src/utils/issueListMode.test.ts src/ui/trackerRepoPicker.test.ts`；`npx vue-tsc --noEmit`。
+- 完成标准: 用例通过（含 `allowAll` 默认关、`all` 不被重置、截断提示）；单仓库模式与记忆页行为不变。
 - 依赖: T6
 
 ### T8 文档、冒烟与收尾
 
-- 文件: `skills/gofer-usage/references/`（web 相关 reference，写法与类型说明、issue 详情页与全部项目）、`CHANGELOG.md`
+- 文件: `skills/gofer-usage/references/web-console.md`（`@` 写法与类型、issue 详情页、全部项目）、`skills/gofer-usage/references/tracker.md`（issue 详情页地址）、`docs/reference/web-console.md`（同步页面说明）、`CHANGELOG.md`
 - 动作: 写文档（G045/G046）；浏览器冒烟：在本地 server 上依次验证计划描述（DocLinkText）、todo 备注（MarkdownBlock 无 docContext）、issue 设计字段（MarkdownBlock 有 docContext）里的引用可点并到达目标，`@todo` 打开抽屉，`@dec` 到今天页，issue 详情页编辑与评论，「全部项目」列表点行进详情；结果记在 issue 评论。
-- 验证: `inhere-tools/gofer` 下 `GOWORK=off go test ./internal/changelog ./internal/testutil/cjkscan`；`web/` 下 `npx vitest run`、`npx vue-tsc --noEmit`。
+- 验证: 核对 `CHANGELOG.md` 的 `[未发布]` 一节有本功能条目；`inhere-tools/gofer` 下 `GOWORK=off go test ./internal/testutil/cjkscan`；`web/` 下 `npx vitest run`、`npx vue-tsc --noEmit`。
 - 完成标准: 全部通过；冒烟记录齐全（任一项无法在真实浏览器验证时标 UNVERIFIED_REAL_ENV 并说明）。
 - 依赖: T2、T3、T5、T6、T7
 
