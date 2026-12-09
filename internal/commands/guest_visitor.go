@@ -14,6 +14,7 @@ import (
 
 	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/guest/guestclient"
+	"github.com/inhere/gofer/internal/procattr"
 )
 
 // guest_visitor.go is the visitor side of `gofer guest` (join|send|wait|ls|get|leave|view). Every
@@ -260,6 +261,7 @@ func openBrowser(u string) error {
 	default:
 		cmd = exec.Command("xdg-open", u)
 	}
+	procattr.Background(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
