@@ -1347,6 +1347,25 @@ func (s *Server) handleUpdateTodo(c *rux.Context) {
 	c.JSON(http.StatusOK, toTodoView(t))
 }
 
+// handleGetTodo serves GET /v1/todos/{todo_id}: one checklist item by id alone, in the
+// same shape the plan's todo list uses. A reader that holds only a todo id (the web
+// @todo-… reference) needs it to find the plan it belongs to; the project ceiling is
+// enforced from the declaration (Resource("todo")), so an item of a foreign project
+// answers the same 404 as a missing one.
+func (s *Server) handleGetTodo(c *rux.Context) {
+	tid := c.Param("todo_id")
+	t, ok, err := s.jobs.Meta().GetTodo(tid)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "get todo failed", err.Error())
+		return
+	}
+	if !ok {
+		writeError(c, http.StatusNotFound, "unknown todo", "no todo with id "+tid)
+		return
+	}
+	c.JSON(http.StatusOK, toTodoView(t))
+}
+
 // writeStaleTodo answers 409 stale_card with the todo as it is now.
 func (s *Server) writeStaleTodo(c *rux.Context, cur jobstore.PlanTodo) {
 	s.writeErrorKey(c, http.StatusConflict, "update todo failed", "stale_card",

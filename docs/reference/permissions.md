@@ -425,6 +425,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/today/snooze` | `Public` | — | — | `NoProject` | 读（ReadSafe） |
 | `DELETE` | `/v1/today/snooze/{key}` | `Public` | — | — | `NoProject` | 读（ReadSafe） |
 | `GET` | `/v1/today/snoozed` | `Public` | — | — | `NoProject` | 读 |
+| `GET` | `/v1/todos/{todo_id}` | `Public` | — | — | `Resource(todo)` | 读 |
 | `PATCH` | `/v1/todos/{todo_id}` | `InHandler(deny)` | `plan.manage.others`、`job.submit` | `job` | `Resource(todo)` | 写 |
 | `GET` | `/v1/todos/{todo_id}/comments` | `Public` | — | — | `Resource(todo)` | 读 |
 | `POST` | `/v1/todos/{todo_id}/comments` | `InHandler(deny)` | `job.submit` | `job` | `Resource(todo)` | 写 |
