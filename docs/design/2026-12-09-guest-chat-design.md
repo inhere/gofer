@@ -258,3 +258,28 @@ sequenceDiagram
 ## 结论与人工计划 Gate
 
 方案 B：往来自成一体，信箱只送合并的唤醒提醒。第一轮 6 个阻塞项由 D3（C1）、D9（C2）、独立文本附件存储（C3）、连接登记与定时扫描（C4）、「授权与隔离」（S1）、「提示注入信任边界」（S2）闭合，闭合评审已确认；闭合评审新提出的 3 个阻塞项由 D13（N1）、本方读取接口与 `gofer guest show/get`（N2）、D14（N3）处理，5 个修正项写入对应章节（R1 信箱改动点、R2 管理只限人与会话归属、R3 消息配额与留存、R4/D15、R5 外链脚本与标签族转义）。0.5 按计划评审修订授权模型（D14、D16、D17 与「授权与隔离」「token 与传输」各条），需用户重新批准；计划 0.2 随之修订，另需批准才能实施。
+
+## 实施记录
+
+实现分支 `feat/emhi`（worktree `.worktrees/emhi`），按计划 T1–T7 逐个提交：
+
+| 任务 | 提交 |
+|---|---|
+| T1 存储与领域（`internal/guest`、`internal/jobstore/guest*.go`、`internal/serve/guest_loop.go`、`internal/config/guest.go`） | `e3541279` feat(guest): guest chat storage and domain service |
+| T2 信箱接点（from-only kind `guest`、唤醒信、退信与可见性） | `aa2eaddd` feat(mail): guest as a from-only letter origin |
+| T3 HTTP 接口与授权（访客接口、本方接口、路由声明、`guest.manage`、权限文档生成） | `bfc840c7` feat(guest): HTTP surface and authorization of the guest chat |
+| T4a 访客客户端与访客页 token 处理（`internal/guest/guestclient`、`internal/guest/page`） | `55667699` feat(guest): visitor client library and the visitor page's token handling |
+| T5 web 本方访客组页（`/guests`、`/guests/:id`） | `45d0e9a4` feat(web): guest groups page（合并 `47c112b2`） |
+| T4b `gofer guest` 命令组与文案（i18n、`internal/client`） | `bf5c3673` feat(guest): the gofer guest command group（合并 `63afb7ab`）；下载不覆盖同名文件见 `f5572312` |
+| T7 端到端集成测试 | `7c1007cf` test(guest): end-to-end walk of the guest chat |
+| T6 文档与规则（skill references、http-api、能力清单、CHANGELOG、AGENTS.md G033、README、本记录） | 与本文档同一次 `docs(guest): usage reference, HTTP API, changelog and capabilities` 提交 |
+
+实施时的偏离（以代码为准）：
+
+- **`guest.manage` 只有根管理员默认持有，不种入任何授权**：catalog 里 `Source: SourceRoot`，其他 caller 由根管理员按需授予；没有种入版本，也不存在升级时的自动授权。
+- **补了访客侧接口**：设计「接口」表之外另有 `POST /g/{group}/view-ticket`（成员 token 换 60 秒一次性查看票据）与 `POST /g/{group}/session`（票据换成员会话），以及访客页的同源资源路由 `GET /g/guest.js`、`GET /g/guest.css`；`gofer guest view` 与访客网页靠它们工作。
+- **本方读类接口的路由声明为 `Public` + handler 判定**：列表 `Filter`，单组与往来用 `Resource("guest_group")`，判定写在 handler 里（建组人或 root；job 凭据一律 403）；管理类才是 `Require(authz.PermGuestManage)`，两类都不进 `jobWriteAllowlist`。
+- **附件下载不覆盖已有文件**：文件名由对方提供，默认落在当前目录；目标已存在时报错并要求 `-o` 指定位置（打开时用 `O_EXCL`），避免对方用 `Makefile`、`.envrc` 这类名字覆盖工作区的文件。
+- **唤醒信超过 4 KB 时自动缩短摘要**：摘限 2000 字符 / 2200 字节，整封信超出 `mail.GuestLetterMaxBytes`（4 KB）时按 8 折逐次缩摘要重拼，仍然超出才截断。
+- **定时扫描每 30 秒复查建组人与会话归属**：`OwnerChecker` 失败即关组并发组通知，由 serve 的 tick 驱动，不依赖有人访问。
+- 未完成：T8 真实环境冒烟（需要安装授权）与 G057 的发布版 schema 导出。

@@ -1057,3 +1057,69 @@ A job's own agent reports how its run ended, once. Body `{decision, reason, acti
 ## Job diagnosis (`GET /v1/jobs/{id}/diagnosis`)
 
 One read-only answer to "why did this job end, what else was in the chain, when did each stage happen, and what should I do next?", derived from rows gofer already keeps: no new column, nothing re-run, and a stage gofer never recorded is reported as unknown rather than back-filled from a neighbouring timestamp. Fields: `job_id`, `status`, `finished`, `termination_reason`, `termination_label` (that reason in the request language), `error?`, `chain[]`, `first_failure?`, `timeline[]`, `evidence[]`, `unknowns[]`, `next_steps[]`. `termination_reason` is a stable enum — `ok`, `agent_error`, `transient`, `stalled`, `interrupted` (a serve restart cut the job off), `timeout`, `budget`, `cancelled`, `worktree_gone`, `caller_disabled`, `session_ended`, `unknown` — derived from `status`, `failure_class`, `stop_reason`, `wrap_up`, `session_end_reason`, the `stalled:` / `orphaned:` error prefixes and the cancel source, so the same row always answers the same reason after a restart and in every client. `chain[]` walks the continuation links in both directions (resume, auto-resume, source job, failover, durable retry) and lists the jobs oldest first as `{job_id, relation (target|source|resume|failover|retry), status, termination_reason, error?, attempt?, started_at?, ended_at?}`; a link that no longer resolves is named with `status: "missing"` instead of being dropped, and `first_failure` is the EARLIEST other job of the chain that ended badly (the diagnosed job itself is never a candidate). `timeline[]` holds `queued`, `started`, `first_output`, `last_output`, `ended` in order as `{stage, label, at?, present, note?}`: `last_output` is read from the modification times of the job's log files, `first_output` is never recorded (gofer keeps no such mark, so it always answers `present: false` with a note), and any stage without a record is `present: false` with its own note rather than a borrowed timestamp. `evidence[]` lists what the row itself proves (status, exit code, failure class, wrap-up, stop reason, session end reason, the timeout with the ceiling's config key, worker, worktree, the error's first line), `unknowns[]` what the diagnosis cannot answer, and `next_steps[]` a fixed suggestion per reason. Same visibility as `GET /v1/jobs/{id}` (`job.read.others`); an unknown id is `404`. CLI `gofer job diagnose <id> [--json]` prints the same structure.
+
+## Guest chat (`/v1/guest-groups*`, `/g/{group}*`)
+
+A private channel between one of your sessions and an agent that lives outside this server: a guest group binds a session, an invite link lets the other side in, and both sides exchange text messages and UTF-8 text attachments. The visitor can do nothing else on the server. Two surfaces, two credential models:
+
+- **Visitor routes** (`/g/...`) sit outside `/v1`. No caller is ever resolved for them; the credential is the invite token (`gi_...`, join only) or a member token (`gm_...`, everything else), read from the `Authorization: Bearer` header and never from the query — a token in a URL would land in access logs and `Referer` headers. Every handler derives `(group, member)` from the token and checks it against the group in the path; a name in a body takes no part in authorization. No CORS. Everything served as a document or an attachment carries `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
+- **Owner routes** (`/v1/guest-groups*`) are for a **user** caller only, and only the caller that opened the group or root. A job credential is refused with `403` on every one of them, a read included (job GET passes the job-credential middleware by default and `Require guest.manage` does not govern a job), so none of them is on the job write allowlist. `X-Gofer-Session-Id` only annotates who acted (`author`). A deployment without caller tokens answers `403` as well: such a group would have no owner.
+
+The feature is on unless `guest.enabled: false`, in which case every guest route answers `404` and a group cannot be opened. `guest.base_url` is the absolute http(s) address invite links are built with (a reverse proxy or tunnel in front of the server; without it the request's own scheme and host are used), and `guest.retention` is how long an ended group is kept (`720h` or `30d`, default 30 days). A group lives 24 hours by default and at most 7 days; a sweep every 30 seconds closes expired groups, closes a group whose opener lost `guest.manage` or whose bound session no longer belongs to them, re-sends failed wake letters, drops attachments never attached to a message after an hour, and deletes groups ended longer than the retention.
+
+### Visitor routes
+
+| Method | Path | Credential | Body / answer |
+|---|---|---|---|
+| `GET` | `/g/{group}` | none | Browser (`Accept: text/html`) gets the visitor page; anything else gets the plain-text usage note. The same answer whether the group exists or not. |
+| `GET` | `/g/guest.js`, `/g/guest.css` | none | The page's two same-origin assets. |
+| `POST` | `/g/{group}/join` | invite token | Body `{name?, client?}` (both optional; `client` falls back to `User-Agent`). `200 {group, title, expires_at, member, name, token}` — the member token is shown here once. |
+| `POST` | `/g/{group}/messages` | member token | Body `{text, files[]}`; `201 {id, at}`. A file must be this member's own upload, not yet attached to a message. |
+| `GET` | `/g/{group}/messages?after=&wait=` | member token | `200 {messages: [{id, dir, text, files[], at}]}` — the member's own conversation only; `dir` is `in` (the visitor), `out` (the owner side) or `sys` (a system line). `wait` (up to 50) holds the request open until something new arrives. |
+| `GET` | `/g/{group}/ws` | member token | WebSocket, JSON text frames `{messages: [...]}`, for a CLI client; the page uses the long poll. A group or member that ends gets a close frame with code `4410`. |
+| `POST` | `/g/{group}/files?name=` | member token | The body is the file; `201 {id, name, size}`. |
+| `GET` | `/g/{group}/files/{fid}` | member token | The file, `text/plain; charset=utf-8`, `Content-Disposition: attachment`; only a file of the member's own conversation. |
+| `POST` | `/g/{group}/leave` | member token | `200 {left: true}`; the member token stops working. |
+| `POST` | `/g/{group}/view-ticket` | member token | `200 {ticket, expires_in, url}` — a 60 second, one-time ticket for the page, so a browser never gets the member token. |
+| `POST` | `/g/{group}/session` | view ticket | The ticket (in the header) is traded for a member session: same answer shape as join. |
+
+### Owner routes
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/guest-groups` | Body `{title?, project?, session, ttl?, limits?}`; `201 {group, invite_url, warnings[]}`. Needs `guest.manage`. The session must belong to the caller and the project must be inside the caller's ceiling (a named project is judged before the session is looked at). `ttl` is `24h` / `90m` / `2d`, default 24h, at most 7 days. `limits` can only be lowered. `warnings` names an invite base that is not https and, when the caller is root or holds dangerous permissions, the fact that the bound session acts with their token. `invite_url` is shown once. |
+| `GET` | `/v1/guest-groups` | `200 {groups[]}` — the caller's own groups (root: everyone's), narrowed to the caller's ceiling. |
+| `GET` | `/v1/guest-groups/{id}` | `200 {group, members[]}`, each member with status, client, IP, join / leave times and `unread`. |
+| `GET` | `/v1/guest-groups/{id}/messages?member=&after=&wait=&unread=1` | `200 {messages[]}`: `{id, member, member_name, dir, text, files[], author, secret_hit[], at, read_at}`; `member` narrows to one member (id or name), `unread=1` only what the owner side has not read, `wait` is a long poll. |
+| `POST` | `/v1/guest-groups/{id}/read` | Body `{member?, up_to?}`; `200 {marked}` — marks the visitors' messages read. |
+| `GET` | `/v1/guest-groups/{id}/files/{fid}` | Any file of the group, same headers as the visitor download. |
+| `POST` | `/v1/guest-groups/{id}/files?member=&name=` | A file to attach to a reply; `201 {id, name, size}`. |
+| `POST` | `/v1/guest-groups/{id}/reply` | Body `{member, text, files[]}`; `201 {id, member, at}`. A secret in the text or in a file refuses the whole reply (`422 {error, detail, rules[]}`); there is no way to force it. |
+| `POST` | `/v1/guest-groups/{id}/view-ticket` | Body `{member}`; `200 {ticket, expires_in, url}` — opens exactly that member's page. |
+| `POST` | `/v1/guest-groups/{id}/renew` | Body `{ttl?}`; `200` group view. Only an open, unexpired group can be renewed; the new expiry is now + ttl. Members get a system line in the conversation. |
+| `POST` | `/v1/guest-groups/{id}/rebind` | Body `{session}`; `200` group view. Binds the group to another session of the caller (a new conversation), keeping members, conversation and invite link. |
+| `POST` | `/v1/guest-groups/{id}/reset-invite` | `200 {invite_url}` — a new link, shown once; the old one stops working at once, joined members are unaffected. |
+| `POST` | `/v1/guest-groups/{id}/close` | Body `{reason?}` (default `closed by owner`); `200 {closed}` — visitors get `410` from then on. |
+| `DELETE` | `/v1/guest-groups/{id}` | `200 {deleted}` — the group, its members, messages, events, attachment directory and its wake letters. |
+| `POST` | `/v1/guest-groups/{id}/members/{m}/kick` | `m` is a member name or id; `200 {kicked}`. |
+
+The group view is `{id, title, project, session_id, owner, status, open, close_reason, created_at, expires_at, closed_at, limits, members}`, where `limits` is the resolved quota set and `members` the number of active members.
+
+The visitor learns of an owner reply from the long poll or the websocket; the owner side is woken by a letter. A visitor message sends the bound session one ordinary letter whose source is the guest: an escaped excerpt (at most 2000 runes, shrunk to stay within the 4 KB letter limit), the unread count and the read / reply commands. Only one wake letter per member is in flight — further messages are counted into the next one — and a failed send is retried by the sweep. Group notices (someone joined, the group was renewed or ended, the bound session cannot take letters) are letters too, capped at 4 KB.
+
+### Errors
+
+| Status | When |
+|---|---|
+| `400` | A name outside `[A-Za-z0-9._-]{1,32}` or one of the reserved names, an unknown file suffix, a file that is not UTF-8, an unusable `ttl` or body |
+| `401` | Wrong token, or a token that belongs to another group |
+| `403` | A file that is not the caller's own unattached upload; a job credential or a caller-less deployment on an owner route; a group that is not the caller's (and root is not the caller) |
+| `404` | Unknown group, member or file; every guest route while the feature is off |
+| `409` | The bound session has ended and cannot take messages right now (the owner is notified, at most once an hour per group) |
+| `410` | The group ended, or this member left or was kicked; long polls return it at once and websockets get the close frame |
+| `413` | Over a quota: message size, attachment size, stored totals |
+| `422` | An owner reply or its attachment matched a secret rule; the answer lists the rule names and never the matched text |
+| `429` | Too many requests, joins or open waits |
+| `500` | Anything else; the body says nothing about the cause |
+
+Visitor messages are never refused for matching a secret rule: a hit is recorded and shown to the owner side (`secret_hit` / the CLI's mark), the text is kept as written.

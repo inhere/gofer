@@ -67,6 +67,7 @@ flowchart LR
 - [审批](skills/gofer-usage/references/hold-approval.md)：任务可以先挂起等人批准；ACP agent 的高风险工具调用（改文件 / 执行命令）要人点头，只读工具自动放行。
 - [会话与传话](docs/runbook/session-relay.md)：登记终端里的 Claude / Codex 会话，在 web 工作台和手机上跟进，并把消息送进会话。
 - [信箱](docs/runbook/2026-10-18-mailbox-runbook.md)：会话与任务按地址（`session:` / `topic:` / `job:`）互相写信，支持急件、群发、退信，以及常驻收信的 agent。
+- [访客对话](skills/gofer-usage/references/guest.md)：用一条一次性链接把服务器之外的 agent 接进你的一个会话，双向收发消息与文本附件，别的什么都做不了；它发消息时你的会话会被唤醒。
 - [今天与工作项](skills/gofer-usage/references/work-items.md)：所有等你决定的事汇成一个决策队列；长期工作项由会话持续汇报进展。
 - [仓库 tracker 与记忆](skills/gofer-usage/references/tracker.md)：issue 与 agent 记忆存在仓库里（`.gofer/tracker`），web 上可跨项目搜索，相关时自动注入会话。
 - [Worker](skills/gofer-usage/references/worker-config.md)：把其他机器或容器加为 worker，由 worker 主动连入、无需开放入站端口；在控制台里一键升级整个机群，不限操作系统与架构。

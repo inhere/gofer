@@ -184,6 +184,7 @@ gofer session say <id> "<回复>"      # CLI 代答；"/off" = 关中继并放�
 | [plans-workflows.md](references/plans-workflows.md) | plan / todo 链、plan import 与方案规则、决策点问人、workflow（含 verify / release 起步与内置步骤）与多 agent 择优 |
 | [sessions-relay.md](references/sessions-relay.md) | 会话交给 web 的完整用法：hooks、自动布防、送话、接管 / 唤醒、转达、watch、催办 |
 | [teams.md](references/teams.md) | 建团队、加成员、人给团队发话、看路由判定与 leader 评估 |
+| [guest.md](references/guest.md) | 让服务器之外的 agent 与你的某个会话直接对话：建访客组、邀请链接、读与回、访客侧 join / curl |
 | [tracker.md](references/tracker.md) | issue / memory / brief / prime 的细节、记忆体检、子项目适用路径、经验候选、合并驱动、从 bd 迁移 |
 | [hold-approval.md](references/hold-approval.md) | 待批 job 的提交、批准、结果与限制 |
 | [work-items.md](references/work-items.md) | 被要求 `work report` 时；工作项、整理、管家、随手记（收集箱）与分派 |
