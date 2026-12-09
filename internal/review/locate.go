@@ -84,7 +84,10 @@ func Locate(ctx context.Context, dir, head string, f Finding, hunks []Hunk) Loca
 	if path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, "..") {
 		return Location{Unlocated: true}
 	}
-	content, err := git(ctx, dir, "cat-file", "-p", head+":"+path)
+	// `<rev>:./<path>` reads the path relative to the working directory, the same way the
+	// manifest's `--relative` paths and Hunks' pathspec do: it is right whether the reviewed
+	// repository root is the working directory or a sub-directory of it.
+	content, err := git(ctx, dir, "cat-file", "-p", head+":./"+path)
 	if err != nil {
 		return Location{Unlocated: true}
 	}

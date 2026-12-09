@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -133,6 +134,33 @@ func TestCheckTruncatesFindings(t *testing.T) {
 	}
 	if len(res.Findings) != maxFindings || !res.Truncated {
 		t.Errorf("findings = %d truncated=%v, want %d and truncated", len(res.Findings), res.Truncated, maxFindings)
+	}
+}
+
+// TestCheckLocatesInSubdirectory: the manifest is read with --relative, so its paths are
+// relative to the directory the step runs in; Locate reads the same file with the same
+// base, whether that directory is the repository root or a sub-directory of it.
+func TestCheckLocatesInSubdirectory(t *testing.T) {
+	ctx := context.Background()
+	repo := newRepo(t)
+	base := commit(t, repo, "one", map[string]string{"sub/a.go": "package a\n"})
+	head := commit(t, repo, "two", map[string]string{"sub/a.go": "package a\n\nfunc A() {}\n"})
+	sub := filepath.Join(repo, "sub")
+	m, err := BuildManifest(ctx, sub, Range{Base: base, Head: head, Kind: KindRange}, "", "")
+	if err != nil {
+		t.Fatalf("BuildManifest in a sub-directory: %v", err)
+	}
+	if len(m.Files) != 1 || m.Files[0].Path != "a.go" {
+		t.Fatalf("files = %+v, want the sub-directory relative path", m.Files)
+	}
+	res, err := Check(ctx, m, Reports{Summary: "```gofer-review\n" +
+		`{"coverage": [{"path": "a.go", "status": "reviewed"}], "findings": [{"path": "a.go", "existing_code": "func A() {}", "severity": "low", "category": "docs", "title": "t", "detail": "d"}]}` +
+		"\n```\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Findings) != 1 || res.Findings[0].Unlocated || res.Findings[0].LineStart != 3 {
+		t.Errorf("findings = %+v, want line 3", res.Findings)
 	}
 }
 
