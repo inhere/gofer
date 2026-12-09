@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 文本里的 @引用 渲染成跳转链接 实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.2 / 已批准（用户 2026-12-09「批准 c0vi 计划 0.2、r1ez 计划 0.2」）
 > issue：gofer-r1ez；设计：[2026-12-09-web-at-references-design.md](../design/2026-12-09-web-at-references-design.md)（0.3 已批准；0.4 为用户要求的扩围：issue 详情页与「全部项目」，随本计划确认）
 > 思考模式：RIGOROUS。核心目标：按设计交付 `@` 引用识别与跳转、todo 只读接口、issue 独立详情页与「全部项目」列表。scope freeze：只做设计「范围」与 0.4 一节；不改 `internal/refs`、存储与 CLI / MCP。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 

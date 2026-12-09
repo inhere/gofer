@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 评审覆盖清单与结构化发现 实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.2 / 已批准（用户 2026-12-09「批准 c0vi 计划 0.2、r1ez 计划 0.2」）
 > issue：gofer-c0vi；设计：[2026-12-09-review-coverage-findings-design.md](../design/2026-12-09-review-coverage-findings-design.md)（0.3 已批准）
 > 思考模式：RIGOROUS。核心目标：按设计 0.3 交付内置模板 `review-range` 与内置步 `gofer/review-scope`、`gofer/review-check`。scope freeze：只做设计「范围」所列内容；`review-committee`、存储、接口、worker 协议不动。review budget：一轮合并轴评审，无 `CORE_BLOCKING` 即停。
 
