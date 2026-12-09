@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { docReaderLocation, isDocPath, resolveDocHref, type DocContext } from '../utils/docPath'
+import { findRefs, refRoute, stripForgedRefLinks } from '../utils/refs'
 import { t } from '../i18n'
 
 // 两个可选渲染开关，默认都关——其它用法（产物预览、汇报）行为不变：
@@ -43,23 +44,68 @@ function isExternal(href: string): boolean {
   return /^https?:\/\//i.test(href)
 }
 
+// 引用改写：消毒后的 DOM 上把文本节点里的 `@…` 换成 <a data-ref-link>。文本节点与地址都经
+// createElement / textContent 生成，原文不进 HTML；<a>、<code>、<pre> 里的不动。
+function replaceRefsInText(text: Text): void {
+  const value = text.nodeValue ?? ''
+  const matches = findRefs(value)
+  if (!matches.length) return
+  const fragment = document.createDocumentFragment()
+  let cursor = 0
+  for (const match of matches) {
+    if (match.start > cursor) fragment.appendChild(document.createTextNode(value.slice(cursor, match.start)))
+    const anchor = document.createElement('a')
+    anchor.setAttribute('href', refRoute(match))
+    anchor.setAttribute('data-ref-link', 'true')
+    anchor.textContent = value.slice(match.start, match.end)
+    fragment.appendChild(anchor)
+    cursor = match.end
+  }
+  if (cursor < value.length) fragment.appendChild(document.createTextNode(value.slice(cursor)))
+  text.replaceWith(fragment)
+}
+
+function rewriteRefs(root: DocumentFragment): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text
+    if (!text.nodeValue?.includes('@')) continue
+    const parent = text.parentElement
+    if (parent?.closest('a, code, pre')) continue
+    nodes.push(text)
+  }
+  for (const text of nodes) replaceRefsInText(text)
+}
+
 function rewrite(clean: string): string {
   const context = props.docContext
-  if (!context || typeof document === 'undefined') return props.externalLinks ? clean.replace(/<a\s/g, EXTERNAL) : clean
+  // 不可信内容可以自己写一个带 data-ref-link 的 <a>：先摘掉这个属性，只认自己生成的。
+  const sanitized = stripForgedRefLinks(clean)
+  // 没有 DOM（SSR）时与原来逐字相同：引用链接只在浏览器里生成。
+  if (typeof document === 'undefined') return props.externalLinks ? sanitized.replace(/<a\s/g, EXTERNAL) : sanitized
   const template = document.createElement('template')
-  template.innerHTML = clean
+  template.innerHTML = sanitized
   const root = template.content
-  root.querySelectorAll('img').forEach((img) => {
+  rewriteRefs(root)
+  // 下面都是 docContext 的文档阅读增强：没传时（产物预览、汇报）与原来一样不动 DOM。
+  if (context) root.querySelectorAll('img').forEach((img) => {
     const placeholder = document.createTextNode(`${t('docReader.imagePlaceholder')}: ${img.getAttribute('src') ?? ''}`)
     img.replaceWith(placeholder)
   })
   root.querySelectorAll('a').forEach((link) => {
     const href = link.getAttribute('href') ?? ''
+    // 引用链接自己管跳转：不当外部链接、不当文档链接（否则 /ref/… 会被降成文字）。
+    if (link.hasAttribute('data-ref-link')) return
     if (isExternal(href)) {
+      if (!props.externalLinks && !context) {
+        return
+      }
       link.setAttribute('target', '_blank')
       link.setAttribute('rel', 'noopener noreferrer')
       return
     }
+    if (!context) return
     if (href.startsWith('#')) {
       if (props.docDir !== undefined && context.path) {
         try {
@@ -94,7 +140,7 @@ function rewrite(clean: string): string {
       link.replaceWith(span)
     }
   })
-  root.querySelectorAll('code').forEach((code) => {
+  if (context) root.querySelectorAll('code').forEach((code) => {
     if (code.parentElement?.closest('pre')) return
     const value = code.textContent ?? ''
     if (!isDocPath(value)) return
@@ -115,11 +161,19 @@ const html = computed(() => {
 })
 
 function onClick(event: MouseEvent): void {
-  if (!props.docContext || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-  const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-doc-link]') : null
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-ref-link], a[data-doc-link]') : null
   if (!target) return
   const href = target.getAttribute('href')
-  if (!href || !href.startsWith('/projects/')) return
+  if (!href) return
+  // 引用链接不依赖 docContext，但只接受解析页地址。
+  if (target.hasAttribute('data-ref-link')) {
+    if (!href.startsWith('/ref/')) return
+    event.preventDefault()
+    void router.push(href)
+    return
+  }
+  if (!props.docContext || !href.startsWith('/projects/')) return
   event.preventDefault()
   void router.push(href)
 }

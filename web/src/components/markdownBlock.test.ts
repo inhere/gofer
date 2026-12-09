@@ -62,4 +62,21 @@ describe('MarkdownBlock render switches', () => {
       expect(html).not.toMatch(/\son[a-z]+=/i)
     }
   })
+
+  // 引用链接在浏览器里由 DOM 改写生成（测试环境没有 DOM），服务端渲染保持原文。
+  it('keeps references as plain text on the server', async () => {
+    for (const extra of [{}, { docContext: { projectKey: 'demo' } }]) {
+      const html = await render({ text: '见 @job-20261209-155400-b7f4b5c8 与 @issue:gofer-c0vi', ...extra })
+      expect(html).toContain('@job-20261209-155400-b7f4b5c8')
+      expect(html).toContain('@issue:gofer-c0vi')
+      expect(html).not.toContain('/ref/')
+      expect(html).not.toContain('data-ref-link')
+    }
+  })
+
+  it('drops a data-ref-link attribute the source document forged', async () => {
+    const html = await render({ text: '<a href="/ref/issue/x" data-ref-link="true">@issue:x</a>' })
+    expect(html).toContain('href="/ref/issue/x"')
+    expect(html).not.toContain('data-ref-link')
+  })
 })
