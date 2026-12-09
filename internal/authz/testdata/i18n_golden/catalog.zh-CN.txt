@@ -44,6 +44,7 @@ settings.write	写扩展设置（PUT / DELETE 单个键、导入）：提示词�
 trigger.read	读入站触发器的脱敏视图（`GET /v1/triggers`、单个触发器、投递记录；MCP `gofer_trigger_list` / `gofer_trigger_show`）：名称、owner、项目、模板、限流 / 去重策略与最近状态，不含密钥与 payload；job 凭据不可读
 thread.read	读触发器排队的外部线程（`GET /v1/threads`、单个线程及其最近事件）：来源、键、承接方、状态与排队事件的文本（外部消息原文）；job 凭据不可读
 audit.read	读管理操作审计（`GET /v1/audit`、`gofer auth audit`）：谁在何时调用了哪条写路由、作用于哪个资源，含状态码与客户端 IP；不含请求体与查询值
+guest.manage	管理访客组（向组外 agent 开放对话通道）：建组、续期、改绑、重置邀请、关闭、删除、踢出，以及读取与回复访客往来（`/v1/guest-groups*`）；组归建组人，非建组人只有根可见可管；job 凭据一律不可用
 config.write	写配置（含 steward / work）、校验、重载
 project.write	项目增删改
 rules.write	规则库写入

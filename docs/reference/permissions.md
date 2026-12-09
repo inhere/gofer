@@ -69,6 +69,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `trigger.read` | 读入站触发器的脱敏视图（`GET /v1/triggers`、单个触发器、投递记录；MCP `gofer_trigger_list` / `gofer_trigger_show`）：名称、owner、项目、模板、限流 / 去重策略与最近状态，不含密钥与 payload；job 凭据不可读 | 中 | 否 | 否 | 仅根 |
 | `thread.read` | 读触发器排队的外部线程（`GET /v1/threads`、单个线程及其最近事件）：来源、键、承接方、状态与排队事件的文本（外部消息原文）；job 凭据不可读 | 中 | 否 | 是 | 仅根 |
 | `audit.read` | 读管理操作审计（`GET /v1/audit`、`gofer auth audit`）：谁在何时调用了哪条写路由、作用于哪个资源，含状态码与客户端 IP；不含请求体与查询值 | 中 | 否 | 否 | 仅根 |
+| `guest.manage` | 管理访客组（向组外 agent 开放对话通道）：建组、续期、改绑、重置邀请、关闭、删除、踢出，以及读取与回复访客往来（`/v1/guest-groups*`）；组归建组人，非建组人只有根可见可管；job 凭据一律不可用 | 高 | 否 | 是 | 仅根 |
 | `config.write` | 写配置（含 steward / work）、校验、重载 | 危险 | 否 | 否 | 授权 |
 | `project.write` | 项目增删改 | 危险 | 否 | 否 | 授权 |
 | `rules.write` | 规则库写入 | 危险 | 否 | 否 | 授权 |
@@ -114,6 +115,18 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | 方法 | 路径 | 声明 | 需要的权限 | 其他凭据 | 项目范围 | 读写 |
 |---|---|---|---|---|---|---|
 | `GET` | `/*` | `NoUserSurface` | — | `静态` | `NoProject` | 读 |
+| `GET` | `/g/guest.css` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
+| `GET` | `/g/guest.js` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
+| `GET` | `/g/{group}` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
+| `POST` | `/g/{group}/files` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写 |
+| `GET` | `/g/{group}/files/{fid}` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
+| `POST` | `/g/{group}/join` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写 |
+| `POST` | `/g/{group}/leave` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写 |
+| `GET` | `/g/{group}/messages` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
+| `POST` | `/g/{group}/messages` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写 |
+| `POST` | `/g/{group}/session` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写 |
+| `POST` | `/g/{group}/view-ticket` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写 |
+| `GET` | `/g/{group}/ws` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 写（Mutating） |
 | `GET` | `/health` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
 | `GET` | `/install.ps1` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
 | `GET` | `/install.sh` | `NoUserSurface` | — | `自身凭据` | `NoProject` | 读 |
@@ -162,6 +175,21 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/decisions` | `Public` | — | `job` | `Resource(plan)` | 写 |
 | `GET` | `/v1/decisions/{id}` | `Public` | — | — | `Resource(decision)` | 读 |
 | `POST` | `/v1/decisions/{id}/answer` | `InHandler(deny)` | `interaction.answer`、`session.reply.others` | — | `Resource(decision)` | 写 |
+| `GET` | `/v1/guest-groups` | `Public` | — | — | `Filter` | 读 |
+| `POST` | `/v1/guest-groups` | `Require` | `guest.manage` | — | `BodyProject` | 写 |
+| `DELETE` | `/v1/guest-groups/{id}` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `GET` | `/v1/guest-groups/{id}` | `Public` | — | — | `Resource(guest_group)` | 读 |
+| `POST` | `/v1/guest-groups/{id}/close` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `POST` | `/v1/guest-groups/{id}/files` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `GET` | `/v1/guest-groups/{id}/files/{fid}` | `Public` | — | — | `Resource(guest_group)` | 读 |
+| `POST` | `/v1/guest-groups/{id}/members/{m}/kick` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `GET` | `/v1/guest-groups/{id}/messages` | `Public` | — | — | `Resource(guest_group)` | 读 |
+| `POST` | `/v1/guest-groups/{id}/read` | `Public` | — | — | `Resource(guest_group)` | 写 |
+| `POST` | `/v1/guest-groups/{id}/rebind` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `POST` | `/v1/guest-groups/{id}/renew` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `POST` | `/v1/guest-groups/{id}/reply` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `POST` | `/v1/guest-groups/{id}/reset-invite` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
+| `POST` | `/v1/guest-groups/{id}/view-ticket` | `Require` | `guest.manage` | — | `Resource(guest_group)` | 写 |
 | `GET` | `/v1/health/checks` | `Public` | — | — | `NoProject` | 读 |
 | `GET` | `/v1/inbox` | `Public` | — | — | `Filter` | 读 |
 | `GET` | `/v1/inbox/rules` | `Public` | — | — | `NoProject` | 读 |

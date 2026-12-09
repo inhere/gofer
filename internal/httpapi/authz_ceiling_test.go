@@ -21,6 +21,7 @@ var kindParam = map[string]string{
 	"xfer": "id", "wakeup": "wid", "retry": "rid", "decision": "id", "nudge": "id",
 	"workbench_thread": "id", "merge_suggestion": "n", "memory_candidate": "n",
 	"issue": "id", "mail": "id", "attachment": "id", "seat": "id", "team": "id", "thread": "id",
+	"guest_group": "id",
 }
 
 // kindID is the id of the world's record of `kind`.
@@ -75,6 +76,8 @@ func (w ceilWorld) kindID(kind string) string {
 		return w.teamID
 	case "thread":
 		return w.threadID
+	case "guest_group":
+		return w.guestGroupID
 	}
 	return "x"
 }
@@ -164,6 +167,8 @@ func (w ceilWorld) bodyFor(key string) any {
 		return map[string]any{"title": "t", "project_key": p}
 	case "POST /v1/seats":
 		return map[string]any{"name": "n", "project_key": p}
+	case "POST /v1/guest-groups":
+		return map[string]any{"title": "t", "project": p, "session": w.sessionID}
 	case "POST /v1/teams":
 		return map[string]any{"name": "n", "project_key": p, "leader": "x"}
 	case "POST /v1/xfer", "POST /v1/xfer/precheck":
@@ -320,6 +325,8 @@ var ceilingStateCases = []struct {
 	{"seat", "POST /v1/seats/{id}/unbind", true},
 	{"team", "DELETE /v1/teams/{id}", true},
 	{"thread", "GET /v1/threads/{id}", true},
+	// Public: the creator-or-root rule is the handler's, and answers 404 (not a permission 403).
+	{"guest_group", "GET /v1/guest-groups/{id}", false},
 	// A sent attachment is judged by the handler (thread visibility), which answers 404 — not a
 	// permission 403 — to a caller that may not read it.
 	{"attachment", "GET /v1/attachments/{id}", false},
@@ -455,7 +462,7 @@ var bodyProjectKeys = []string{
 	"GET /v1/workflow-templates/{name}/source", "PUT /v1/workflow-templates/{name}", "DELETE /v1/workflow-templates/{name}",
 	"POST /v1/schedules", "POST /v1/plans", "POST /v1/work-items", "POST /v1/xfer", "POST /v1/xfer/precheck",
 	"POST /v1/projects", "POST /v1/memories", "POST /v1/mail", "POST /v1/memory-syntheses/run", "POST /v1/work-items/report", "POST /v1/seats",
-	"POST /v1/work-items/stage", "POST /v1/teams",
+	"POST /v1/work-items/stage", "POST /v1/teams", "POST /v1/guest-groups",
 }
 
 // TestBodyProjectHandlersCheckScope: each BodyProject handler really calls the scope check —

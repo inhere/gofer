@@ -44,6 +44,7 @@ settings.write	Write extension settings (PUT / DELETE a single key, import): pro
 trigger.read	Read the redacted view of inbound triggers (`GET /v1/triggers`, a single trigger, delivery records; MCP `gofer_trigger_list` / `gofer_trigger_show`): name, owner, project, template, rate-limit / dedupe policy and latest status, without secrets or payloads; job credentials cannot read it
 thread.read	Read the external threads that triggers queue (`GET /v1/threads`, a single thread with its recent events): source, key, owner, state and the text of the queued events (outside messages, shown as received); job credentials cannot read it
 audit.read	Read the admin audit trail (`GET /v1/audit`, `gofer auth audit`): who called which write route on which resource and when, with status and client IP; it holds no request body or query value
+guest.manage	Manage guest groups (open a channel to outside agents): create, renew, rebind, reset the invite, close, delete, kick, and read or reply to a group's conversations (`/v1/guest-groups*`); the group belongs to its creator, only root sees others'; job credentials never reach it
 config.write	Write the config (incl. steward / work), validate, reload
 project.write	Add, edit and delete projects
 rules.write	Write the rules library

@@ -297,6 +297,7 @@ const (
 	PermTriggerRead   = "trigger.read"
 	PermThreadRead    = "thread.read"
 	PermAuditRead     = "audit.read"
+	PermGuestManage   = "guest.manage"
 	PermConfigWrite   = "config.write"
 	PermProjectWrite  = "project.write"
 	PermRulesWrite    = "rules.write"
@@ -507,6 +508,12 @@ var catalog = []Permission{
 	{
 		Name: PermAuditRead, Risk: RiskMedium, SessionGrantable: false,
 		Scope: ScopeNo, Source: SourceRoot,
+	},
+	{
+		// Opens a channel to outside agents (guest chat): high risk, root-only until granted,
+		// never a session's, limited to projects.
+		Name: PermGuestManage, Risk: RiskHigh, SessionGrantable: false,
+		Scope: ScopeYes, Source: SourceRoot,
 	},
 	{
 		Name: PermConfigWrite, Risk: RiskDangerous, SessionGrantable: false,

@@ -1011,6 +1011,42 @@ var routeDecls = map[string]routeDecl{
 	// stage back: whoever may send the flow back may also send the annotations on their own, and
 	// a job credential is admitted the same way (its writes stay inside its own project).
 	"POST /v1/work-items/{id}/review-feedback": {user: Public(), jobCred: "POST /v1/work-items/*/review-feedback", scope: Resource("work_item")},
+
+	// Guest chat, visitor side (design 2026-12-09-guest-chat-design.md「接口」): outside /v1, so no
+	// caller is ever resolved for them; the invite / member token (Authorization: Bearer only) is
+	// the credential and every handler derives (group, member) from it. The message send and the
+	// websocket are the high-frequency ones (NoAudit); the actions are audited in guest_events.
+	"GET /g/guest.js":             {user: NoUserSurface(), external: "none", scope: NoProject()},
+	"GET /g/guest.css":            {user: NoUserSurface(), external: "none", scope: NoProject()},
+	"GET /g/{group}":              {user: NoUserSurface(), external: "none", scope: NoProject()},
+	"POST /g/{group}/join":        {user: NoUserSurface(), external: "guest token", scope: NoProject()},
+	"POST /g/{group}/messages":    {user: NoUserSurface(), external: "guest token", scope: NoProject(), audit: NoAudit()},
+	"GET /g/{group}/messages":     {user: NoUserSurface(), external: "guest token", scope: NoProject()},
+	"GET /g/{group}/ws":           {user: NoUserSurface(), external: "guest token", scope: NoProject(), rw: Mutating(), audit: NoAudit()},
+	"POST /g/{group}/files":       {user: NoUserSurface(), external: "guest token", scope: NoProject()},
+	"GET /g/{group}/files/{fid}":  {user: NoUserSurface(), external: "guest token", scope: NoProject()},
+	"POST /g/{group}/leave":       {user: NoUserSurface(), external: "guest token", scope: NoProject()},
+	"POST /g/{group}/view-ticket": {user: NoUserSurface(), external: "guest token", scope: NoProject()},
+	"POST /g/{group}/session":     {user: NoUserSurface(), external: "guest view ticket", scope: NoProject()},
+
+	// Guest chat, owner side: user callers only, the creator or root. The handlers judge that and
+	// refuse every job credential, a read included. Management and everything that speaks for the
+	// owner need guest.manage; reading the conversation needs only to be the creator or root.
+	"POST /v1/guest-groups":                       {user: Require(authz.PermGuestManage), scope: BodyProject()},
+	"GET /v1/guest-groups":                        {user: Public(), scope: Filter()},
+	"GET /v1/guest-groups/{id}":                   {user: Public(), scope: Resource("guest_group")},
+	"GET /v1/guest-groups/{id}/messages":          {user: Public(), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/read":             {user: Public(), scope: Resource("guest_group")},
+	"GET /v1/guest-groups/{id}/files/{fid}":       {user: Public(), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/files":            {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/reply":            {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/view-ticket":      {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/renew":            {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/rebind":           {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/reset-invite":     {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/close":            {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"DELETE /v1/guest-groups/{id}":                {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
+	"POST /v1/guest-groups/{id}/members/{m}/kick": {user: Require(authz.PermGuestManage), scope: Resource("guest_group")},
 }
 
 // pendingRoutes is the 待迁移 list of plan T1.4: every route whose user-side declaration,

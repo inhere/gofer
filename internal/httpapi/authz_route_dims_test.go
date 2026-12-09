@@ -35,6 +35,7 @@ var reviewedMutatingGET = map[string]string{
 	"GET /v1/workers/tunnel-connect":  "worker side of the tunnel data plane",
 	"GET /v1/workers/pty-connect":     "worker side of the pty data plane",
 	"GET /v1/workers/preview-connect": "worker side of the job-preview data plane",
+	"GET /g/{group}/ws":               "a guest's push connection: it carries the member's conversation, and ends with the member",
 }
 
 // TestEveryRouteDeclaresScope: the coverage rule of the project-scope dimension — no

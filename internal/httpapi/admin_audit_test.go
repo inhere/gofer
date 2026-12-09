@@ -265,6 +265,8 @@ func TestNoAuditExemptionList(t *testing.T) {
 		"PUT /v1/xfer/{id}/content":         "worker's own upload of transfer bytes (data plane, high frequency)",
 		"POST /v1/sessions/{sid}/heartbeat": "session liveness heartbeat",
 		"POST /v1/work-items/{id}/journal":  "append-only journal log line (job credentials and the console)",
+		"POST /g/{group}/messages":          "a guest's message send (high frequency; the actions are audited in guest_events)",
+		"GET /g/{group}/ws":                 "a guest's own push connection (CLI websocket handshake; recorded in guest_events)",
 	}
 	var got []string
 	for key, d := range routeDecls {
