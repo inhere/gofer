@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/inhere/gofer/internal/procattr"
 )
 
 // Range kinds: how a range spec was read.
@@ -50,6 +52,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 // gitInput is git with stdin, for the commands that read one (hash-object).
 func gitInput(ctx context.Context, dir, stdin string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
+	procattr.Background(cmd)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
