@@ -77,6 +77,9 @@ func SetRequestLogPath(path string) {
 	}
 	reqLog.lg = nil
 	reqLog.broken = false
+	// A new log starts with no failure streaks: `retry` counts failures in a row as
+	// recorded in THIS log, so a streak from before the repoint must not carry over.
+	reqLog.fails = nil
 	reqLog.path = path
 }
 
