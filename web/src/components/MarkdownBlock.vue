@@ -87,6 +87,9 @@ function rewrite(clean: string): string {
   const template = document.createElement('template')
   template.innerHTML = sanitized
   const root = template.content
+  // 字符串层的摘除按「标签到第一个 >」切分，属性值里带 > 时会漏；DOM 上再按属性摘一次，
+  // 浏览器里以这一步为准。
+  root.querySelectorAll('[data-ref-link]').forEach((el) => el.removeAttribute('data-ref-link'))
   rewriteRefs(root)
   // 下面都是 docContext 的文档阅读增强：没传时（产物预览、汇报）与原来一样不动 DOM。
   if (context) root.querySelectorAll('img').forEach((img) => {
