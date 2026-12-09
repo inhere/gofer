@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 访客对话（guest）设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 > issue：gofer-emhi
 
 ## 修订记录
@@ -10,6 +10,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-09 | Claude（监督会话） | 初稿 |
 | 0.2 | 2026-12-09 | Claude（监督会话） | 按评审 job-20261209-202251-e4288759 修订：往来改存独立表、信箱只承担「访客→会话」的唤醒信（方案 B）；补 ceiling 归属、文本附件独立存储、撤销与到期的连接处置、授权与隔离约束、提示注入信任边界、脱敏策略、连接配额、名字规则、生命周期拆分 |
+| 0.3 | 2026-12-09 | Claude（监督会话） | 用户定：组默认 24 小时，不拆邀请与组的有效期；本方可在访客组页 / CLI 续期 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -29,8 +30,8 @@
 
 ## 名词
 
-- **访客组（guest group）**：本方创建的一次协作，绑定一个本方会话，有过期时间，可关闭、可删除。
-- **邀请 token**：组级随机串，写在邀请链接的 `#` 片段里，只能用来「加入」，有自己的较短有效期。
+- **访客组（guest group）**：本方创建的一次协作，绑定一个本方会话，有过期时间，可续期、可关闭、可删除。
+- **邀请 token**：组级随机串，写在邀请链接的 `#` 片段里，只能用来「加入」，随组一起到期。
 - **成员 token**：加入时为每个访客签发，之后的收发都用它；可单独踢出。
 - **访客**：持成员 token 的外部 agent 或人，按名字区分（默认取 hostname）。
 - **往来（thread）**：一位访客与本方之间的消息序列，存在访客消息表里；星型拓扑下访客之间互不可见。
@@ -42,8 +43,8 @@
 
 - server：访客组、成员、往来、文本附件的存储；邀请与成员 token；访客接口（用法说明、加入、发消息、长轮询收消息、CLI 用 WS 推送、附件上传下载、退出、访客网页）；本方管理与回复接口；过期 / 关闭 / 删除 / 踢出 / 限流 / 配额；到期扫描。
 - 信箱：仅新增「访客」这一 **from-only** 来源，用于唤醒信；不新增收件人类型。
-- CLI：本方 `gofer guest open|ls|show|reply|close|rm|kick`；访客 `gofer guest join|send|wait|ls|get|leave|view`。
-- Web：访客组列表、创建、详情（成员、按成员的往来、回复、复制邀请链接、关闭、删除、踢出）。
+- CLI：本方 `gofer guest open|ls|show|reply|renew|close|rm|kick`；访客 `gofer guest join|send|wait|ls|get|leave|view`。
+- Web：访客组列表、创建、详情（成员、按成员的往来、回复、复制邀请链接、剩余时间与续期、关闭、删除、踢出）。
 - 规则与文档：AGENTS.md G033 顶级名单加 `guest`；gofer-usage references、http-api、permissions 生成文档、能力清单、CHANGELOG。
 
 非目标：
@@ -126,7 +127,7 @@ flowchart LR
 | `POST /g/{group}/files`、`GET /g/{group}/files/{id}` | 成员 token | 文本附件上传；下载只限本人往来里出现的文件 |
 | `POST /g/{group}/leave` | 成员 token | 退出，成员 token 失效 |
 
-本方侧（`/v1`，Require `guest.manage`，除注明外）：`POST /v1/guest-groups`（建组）、`GET /v1/guest-groups`、`GET /v1/guest-groups/{id}`（成员与往来）、`POST /v1/guest-groups/{id}/reply`（见授权规则，绑定会话可调）、`POST /v1/guest-groups/{id}/close`、`DELETE /v1/guest-groups/{id}`、`POST /v1/guest-groups/{id}/members/{m}/kick`、`POST /v1/guest-groups/{id}/files`（本方附件上传，与回复同授权）。
+本方侧（`/v1`，Require `guest.manage`，除注明外）：`POST /v1/guest-groups`（建组）、`GET /v1/guest-groups`、`GET /v1/guest-groups/{id}`（成员与往来）、`POST /v1/guest-groups/{id}/reply`（见授权规则，绑定会话可调）、`POST /v1/guest-groups/{id}/renew`（体 `{ttl}`，默认 24 小时）、`POST /v1/guest-groups/{id}/close`、`DELETE /v1/guest-groups/{id}`、`POST /v1/guest-groups/{id}/members/{m}/kick`、`POST /v1/guest-groups/{id}/files`（本方附件上传，与回复同授权）。
 
 ## 关键流程
 
@@ -198,7 +199,7 @@ sequenceDiagram
 
 **限额（默认值，建组时可调小）**
 
-- 生命周期：邀请 token 24 小时；组默认 72 小时，上限 30 天；成员随组到期。
+- 生命周期：组默认 24 小时，邀请 token 与成员随组到期。续期把到期时间设为「现在 + ttl」，单次 ttl 最长 7 天，次数不限；只能续未到期、未关闭的组（已关闭的组不复活）。访客组页显示剩余时间，剩余不足 2 小时时高亮并显示「续期」；续期通知各成员（往来里插一条系统消息「访客组已续期至 …」）。
 - 成员数 10；每成员每分钟 30 条消息；单条正文 64 KB。
 - 附件只收 UTF-8 文本（md、txt、json、yaml、toml、diff、patch 与常见源码后缀，按后缀 + UTF-8 校验）；单个 1 MB；每组总量 20 MB。
 - 连接：每成员同时最多 2 个长轮询、1 个 WS；每组最多 20 个连接；加入接口按来源 IP 每分钟 10 次。
@@ -206,7 +207,7 @@ sequenceDiagram
 
 **秘密**：入站只扫描、标记，不改写（访客传的技术文档与 diff 不被破坏）；出站命中即拒绝（防止本方秘密外泄），只有人在 web 确认后可强制。
 
-**审计**：`guest_events` 记录建组、加入（含来源 IP 与客户端标识）、退出、踢出、关闭、到期、删除、出站秘密拒绝；本方 `/v1` 动作同时进现有审计。
+**审计**：`guest_events` 记录建组、续期、加入（含来源 IP 与客户端标识）、退出、踢出、关闭、到期、删除、出站秘密拒绝；本方 `/v1` 动作同时进现有审计。
 
 **数据**：五张新表为 additive 迁移；唤醒信在信件表里，删除组时一并清理。
 
@@ -228,13 +229,12 @@ sequenceDiagram
 | D8 | `gofer guest` 为顶级命令，同批修订 AGENTS.md G033 名单 | 用户原话指定 |
 | D9 | 唤醒信 `from_caller` 记建组人 | caller ceiling 按建组人判定，受限部署下照常送达 |
 | D10 | 入站秘密只标记，出站秘密拒绝 | 不破坏对方文档；防止本方外泄 |
+| D12 | 组默认 24 小时，到期前由本方续期（web 访客组页、`gofer guest renew`），单次最长 7 天 | 用户定（2026-12-09）：默认 24 小时足够，需要时在 server 页面续期 |
 | D11 | 回复用 `gofer guest reply`；`mail reply` 对访客来源报错并提示该命令 | 回复路径唯一，唤醒信里写明命令，agent 可发现 |
 
 ## 待确认事项
 
-1. 生命周期按评审建议改为：邀请 24 小时、组默认 72 小时、上限 30 天。是否同意？
-2. 附件第一期只收 UTF-8 文本（评审同意）。
-3. 回复命令 `gofer guest reply` 已从「方便记」升级为唯一回复路径（D11）。
+无。生命周期（D12）、附件只收文本、回复命令（D11）均已由用户确认或随评审定下。
 
 ## 结论与人工计划 Gate
 
