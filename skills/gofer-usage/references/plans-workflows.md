@@ -337,7 +337,7 @@ gofer wf save-as-template <wf-id> <name> [--global | --project <p>]  # 把一个
 
 - `--global`（默认）写 `<config-dir>/workflows/<name>.yaml`；`--project <p>` 写该项目工作区里的 `.gofer/workflows/<name>.yaml`（gofer 进程视角的路径），两者互斥。名字只能用 `[A-Za-z0-9._-]`。
 - 保存前先校验：YAML 能解析、有步骤、变量按默认值渲染后不留 `${vars.x}`、扇出 / `on_failure` 等步骤字段过得了提交时的检查；不过就报错且**不会写文件**。
-- **内置模板的提示词语言**：内置模板（`plan-implement` / `review-committee`）的步骤提示词随语言：提交时用目标项目的语言（`projects.<p>.language` → `server.language`），列表 / 查看源文件时用请求语言（`Accept-Language`）；项目 / 全局里自己写的模板文件按原文，不翻译。
+- **内置模板的提示词语言**：内置模板（`plan-implement` / `review-committee` / `review-range`）的步骤提示词随语言：提交时用目标项目的语言（`projects.<p>.language` → `server.language`），列表 / 查看源文件时用请求语言（`Accept-Language`）；项目 / 全局里自己写的模板文件按原文，不翻译。
 - **覆盖内置模板**：项目或全局里存一个同名文件就盖住内置模板（例：`.gofer/workflows/verify.yaml` 盖住内置 verify），命令会提示「将覆盖内置模板」；内置本身永远不被改写，不带 scope（或 `scope=builtin`）直接写内置层会被拒（409）。`show --source` 会列出被盖住的来源（`shadows`）。
 - 删除只删**这一层**的文件，之后回落到下一层 / 内置（命令会告诉你回落到哪层）。
 - 项目模板存下去是**未提交改动**，命令会回显建议的 `git add … && git commit …`；运行读的是工作区当前内容，所以未提交也立即生效，但提交后仓库才留得住。
@@ -375,7 +375,7 @@ steps:
 内置步骤的规则：
 
 - `uses` 只接受 `gofer/<内置名>`，没有版本号（随 gofer 二进制）；名字与 `with` 的参数**严格校验**，写错一个键直接提交失败，不会静默忽略。
-- 参数走 `with:`，可用 `vars` / `${steps…}` 插值。`uses` 步骤不能同时写 `cmd` / `prompt` / `fan`。
+- 参数走 `with:`，可用 `vars` 插值；`${steps…}` 只在 `prompt` / `cmd` / `cwd` / `ref` / `env` 里替换（`with` 里不替换，要把上游结果传进内置步骤就经 `env` 转一层）。`uses` 步骤不能同时写 `cmd` / `prompt` / `fan`。
 - 执行位置看步骤的 `runner:`（默认项目默认 runner）；在 worker 上执行要求该 worker 协议 ≥ v26（旧 worker 提交时即被拒，不会跑到一半才失败）。内置步骤是一次内部 exec job（标签 `workflow-step`），日志 / 取消 / 超时 / `on_failure: retry` 与普通步骤一样。
 
 | 步骤 | `with` | 说明 |
@@ -383,6 +383,8 @@ steps:
 | `gofer/push` | `refs`（必填）、`remote`（默认 origin）、`proxy` | 本地分支推 `refs/heads/<名>`、本地 tag 推 `refs/tags/<名>`；**永不强推**；推完用 `ls-remote` 核对每个 ref 的远端 sha 与本地一致，不一致即失败。 |
 | `gofer/wait-ci` | `ref`（必填）、`required`、`code_scanning`、`timeout_min`（默认 40）、`interval_sec`（默认 20）、`remote` | 仓库从远端 URL 推导（目前只支持 GitHub，gitlab / gitea 报「暂不支持」）；等到该 ref 的所有 check 结束，`required` 名单里任一失败 / 没跑即失败；`code_scanning: true` 时再查该 ref 上**开放的**告警（GitHub 的 ref 过滤，不区分新旧基线），有则失败。 |
 | `gofer/wait-assets` | `tag`（必填）、`assets`（必填，glob 列表）、`timeout_min`（默认 30）、`interval_sec`（默认 20）、`remote` | 等该 tag 的 Release 上出现全部产物（按文件名 glob 匹配）；超时失败会列出还缺哪些、Release 上已有哪些。 |
+| `gofer/review-scope` | `range`（必填）、`repo`、`task` | 把范围解析成 base / head，产出待审文件清单（含规则文档、被内置规则排除的文件与原因）；范围解析失败则这一步失败。详见下文「按区间评审」。 |
+| `gofer/review-check` | 无（目录经 `env` 传） | 读清单与各评审 / 核验报告，统计覆盖、定位发现行号；缺块、JSON 无效、覆盖不全都**不让步骤失败**，只在结果里标记。 |
 
 - 重试、失败策略、步骤顺序仍走 workflow 自己的规则（`on_failure: fail | continue | retry`）；一次推送失败重跑是**新的 job**，不受单 job 时限累积影响。
 - **信任模型**：仓库里的 workflow 决定跑什么，所以「能改 `release.yaml` 的人就能改发版命令」。推送分支 / tag 需要两把锁：项目 `delivery.allow_push: true` **且**提交方持有 `repo.push` 权限（否则 403）；其余 exec 步骤仍受项目 `allow_exec` 与调用方的运行上限约束。
@@ -508,11 +510,12 @@ steps:
 | `compare` | 同一任务由两个 agent 各在隔离 worktree 跑，停在待择优 | `agent_a`（claude）、`agent_b`（codex） |
 | `plan-implement` | planner 只读规划 → 人工 review 闸 → implementer 在 worktree 实现；planner 带上面的「方案规则」并在方案末尾附 gofer-todos 块 | `planner`（claude）、`implementer`（codex） |
 | `review-committee` | 两个 agent 只读评审 → verifier 读各评审报告、对照源码逐条核实后汇总 | `agent_a`、`agent_b`、`verifier` |
+| `review-range` | 评一次改动的区间：确定性生成待审文件清单 → 两个 agent 按清单评审 → verifier 核验 → 核对覆盖并定位行号 | `range`（必填）、`task`、`repo`、`agent_a`、`agent_b`、`verifier` |
 
 `review-committee` 的两条约定：
 
 - **核验只删能被代码证伪的发现**：verifier 拿到评审对象，按被评审的版本（提交 / 分支）核对，不只看当前工作区；只有发现与评审对象毫无关系、或被评审版本的代码直接与它矛盾时才否决（并引用反驳它的代码）。找不到被指的代码、无法确认或可疑的发现归入「未核实」，价值不高的照常归类并标「次要」；汇总分「已确认 / 未核实 / 被否决 / 遗漏」四类。
-- **按路径的评审规则（可选）**：在评审 job 的工作目录（通常是仓库根）放 `.gofer/review-rules.yaml`，评审 agent 会先读它，对每个被评审文件再读路径匹配的规则文档并按规则检查。文件里的 `paths` 与 `doc` 都相对 `.gofer/` 所在的目录。格式是约定（由 agent 读取，gofer 不解析、不校验）：
+- **按路径的评审规则（可选）**：在评审 job 的工作目录（通常是仓库根）放 `.gofer/review-rules.yaml`，评审 agent 会先读它，对每个被评审文件再读路径匹配的规则文档并按规则检查。文件里的 `paths` 与 `doc` 都相对 `.gofer/` 所在的目录。格式如下（`review-range` 的 `scope` 步会解析它、把匹配到的 `doc` 写进清单；`review-committee` 只由 agent 自己读，gofer 不校验）：
 
   ```yaml
   rules:
@@ -551,3 +554,23 @@ steps:
 - `join: pick`：所有 fan 结束后停在待择优，`gofer workflow pick <wf-id> <step> <fan> [--merge [--squash] [--cleanup-others]]` 选一个成功的 fan 后才推进；`--merge` 紧接着把选中分支合入项目主 checkout，`--cleanup-others` 删掉其余 fan 的 worktree 与分支。单独合并：`gofer job worktree merge <job-id>`，它也能一并收尾：`--todo-done [--note <说明>]`（把该 job 所属 todo 标 done，说明默认 `<分支> 合入 <主线短 sha>`）、`--comment <评论>`、`--cleanup`（删链接 → 删 worktree → 删已合并分支）。合并规则与收尾细节见 [job-advanced.md](job-advanced.md)「并行」。
 - 方案转 todo：`plan-implement` 跑完后 `gofer plan import <plan> --from-job <规划 job>` 把方案变成 todo 链。
 - web：workflow 详情里扇出步显示为对比视图（每路一列：agent、状态、耗时、diff 摘要与提交、verify、汇报尾部，可并排展开 diff，「选这个并合并」）；新建 workflow 页有「从模板新建」向导（选项目 → 模板 → 按 vars 生成表单 → 预览步骤 → 提交）。见 [web-console.md](web-console.md)。
+
+### 按区间评审（`review-range`）
+
+`review-range` 评一次改动的区间：哪些文件该审、每个文件该看哪份规则、最后谁审了谁没审、发现到底落在第几行，都由确定性代码算出，agent 只做判断。
+
+```bash
+gofer wf run --template review-range -p <project> --var range=main..feat [--var repo=<子目录>] [--var task="重点看并发"]
+```
+
+四步：`scope`（内置步 `gofer/review-scope`）→ `reviews`（两路评审，只读）→ `summary`（核验，只读）→ `check`（内置步 `gofer/review-check`）。
+
+- **范围三种写法**：`<A>..<B>`（base 取 A、B 的 merge-base，head 取 B）、分支名（先于单个提交判定：base 取默认分支与该分支的 merge-base，head 取该分支；默认分支依次看 `origin/HEAD`、`main`、`master`）、单个提交（base 取它的父提交，根提交则为空树）。以 `-` 开头的值直接拒绝。解析失败时 `scope` 步失败，工作流在第一步停下。
+- **清单**（`scope` 的结果，也写到结果目录的 `result.json`）：`base` / `head`、`repo_dir`、`files`（状态、增删行数、匹配到的规则文档）、`excluded`（被排除的文件及原因）、`summary_md`（人能读的摘要）。改动范围用 `merge-base` 起算，所以目标分支后来的提交不会混进清单。删除的文件留在待审清单里（审的是「删得对不对」）。
+- **内置排除**（原因写成 `builtin:<规则>`）：`binary`（二进制）、`lockfile`（`go.sum`、`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`）、`generated`（`*.pb.go`、`*_gen.go`、`*.min.js`）、`vendored`（`vendor/`、`node_modules/`、`dist/` 下）、`too_large`（单文件增删合计超过 2000 行）。清单里会写明，需要人看一眼时按 `head` 自行查看。
+- **评审块**：每份报告（含核验报告）末尾一个 ```` ```gofer-review ```` 代码块（JSON，和 `gofer-todos` 块一样的约定）。`coverage` 每个清单文件一条：`path`、`status`（`reviewed` / `skipped`）、`reason`；`findings` 每条含 `path`、`existing_code`（1–10 行逐字片段）、`line`（agent 自报，仅供参考）、`severity`（`high` / `medium` / `low`）、`category`（`correctness` / `security` / `concurrency` / `performance` / `maintainability` / `test` / `docs`）、`title`、`detail`、`suggestion`，核验人另填 `verdict`（`confirmed` / `unverified`）。程序取**最后一个**块，所以提示词里只描述格式、不写示例块。
+- **`check` 的结果**：`coverage_rate`、`coverage_complete`、`missing`（没人审的文件）、`per_reviewer`（每位评审逐文件的 `reviewed` / `skipped` / `missing`，核验人声称审过而两位评审都没审的单列为 `overstated`）、`findings`（核验块里的发现，带 `line_start` / `line_end`，定位不上的带 `unlocated` 并保留自报行号，多处命中的带 `ambiguous`）、`parse_errors`（缺块或 JSON 无效的报告）、`truncated`（发现超过 200 条）、`summary_md`。**覆盖不全或报告没写块都不让步骤失败**，看结果里的标记即可。
+- **行号怎么定**：在 `head` 那一版的文件内容里逐字匹配 `existing_code`（比较去掉首尾空白的整行序列），多处命中时优先落在这次改动的 hunk 里，仍有多处记 `ambiguous`。
+- **前提**：`summary` 与 `check` 要读 server 的结果目录，所以要在能访问 server 结果目录的 runner 上跑（本机 runner 即可）；`review-range` 需要认识这两个内置步的新版 gofer，旧 worker 会在第一步 `review-scope` 报未知步骤失败（此时还没开始评审），升级该 worker 后再跑。
+- 规则文件就是上面说的 `.gofer/review-rules.yaml`：`scope` 步按 glob（支持 `**`）把匹配到的 `doc` 写进清单的 `files[].rules`，评审按清单里的规则文档检查。
+

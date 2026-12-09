@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **`review-range` 工作流：按区间评审，带确定性的待审清单与结构化发现**。`gofer wf run --template review-range -p <project> --var range=main..feat [--var repo=<子目录>] [--var task="重点看并发"]` 四步跑完：`scope`（内置步 `gofer/review-scope`）把范围解析成 base / head，用 `merge-base` 起算给出待审文件清单（状态、增删行数；按 `.gofer/review-rules.yaml` 的 glob 挂上该看的规则文档；二进制、锁文件、生成代码、vendored 依赖与单文件增删超 2000 行的文件被内置规则排除并写明原因）→ 两路评审按清单只评列出的文件 → 核验 → `check`（内置步 `gofer/review-check`）统计每位评审逐文件的覆盖（`coverage_rate`、`coverage_complete`、`missing`、`per_reviewer`，核验人声称审过而两位评审都没审的单列 `overstated`）、把发现按 `existing_code` 定位到行号（`line_start` / `line_end`，定位不上带 `unlocated`、多处命中带 `ambiguous`），并给出 `summary_md`。报告末尾用 ```` ```gofer-review ```` 代码块写覆盖交代与发现（JSON）；块缺失或 JSON 无效、覆盖不全都**不让步骤失败**，只在结果里标出（`parse_errors`）。范围可写 `A..B`、分支名或单个提交（含根提交）。`review-committee` 行为不变。核验与 `check` 需要读到 server 的结果目录；需要认识这两个内置步的 gofer 版本，旧 worker 会在第一步报未知步骤失败（此时还没开始评审）。
+
 ### 变更
 
 - **`review-committee` 工作流的核验改为「只删能被代码证伪的」**：以前 verifier 被要求「不成立的剔除」，容易把拿不准的真问题删掉；现在核验提示带上评审对象，按被评审的版本核对；只有发现与评审对象毫无关系、或被评审版本的代码直接与它矛盾时才否决（并引用反驳它的代码），找不到被指代码、无法确认或可疑的归入「未核实」，次要的照常归类并标「次要」，多位评审的同一问题合并，汇总分「已确认 / 未核实 / 被否决 / 遗漏」。评审 agent 另会读取工作目录下的 `.gofer/review-rules.yaml`（可选，按路径 glob 指向规则文档；由 agent 读取，gofer 不解析），按匹配的规则检查，并且不再重复报告编译器、lint 已能发现的问题。
