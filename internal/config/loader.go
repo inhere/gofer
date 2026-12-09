@@ -1067,6 +1067,9 @@ func validateWith(cfg *Config, refs bool) error {
 	if err := cfg.Mail.validate(); err != nil {
 		return err
 	}
+	if err := cfg.Guest.validate(); err != nil {
+		return err
+	}
 	if err := cfg.Mail.validateAgentTypes(agentsIfRefs(cfg, refs)); err != nil {
 		return err
 	}

@@ -141,7 +141,8 @@ var fieldPolicies = map[string]FieldPolicy{
 	"session": {Editable: true},
 	// The mailbox deliverer's numbers are re-read by the serve reload hook (deliverer
 	// settings and the delivery deadline of new letters), so an edit applies without a restart.
-	"mail": {Editable: true},
+	"mail":  {Editable: true},
+	"guest": {Editable: true},
 	// The work digest settings are read by the digest loop on every tick.
 	"work": {Editable: true},
 	// The steward block is read per use (start / ask / tick), so an edit applies to the

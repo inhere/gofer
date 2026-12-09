@@ -405,6 +405,12 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		defer dl.Stop()
 		mailDeliverer = dl
 	}
+	// The guest chat's housekeeping (expiry, wake re-sends, retention); stops before the store closes.
+	if cr.Guest != nil {
+		stopGuest := make(chan struct{})
+		waitGuest := startGuestLoop(cr.Guest, guestSweepEvery, stopGuest)
+		defer func() { close(stopGuest); waitGuest() }()
+	}
 	// The external-thread scheduler: dispatches queued thread events to their owner and
 	// resumes pending ones after a restart; stops before the store closes.
 	threadSched := startThreadScheduler(cr, srv.CallerHasPermission)
@@ -495,6 +501,7 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// startup snapshot. Hub bindings and worker admission are updated by core.
 	cr.SetReloadHook(func(next *config.Config) {
 		applyMailSettings(cr.Mail, mailDeliverer, next)
+		cr.Guest.SetRetention(next.EffectiveGuest().Retention)
 		srv.SetServerConfig(&next.Server)
 		srv.SetRunners(next.Runners)
 		srv.SetSessionRelayPolicy(next.EffectiveAutoRelayIdleSec(), next.EffectiveAutoRelayTurnSec(),
