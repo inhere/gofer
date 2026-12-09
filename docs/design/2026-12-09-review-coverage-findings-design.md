@@ -126,7 +126,7 @@ gofer wf run --template review-range -p <project> --var range=main..feat [--var 
 - 两个内置步只读 git 与文件，不写仓库、不连网络；`range` 先经 `rev-parse --verify --end-of-options` 解析，再以 sha 传给 git。
 - 规则文件里的 `doc` 路径只作为文字写进清单，工具不读也不执行它们。
 - 无存储结构变化；回滚即删除新模板与两个内置步，`review-committee` 不受影响。
-- 旧 worker 不认识新内置步时，按内置步的版本检查拒绝：worker 在线时在提交阶段，不在线或版本未知时在派发阶段，信息直接可见。
+- 旧 worker 不认识新内置步时：现有版本检查只看 worker 是否支持内置步机制（`checkWorkflowStepWorker`），不看具体步名（`Step.MinWorkerProtocol` 字段目前没有被检查），所以会在第一步 `review-scope` 报「未知步骤」失败，此时尚未开始评审；不为此升级 worker 协议（实施计划核实后更正）。
 - 与 `review-committee` 相同：核验与 check 需要读到 server 的结果目录，在不能访问 server 结果目录的远程 worker 上不可用（文档写明）。
 - **暴露度**：Full（gofer 有公开发布）；不涉及 Secret、权限或出机器动作。
 
