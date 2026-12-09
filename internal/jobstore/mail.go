@@ -702,6 +702,12 @@ func (s *Store) ExpireOverdue(now int64) ([]Mail, error) {
 		if before.BroadcastID > 0 {
 			to, reason = MailExpired, "broadcast copy expired"
 		}
+		// A wake letter of a guest only reminds: past its deadline it is voided — no capture-box
+		// item, no transition report, no bounce (the visitor's messages are in the guest tables).
+		guestLetter := before.FromKind == MailKindGuest
+		if guestLetter {
+			to, reason = MailExpired, "guest letter expired"
+		}
 		ok, err := s.moveMailLocked(id, to, ", claim_until=0, last_error=?", []any{reason}, "", nil)
 		if err != nil {
 			return out, err
@@ -715,6 +721,9 @@ func (s *Store) ExpireOverdue(now int64) ([]Mail, error) {
 		}
 		if exists && m.State == MailExpired {
 			logMailExpired(m, reason)
+		}
+		if guestLetter {
+			continue
 		}
 		// Only the letters that actually went to the capture box are returned: an expired
 		// broadcast copy is finished, not something a person has to record and assign.

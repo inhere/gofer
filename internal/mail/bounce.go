@@ -19,7 +19,9 @@ import (
 // wake when it is idle).
 //
 // A bounce is never bounced: gofer's own notice is skipped, and so are the copies of a broadcast
-// (one undelivered copy of a 20-recipient notice would otherwise return twenty letters). Neither
+// (one undelivered copy of a 20-recipient notice would otherwise return twenty letters), nor a
+// guest's wake letter (there is nobody to return it to: the visitor's messages are kept in the
+// guest tables and read with gofer guest show). Neither
 // is a hold that happens INSIDE a send: the sender is holding the answer of that call already
 // (held=true with the reason and the candidates).
 
@@ -27,7 +29,7 @@ import (
 // delivered, where tells the sender where it is now. ok is false when nothing was written: a
 // gofer notice of its own, a broadcast copy, or a letter whose sender has no id at all.
 func (s *Service) Bounce(m jobstore.Mail, reason, where string) (jobstore.Mail, bool, error) {
-	if m.ID <= 0 || m.FromKind == jobstore.MailKindGofer || m.BroadcastID > 0 {
+	if m.ID <= 0 || m.FromKind == jobstore.MailKindGofer || m.FromKind == jobstore.MailKindGuest || m.BroadcastID > 0 {
 		return jobstore.Mail{}, false, nil
 	}
 	jobID := ""

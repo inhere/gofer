@@ -88,6 +88,9 @@ func (s *Service) checkBody(body string) error {
 // checkRate counts the sender's letters inside each window. Counting is the store's (it owns
 // the rows); the ceilings are this package's.
 func (s *Service) checkRate(org Origin) error {
+	if org.Kind == jobstore.MailKindGuest {
+		return nil // a guest's wake letters are bounded by the guest package (one in flight per member)
+	}
 	now := s.now().Unix()
 	for _, w := range s.rateWindows() {
 		if w.limit <= 0 {
