@@ -54,7 +54,13 @@ func NewToolStepCmd() *gcli.Command {
 // fails with the step's own message instead of an opaque exit code.
 func runToolStep(c *gcli.Command, args []string) error {
 	name := ""
-	if len(args) > 0 {
+	// gcli binds a declared positional argument before the handler runs, so the step name
+	// arrives through c.Arg; the raw args are kept as the fallback for a caller that
+	// invokes the handler directly.
+	if arg := c.Arg("name"); arg != nil {
+		name = strings.TrimSpace(arg.String())
+	}
+	if name == "" && len(args) > 0 {
 		name = strings.TrimSpace(args[0])
 	}
 	if name == "" {

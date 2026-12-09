@@ -26,7 +26,7 @@ func git(t *testing.T, dir string, args ...string) string {
 }
 
 func TestNamesAndLookup(t *testing.T) {
-	want := []string{NamePush, NameWaitCI, NameWaitAssets}
+	want := []string{NamePush, NameWaitCI, NameWaitAssets, NameReviewScope, NameReviewCheck}
 	got := Names()
 	if len(got) != len(want) {
 		t.Fatalf("Names() = %v, want %v", got, want)

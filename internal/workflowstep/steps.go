@@ -78,6 +78,20 @@ var registry = []*Step{
 		Validate:          validateWaitAssets,
 		Run:               runWaitAssets,
 	},
+	{
+		Name: NameReviewScope, Desc: "Build the review manifest (changed files and their rules) of a git range", Runner: RunnerExec,
+		MinWorkerProtocol: wsproto.WorkflowStepMinProtocolVersion,
+		Decode:            decodeReviewScope,
+		Validate:          validateReviewScope,
+		Run:               runReviewScope,
+	},
+	{
+		Name: NameReviewCheck, Desc: "Check what a review run covered and where its findings are", Runner: RunnerExec,
+		MinWorkerProtocol: wsproto.WorkflowStepMinProtocolVersion,
+		Decode:            decodeReviewCheck,
+		Validate:          validateReviewCheck,
+		Run:               runReviewCheck,
+	},
 }
 
 // Names lists the registered step names, in registration order.
