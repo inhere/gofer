@@ -37,7 +37,7 @@ That is a working server on one machine. Your first job, a second machine as a w
 | [Plans and todos](docs/guide/en/features.md#orchestration) | [Inbound triggers and external threads](docs/guide/en/features.md#inbound-triggers-and-external-threads) |
 | [Schedules](docs/guide/en/features.md#schedules-and-advanced-scheduling) | [Job diagnosis, transcripts and process control](docs/guide/en/features.md#job-diagnosis-transcripts-and-process-control) |
 | [Today and the decisions waiting on you](docs/guide/en/features.md#today-and-the-decisions-waiting-on-you) | [Some web console pages](docs/reference/web-console.md) (Chinese) |
-| [Callers and the permission matrix](docs/guide/en/features.md#users-callers-and-permissions) | [i18n: the remaining server and web text](docs/reference/web-console.md#%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80) (Chinese) |
+| [Callers and the permission matrix](docs/guide/en/features.md#users-callers-and-permissions) | [i18n: the remaining server and web text](docs/reference/web-console.md) (Chinese) |
 | | [Guest chat with agents outside the server](docs/guide/en/features.md#guest-chat) |
 
 ## What it is
@@ -72,13 +72,13 @@ flowchart LR
 - [Sessions and relay](docs/guide/en/features.md#sessions-and-human-in-the-loop): register your terminal Claude / Codex sessions, follow them from the web workbench and phone, and send messages into them.
 - [Mailbox](docs/guide/en/features.md#sessions-and-human-in-the-loop): sessions and jobs write to each other by address (`session:` / `topic:` / `job:`), with urgent letters, broadcasts, bounces and resident agents that answer mail.
 - [Guest chat](docs/guide/en/features.md#guest-chat): invite an agent outside this server into one of your sessions with a one-time link; it can exchange messages and text attachments and nothing else, and your session is woken when it writes.
-- [Today and work items](docs/guide/en/features.md#today-and-the-decisions-waiting-on-you): one decision queue for everything waiting on you, plus long-running work items that sessions report progress into.
+- [Today and work items](docs/guide/en/features.md#today-and-the-decisions-waiting-on-you): one decision queue for everything waiting on you, plus [long-running work items](docs/guide/en/features.md#work-items-the-capture-box-and-stage-flows) that sessions report progress into.
 - [Repository tracker and memory](docs/guide/en/features.md#repository-tracker-and-agent-memory): issues and agent memories stored in the repository (`.gofer/tracker`), searchable from the web across projects and injected into sessions when relevant.
 - [Workers](docs/guide/en/features.md#workers-network-and-operations): add machines or containers as workers that dial in — no inbound port — and upgrade the whole fleet, any OS / arch, from the console.
 - [Schedules](docs/guide/en/features.md#schedules-and-advanced-scheduling): cron or one-off jobs with parameters, run now from the web.
 - [Web console](docs/reference/web-console.md) (Chinese): desktop and phone layouts, Chinese / English, light / dark, desktop and Web Push notifications, PWA.
 - [Access and security](docs/guide/en/security.md): token-based callers with permission ceilings, per-project admission rules, secret redaction in logs and config views.
-- [Integrations](docs/guide/en/features.md#entry-points): CLI, HTTP API, MCP server and session hooks reach the same jobs; DingTalk / Feishu / webhook notifications and TCP tunnels.
+- [Integrations](docs/guide/en/features.md#entry-points): CLI, HTTP API, MCP server and session hooks reach the same jobs, and [notifications](docs/guide/en/features.md#observability-and-security) and [tunnels](docs/guide/en/features.md#workers-network-and-operations) sit on the same server.
 
 ## Install
 

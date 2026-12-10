@@ -60,7 +60,7 @@ Reference (Chinese): [schedules](../../runbook/2026-06-30-cron-schedule-runbook.
 
 - Terminal session relay: after `gofer init hooks`, a stopped Claude Code / Codex / omp session can wait for a reply in the browser (`gofer session relay auto|on|off`, `session say`), be woken up (`session resume`) or nudged on a timer (`session nudge`).
 - Claude Code permission prompts and multiple-choice questions are mirrored into the web console; ACP and pty sessions are visible in the workbench; with the optional HTTPS listener (`server.tls`, `gofer tool cert`) you can install the console as a PWA and receive web push.
-- Mailbox: `gofer session mail send|ls|read|reply|cancel` between people, sessions and jobs; `/mail` in the console.
+- Mailbox: `gofer session mail send|ls|read|reply|cancel` between people, sessions and jobs, addressed to `session:` / `topic:` / `job:` / `path:` / `agent:` / `seat:` / `team:`; urgent letters jump ahead, letters can be broadcast, a letter that matches no single address bounces to "needs assignment", and resident agents configured in `mail.agents` answer mail in `agent:<name>` addresses. `/mail` in the console.
 - Things that wait for a person — an approval, a question, a review, a session reply — all land in [Today](#today-and-the-decisions-waiting-on-you). A session whose last line is the `[needs-reply]` marker counts as waiting once a grace period has passed, unless it is supervising a job.
 
 Reference (Chinese): [sessions and relay](../../../skills/gofer-usage/references/sessions-relay.md) · [session relay runbook](../../runbook/session-relay.md) · [mailbox](../../runbook/2026-10-18-mailbox-runbook.md) · [web push](../../runbook/web-push.md).
