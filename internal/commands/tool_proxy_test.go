@@ -56,9 +56,7 @@ func TestToolProxyNeverLogsTheAuthorizationHeader(t *testing.T) {
 	defer target.Close()
 
 	log := &syncLog{}
-	srv, listen, err := newToolProxy(target.URL, "127.0.0.1:0", false, func(format string, a ...any) {
-		log.printf(format+"\n", a...)
-	})
+	srv, listen, err := newToolProxy(target.URL, "127.0.0.1:0", false, log.printf)
 	if err != nil {
 		t.Fatalf("newToolProxy: %v", err)
 	}

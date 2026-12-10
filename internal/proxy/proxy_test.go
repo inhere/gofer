@@ -288,7 +288,7 @@ type syncBuffer struct {
 func (s *syncBuffer) Printf(format string, a ...any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	fmt.Fprintf(&s.b, format+"\n", a...)
+	fmt.Fprintf(&s.b, format, a...)
 }
 
 func (s *syncBuffer) String() string {

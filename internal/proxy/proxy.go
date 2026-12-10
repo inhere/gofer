@@ -244,7 +244,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		if rec.upstreamErr != nil {
 			line += ": " + rec.upstreamErr.Error()
 		}
-		s.logf("%s", line)
+		s.logf("%s\n", line)
 	})
 }
 
@@ -294,7 +294,7 @@ type logWriter struct{ logf func(format string, a ...any) }
 
 func (w logWriter) Write(p []byte) (int, error) {
 	if w.logf != nil {
-		w.logf("proxy: %s", strings.TrimRight(string(p), "\n"))
+		w.logf("proxy: %s\n", strings.TrimRight(string(p), "\n"))
 	}
 	return len(p), nil
 }
