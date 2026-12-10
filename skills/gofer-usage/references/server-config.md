@@ -1,7 +1,7 @@
 # config.yaml（server）配置参考
 
 > 配主机 server：project 目录映射、准入白名单、runner 名册、worker 绑定、agent 定义。全部 `<占位符>`，按实际替换。
-> 脚手架：`gofer init server`（默认写全局 `~/.config/gofer/config.yaml`；`-p/--project` 写当前目录的 `.gofer.yaml`）。校验：`gofer config validate server`。改完用 `gofer serve reload -c <config>`（或 Unix SIGHUP、web 设置页「重新读取文件」）生效。 生成的配置不含示例项目（示例写在 `projects:` 下的注释里；内置 `default` 项目由 server 运行时注入），接着 `gofer project add` 即可。`gofer init server` 同时建好并绑定数据库，细节见本文「配置存储模式」。
+> 脚手架：`gofer init server`（默认写全局 `~/.config/gofer/config.yaml`；`-p/--project` 写当前目录的 `.gofer.yaml`）。校验：`gofer config validate server`。改完用 `gofer serve reload -c <config>`（或 Unix SIGHUP、web 设置页「重新读取文件」）生效。 生成的配置不含示例项目（示例写在 `projects:` 下的注释里；内置 `default` 项目由 server 运行时注入），接着 `gofer project add` 即可。`gofer init server` 同时建好并绑定数据库，细节见本文「配置存储模式」。生成文件的**注释语言跟随 CLI 语言**（`GOFER_LANG` / 系统语言）：英文环境写入英文注释，zh-CN 环境写入中文注释，两种模板的键与值完全相同。
 
 
 ## job 预览

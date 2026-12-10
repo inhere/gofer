@@ -40,7 +40,7 @@ var setupHelpRoots = []string{"init", "config", "worker", "project", "serve"}
 // its Chinese comments (config template content, like config/example.yaml).
 var setupMigratedFiles = []string{
 	"config.go", "init_workspace.go", "project.go", "stop.go", "serve.go",
-	"worker.go", "worker_doctor.go",
+	"worker.go", "worker_doctor.go", "version.go",
 }
 
 // TestZhSetupCliHelpIsUnchanged pins the zh-CN help text (descriptions, help,

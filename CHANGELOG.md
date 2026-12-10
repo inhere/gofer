@@ -19,6 +19,11 @@
 
 - **store 部署下 `gofer project add` 不再被默认值拒绝**。`--exchange-subdir` / `--result-subdir` 的默认值（`tmp` / `gofer`）曾让每次不带这两个参数的 `project add demo --host-path …` 都报「write API has no exchange_subdir/result_subdir」；现在只有显式传入不同于默认值的取值才会被拒绝，文件模式行为不变。
 - **store 模式下写入被拒绝的字段不再返回 500**。`PUT/POST/DELETE /v1/projects` 等遇到「该字段只能写在配置文件里」（如 `allow_exec`）的拒绝时，现在与 `/v1/config/*` 一致返回 400，错误文本不变；哪些字段被拒绝的安全规则未改。
+- **`gofer init` 生成的配置注释跟随 CLI 语言**：以前无论语言设置如何，`gofer init server` / `init worker` 写出的 `config.yaml` / `worker.yaml` 注释都是中文（英文环境下也一样）。现在新增英文模板 `config/gofer.example.en.yaml`、`config/worker.example.en.yaml`，英文环境生成英文注释，zh-CN 仍是原来的中文文件；两份模板**只有注释不同**，键、值、缩进、空行与顺序逐行一致（`TestEnglishTemplatesMirrorChinese` 同时比对解码后的 YAML 与去注释的文本）。
+
+### 新增
+
+- **`gofer version`**：新增顶级子命令，输出与 `gofer --version` 相同的版本信息（版本号 + 短提交），便于脚本与 agent 用子命令形式取版本；描述与其他 CLI 文案一样跟随 `GOFER_LANG` / 系统语言。
 
 ## [0.232.0] - 2026-12-10
 

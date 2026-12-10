@@ -101,12 +101,16 @@ func clientEnvContent() string {
 
 // initTemplate maps an init target to its embedded starter template + default
 // output path. `server` is the default (backward-compatible: bare `gofer init`).
+// The template's COMMENTS follow the CLI's own language (cliLang, the same
+// decision cliText makes): zh-CN gets the Chinese-annotated file, every other
+// language the English one — the YAML itself is identical.
 func initTemplate(target string) (tmpl, defaultPath string, ok bool) {
+	lang := cliLang()
 	switch target {
 	case "", "server":
-		return configtmpl.ExampleYAML, DefaultInitConfigPath, true
+		return configtmpl.ExampleYAMLFor(lang), DefaultInitConfigPath, true
 	case "worker":
-		return configtmpl.WorkerExampleYAML, DefaultWorkerConfigPath, true
+		return configtmpl.WorkerExampleYAMLFor(lang), DefaultWorkerConfigPath, true
 	default:
 		return "", "", false
 	}
