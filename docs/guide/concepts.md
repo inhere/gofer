@@ -86,7 +86,7 @@ runner 是“job 在哪执行”的名字，在提交时用 `--runner` 指定：
 | `<peer 名>` | 转发给另一台 gofer（`peer-http` runner），由那台 server 执行 |
 
 ```bash
-gofer job run -p <project> -a exec --runner server --sync -- go version      # 本机
+gofer job run -p <project> -a exec --runner server --sync -- git --version   # 本机
 gofer job run -p <project> -a claude --runner <worker-id> --prompt "…"       # 那台 worker
 ```
 
@@ -142,7 +142,7 @@ queued ─→ running ─→ done / failed / cancelled / timeout
 开了 `--review` 的 job 正常结束后停在 `needs_review`，只有人能接受（`done`）或驳回（`rejected`）。每个 job 都有：状态、stdout/stderr 日志、事件时间线、diff 与提交列表、token 用量与成本、退出码、评论。
 
 ```bash
-gofer job run -p <project> -a exec --title "看下 Go 版本" --sync -- go version
+gofer job run -p <project> -a exec --title "看下 git 版本" --sync -- git --version
 gofer job list                       # 找 job id 与状态
 gofer job show <id>                  # 状态详情
 gofer job logs <id> --tail -n 50     # 输出

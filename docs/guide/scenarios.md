@@ -10,7 +10,7 @@
 
 ```bash
 # 一条短命令：--sync 等到终态（默认最多等约 30 秒）
-gofer job run -p <project> -a exec --title "看下 Go 版本" --sync -- go version
+gofer job run -p <project> -a exec --title "看下 git 版本" --sync -- git --version
 
 # 长一点的活：不加 --sync，用 watch 跟到结束
 gofer job run -p <project> -a exec --title "全量测试" --timeout 1800 -- go test ./...

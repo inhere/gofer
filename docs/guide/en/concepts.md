@@ -84,7 +84,7 @@ A runner is the name of "where a job executes", chosen with `--runner` at submit
 | `<peer name>` | forward to another gofer (`peer-http` runner), which runs it there |
 
 ```bash
-gofer job run -p <project> -a exec --runner server --sync -- go version   # this host
+gofer job run -p <project> -a exec --runner server --sync -- git --version   # this host
 gofer job run -p <project> -a claude --runner <worker-id> --prompt "…"    # that worker
 ```
 
@@ -138,7 +138,7 @@ queued ─→ running ─→ done / failed / cancelled / timeout
 A job submitted with `--review` stops at `needs_review` when it finishes normally; only a person can accept (`done`) or reject it. Every job has status, stdout/stderr logs, an event timeline, diff and commit list, token usage and cost, exit code, and comments.
 
 ```bash
-gofer job run -p <project> -a exec --title "check Go version" --sync -- go version
+gofer job run -p <project> -a exec --title "check the git version" --sync -- git --version
 gofer job list                       # ids and statuses
 gofer job show <id>                  # details
 gofer job logs <id> --tail -n 50     # output

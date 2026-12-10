@@ -74,7 +74,7 @@ gofer serve               # foreground: "listening on 0.0.0.0:8765"
 A job is one execution: a project, an agent, and either a prompt or an argv. Start with a plain command:
 
 ```bash
-gofer job run -p <project> -a exec --title "hello" --sync -- go version
+gofer job run -p <project> -a exec --title "hello" --sync -- git --version
 ```
 
 `exec` runs the argv after `--` directly, without a shell. You should see:

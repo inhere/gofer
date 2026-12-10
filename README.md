@@ -123,7 +123,7 @@ The token line is POSIX shell; on Windows use `$env:GOFER_TOKEN = "change-me"` a
 ### 2. Your first job
 
 ```bash
-gofer job run -p <project> -a exec --title "hello" --sync -- go version   # a command
+gofer job run -p <project> -a exec --title "hello" --sync -- git --version   # a command
 gofer job logs <id>                                                       # its output
 
 gofer job run -p <project> -a claude --title "look around" --review \

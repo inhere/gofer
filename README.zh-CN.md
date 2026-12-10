@@ -123,7 +123,7 @@ token 那行是 POSIX shell 写法；Windows 上换成 `$env:GOFER_TOKEN = "chan
 ### 2. 第一个 job
 
 ```bash
-gofer job run -p <project> -a exec --title "hello" --sync -- go version   # 跑一条命令
+gofer job run -p <project> -a exec --title "hello" --sync -- git --version   # 跑一条命令
 gofer job logs <id>                                                       # 看它的输出
 
 gofer job run -p <project> -a claude --title "先看看这个仓库" --review \
