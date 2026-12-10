@@ -124,13 +124,17 @@ function mergeIncoming(list: GuestOwnerMessage[]): void {
   if (fresh.length > 0) messages.value = [...messages.value, ...fresh]
 }
 
-async function markRead(): Promise<void> {
-  if (!group.value?.open) return
-  try {
+// 已读只由人显式标记：未读是留给绑定会话的 agent 的（唤醒信让它用 gofer guest show --unread
+// 读取），页面开着时自动标已读会让 agent 读不到这条消息。
+const unreadShown = computed(() =>
+  members.value.filter((m) => selected.value === '' || m.id === selected.value).reduce((n, m) => n + (m.unread ?? 0), 0),
+)
+
+function markReadNow(): void {
+  void run('read', async () => {
     await markGuestRead(props.id, selected.value)
-  } catch {
-    // 已读标记失败不影响看往来
-  }
+    await load()
+  })
 }
 
 // refreshMessages 拉当前筛选下的全部往来（切换成员 / 刚回复后用）。
@@ -138,7 +142,6 @@ async function refreshMessages(): Promise<void> {
   try {
     const resp = await listGuestMessages(props.id, { member: selected.value })
     messages.value = resp.messages ?? []
-    await markRead()
   } catch (e) {
     if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) {
       actionError.value = t('guests.detail.errAction', { reason: reason(e) })
@@ -165,7 +168,7 @@ async function pollLoop(): Promise<void> {
         const incoming = resp.messages ?? []
         if (member === selected.value && incoming.length > 0) {
           mergeIncoming(incoming)
-          await markRead()
+          await load() // 成员的未读数随之更新；不标已读（见 markReadNow）
         }
       } catch (e) {
         if (e instanceof ApiError && (e.status === 404 || e.status === 410)) break
@@ -436,6 +439,17 @@ onUnmounted(() => {
           <div class="row">
             <button class="chip chip--btn" :class="{ 'chip--on': selected === '' }" type="button" data-test="guest-convo-all" @click="selectMember('')">
               {{ t('guests.detail.memberAll') }}
+            </button>
+            <button
+              v-if="unreadShown > 0"
+              class="btn"
+              type="button"
+              :disabled="busy === 'read' || !group.open"
+              :title="t('guests.detail.markReadTitle')"
+              data-test="guest-mark-read"
+              @click="markReadNow"
+            >
+              {{ t('guests.detail.markRead', { n: unreadShown }) }}
             </button>
           </div>
         </div>

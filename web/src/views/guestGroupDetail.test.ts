@@ -226,3 +226,30 @@ describe('安全：不解析 HTML / markdown', () => {
     }
   })
 })
+
+// 未读是留给绑定会话的 agent 的（唤醒信让它 gofer guest show --unread）：页面开着时不能自动
+// 标已读，否则 agent 读不到这条消息。只有人点「标为已读」才标。
+describe('guest group detail: read marks', () => {
+  const code = pageSrc.replace(/\/\/[^\n]*/g, '')
+  const fnBody = (name: string): string => {
+    const start = code.indexOf(`function ${name}(`)
+    expect(start, name).toBeGreaterThanOrEqual(0)
+    const next = code.indexOf('\nfunction ', start + 1)
+    const nextAsync = code.indexOf('\nasync function ', start + 1)
+    const ends = [next, nextAsync].filter((i) => i > 0)
+    return code.slice(start, ends.length ? Math.min(...ends) : undefined)
+  }
+
+  it('polling and refreshing never mark messages read', () => {
+    expect(fnBody('pollLoop')).not.toContain('markGuestRead')
+    expect(fnBody('refreshMessages')).not.toContain('markGuestRead')
+    expect(fnBody('pollLoop')).not.toContain('markRead')
+    expect(fnBody('refreshMessages')).not.toContain('markRead')
+  })
+
+  it('a person marks read with the button', () => {
+    expect(fnBody('markReadNow')).toContain('markGuestRead(props.id, selected.value)')
+    expect(pageSrc).toContain('data-test="guest-mark-read"')
+    expect(pageSrc).toContain('@click="markReadNow"')
+  })
+})
