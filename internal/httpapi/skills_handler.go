@@ -134,7 +134,7 @@ func writeSkillError(c *rux.Context, err error, summary string) {
 	case errors.Is(err, skill.ErrNotFound):
 		writeError(c, http.StatusNotFound, "unknown skill", err.Error())
 	case errors.Is(err, skill.ErrInvalid), errors.Is(err, skill.ErrEscape),
-		errors.Is(err, skill.ErrSymlink), errors.Is(err, skill.ErrTooLarge):
+		errors.Is(err, skill.ErrSymlink), errors.Is(err, skill.ErrTooLarge), errors.Is(err, skill.ErrFetchAddr):
 		writeError(c, http.StatusBadRequest, summary, err.Error())
 	default:
 		writeError(c, http.StatusInternalServerError, summary, err.Error())
@@ -234,7 +234,7 @@ func (s *Server) handleImportSkill(c *rux.Context) {
 		return
 	}
 
-	spec, cleanup, status, err := s.skillImportSpec(c)
+	spec, uploaded, cleanup, status, err := s.skillImportSpec(c)
 	if cleanup != nil {
 		defer cleanup()
 	}
@@ -253,7 +253,14 @@ func (s *Server) handleImportSkill(c *rux.Context) {
 		writeError(c, http.StatusInternalServerError, "import skill failed", err.Error())
 		return
 	}
-	sk, err := s.skills.Import(spec, caller)
+	// An upload is a temp file this server just wrote; a JSON source is the client's
+	// text and is only ever fetched over the network, never read as a server path.
+	var sk skill.Skill
+	if uploaded {
+		sk, err = s.skills.Import(spec, caller)
+	} else {
+		sk, err = s.skills.ImportRemote(spec, caller)
+	}
 	if err != nil {
 		writeSkillError(c, err, "import skill failed")
 		return
@@ -261,28 +268,31 @@ func (s *Server) handleImportSkill(c *rux.Context) {
 	c.JSON(http.StatusCreated, skillImportResp{Skill: sk, Replaced: before[sk.Name]})
 }
 
-// skillImportSpec resolves the request body into the spec Store.Import takes, plus a
-// cleanup for whatever it had to materialise. status is 0 unless err is set.
-func (s *Server) skillImportSpec(c *rux.Context) (spec string, cleanup func(), status int, err error) {
+// skillImportSpec resolves the request body into an import spec, plus a cleanup for
+// whatever it had to materialise. uploaded says the spec is the path of an upload this
+// server wrote (Store.Import); otherwise it is the client's JSON source
+// (Store.ImportRemote). status is 0 unless err is set.
+func (s *Server) skillImportSpec(c *rux.Context) (spec string, uploaded bool, cleanup func(), status int, err error) {
 	if strings.HasPrefix(c.Req.Header.Get("Content-Type"), "multipart/form-data") {
-		return s.skillUploadSpec(c)
+		spec, cleanup, status, err = s.skillUploadSpec(c)
+		return spec, true, cleanup, status, err
 	}
 	raw, err := io.ReadAll(io.LimitReader(c.Req.Body, maxSkillJSONBody))
 	if err != nil {
-		return "", nil, http.StatusBadRequest, err
+		return "", false, nil, http.StatusBadRequest, err
 	}
 	var req struct {
 		Source string `json:"source"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
-		return "", nil, http.StatusBadRequest,
-			fmt.Errorf(`body must be {"source":"<dir|zip|url|git+https>"} or multipart/form-data: %w`, err)
+		return "", false, nil, http.StatusBadRequest,
+			fmt.Errorf(`body must be {"source":"<https://…/x.zip|git+https://…>"} or multipart/form-data: %w`, err)
 	}
 	spec = strings.TrimSpace(req.Source)
 	if spec == "" {
-		return "", nil, http.StatusBadRequest, errors.New("source is required")
+		return "", false, nil, http.StatusBadRequest, errors.New("source is required")
 	}
-	return spec, nil, 0, nil
+	return spec, false, nil, 0, nil
 }
 
 // skillUploadSpec streams the multipart `file` part into a temp .zip and returns its

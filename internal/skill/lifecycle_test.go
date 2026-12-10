@@ -1,6 +1,9 @@
 package skill
 
 import (
+	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -247,6 +250,7 @@ func TestSkillImportWrappedZip(t *testing.T) {
 // as source=url with the URL as its ref, and anything that is not a reachable .zip is
 // refused before it can reach the extractor.
 func TestSkillImportURLSource(t *testing.T) {
+	allowLoopbackFetch(t) // the httptest server is on loopback
 	s, _ := newTestStore(t, DefaultLimits())
 	zp := zipSkill(t, writeSkillDir(t, "from-url", "served", nil))
 	body := mustReadFile(t, zp)
@@ -291,9 +295,88 @@ func TestSkillGitSpecAndMissingGit(t *testing.T) {
 		t.Fatalf("url name = %q, want skill", n)
 	}
 
+	stubLookup(t, "203.0.113.7") // a public address: the host check passes, git is what is missing
 	t.Setenv("PATH", t.TempDir())
 	s, _ := newTestStore(t, DefaultLimits())
 	if _, err := s.Import("git+https://host/x/repo.git", "tester"); err == nil || !strings.Contains(err.Error(), "git is not on PATH") {
 		t.Fatalf("Import(git+) without git = %v, want the git-not-on-PATH error", err)
+	}
+}
+
+// allowLoopbackFetch opens loopback for the duration of a test whose only network is
+// an httptest server.
+func allowLoopbackFetch(t *testing.T) {
+	t.Helper()
+	prev := fetchAddrAllowed
+	fetchAddrAllowed = func(ip net.IP) bool { return ip.IsLoopback() || prev(ip) }
+	t.Cleanup(func() { fetchAddrAllowed = prev })
+}
+
+// stubLookup makes every source host resolve to ips.
+func stubLookup(t *testing.T, ips ...string) {
+	t.Helper()
+	prev := lookupIP
+	lookupIP = func(context.Context, string, string) ([]net.IP, error) {
+		out := make([]net.IP, 0, len(ips))
+		for _, s := range ips {
+			out = append(out, net.ParseIP(s))
+		}
+		return out, nil
+	}
+	t.Cleanup(func() { lookupIP = prev })
+}
+
+// TestSkillRemoteImportStaysRemote defends the HTTP import's source rules: a client's
+// spec is never a server path, and a remote source cannot point the server at its own
+// loopback, at link-local (cloud metadata) or at the unspecified address — directly,
+// through a redirect, or as a git host — while private ranges stay usable.
+func TestSkillRemoteImportStaysRemote(t *testing.T) {
+	s, _ := newTestStore(t, DefaultLimits())
+	dir := writeSkillDir(t, "local-only", "on the server's disk", nil)
+	for _, spec := range []string{dir, zipSkill(t, dir), "file:///etc/passwd", "../x"} {
+		if _, err := s.ImportRemote(spec, "tester"); !errors.Is(err, ErrInvalid) {
+			t.Errorf("ImportRemote(%q) = %v, want ErrInvalid", spec, err)
+		}
+	}
+	if _, ok, _ := s.Get("local-only"); ok {
+		t.Fatal("a server directory was imported through ImportRemote")
+	}
+
+	// A loopback server is refused before any request reaches it.
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer srv.Close()
+	if _, err := s.ImportRemote(srv.URL+"/skill.zip", "tester"); !errors.Is(err, ErrFetchAddr) {
+		t.Errorf("loopback source = %v, want ErrFetchAddr", err)
+	}
+	if hits != 0 {
+		t.Errorf("the loopback server was contacted %d times", hits)
+	}
+	for _, ip := range []string{"127.0.0.1", "::1", "169.254.169.254", "0.0.0.0", "fe80::1"} {
+		stubLookup(t, ip)
+		if err := checkFetchHost("https://meta.example/x.zip"); !errors.Is(err, ErrFetchAddr) {
+			t.Errorf("host resolving to %s = %v, want ErrFetchAddr", ip, err)
+		}
+		if _, err := s.ImportRemote("git+https://meta.example/repo.git", "tester"); !errors.Is(err, ErrFetchAddr) {
+			t.Errorf("git host resolving to %s = %v, want ErrFetchAddr", ip, err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "https://meta.example/next.zip", nil)
+		if err := checkRedirect(req, []*http.Request{req}); !errors.Is(err, ErrFetchAddr) {
+			t.Errorf("redirect to a host resolving to %s = %v, want ErrFetchAddr", ip, err)
+		}
+	}
+	for _, ip := range []string{"10.1.2.3", "192.168.1.5", "203.0.113.7"} {
+		stubLookup(t, ip)
+		if err := checkFetchHost("https://git.example/x.zip"); err != nil {
+			t.Errorf("host resolving to %s = %v, want allowed", ip, err)
+		}
+	}
+
+	// A git #subdir cannot leave the clone.
+	stubLookup(t, "203.0.113.7")
+	for _, sub := range []string{"../../etc", "a/../../x"} {
+		if _, err := s.ImportRemote("git+https://git.example/repo.git#"+sub, "tester"); !errors.Is(err, ErrEscape) {
+			t.Errorf("#%s = %v, want ErrEscape", sub, err)
+		}
 	}
 }

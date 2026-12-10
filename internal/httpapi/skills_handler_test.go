@@ -334,22 +334,27 @@ func TestSkillsHTTPImportZipAndList(t *testing.T) {
 		t.Fatalf("get after delete: status=%d, want 404", resp.StatusCode)
 	}
 
-	// The JSON body is the CLI's other half: a spec the SERVER resolves itself (here a
-	// local directory; http(s)/git+https go down the same branch). It also pins that the
-	// static `import` segment wins over `{name}` on POST.
+	// The JSON body is the CLI's other half: a network spec the SERVER fetches itself
+	// (http(s) .zip, git+http(s)). A path on the server is not one: a remote caller must
+	// not be able to read the server's directories into the library (and out again
+	// through the public export). It also pins that the static `import` segment wins
+	// over `{name}` on POST — the refusal is the import handler's 400, not a 404.
 	dir := t.TempDir()
 	manifest := "---\nname: from-dir\ndescription: dir source\n---\n\nbody\n"
 	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write dir skill: %v", err)
 	}
 	resp = do(t, s, http.MethodPost, "/v1/skills/import", testToken, map[string]string{"source": dir})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("import from a spec: status=%d, want 201", resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("import of a server path: status=%d, want 400", resp.StatusCode)
 	}
-	var fromSpec skillImportResp
-	decode(t, resp, &fromSpec)
-	if fromSpec.Skill.Name != "from-dir" || fromSpec.Replaced {
-		t.Fatalf("import from a spec = %+v, want from-dir", fromSpec)
+	if _, ok, _ := s.skills.Get("from-dir"); ok {
+		t.Fatal("a server directory was imported over HTTP")
+	}
+	// The update below needs a skill with a recorded source: imported on the server
+	// itself (the in-process CLI path), which is still allowed to name a directory.
+	if _, err := s.skills.Import(dir, "tester"); err != nil {
+		t.Fatalf("server-side import: %v", err)
 	}
 
 	// A successful update (the recorded source is the temp dir above, so the re-fetch

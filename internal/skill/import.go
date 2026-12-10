@@ -27,7 +27,24 @@ func (s *Store) Import(src, caller string) (Skill, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	st, err := s.prepare(src, "", caller)
+	return s.importWith(src, caller, fetchSource)
+}
+
+// ImportRemote is Import for a spec a remote client sent (POST /v1/skills/import's
+// JSON body): only network sources — an http(s) .zip URL or a git+http(s)
+// repository — are accepted, and spec is never read as a path on the server. A
+// client imports a local directory or .zip by uploading it.
+func (s *Store) ImportRemote(spec, caller string) (Skill, error) {
+	if !IsRemoteSpec(spec) {
+		return Skill{}, fmt.Errorf("%w: the server fetches only http(s) .zip URLs and git+http(s) repositories; upload a local directory or .zip instead", ErrInvalid)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.importWith(spec, caller, fetchRemote)
+}
+
+func (s *Store) importWith(src, caller string, fetch fetchFunc) (Skill, error) {
+	st, err := s.prepare(src, "", caller, fetch)
 	if err != nil {
 		return Skill{}, err
 	}
@@ -39,6 +56,10 @@ func (s *Store) Import(src, caller string) (Skill, error) {
 	}
 	return s.publish(st, !exists)
 }
+
+// fetchFunc materialises a source spec inside a temp dir: fetchSource for any
+// source, fetchRemote for network sources only.
+type fetchFunc func(spec, work string, lim Limits) (local, kind, ref string, err error)
 
 // Update re-fetches a skill from the source its index entry recorded and replaces
 // the library copy, returning the file-level diff (by sha256). A skill imported
@@ -61,7 +82,7 @@ func (s *Store) Update(name, caller string) (Change, error) {
 			ErrInvalid, name, cur.Source)
 	}
 
-	st, err := s.prepare(cur.SourceRef, name, caller)
+	st, err := s.prepare(cur.SourceRef, name, caller, fetchSource)
 	if err != nil {
 		return Change{}, err
 	}
@@ -89,7 +110,7 @@ func (s *Store) Update(name, caller string) (Change, error) {
 // The temp dir sits under the store root so the final move into <root>/<name> is a
 // rename on one filesystem, and it is removed on every failure path — the library
 // only ever sees a complete skill.
-func (s *Store) prepare(spec, fallbackName, caller string) (staged, error) {
+func (s *Store) prepare(spec, fallbackName, caller string, fetch fetchFunc) (staged, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {
 		return staged{}, fmt.Errorf("%w: empty skill source", ErrInvalid)
@@ -106,7 +127,7 @@ func (s *Store) prepare(spec, fallbackName, caller string) (staged, error) {
 		}
 	}()
 
-	local, kind, ref, err := fetchSource(spec, tmp, s.limits)
+	local, kind, ref, err := fetch(spec, tmp, s.limits)
 	if err != nil {
 		return staged{}, err
 	}

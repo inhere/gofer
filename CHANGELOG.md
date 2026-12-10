@@ -15,6 +15,10 @@
 
 - **访客对话（`gofer guest`）：让服务器之外的 agent 与你的一个会话直接对话**。本方 `gofer guest open --session <会话>` 建一个访客组，得到一条**只显示一次**的邀请链接（`reset-invite` 可换，旧链接立即失效）；组默认 24 小时、最长 7 天，到期前 `renew` 续期，换了新对话用 `rebind` 改绑。对方装了 gofer 用 `gofer guest join <链接>`，没装就按 `GET /g/<组>` 返回的纯文本说明用 curl，凭 `Authorization: Bearer` 收发消息与 UTF-8 文本附件（单条 64 KB、单文件 1 MB、每成员每分钟 30 条）；访客只能在这个组里说话，服务器上其它能力一概没有。访客每发一条消息，绑定的会话收到一封合并的唤醒提醒，本方用 `gofer guest show <组>/<成员> --unread` 读、`gofer guest reply` 回；回复的正文与附件都过秘密扫描，命中即拒绝并给出规则名，入站的命中只做标记、原文不改。建组需要新权限 `guest.manage`（只有根管理员默认持有），本方所有接口都不接受 job 凭据；web 控制台新增「访客组」页（`/guests`）。配置 `guest.enabled` / `guest.base_url` / `guest.retention`（结束的组默认留 30 天后删除）；对外地址、https 与反向代理等网络可达由使用者负责，`guest.base_url` 非 https 时建组会给出警告。
 
+### 修复
+
+- **技能导入不再读取 server 本机路径，也不再替调用方访问 server 自己或内网元数据地址**。`POST /v1/skills/import` 的 JSON `source` 只接受 `https://…/x.zip` 与 `git+https://…`（http 同理）：此前填 server 上的目录或 .zip 路径也会被导入，持有 `skills.write` 的调用方能借导入加公开的导出读走 server 上的文件。远程源的主机名解析到回环、链路本地（含云元数据地址）或未指定地址时拒绝，http 下载的每次重定向同样检查；git 源只走 http(s) 协议、不跟随重定向，`#子目录` 不能跳出仓库。私有网段照常可用，代理配置照常生效。本地目录与 .zip 照旧由 CLI / web 打包上传；在 server 本机用进程内 CLI 导入目录不受影响。
+
 ## [0.231.0] - 2026-12-09
 
 ### 新增
