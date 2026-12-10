@@ -1,6 +1,6 @@
 # gofer
 
-English · [中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [User guide](docs/guide/en/getting-started.md)
+English · [Chinese](README.zh-CN.md) · [Changelog](CHANGELOG.md) (Chinese) · [User guide](docs/guide/en/getting-started.md)
 
 **Your agents, your machines, one control plane.** Run Claude Code, Codex, ACP agents or plain commands as tracked, reviewable jobs on every machine you own: no cloud in between.
 
@@ -22,23 +22,23 @@ gofer serve                             # web console at http://<server>:8765/
 
 That is a working server on one machine. Your first job, a second machine as a worker and handing your terminal sessions over to the web are in [getting started](docs/guide/en/getting-started.md); [below](#full-walkthrough-about-10-minutes) spreads the same steps out.
 
-> **Status: 0.x — young, and in daily use by its author.** Minor versions may still change interfaces: [CHANGELOG.md](CHANGELOG.md) is the authority for what changed, and [stability](docs/guide/stability.md) says what you can rely on.
+> **Status: 0.x — young, and in daily use by its author.** Minor versions may still change interfaces: [CHANGELOG.md](CHANGELOG.md) (Chinese) is the authority for what changed, and [stability](docs/guide/en/stability.md) says what you can rely on.
 
 ### Stability snapshot
 
 | Stable enough to rely on | Still changing quickly |
 |---|---|
-| [Jobs and their logs](docs/guide/en/features.md#job) | [Squad / leader orchestration](skills/gofer-usage/references/plans-workflows.md) |
-| [Worktree isolation and merge](docs/runbook/parallel-jobs-with-worktree.md) | [Seats: sessions with a stable identity](skills/gofer-usage/references/sessions-relay.md) |
-| [Human review and acceptance](docs/guide/en/features.md#review-and-quality-gates) | [Teams](skills/gofer-usage/references/teams.md) |
-| [Worker onboarding and fleet updates](skills/gofer-usage/references/worker-config.md) | [Work items and stage flows](skills/gofer-usage/references/stage.md) |
-| [Session registration and relay](docs/runbook/session-relay.md) | [Steward and the capture box](skills/gofer-usage/references/work-items.md) |
-| [Tracker issues and memory](skills/gofer-usage/references/tracker.md) | [Users and config stored in the database](skills/gofer-usage/references/server-config.md) |
-| [Plans and todos](skills/gofer-usage/references/plans-workflows.md) | [Inbound triggers and external threads](skills/gofer-usage/references/server-config.md) |
-| [Schedules](docs/runbook/2026-06-30-cron-schedule-runbook.md) | [Job diagnosis, transcripts and process control](skills/gofer-usage/references/job-advanced.md) |
-| [Today and the decisions waiting on you](skills/gofer-usage/references/web-console.md#今天与待我决策) | [Some web console pages](skills/gofer-usage/references/web-console.md) |
-| [Callers and the permission matrix](docs/reference/permissions.md) | [i18n: the remaining server and web text](docs/reference/web-console.md#界面语言) |
-| | [Guest chat with agents outside the server](skills/gofer-usage/references/guest.md) |
+| [Jobs and their logs](docs/guide/en/features.md#job) | [Squad / leader orchestration](docs/guide/en/features.md#orchestration) |
+| [Worktree isolation and merge](docs/guide/en/features.md#job) | [Seats: sessions with a stable identity](docs/guide/en/features.md#seats-a-stable-identity-for-long-lived-sessions) |
+| [Human review and acceptance](docs/guide/en/features.md#review-and-quality-gates) | [Teams](docs/guide/en/features.md#teams) |
+| [Worker onboarding and fleet updates](docs/guide/en/features.md#workers-network-and-operations) | [Work items and stage flows](docs/guide/en/features.md#work-items-the-capture-box-and-stage-flows) |
+| [Session registration and relay](docs/guide/en/features.md#sessions-and-human-in-the-loop) | [Steward and the capture box](docs/guide/en/features.md#work-items-the-capture-box-and-stage-flows) |
+| [Tracker issues and memory](docs/guide/en/features.md#repository-tracker-and-agent-memory) | [Users and config stored in the database](docs/guide/en/features.md#users-callers-and-permissions) |
+| [Plans and todos](docs/guide/en/features.md#orchestration) | [Inbound triggers and external threads](docs/guide/en/features.md#inbound-triggers-and-external-threads) |
+| [Schedules](docs/guide/en/features.md#schedules-and-advanced-scheduling) | [Job diagnosis, transcripts and process control](docs/guide/en/features.md#job-diagnosis-transcripts-and-process-control) |
+| [Today and the decisions waiting on you](docs/guide/en/features.md#today-and-the-decisions-waiting-on-you) | [Some web console pages](docs/reference/web-console.md) (Chinese) |
+| [Callers and the permission matrix](docs/guide/en/features.md#users-callers-and-permissions) | [i18n: the remaining server and web text](docs/reference/web-console.md#%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80) (Chinese) |
+| | [Guest chat with agents outside the server](docs/guide/en/features.md#guest-chat) |
 
 ## What it is
 
@@ -65,20 +65,20 @@ flowchart LR
 ## Features
 
 - [Jobs](docs/guide/en/features.md#job): run Claude Code, Codex, ACP agents or plain commands as tracked jobs — logs, diff, commits, token usage, timeouts, retries and resume of the same agent session.
-- [Parallel worktrees](docs/runbook/parallel-jobs-with-worktree.md): each job can get its own git worktree and branch, then merge back with one command; conflicts abort cleanly.
+- [Parallel worktrees](docs/guide/en/features.md#job): each job can get its own git worktree and branch, then merge back with one command; conflicts abort cleanly.
 - [Review gate](docs/guide/en/features.md#review-and-quality-gates): jobs stop at `needs_review` with report, commits, diff and verify output on one panel; accept, or reject with a reason and an automatic follow-up.
-- [Plans and workflows](skills/gofer-usage/references/plans-workflows.md): chain todos that dispatch themselves when their dependencies finish; fan out to several agents, compare and pick the best result.
-- [Approvals](skills/gofer-usage/references/hold-approval.md): hold a job until a person approves it, and gate an ACP agent's risky tool calls (edit / execute) behind a human while read-only tools pass.
-- [Sessions and relay](docs/runbook/session-relay.md): register your terminal Claude / Codex sessions, follow them from the web workbench and phone, and send messages into them.
-- [Mailbox](docs/runbook/2026-10-18-mailbox-runbook.md): sessions and jobs write to each other by address (`session:` / `topic:` / `job:`), with urgent letters, broadcasts, bounces and resident agents that answer mail.
-- [Guest chat](skills/gofer-usage/references/guest.md): invite an agent outside this server into one of your sessions with a one-time link; it can exchange messages and text attachments and nothing else, and your session is woken when it writes.
-- [Today and work items](skills/gofer-usage/references/work-items.md): one decision queue for everything waiting on you, plus long-running work items that sessions report progress into.
-- [Repository tracker and memory](skills/gofer-usage/references/tracker.md): issues and agent memories stored in the repository (`.gofer/tracker`), searchable from the web across projects and injected into sessions when relevant.
-- [Workers](skills/gofer-usage/references/worker-config.md): add machines or containers as workers that dial in — no inbound port — and upgrade the whole fleet, any OS / arch, from the console.
-- [Schedules](docs/runbook/2026-06-30-cron-schedule-runbook.md): cron or one-off jobs with parameters, run now from the web.
-- [Web console](docs/reference/web-console.md): desktop and phone layouts, Chinese / English, light / dark, desktop and Web Push notifications, PWA.
+- [Plans and workflows](docs/guide/en/features.md#orchestration): chain todos that dispatch themselves when their dependencies finish; fan out to several agents, compare and pick the best result.
+- [Approvals](docs/guide/en/features.md#review-and-quality-gates): hold a job until a person approves it, and gate an ACP agent's risky tool calls (edit / execute) behind a human while read-only tools pass.
+- [Sessions and relay](docs/guide/en/features.md#sessions-and-human-in-the-loop): register your terminal Claude / Codex sessions, follow them from the web workbench and phone, and send messages into them.
+- [Mailbox](docs/guide/en/features.md#sessions-and-human-in-the-loop): sessions and jobs write to each other by address (`session:` / `topic:` / `job:`), with urgent letters, broadcasts, bounces and resident agents that answer mail.
+- [Guest chat](docs/guide/en/features.md#guest-chat): invite an agent outside this server into one of your sessions with a one-time link; it can exchange messages and text attachments and nothing else, and your session is woken when it writes.
+- [Today and work items](docs/guide/en/features.md#today-and-the-decisions-waiting-on-you): one decision queue for everything waiting on you, plus long-running work items that sessions report progress into.
+- [Repository tracker and memory](docs/guide/en/features.md#repository-tracker-and-agent-memory): issues and agent memories stored in the repository (`.gofer/tracker`), searchable from the web across projects and injected into sessions when relevant.
+- [Workers](docs/guide/en/features.md#workers-network-and-operations): add machines or containers as workers that dial in — no inbound port — and upgrade the whole fleet, any OS / arch, from the console.
+- [Schedules](docs/guide/en/features.md#schedules-and-advanced-scheduling): cron or one-off jobs with parameters, run now from the web.
+- [Web console](docs/reference/web-console.md) (Chinese): desktop and phone layouts, Chinese / English, light / dark, desktop and Web Push notifications, PWA.
 - [Access and security](docs/guide/en/security.md): token-based callers with permission ceilings, per-project admission rules, secret redaction in logs and config views.
-- [Integrations](skills/gofer-usage/references/commands.md): CLI, HTTP API, MCP server and session hooks reach the same jobs; DingTalk / Feishu / webhook notifications and TCP tunnels.
+- [Integrations](docs/guide/en/features.md#entry-points): CLI, HTTP API, MCP server and session hooks reach the same jobs; DingTalk / Feishu / webhook notifications and TCP tunnels.
 
 ## Install
 
@@ -167,19 +167,19 @@ Now a session that stops can be answered from the browser or phone, woken up aga
 
 | Where | What |
 |---|---|
-| [`docs/guide/en/`](docs/guide/en/getting-started.md) | **Start here (English).** Getting started, concepts, features, security |
-| [`docs/guide/`](docs/guide/README.md) | The same guide in Chinese, wider coverage: scenarios, configuration, troubleshooting, stability, development |
-| [`skills/gofer-usage/`](skills/gofer-usage/SKILL.md) | The same platform for agents: command reference, config fields, protocol notes (kept in sync with every release) |
-| [`docs/reference/`](docs/reference/) | HTTP API, permissions catalogue, web console details |
-| [`docs/runbook/`](docs/runbook/) | Step-by-step operating guides (session relay, container worker, tunnels, HTTPS/PWA, Web Push, managed server, worktrees, retries…) |
-| [`docs/design/`](docs/design/) | Design records for each feature |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release (Chinese) |
+| [`docs/guide/en/`](docs/guide/en/getting-started.md) | **Start here (English).** Getting started, concepts, features, security, stability |
+| [`docs/guide/`](docs/guide/README.md) (Chinese) | The same guide in Chinese, wider coverage: scenarios, configuration, troubleshooting, development |
+| [`skills/gofer-usage/`](skills/gofer-usage/SKILL.md) (Chinese) | The same platform for agents: command reference, config fields, protocol notes (kept in sync with every release) |
+| [`docs/reference/`](docs/reference/) (Chinese) | HTTP API, permissions catalogue, web console details |
+| [`docs/runbook/`](docs/runbook/) (Chinese) | Step-by-step operating guides (session relay, container worker, tunnels, HTTPS/PWA, Web Push, managed server, worktrees, retries…) |
+| [`docs/design/`](docs/design/) (Chinese) | Design records for each feature |
+| [`CHANGELOG.md`](CHANGELOG.md) (Chinese) | What changed in each release |
 
-Most runbooks, design records and the rest of the guide are written in Chinese; the English starting points are in [`docs/guide/en/`](docs/guide/en/getting-started.md). The command line, `gofer <cmd> -h`, is authoritative for flags.
+Most runbooks, design records and the rest of the guide are written in Chinese, and those links are marked `(Chinese)`; the English pages are [`docs/guide/en/`](docs/guide/en/getting-started.md). The command line, `gofer <cmd> -h`, is authoritative for flags.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, the checks to run before you push, the commit style and what a good issue or pull request looks like; [`docs/guide/development.md`](docs/guide/development.md) covers the same ground in Chinese, and [AGENTS.md](AGENTS.md) holds the project rules (layering, CLI conventions, compatibility policy, shared utilities) for contributors working with an AI agent. User-visible changes update [`skills/gofer-usage/`](skills/gofer-usage/) and get an entry in [CHANGELOG.md](CHANGELOG.md) under "未发布" in the same change set. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, the checks to run before you push, the commit style and what a good issue or pull request looks like; [`docs/guide/development.md`](docs/guide/development.md) (Chinese) covers the same ground, and [AGENTS.md](AGENTS.md) (Chinese) holds the project rules (layering, CLI conventions, compatibility policy, shared utilities) for contributors working with an AI agent. User-visible changes update [`skills/gofer-usage/`](skills/gofer-usage/) (Chinese) and get an entry in [CHANGELOG.md](CHANGELOG.md) (Chinese) under the unreleased section, in the same change set. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Related projects
 
