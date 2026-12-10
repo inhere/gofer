@@ -1,7 +1,7 @@
-job	desc	Submit and manage jobs via the bridge server
+job	desc	通过桥接 server 提交与管理 job
 job	help	
 job	examples	
-job accept	desc	Accept a job awaiting review (needs_review -> done)
+job accept	desc	接受一个待复核的 job（needs_review -> done）
 job accept	help	
 job accept	examples	
 job accept	flag config	path to the gofer config file
@@ -9,45 +9,45 @@ job accept	flag no-deliver	accept without delivering the worktree branch (skip t
 job accept	flag note	optional note recorded with the acceptance
 job accept	flag server	server address (overrides config server.addr)
 job accept	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job answer	desc	Answer a job's pending interaction (an approval takes one of its option ids)
+job answer	desc	回答 job 上待处理的交互（批准要给出其中一个选项 id）
 job answer	help	
 job answer	examples	
 job answer	flag config	path to the gofer config file
 job answer	flag server	server address (overrides config server.addr)
 job answer	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job approve	desc	Approve a job awaiting approval (awaiting_approval -> queued, then it runs). A person's decision: refused inside an agent session
+job approve	desc	批准一个等待批准的 job（awaiting_approval -> queued，随后开始运行）。这是人的决定：在 agent 会话内会被拒绝
 job approve	help	
 job approve	examples	
 job approve	flag config	path to the gofer config file
 job approve	flag note	optional note recorded with the approval
 job approve	flag server	server address (overrides config server.addr)
 job approve	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job cancel	desc	Cancel a running job
+job cancel	desc	取消正在运行的 job
 job cancel	help	
 job cancel	examples	
 job cancel	flag config	path to the gofer config file
 job cancel	flag server	server address (overrides config server.addr)
 job cancel	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job comment	desc	Comment on a job. A mention like @omp or @reviewer in a USER's comment dispatches a job for it; inside a job (GOFER_JOB_ID set) the comment is recorded as that agent's and dispatches nothing
+job comment	desc	给 job 加评论。用户评论里的 @omp 或 @reviewer 这类提会为它派一个 job；在 job 内（已设置 GOFER_JOB_ID）评论记为该 agent 的评论，不派任何 job
 job comment	help	
 job comment	examples	
 job comment	flag config	path to the gofer config file
 job comment	flag server	server address (overrides config server.addr)
 job comment	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job comments	desc	List a job's comment thread
+job comments	desc	列出 job 的评论串
 job comments	help	
 job comments	examples	
 job comments	flag config	path to the gofer config file
 job comments	flag server	server address (overrides config server.addr)
 job comments	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job delete	desc	Delete terminal job records and keep a deletion audit
+job delete	desc	删除已结束 job 的记录，并留下删除审计
 job delete	help	
 job delete	examples	
 job delete	flag config	path to the gofer config file
 job delete	flag server	server address (overrides config server.addr)
 job delete	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job delete	flag yes	confirm deletion without an interactive prompt
-job deliver	desc	Deliver a done --worktree job now: merge its branch, push it, or push it and open a pull / merge request
+job deliver	desc	立即交付已完成的 --worktree job：合并其分支、推送，或推送并创建 pull / merge request
 job deliver	help	
 job deliver	examples	
 job deliver	flag branch	remote branch name (default: the project's delivery.branch template)
@@ -65,7 +65,7 @@ job diagnose	flag config	path to the gofer config file
 job diagnose	flag json	以 JSON 输出原始诊断结构
 job diagnose	flag server	server address (overrides config server.addr)
 job diagnose	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job end	desc	End a resident ACP session job and release its lock
+job end	desc	结束常驻 ACP 会话 job 并释放它的锁
 job end	help	
 job end	examples	
 job end	flag config	path to the gofer config file
@@ -80,7 +80,7 @@ job findings	flag priority	priority of the created issues, 0 (highest)..4
 job findings	flag server	server address (overrides config server.addr)
 job findings	flag tag	comma-separated tags of the created issues
 job findings	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job follow-up	desc	Queue a follow-up request for a running job's session
+job follow-up	desc	给运行中 job 的会话排队一条后续请求
 job follow-up	help	
 job follow-up	examples	
 job follow-up	flag config	path to the gofer config file
@@ -89,13 +89,13 @@ job follow-up	flag list	list queued follow-ups
 job follow-up	flag review-each	pause for human review after this follow-up
 job follow-up	flag server	server address (overrides config server.addr)
 job follow-up	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job interactions	desc	List a job's interactions (questions, choices, approval requests)
+job interactions	desc	列出 job 的交互（提问、选择、批准请求）
 job interactions	help	
 job interactions	examples	
 job interactions	flag config	path to the gofer config file
 job interactions	flag server	server address (overrides config server.addr)
 job interactions	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job list	desc	List jobs with optional filters (tag/agent/runner/since/...)
+job list	desc	列出 job，可按条件过滤（tag/agent/runner/since/…）
 job list	help	
 job list	examples	
 job list	flag agent	filter by agent key
@@ -115,7 +115,7 @@ job list	flag status	filter by status (awaiting_approval/paused_for_update/queue
 job list	flag tag	filter by tag (exact element match)
 job list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job list	flag wf	filter by workflow id (list that workflow's step-jobs)
-job logs	desc	Read a job's stdout/stderr logs
+job logs	desc	查看 job 的 stdout/stderr 日志
 job logs	help	
 job logs	examples	
 job logs	flag config	path to the gofer config file
@@ -156,7 +156,7 @@ job preview renew	flag config	path to the gofer config file
 job preview renew	flag server	server address (overrides config server.addr)
 job preview renew	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job preview renew	flag ttl	租约时长（如 30m、2h，受 server 上限约束）
-job redact	desc	Redact literals or patterns from a terminal job
+job redact	desc	从已结束的 job 文本中抹去指定的字面量或模式
 job redact	help	
 job redact	examples	
 job redact	flag config	path to the gofer config file
@@ -164,7 +164,7 @@ job redact	flag literal-from-stdin	read the literal from stdin; it is never acce
 job redact	flag pattern	RE2 pattern to redact (repeatable)
 job redact	flag server	server address (overrides config server.addr)
 job redact	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job reject	desc	Reject a job awaiting review (needs_review -> rejected; --resume continues it with the note) or a job awaiting approval (-> cancelled, never run; the reason is optional)
+job reject	desc	拒绝待复核的 job（needs_review -> rejected；--resume 会带着说明继续它），或拒绝待批准的 job（-> cancelled，不会运行；原因可不填）
 job reject	help	
 job reject	examples	
 job reject	flag config	path to the gofer config file
@@ -173,14 +173,14 @@ job reject	flag reason	alias of --note
 job reject	flag resume	continue the work: start a new job with the note as its prompt (not for a held job)
 job reject	flag server	server address (overrides config server.addr)
 job reject	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job rerun	desc	Re-submit a job from its original request (fresh idempotency key)
+job rerun	desc	按原始请求重新提交 job（使用新的幂等键）
 job rerun	help	
 job rerun	examples	
 job rerun	flag config	path to the gofer config file
 job rerun	flag server	server address (overrides config server.addr)
 job rerun	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job rerun	flag watch	watch the new job's stream until it finishes
-job result	desc	Report how this job ended (pass|rework|fail|human|skip): the CLI face of gofer_submit_result, for agents whose session has no gofer MCP
+job result	desc	汇报本 job 的结论（pass|rework|fail|human|skip）：gofer_submit_result 的命令行入口，给会话里没有 gofer MCP 的 agent 用
 job result	help	
 job result	examples	
 job result	flag action-required	what a person has to decide (with --decision human)
@@ -190,7 +190,7 @@ job result	flag finding	an observation worth recording with the report
 job result	flag reason	one-sentence reason for the decision
 job result	flag server	server address (overrides config server.addr)
 job result	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job resume	desc	Resume a job's underlying agent session as a new job (same runner)
+job resume	desc	把 job 底层的 agent 会话作为新 job 继续（同一 runner）
 job resume	help	
 job resume	examples	
 job resume	flag agent	continue with another agent of the same session family (e.g. claude-acp <-> claude); default = the source's agent
@@ -211,16 +211,16 @@ job resume	flag prompt	prompt text for the resumed turn
 job resume	flag runner	target runner (must equal the source job's runner; default = source runner)
 job resume	flag server	server address (overrides config server.addr)
 job resume	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job retry	desc	Inspect or cancel the durable retries of a failed job
+job retry	desc	查看或取消失败 job 的持久重试
 job retry	help	
 job retry	examples	
-job retry cancel	desc	Cancel one pending retry so the sweeper will not submit it
+job retry cancel	desc	取消一次待执行的重试，清扫器不会再提交它
 job retry cancel	help	
 job retry cancel	examples	
 job retry cancel	flag config	path to the gofer config file
 job retry cancel	flag server	server address (overrides config server.addr)
 job retry cancel	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job retry ls	desc	List a job's retry chain (attempt/state/reason/next run)
+job retry ls	desc	列出 job 的重试链（第几次 / 状态 / 原因 / 下次运行）
 job retry ls	help	
 job retry ls	examples	
 job retry ls	flag config	path to the gofer config file
@@ -235,7 +235,7 @@ job review	flag json	print the job's id/status and the review hints as JSON inst
 job review	flag server	server address (overrides config server.addr)
 job review	flag tail	how many lines of the agent's final report (stdout tail) to print
 job review	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job run	desc	Submit a new job
+job run	desc	提交新 job
 job run	help	
 job run	examples	
 job run	flag acceptance	acceptance criteria (markdown list): appended to the agent's prompt as a 「## 验收标准」 section and shown in review
@@ -331,13 +331,13 @@ job run	flag worker-labels	comma-separated labels to auto-select a worker (runne
 job run	flag worktree	run in a managed git worktree of the project checkout (branch gofer/<job-id>, kept afterwards)
 job run	flag worktree-base	base ref for --worktree (default: the checkout's current HEAD)
 job run	flag worktree-name	name of this job's --worktree (fills the project's {name} template; default: the job id)
-job say	desc	Send the next message to a resident ACP session job
+job say	desc	给常驻 ACP 会话 job 发送下一条消息
 job say	help	
 job say	examples	
 job say	flag config	path to the gofer config file
 job say	flag server	server address (overrides config server.addr)
 job say	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job secret-scan	desc	Find a literal or pattern across terminal job text
+job secret-scan	desc	在已结束 job 的文本中查找字面量或模式
 job secret-scan	help	
 job secret-scan	examples	
 job secret-scan	flag config	path to the gofer config file
@@ -350,14 +350,14 @@ job secret-scan	flag since	only jobs started within a duration (for example 24h)
 job secret-scan	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job secret-scan	flag vacuum	VACUUM once after redaction
 job secret-scan	flag yes	confirm --redact
-job set	desc	Set or clear a job title
+job set	desc	设置或清除 job 标题
 job set	help	
 job set	examples	
 job set	flag config	path to the gofer config file
 job set	flag server	server address (overrides config server.addr)
 job set	flag title	job title; empty clears it
 job set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job show	desc	Query a job's status
+job show	desc	查询 job 状态
 job show	help	
 job show	examples	
 job show	flag config	path to the gofer config file
@@ -376,7 +376,7 @@ job transcript	flag server	server address (overrides config server.addr)
 job transcript	flag tail	full text of the last N turns
 job transcript	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job transcript	flag turns	full text of turns A-B (or one turn A)
-job wait	desc	Wait until the given jobs are terminal (all of them, or any with --any)
+job wait	desc	等到指定 job 全部结束（加 --any 则任一结束即可）
 job wait	help	
 job wait	examples	
 job wait	flag any	return as soon as ANY of the jobs is terminal
@@ -385,10 +385,10 @@ job wait	flag interval	poll interval (default 2s)
 job wait	flag server	server address (overrides config server.addr)
 job wait	flag timeout	give up after this duration (e.g. 90s, 30m); empty or 0 = wait forever
 job wait	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job wakeup	desc	Register an event subscription or timer that resumes a job when it fires
+job wakeup	desc	注册事件订阅或定时器，触发时唤醒 job
 job wakeup	help	
 job wakeup	examples	
-job wakeup create	desc	Register a wakeup on a job (--kind at|every|cron|event; -m/-f carries the instruction)
+job wakeup create	desc	给 job 注册唤醒（--kind at|every|cron|event；指令用 -m/-f 给出）
 job wakeup create	help	
 job wakeup create	examples	
 job wakeup create	flag after	kind=at: fire after this duration (e.g. 10m, 2h)
@@ -406,47 +406,47 @@ job wakeup create	flag server	server address (overrides config server.addr)
 job wakeup create	flag status	kind=event + job.terminal: only these terminal statuses, comma-separated
 job wakeup create	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 job wakeup create	flag tz	kind=cron: IANA timezone (default: server local time)
-job wakeup disable	desc	Disable a wakeup without removing it
+job wakeup disable	desc	停用一个唤醒，但不删除
 job wakeup disable	help	
 job wakeup disable	examples	
 job wakeup disable	flag config	path to the gofer config file
 job wakeup disable	flag server	server address (overrides config server.addr)
 job wakeup disable	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job wakeup enable	desc	Enable a wakeup (a timer is re-armed from now; missed ticks are not replayed)
+job wakeup enable	desc	启用一个唤醒（定时器从现在重新计时；错过的触发不补）
 job wakeup enable	help	
 job wakeup enable	examples	
 job wakeup enable	flag config	path to the gofer config file
 job wakeup enable	flag server	server address (overrides config server.addr)
 job wakeup enable	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job wakeup list	desc	List a job's wakeups
+job wakeup list	desc	列出 job 的唤醒
 job wakeup list	help	
 job wakeup list	examples	
 job wakeup list	flag config	path to the gofer config file
 job wakeup list	flag server	server address (overrides config server.addr)
 job wakeup list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job wakeup rm	desc	Remove a wakeup
+job wakeup rm	desc	删除一个唤醒
 job wakeup rm	help	
 job wakeup rm	examples	
 job wakeup rm	flag config	path to the gofer config file
 job wakeup rm	flag server	server address (overrides config server.addr)
 job wakeup rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job wakeup show	desc	Show one wakeup
+job wakeup show	desc	查看一个唤醒
 job wakeup show	help	
 job wakeup show	examples	
 job wakeup show	flag config	path to the gofer config file
 job wakeup show	flag server	server address (overrides config server.addr)
 job wakeup show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job watch	desc	Stream a job's status + logs live until it finishes
+job watch	desc	实时跟踪 job 的状态与日志，直到它结束
 job watch	help	
 job watch	examples	
 job watch	flag config	path to the gofer config file
 job watch	flag from	resume stdout from a byte offset
 job watch	flag server	server address (overrides config server.addr)
 job watch	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job worktree	desc	List or remove the managed worktrees of --worktree jobs
+job worktree	desc	列出或删除 --worktree job 受管的 worktree
 job worktree	help	
 job worktree	examples	
-job worktree ls	desc	List managed worktrees of --worktree jobs (branch, commits ahead, dirty, merged)
+job worktree ls	desc	列出 --worktree job 受管的 worktree（分支、领先提交数、是否有未提交改动、是否已合并）
 job worktree ls	help	
 job worktree ls	examples	
 job worktree ls	flag config	path to the gofer config file
@@ -454,7 +454,7 @@ job worktree ls	flag limit	max jobs to inspect (0 = server default)
 job worktree ls	flag project	filter by project key
 job worktree ls	flag server	server address (overrides config server.addr)
 job worktree ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job worktree merge	desc	Merge a local managed worktree branch into the project main checkout
+job worktree merge	desc	把本地受管 worktree 的分支合并进项目主检出
 job worktree merge	help	
 job worktree merge	examples	
 job worktree merge	flag cleanup	after merging, unlink the dependency links, remove the worktree and delete the merged branch
@@ -466,7 +466,7 @@ job worktree merge	flag server	server address (overrides config server.addr)
 job worktree merge	flag squash	squash the selected branch into one commit
 job worktree merge	flag todo-done	after merging, mark the job's plan todo done (ignored, with a note, for a job without one). Has no effect for a plan with complete_on=merge: merging always completes the todo there
 job worktree merge	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-job worktree rm	desc	Remove a job's managed worktree (refuses uncommitted changes without --force)
+job worktree rm	desc	删除 job 受管的 worktree（有未提交改动且未加 --force 时拒绝）
 job worktree rm	help	
 job worktree rm	examples	
 job worktree rm	flag config	path to the gofer config file
@@ -474,10 +474,10 @@ job worktree rm	flag delete-branch	also delete the branch (the deliverable — o
 job worktree rm	flag force	discard uncommitted changes in the worktree
 job worktree rm	flag server	server address (overrides config server.addr)
 job worktree rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan	desc	Create and inspect job grouping plans
+plan	desc	创建与查看 job 分组计划
 plan	help	
 plan	examples	
-plan add-todo	desc	Add a todo to a plan (the item is created pending; --assign describes who runs it once it is ready)
+plan add-todo	desc	给计划加一个 todo（新项为 pending；--assign 说明就绪后由谁执行）
 plan add-todo	help	
 plan add-todo	examples	
 plan add-todo	flag acceptance	acceptance criteria (markdown list); appended to the job's prompt and shown in review. --acceptance "" clears them
@@ -512,20 +512,20 @@ plan add-todo	flag timeout	job timeout in seconds (0 = the server default)
 plan add-todo	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan add-todo	flag var	template variable k=v (repeatable; requires --template)
 plan add-todo	flag verify	command run after the agent finishes (shell-words, no shell); a non-zero exit fails the job
-plan answer	desc	Answer an OPEN decision
+plan answer	desc	回答一个仍处于 OPEN 的决策
 plan answer	help	
 plan answer	examples	
 plan answer	flag answer	the answer text (required)
 plan answer	flag config	path to the gofer config file
 plan answer	flag server	server address (overrides config server.addr)
 plan answer	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan archive	desc	Archive a plan
+plan archive	desc	归档计划
 plan archive	help	
 plan archive	examples	
 plan archive	flag config	path to the gofer config file
 plan archive	flag server	server address (overrides config server.addr)
 plan archive	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan ask	desc	Raise a decision question for a human (does NOT wait; blocking wait is the MCP gofer_ask_human semantics)
+plan ask	desc	向人提出一个决策问题（不等待；阻塞等待是 MCP gofer_ask_human 的语义）
 plan ask	help	
 plan ask	examples	
 plan ask	flag config	path to the gofer config file
@@ -537,13 +537,13 @@ plan ask	flag server	server address (overrides config server.addr)
 plan ask	flag timeout	answer timeout, e.g. 30m (default 30m; clamped server-side to [2s,24h])
 plan ask	flag title	decision title (required)
 plan ask	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan attach	desc	Attach an existing job to a plan
+plan attach	desc	把已有 job 挂到计划上
 plan attach	help	
 plan attach	examples	
 plan attach	flag config	path to the gofer config file
 plan attach	flag server	server address (overrides config server.addr)
 plan attach	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan brief	desc	Handoff brief of a plan: fields, todos (status / deps / acceptance / job outcome), handoff note and the issues it names
+plan brief	desc	计划的交接简报：各字段、todo（状态 / 依赖 / 验收 / job 结论）、交接说明以及它提到的 issue
 plan brief	help	
 plan brief	examples	
 plan brief	flag config	path to the gofer config file
@@ -551,20 +551,20 @@ plan brief	flag json	print JSON (sections with lines / note)
 plan brief	flag max-lines	cap the output; sections are cut in order, each says what was cut and how to see it
 plan brief	flag server	server address (overrides config server.addr)
 plan brief	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan comment	desc	Comment on a plan (or, with --todo, on one of its checklist items). A mention like @omp or @reviewer in a USER's comment dispatches a job for it
+plan comment	desc	给计划加评论（带 --todo 时评论其中一项）。用户评论里的 @omp 或 @reviewer 这类提会为它派一个 job
 plan comment	help	
 plan comment	examples	
 plan comment	flag config	path to the gofer config file
 plan comment	flag server	server address (overrides config server.addr)
 plan comment	flag todo	comment on this todo's own thread instead of the plan's
 plan comment	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan comments	desc	List a plan's comment thread
+plan comments	desc	列出计划的评论串
 plan comments	help	
 plan comments	examples	
 plan comments	flag config	path to the gofer config file
 plan comments	flag server	server address (overrides config server.addr)
 plan comments	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan create	desc	Create a plan
+plan create	desc	创建计划
 plan create	help	
 plan create	examples	
 plan create	flag complete-on	when the plan's todos count as done: job (default, when the job finishes) | merge (a worktree todo waits until its delivery lands; `worktree merge` then completes it)
@@ -583,7 +583,7 @@ plan create	flag tags	comma-separated plan tags
 plan create	flag title	plan title
 plan create	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan create	flag work	work item the plan belongs to: the plan is linked to it (like `work link --plan`)
-plan decisions	desc	List decisions, optionally filtered by state/plan
+plan decisions	desc	列出决策，可按状态 / 计划过滤
 plan decisions	help	
 plan decisions	examples	
 plan decisions	flag config	path to the gofer config file
@@ -591,22 +591,22 @@ plan decisions	flag plan	filter by plan id
 plan decisions	flag server	server address (overrides config server.addr)
 plan decisions	flag state	filter by state (OPEN/ANSWERED/EXPIRED)
 plan decisions	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan dispatch	desc	Dispatch a todo's assigned agent now, whatever its status (the explicit fallback to "ready + assigned")
+plan dispatch	desc	立即派发某个 todo 上指派的 agent，不论其状态（“ready + 已指派”之外的手动兜底）
 plan dispatch	help	
 plan dispatch	examples	
 plan dispatch	flag config	path to the gofer config file
 plan dispatch	flag server	server address (overrides config server.addr)
 plan dispatch	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan drive	desc	Turn a plan's driver on or off and show its state (autonomous advance; this version supports --level record only)
+plan drive	desc	打开或关闭计划的驱动开关并显示状态（自主推进；本版本只支持 --level record）
 plan drive	help	
 plan drive	examples	
-plan drive off	desc	Disable the plan's driver (idempotent: a plan that is already off answers the same)
+plan drive off	desc	关闭计划的驱动（幂等：本来就已关闭的计划返回同样结果）
 plan drive off	help	
 plan drive off	examples	
 plan drive off	flag config	path to the gofer config file
 plan drive off	flag server	server address (overrides config server.addr)
 plan drive off	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan drive on	desc	Enable the plan's driver: record what it would do, within an optional budget
+plan drive on	desc	打开计划的驱动：在可选预算内记录它本来会做什么
 plan drive on	help	
 plan drive on	examples	
 plan drive on	flag config	path to the gofer config file
@@ -616,20 +616,20 @@ plan drive on	flag max-jobs	cap on the jobs the plan may start, rework and retri
 plan drive on	flag max-rework	cap on the plan's rework rounds (0 = unlimited)
 plan drive on	flag server	server address (overrides config server.addr)
 plan drive on	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan drive report	desc	Compare what the driver recorded it would do with what actually happened: agreement per action and per rule
+plan drive report	desc	对比驱动记录的“本来会做什么”与实际发生的事：按动作、按规则的吻合度
 plan drive report	help	
 plan drive report	examples	
 plan drive report	flag config	path to the gofer config file
 plan drive report	flag recent	how many recent recorded actions to print (0 = none, at most 100)
 plan drive report	flag server	server address (overrides config server.addr)
 plan drive report	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan drive status	desc	Show whether the plan's driver is on, at which level and with which budget
+plan drive status	desc	查看计划的驱动是否开启、等级与预算
 plan drive status	help	
 plan drive status	examples	
 plan drive status	flag config	path to the gofer config file
 plan drive status	flag server	server address (overrides config server.addr)
 plan drive status	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan handoff	desc	Show or update a plan handoff note
+plan handoff	desc	查看或更新计划的交接说明
 plan handoff	help	
 plan handoff	examples	
 plan handoff	flag config	path to the gofer config file
@@ -639,7 +639,7 @@ plan handoff	flag server	server address (overrides config server.addr)
 plan handoff	flag set	replace with this handoff text
 plan handoff	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan handoff	flag version	read a historical version
-plan import	desc	Create a todo chain from a plan's ```gofer-todos``` block (a planner job's report or a file): one item per step chained by `after`, each `check` an exec item gating the next steps
+plan import	desc	按计划里的 ```gofer-todos``` 块（规划 job 的报告或文件）生成 todo 链：每步一项，用 `after` 串联，每个 `check` 是一个把关后续步骤的 exec 项
 plan import	help	
 plan import	examples	
 plan import	flag assign	agent key the steps are assigned to (checks are always exec items)
@@ -649,7 +649,7 @@ plan import	flag file	read the block from this file
 plan import	flag from-job	read the block from this job's report (stdout)
 plan import	flag server	server address (overrides config server.addr)
 plan import	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan list	desc	List plans
+plan list	desc	列出计划
 plan list	help	
 plan list	examples	
 plan list	flag all	list every matching plan (pages through the server cap; overrides --limit)
@@ -661,7 +661,7 @@ plan list	flag server	server address (overrides config server.addr)
 plan list	flag status	filter by status (open/done/archived/blocked)
 plan list	flag tag	filter by plan tag (repeatable; all tags must match)
 plan list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan pause	desc	Hold a plan's automatic chain advance (running items are not cancelled)
+plan pause	desc	暂停计划的自动链式推进（正在运行的项不会被取消）
 plan pause	help	
 plan pause	examples	
 plan pause	flag config	path to the gofer config file
@@ -669,7 +669,7 @@ plan pause	flag reason	观察原因
 plan pause	flag server	server address (overrides config server.addr)
 plan pause	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan pause	flag until	观察到该日期（YYYY-MM-DD，服务端时区 09:00）或 N 天后（Nd，如 3d）；到期会在「等我」出卡
-plan reject-todo	desc	Send a done or doing todo back: it becomes `revision` and the --replace items take its place in the chain (a same-agent touch-up is `job reject --resume` instead)
+plan reject-todo	desc	把一个 done 或 doing 的 todo 打回：它变为 `revision`，由 --replace 给出的项在链上顶替它（同一 agent 微调则用 `job reject --resume`）
 plan reject-todo	help	
 plan reject-todo	examples	
 plan reject-todo	flag assign	agent that runs every replacement (default: the sent-back item's)
@@ -679,19 +679,19 @@ plan reject-todo	flag note	why the item is sent back (required; also written int
 plan reject-todo	flag replace	title of a replacement item; repeatable and chained in this order (omit all = one copy of the item)
 plan reject-todo	flag server	server address (overrides config server.addr)
 plan reject-todo	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan resume	desc	Release a plan's pause and block, then advance the chain
+plan resume	desc	解除计划的暂停与阻塞，然后推进链
 plan resume	help	
 plan resume	examples	
 plan resume	flag config	path to the gofer config file
 plan resume	flag server	server address (overrides config server.addr)
 plan resume	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan run	desc	Start a plan's chain: queue every pending item whose dependencies are done and that has an assignee (roots included), and release a pause/block
+plan run	desc	启动计划的链：把所有依赖已完成且已指派的 pending 项（含根项）排入队列，并解除暂停 / 阻塞
 plan run	help	
 plan run	examples	
 plan run	flag config	path to the gofer config file
 plan run	flag server	server address (overrides config server.addr)
 plan run	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan set	desc	Set a plan-level field (--leader on|off turns this plan's leader rounds on or off)
+plan set	desc	设置计划级字段（--leader on|off 打开或关闭该计划的负责人轮次）
 plan set	help	
 plan set	examples	
 plan set	flag clear-supervisor-session	clear the existing supervisor session binding
@@ -704,13 +704,13 @@ plan set	flag supervisor-session-id	bind a supervisor session (the plan owner, o
 plan set	flag tags	replace the plan's tags with this comma-separated list
 plan set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 plan set	flag untag	remove these comma-separated plan tags
-plan set-status	desc	Set a plan status
+plan set-status	desc	设置计划状态
 plan set-status	help	
 plan set-status	examples	
 plan set-status	flag config	path to the gofer config file
 plan set-status	flag server	server address (overrides config server.addr)
 plan set-status	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-plan set-todo	desc	Update a todo: --status pending|ready|doing|done|skipped and/or --note, and/or its dispatch fields; bare = done, --undone = pending. A ready item with an assignee is dispatched at once
+plan set-todo	desc	更新 todo：--status pending|ready|doing|done|skipped 和 / 或 --note，以及派发相关字段；不带参数 = done，--undone = pending。已指派且为 ready 的项会立即派发
 plan set-todo	help	
 plan set-todo	examples	
 plan set-todo	flag acceptance	acceptance criteria (markdown list); appended to the job's prompt and shown in review. --acceptance "" clears them
@@ -746,16 +746,16 @@ plan set-todo	flag token	bearer token override (prefer config/env: GOFER_SERVER_
 plan set-todo	flag undone	mark the todo not done (= --status pending)
 plan set-todo	flag var	template variable k=v (repeatable; requires --template)
 plan set-todo	flag verify	command run after the agent finishes (shell-words, no shell); a non-zero exit fails the job
-plan show	desc	Show a plan and its jobs
+plan show	desc	查看计划及其 job
 plan show	help	
 plan show	examples	
 plan show	flag config	path to the gofer config file
 plan show	flag server	server address (overrides config server.addr)
 plan show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session	desc	Terminal agent sessions registered via hooks: list / relay on|off / say (web ↔ terminal message relay)
+session	desc	通过 hook 注册的终端 agent 会话：list / relay on|off / say（web 与终端之间的消息中继）
 session	help	
 session	examples	
-session find	desc	Find which session works on a topic or a path (ranked; shows why each matched)
+session find	desc	找出哪个会话在做某个主题或路径（有排序；并显示每个的匹配原因）
 session find	help	
 session find	examples	
 session find	flag config	path to the gofer config file
@@ -764,7 +764,7 @@ session find	flag path	project-relative path that must hit a session's scope
 session find	flag project	limit to one project key
 session find	flag server	server address (overrides config server.addr)
 session find	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session inject-mode	desc	Set how a message is typed into a session's terminal: auto (only into a confirmed-empty input area) | hold (never type, the message waits for the next hook) | force (type without looking)
+session inject-mode	desc	设置消息如何键入会话终端：auto（只键入确认空的输入区）| hold（从不键入，消息等下一次 hook）| force（不看直接键入）
 session inject-mode	help	
 session inject-mode	examples	
 session inject-mode	flag config	path to the gofer config file
@@ -772,7 +772,7 @@ session inject-mode	flag send-held	instead of setting a mode, send the messages 
 session inject-mode	flag server	server address (overrides config server.addr)
 session inject-mode	flag session	session id (default: resolve by current directory)
 session inject-mode	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session list	desc	List registered agent sessions (waiting_reply first)
+session list	desc	列出已注册的 agent 会话（waiting_reply 排前面）
 session list	help	
 session list	examples	
 session list	flag agent	filter by agent: claude|codex|omp|jcode
@@ -784,7 +784,7 @@ session list	flag project	filter by project key
 session list	flag server	server address (overrides config server.addr)
 session list	flag state	filter by state: running|idle|waiting_reply|needs_attention|ended|offline
 session list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail	desc	Letters between sessions, jobs and callers: send <address> <text> | ls | read <id> | reply <id> <text> | cancel <id> | conv <cv-id> | agents | redact <id>
+session mail	desc	会话、job 与用户之间的信件：send <address> <text> | ls | read <id> | reply <id> <text> | cancel <id> | conv <cv-id> | agents | redact <id>
 session mail	help	
 session mail	examples	
 session mail ack	desc	确认收到信件，不发送回信
@@ -794,7 +794,7 @@ session mail ack	flag config	path to the gofer config file
 session mail ack	flag done	标记已处理（默认已收到）
 session mail ack	flag server	server address (overrides config server.addr)
 session mail ack	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail agents	desc	List the mail agents (the names `agent:<name>` may use) and their resident sessions; --end stops one
+session mail agents	desc	列出信件 agent（`agent:<name>` 可用的名字）及其常驻会话；--end 结束其中一个
 session mail agents	help	
 session mail agents	examples	
 session mail agents	flag config	path to the gofer config file
@@ -802,13 +802,13 @@ session mail agents	flag end	end the resident session of this agent name
 session mail agents	flag project	project of the resident session
 session mail agents	flag server	server address (overrides config server.addr)
 session mail agents	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail cancel	desc	Withdraw a letter that has not been delivered
+session mail cancel	desc	撤回一封尚未投递的信
 session mail cancel	help	
 session mail cancel	examples	
 session mail cancel	flag config	path to the gofer config file
 session mail cancel	flag server	server address (overrides config server.addr)
 session mail cancel	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail conv	desc	Show one conversation by its id (cv-…): who the two people are and the letters, oldest first
+session mail conv	desc	按 id（cv-…）查看一个会话串：双方是谁，以及按时间先后排列的信件
 session mail conv	help	
 session mail conv	examples	
 session mail conv	flag config	path to the gofer config file
@@ -817,7 +817,7 @@ session mail conv	flag limit	max letters (default: the whole conversation)
 session mail conv	flag out	only the letters you sent
 session mail conv	flag server	server address (overrides config server.addr)
 session mail conv	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail list	desc	List letters (both directions by default)
+session mail list	desc	列出信件（默认收发两个方向）
 session mail list	help	
 session mail list	examples	
 session mail list	flag config	path to the gofer config file
@@ -835,13 +835,13 @@ session mail pause	examples
 session mail pause	flag config	path to the gofer config file
 session mail pause	flag server	server address (overrides config server.addr)
 session mail pause	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail read	desc	Read a letter (this marks it read: it is not injected again)
+session mail read	desc	读一封信（同时标记为已读：不会再被注入）
 session mail read	help	
 session mail read	examples	
 session mail read	flag config	path to the gofer config file
 session mail read	flag server	server address (overrides config server.addr)
 session mail read	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail redact	desc	Erase secrets from a letter (and from the collection-box summaries quoting it)
+session mail redact	desc	抹去信件中的密钥（以及引用它的收件箱摘要里的）
 session mail redact	help	
 session mail redact	examples	
 session mail redact	flag config	path to the gofer config file
@@ -849,7 +849,7 @@ session mail redact	flag literal-from-stdin	read the secret from stdin (keeps it
 session mail redact	flag pattern	RE2 pattern to erase (repeatable)
 session mail redact	flag server	server address (overrides config server.addr)
 session mail redact	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail reply	desc	Answer a letter in its thread (the answer goes back to the sender)
+session mail reply	desc	在同一会话串里回信（回复回到发信人）
 session mail reply	help	
 session mail reply	examples	
 session mail reply	flag body-file	read the answer from a file (`-` = stdin)
@@ -863,7 +863,7 @@ session mail resume	examples
 session mail resume	flag config	path to the gofer config file
 session mail resume	flag server	server address (overrides config server.addr)
 session mail resume	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session mail send	desc	Send a letter: <address> is session:<sid> | job:<id> | agent:<name>[@<project>] | seat:<name>[@<project>] | team:<name>[@<project>] | topic:<keyword> | path:<sub-path> | caller (your own capture box); repeat --to or use each:topic:/each:path:/each:project:/each:agent: to send to every match
+session mail send	desc	发信：<address> 可以是 session:<sid> | job:<id> | agent:<name>[@<project>] | seat:<name>[@<project>] | team:<name>[@<project>] | topic:<关键词> | path:<子路径> | caller（你自己的收件箱）；重复 --to，或用 each:topic:/each:path:/each:project:/each:agent: 发给所有匹配者
 session mail send	help	
 session mail send	examples	
 session mail send	flag body-file	read the letter from a file (`-` = stdin)
@@ -872,7 +872,7 @@ session mail send	flag server	server address (overrides config server.addr)
 session mail send	flag to	recipient address (repeatable; also each: selectors)
 session mail send	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 session mail send	flag urgent	deliver inside the running turn / wake an idle session at once
-session nudge	desc	Remind a session on a timer: nudge <sid> (--every <dur> | --when-stalled <dur>) -m <text> [--until <time>]; ls / rm / pause / resume
+session nudge	desc	定时提醒会话：nudge <sid>（--every <dur> | --when-stalled <dur>）-m <text> [--until <time>]；ls / rm / pause / resume
 session nudge	help	
 session nudge	examples	
 session nudge	flag config	path to the gofer config file
@@ -882,57 +882,57 @@ session nudge	flag server	server address (overrides config server.addr)
 session nudge	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 session nudge	flag until	stop at this time (2h, 3d, 2026-10-08 09:30, RFC3339)
 session nudge	flag when-stalled	send when the session made no progress for <dur> (e.g. 20m, min 1m)
-session nudge list	desc	List nudges (of one session, or all); ended ones with --all
+session nudge list	desc	列出提醒（某个会话的，或全部）；已结束的加 --all
 session nudge list	help	
 session nudge list	examples	
 session nudge list	flag all	include ended nudges
 session nudge list	flag config	path to the gofer config file
 session nudge list	flag server	server address (overrides config server.addr)
 session nudge list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session nudge pause	desc	Pause an active nudge
+session nudge pause	desc	暂停一个生效中的提醒
 session nudge pause	help	
 session nudge pause	examples	
 session nudge pause	flag config	path to the gofer config file
 session nudge pause	flag server	server address (overrides config server.addr)
 session nudge pause	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session nudge remove	desc	Delete a nudge
+session nudge remove	desc	删除一个提醒
 session nudge remove	help	
 session nudge remove	examples	
 session nudge remove	flag config	path to the gofer config file
 session nudge remove	flag server	server address (overrides config server.addr)
 session nudge remove	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session nudge resume	desc	Resume a paused nudge (failure count cleared, timers restart now)
+session nudge resume	desc	恢复已暂停的提醒（失败计数清零，计时从现在重新开始）
 session nudge resume	help	
 session nudge resume	examples	
 session nudge resume	flag config	path to the gofer config file
 session nudge resume	flag server	server address (overrides config server.addr)
 session nudge resume	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session owner	desc	Hand a session to another caller (admin only; needs can_admin): the way out of a token split, where the hook now reports as a caller the session does not belong to
+session owner	desc	把会话移交给另一个 caller（仅管理员；需要 can_admin）：token 分裂的解套手段——hook 现在上报的 caller 已经不属于该会话
 session owner	help	
 session owner	examples	
 session owner	flag config	path to the gofer config file
 session owner	flag server	server address (overrides config server.addr)
 session owner	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session relay	desc	Set a session's web relay mode auto|on|off (omit --session: the session of the current directory)
+session relay	desc	设置会话的 web 中继模式 auto|on|off（省略 --session：当前目录对应的会话）
 session relay	help	
 session relay	examples	
 session relay	flag config	path to the gofer config file
 session relay	flag server	server address (overrides config server.addr)
 session relay	flag session	session id (default: resolve by current directory)
 session relay	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session release-takeover	desc	Give a session taken over by a `--resume` pty job back to its original terminal (cancels that job, session returns to idle)
+session release-takeover	desc	把被 `--resume` pty job 接管的会话交还原终端（取消该 job，会话恢复 idle）
 session release-takeover	help	
 session release-takeover	examples	
 session release-takeover	flag config	path to the gofer config file
 session release-takeover	flag server	server address (overrides config server.addr)
 session release-takeover	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session remove	desc	Remove a session registration (its turns stay for audit)
+session remove	desc	删除会话注册（它的回合保留用于审计）
 session remove	help	
 session remove	examples	
 session remove	flag config	path to the gofer config file
 session remove	flag server	server address (overrides config server.addr)
 session remove	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session resume	desc	Wake a session up: start a new `--resume` pty process for it (works for ended sessions too); then attach in the web console
+session resume	desc	唤醒会话：为它启动新的 `--resume` pty 进程（已结束的会话也可以）；然后在 web 控制台接入
 session resume	help	
 session resume	examples	
 session resume	flag config	path to the gofer config file
@@ -940,7 +940,7 @@ session resume	flag input	first text typed into the new terminal (optional)
 session resume	flag plan	only show whether and how the session could be woken up; start nothing
 session resume	flag server	server address (overrides config server.addr)
 session resume	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session say	desc	Answer a session's waiting turn from the CLI (same as the web input box; --deliver also reaches an idle session in tmux)
+session say	desc	在命令行回答会话等待中的回合（等同 web 输入框；--deliver 还能送到 tmux 里空闲的会话）
 session say	help	
 session say	examples	
 session say	flag config	path to the gofer config file
@@ -948,7 +948,7 @@ session say	flag deliver	route the reply: answer the OPEN turn if there is one, 
 session say	flag server	server address (overrides config server.addr)
 session say	flag takeover	with --deliver: if the session has no usable tmux pane, start a new `--resume` process and send it there (§9.1 B; the original terminal stops relaying)
 session say	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session screen	desc	Print the tail of what a session shows now (recent relay turns, or a takeover pty job's transcript); read-only
+session screen	desc	打印会话当前屏幕的末尾（最近的中继回合，或接管 pty job 的记录）；只读
 session screen	help	
 session screen	examples	
 session screen	flag config	path to the gofer config file
@@ -956,13 +956,13 @@ session screen	flag json	print the screen with its source as JSON
 session screen	flag n	how many lines to print (1-500)
 session screen	flag server	server address (overrides config server.addr)
 session screen	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session show	desc	Show one session and its recent relay turns
+session show	desc	查看一个会话及其最近的中继回合
 session show	help	
 session show	examples	
 session show	flag config	path to the gofer config file
 session show	flag server	server address (overrides config server.addr)
 session show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session topic	desc	Record what the current session works on (one sentence) and the sub-paths it owns, so others can find it with `session find`
+session topic	desc	记录当前会话在做什么（一句话）以及它负责的子路径，方便别人用 `session find` 找到它
 session topic	help	
 session topic	examples	
 session topic	flag clear-scope	empty the scope
@@ -971,7 +971,7 @@ session topic	flag scope	project-root-relative sub-path this session owns (repea
 session topic	flag server	server address (overrides config server.addr)
 session topic	flag session	session id (default: the current session from the environment; never guessed from the directory)
 session topic	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-session wait	desc	Block until a session reaches a state (idle | waiting_reply | ended). Exit 0 = reached, 2 = timeout, 1 = error
+session wait	desc	阻塞直到会话进入某个状态（idle | waiting_reply | ended）。退出码 0 = 已到达，2 = 超时，1 = 出错
 session wait	help	
 session wait	examples	
 session wait	flag config	path to the gofer config file
@@ -980,7 +980,7 @@ session wait	flag server	server address (overrides config server.addr)
 session wait	flag timeout	give up after this long (e.g. 90s, 10m)
 session wait	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 session wait	flag until	state to wait for: idle | waiting_reply | ended (comma-separated for several)
-session watch	desc	Register a job for the current agent session's Stop-hook completion notice
+session watch	desc	为当前 agent 会话的 Stop hook 完成通知登记一个 job
 session watch	help	
 session watch	examples	
 session watch	flag config	path to the gofer config file

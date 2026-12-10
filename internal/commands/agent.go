@@ -32,11 +32,11 @@ var agentProbeOpts struct {
 func NewAgentCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "agent",
-		Desc: "Inspect configured agents and manage the skill library",
+		Desc: cliText("cli.agent.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "list",
-				Desc:    "List agents: the server's agents by default in client mode, else the local config's",
+				Desc:    cliText("cli.agent.list.desc"),
 				Aliases: []string{"ls"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -48,7 +48,7 @@ func NewAgentCmd() *gcli.Command {
 			},
 			{
 				Name: "detect",
-				Desc: "Run detect commands and report agent availability",
+				Desc: cliText("cli.agent.detect.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 				},
@@ -56,7 +56,7 @@ func NewAgentCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Show an agent's configuration",
+				Desc: cliText("cli.agent.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.AddArg("key", "agent key", true)
@@ -65,7 +65,7 @@ func NewAgentCmd() *gcli.Command {
 			},
 			{
 				Name: "status",
-				Desc: "Show agents with availability and recent-job health (provider failures)",
+				Desc: cliText("cli.agent.status.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -75,7 +75,7 @@ func NewAgentCmd() *gcli.Command {
 			},
 			{
 				Name: "probe",
-				Desc: "Run a probe job on an agent: one line of output, exit 0/1",
+				Desc: cliText("cli.agent.probe.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

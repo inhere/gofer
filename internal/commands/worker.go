@@ -98,7 +98,7 @@ func workerOutFile(id string) string { return config.RuntimeFilePath("run", "wor
 func NewWorkerCmd(info buildinfo.Info) *gcli.Command {
 	return &gcli.Command{
 		Name:    "worker",
-		Desc:    "As worker that dials a central hub and executes dispatched jobs locally",
+		Desc:    cliText("cli.worker.desc"),
 		Aliases: []string{"w"},
 		Config: func(c *gcli.Command) {
 			c.StrOpt(&workerOpts.config, "worker-config", "", "", "path to the worker config file (default: <config-dir>/worker.yaml)")
@@ -128,7 +128,7 @@ var workerManageOpts struct {
 
 func NewWorkerAddCmd() *gcli.Command {
 	return &gcli.Command{
-		Name: "add", Desc: "Register a worker on the server and print its one-time token",
+		Name: "add", Desc: cliText("cli.worker.add.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -281,7 +281,7 @@ func resolveWorkerReleaseSource(resolveURL, resolveBinary *func(context.Context,
 
 func NewWorkerRemoveCmd() *gcli.Command {
 	return &gcli.Command{
-		Name: "remove", Desc: "Remove a worker registration and disconnect it",
+		Name: "remove", Desc: cliText("cli.worker.remove.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -305,7 +305,7 @@ func runWorkerRemove(c *gcli.Command, _ []string) error {
 }
 
 func NewWorkerShowCmd() *gcli.Command {
-	return &gcli.Command{Name: "show", Desc: "Show one worker connection, protocol, capabilities and policy state", Config: func(c *gcli.Command) {
+	return &gcli.Command{Name: "show", Desc: cliText("cli.worker.show.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		bindServerFlags(c)
 		c.BoolOpt(&workerShowOpts.verbose, "verbose", "v", false, "also show each declared tool's description and executable")
@@ -385,7 +385,7 @@ func workerMessengerStatus(status string) string {
 }
 
 func NewWorkerProjectsCmd() *gcli.Command {
-	return &gcli.Command{Name: "projects", Desc: "Show a worker's effective project list", Config: func(c *gcli.Command) { bindConfigFlag(c); bindServerFlags(c); c.AddArg("id", "worker id", true) }, Func: runWorkerProjects}
+	return &gcli.Command{Name: "projects", Desc: cliText("cli.worker.projects.desc"), Config: func(c *gcli.Command) { bindConfigFlag(c); bindServerFlags(c); c.AddArg("id", "worker id", true) }, Func: runWorkerProjects}
 }
 
 func runWorkerProjects(c *gcli.Command, _ []string) error {
@@ -417,7 +417,7 @@ func NewWorkerListCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "list",
 		Aliases: []string{"ls"},
-		Desc:    "List workers registered on the server",
+		Desc:    cliText("cli.worker.list.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -459,7 +459,7 @@ func runWorkerList(c *gcli.Command, _ []string) error {
 func NewWorkerStopCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "stop",
-		Desc: "Stop the running worker via its pidfile (id auto-detected when only one is running)",
+		Desc: cliText("cli.worker.stop.desc"),
 		Config: func(c *gcli.Command) {
 			c.StrOpt(&workerStopOpts.config, "worker-config", "", "", "worker config to resolve the default worker_id when none is running (default: <config-dir>/worker.yaml)")
 			c.AddArg("id", "worker id (optional; auto-detected when a single worker is running)", false)
@@ -479,7 +479,7 @@ func NewWorkerStopCmd() *gcli.Command {
 func NewWorkerReloadCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "reload",
-		Desc:    "Ask a connected worker to re-read its config (no restart); waits for its receipt",
+		Desc:    cliText("cli.worker.reload.desc"),
 		Aliases: []string{"rl"},
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c) // G011: one shared -c/--config binding
@@ -499,7 +499,7 @@ func NewWorkerReloadCmd() *gcli.Command {
 // the binary is uploaded to the server first. The command waits for the final outcome
 // unless --no-wait is given.
 func NewWorkerUpgradeCmd() *gcli.Command {
-	return &gcli.Command{Name: "upgrade", Desc: "Upgrade a connected worker's binary remotely (drain, hand over, roll back on failure)", Config: func(c *gcli.Command) {
+	return &gcli.Command{Name: "upgrade", Desc: cliText("cli.worker.upgrade.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		bindServerFlags(c)
 		c.StrOpt(&workerUpgradeOpts.file, "file", "", "", "replacement worker binary to upload (overrides --source)")

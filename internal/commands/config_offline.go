@@ -25,11 +25,11 @@ var configOfflineStdin io.Reader = os.Stdin
 func newConfigStoreCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "store",
-		Desc: "Inspect and repair the database configuration store (offline, server stopped)",
+		Desc: cliText("cli.config.store.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name: "show",
-				Desc: "Print the store id, entry and user counts and has_data of a database (--offline)",
+				Desc: cliText("cli.config.store.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigOffline(c)
 					c.StrOpt(&configOpts.db, "db", "", "", "database file to read (default: the one the configuration resolves to)")
@@ -38,7 +38,7 @@ func newConfigStoreCmd() *gcli.Command {
 			},
 			{
 				Name: "rebuild",
-				Desc: "Give an empty database a new store id and renew the marker in the configuration file (--offline)",
+				Desc: cliText("cli.config.store.rebuild.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigOffline(c)
 				},
@@ -51,11 +51,11 @@ func newConfigStoreCmd() *gcli.Command {
 func newConfigEntryCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "entry",
-		Desc: "Repair stored configuration entries (offline, server stopped)",
+		Desc: cliText("cli.config.entry.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name: "rm",
-				Desc: "Delete one stored entry after printing its old value (--offline)",
+				Desc: cliText("cli.config.entry.rm.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigOffline(c)
 					c.BoolOpt(&configOpts.yes, "yes", "y", false, "delete without asking")
@@ -70,7 +70,7 @@ func newConfigEntryCmd() *gcli.Command {
 func newConfigDoctorCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "doctor",
-		Desc: "Check every stored configuration entry and list the broken ones (--offline)",
+		Desc: cliText("cli.config.doctor.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigOffline(c)
 		},

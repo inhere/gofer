@@ -50,7 +50,7 @@ var mcpOpts = struct {
 func NewMcpCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "mcp",
-		Desc: "Run the stdio MCP server",
+		Desc: cliText("cli.mcp.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c) // --server/-s + --token (GOFER_SERVER_ADDR/TOKEN env defaults)

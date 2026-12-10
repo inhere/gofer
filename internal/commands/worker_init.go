@@ -58,7 +58,7 @@ var workerInitStdin io.Reader = os.Stdin
 func NewWorkerInitCmd(info buildinfo.Info) *gcli.Command {
 	return &gcli.Command{
 		Name: "init",
-		Desc: "Onboard THIS machine as a worker in one command: ask the server for its projects, infer roots, probe agents, write worker.yaml, run doctor",
+		Desc: cliText("cli.worker.init.desc"),
 		Config: func(c *gcli.Command) {
 			c.StrOpt(&workerInitOpts.server, "server", "s", "", "hub address, e.g. http://<server-ip>:8767 (required)")
 			c.StrOpt(&workerInitOpts.token, "token", "", "", "this worker's hub token (written to <config-dir>/.env as GOFER_WORKER_TOKEN; defaults to an already-exported GOFER_WORKER_TOKEN)")

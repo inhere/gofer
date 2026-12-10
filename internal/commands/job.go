@@ -248,11 +248,11 @@ var jobDeleteOpts struct{ yes bool }
 func NewJobCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "job",
-		Desc: "Submit and manage jobs via the bridge server",
+		Desc: cliText("cli.job.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "run",
-				Desc:    "Submit a new job",
+				Desc:    cliText("cli.job.run.desc"),
 				Aliases: []string{"add"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -268,7 +268,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Query a job's status",
+				Desc: cliText("cli.job.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -289,7 +289,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "set",
-				Desc: "Set or clear a job title",
+				Desc: cliText("cli.job.set.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -300,7 +300,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "redact",
-				Desc: "Redact literals or patterns from a terminal job",
+				Desc: cliText("cli.job.redact.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -312,7 +312,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "secret-scan",
-				Desc: "Find a literal or pattern across terminal job text",
+				Desc: cliText("cli.job.secret-scan.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -328,7 +328,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "delete",
-				Desc: "Delete terminal job records and keep a deletion audit",
+				Desc: cliText("cli.job.delete.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -339,7 +339,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "logs",
-				Desc: "Read a job's stdout/stderr logs",
+				Desc: cliText("cli.job.logs.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -354,7 +354,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "cancel",
-				Desc: "Cancel a running job",
+				Desc: cliText("cli.job.cancel.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -364,7 +364,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "say",
-				Desc: "Send the next message to a resident ACP session job",
+				Desc: cliText("cli.job.say.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -375,7 +375,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "end",
-				Desc: "End a resident ACP session job and release its lock",
+				Desc: cliText("cli.job.end.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -385,7 +385,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "accept",
-				Desc: "Accept a job awaiting review (needs_review -> done)",
+				Desc: cliText("cli.job.accept.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -397,7 +397,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "reject",
-				Desc: "Reject a job awaiting review (needs_review -> rejected; --resume continues it with the note) or a job awaiting approval (-> cancelled, never run; the reason is optional)",
+				Desc: cliText("cli.job.reject.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -410,7 +410,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "approve",
-				Desc: "Approve a job awaiting approval (awaiting_approval -> queued, then it runs). A person's decision: refused inside an agent session",
+				Desc: cliText("cli.job.approve.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -453,7 +453,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "comment",
-				Desc: "Comment on a job. A mention like @omp or @reviewer in a USER's comment dispatches a job for it; inside a job (GOFER_JOB_ID set) the comment is recorded as that agent's and dispatches nothing",
+				Desc: cliText("cli.job.comment.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -465,7 +465,7 @@ func NewJobCmd() *gcli.Command {
 			{
 				Name:    "comments",
 				Aliases: []string{"comment-ls"},
-				Desc:    "List a job's comment thread",
+				Desc:    cliText("cli.job.comments.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -475,7 +475,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name:    "list",
-				Desc:    "List jobs with optional filters (tag/agent/runner/since/...)",
+				Desc:    cliText("cli.job.list.desc"),
 				Aliases: []string{"ls"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -499,7 +499,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "watch",
-				Desc: "Stream a job's status + logs live until it finishes",
+				Desc: cliText("cli.job.watch.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -510,7 +510,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "rerun",
-				Desc: "Re-submit a job from its original request (fresh idempotency key)",
+				Desc: cliText("cli.job.rerun.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -521,7 +521,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "resume",
-				Desc: "Resume a job's underlying agent session as a new job (same runner)",
+				Desc: cliText("cli.job.resume.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -543,7 +543,7 @@ func NewJobCmd() *gcli.Command {
 			{
 				Name:    "follow-up",
 				Aliases: []string{"followup"},
-				Desc:    "Queue a follow-up request for a running job's session",
+				Desc:    cliText("cli.job.follow-up.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -557,7 +557,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "interactions",
-				Desc: "List a job's interactions (questions, choices, approval requests)",
+				Desc: cliText("cli.job.interactions.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -567,7 +567,7 @@ func NewJobCmd() *gcli.Command {
 			},
 			{
 				Name: "answer",
-				Desc: "Answer a job's pending interaction (an approval takes one of its option ids)",
+				Desc: cliText("cli.job.answer.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -613,12 +613,12 @@ var jobWakeupOpts = struct {
 func newJobWakeupCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "wakeup",
-		Desc:    "Register an event subscription or timer that resumes a job when it fires",
+		Desc:    cliText("cli.job.wakeup.desc"),
 		Aliases: []string{"wk"},
 		Subs: []*gcli.Command{
 			{
 				Name:    "create",
-				Desc:    "Register a wakeup on a job (--kind at|every|cron|event; -m/-f carries the instruction)",
+				Desc:    cliText("cli.job.wakeup.create.desc"),
 				Aliases: []string{"add"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -641,7 +641,7 @@ func newJobWakeupCmd() *gcli.Command {
 			},
 			{
 				Name:    "list",
-				Desc:    "List a job's wakeups",
+				Desc:    cliText("cli.job.wakeup.list.desc"),
 				Aliases: []string{"ls"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -652,7 +652,7 @@ func newJobWakeupCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Show one wakeup",
+				Desc: cliText("cli.job.wakeup.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -662,7 +662,7 @@ func newJobWakeupCmd() *gcli.Command {
 			},
 			{
 				Name: "enable",
-				Desc: "Enable a wakeup (a timer is re-armed from now; missed ticks are not replayed)",
+				Desc: cliText("cli.job.wakeup.enable.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -672,7 +672,7 @@ func newJobWakeupCmd() *gcli.Command {
 			},
 			{
 				Name: "disable",
-				Desc: "Disable a wakeup without removing it",
+				Desc: cliText("cli.job.wakeup.disable.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -682,7 +682,7 @@ func newJobWakeupCmd() *gcli.Command {
 			},
 			{
 				Name:    "rm",
-				Desc:    "Remove a wakeup",
+				Desc:    cliText("cli.job.wakeup.rm.desc"),
 				Aliases: []string{"remove", "delete"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -702,12 +702,12 @@ func newJobWakeupCmd() *gcli.Command {
 func newJobRetryCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "retry",
-		Desc:    "Inspect or cancel the durable retries of a failed job",
+		Desc:    cliText("cli.job.retry.desc"),
 		Aliases: []string{"rt"},
 		Subs: []*gcli.Command{
 			{
 				Name:    "ls",
-				Desc:    "List a job's retry chain (attempt/state/reason/next run)",
+				Desc:    cliText("cli.job.retry.ls.desc"),
 				Aliases: []string{"list"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -718,7 +718,7 @@ func newJobRetryCmd() *gcli.Command {
 			},
 			{
 				Name: "cancel",
-				Desc: "Cancel one pending retry so the sweeper will not submit it",
+				Desc: cliText("cli.job.retry.cancel.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -1197,12 +1197,12 @@ var jobWorktreeOpts = struct {
 func newJobWorktreeCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "worktree",
-		Desc:    "List or remove the managed worktrees of --worktree jobs",
+		Desc:    cliText("cli.job.worktree.desc"),
 		Aliases: []string{"wt"},
 		Subs: []*gcli.Command{
 			{
 				Name:    "ls",
-				Desc:    "List managed worktrees of --worktree jobs (branch, commits ahead, dirty, merged)",
+				Desc:    cliText("cli.job.worktree.ls.desc"),
 				Aliases: []string{"list"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -1214,7 +1214,7 @@ func newJobWorktreeCmd() *gcli.Command {
 			},
 			{
 				Name: "merge",
-				Desc: "Merge a local managed worktree branch into the project main checkout",
+				Desc: cliText("cli.job.worktree.merge.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -1230,7 +1230,7 @@ func newJobWorktreeCmd() *gcli.Command {
 			},
 			{
 				Name:    "rm",
-				Desc:    "Remove a job's managed worktree (refuses uncommitted changes without --force)",
+				Desc:    cliText("cli.job.worktree.rm.desc"),
 				Aliases: []string{"remove", "delete"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -1384,7 +1384,7 @@ var jobWaitOpts = struct {
 func newJobWaitCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "wait",
-		Desc: "Wait until the given jobs are terminal (all of them, or any with --any)",
+		Desc: cliText("cli.job.wait.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -4215,7 +4215,7 @@ var jobDeliverOpts = struct {
 func newJobDeliverCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "deliver",
-		Desc: "Deliver a done --worktree job now: merge its branch, push it, or push it and open a pull / merge request",
+		Desc: cliText("cli.job.deliver.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)

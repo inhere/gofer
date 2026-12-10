@@ -15,8 +15,10 @@ import (
 
 // cliHelpGolden is the zh-CN help text of the commands migrated to the CLI
 // catalog (phase 2 of docs/design/2026-10-27-i18n-design.md §6). It was generated
-// from the code BEFORE the migration (GOFER_GOLDEN_UPDATE=1) and must stay
-// byte-identical: an existing zh-CN deployment keeps exactly the help it had.
+// from the code BEFORE the migration (GOFER_GOLDEN_UPDATE=1) and had to stay
+// byte-identical, apart from one intended regeneration: when every remaining
+// command description moved into the catalog, the descriptions of these subtrees
+// turned Chinese. From then on it is byte-identical again.
 var cliHelpGolden = filepath.Join("testdata", "cli-help-zh-CN.golden")
 
 // migratedHelpRoots are the command subtrees whose help text this task migrated.

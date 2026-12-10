@@ -1,11 +1,11 @@
-agent	desc	Inspect configured agents and manage the skill library
+agent	desc	查看已配置的 agent 并管理技能库
 agent	help	
 agent	examples	
-agent detect	desc	Run detect commands and report agent availability
+agent detect	desc	运行 detect 命令并报告 agent 是否可用
 agent detect	help	
 agent detect	examples	
 agent detect	flag config	path to the gofer config file
-agent list	desc	List agents: the server's agents by default in client mode, else the local config's
+agent list	desc	列出 agent：client 模式默认取 server 上的，否则取本地配置的
 agent list	help	
 agent list	examples	
 agent list	flag config	path to the gofer config file
@@ -13,10 +13,10 @@ agent list	flag local	force the LOCAL agent registry (built-in templates) even i
 agent list	flag runner	list source: server/local or a configured runner id (default: local config, or the server when GOFER_RUN_MODE=client)
 agent list	flag server	server address (overrides config server.addr)
 agent list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent mcp	desc	Show the MCP server registry (mcp_servers) and where each entry is bound
+agent mcp	desc	查看 MCP server 注册表（mcp_servers）以及每一项绑定在哪里
 agent mcp	help	
 agent mcp	examples	
-agent mcp list	desc	List registry MCP servers with their type, bindings and secret readiness
+agent mcp list	desc	列出注册表里的 MCP server 及其类型、绑定与密钥是否就绪
 agent mcp list	help	
 agent mcp list	examples	
 agent mcp list	flag config	path to the gofer config file
@@ -24,7 +24,7 @@ agent mcp list	flag here	check the secret variables against THIS machine's envir
 agent mcp list	flag local	read the LOCAL config's registry even in client mode
 agent mcp list	flag server	server address (overrides config server.addr)
 agent mcp list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent mcp show	desc	Show one registry MCP server: declaration, secret variables (names only) and bindings
+agent mcp show	desc	查看一个注册表 MCP server：声明、密钥变量（只有名字）与绑定
 agent mcp show	help	
 agent mcp show	examples	
 agent mcp show	flag config	path to the gofer config file
@@ -32,7 +32,7 @@ agent mcp show	flag here	check the secret variables against THIS machine's envir
 agent mcp show	flag local	read the LOCAL config's registry even in client mode
 agent mcp show	flag server	server address (overrides config server.addr)
 agent mcp show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent mcp test	desc	Start / connect to one registry MCP server from THIS machine and list its tools (secrets from this machine's environment)
+agent mcp test	desc	从本机启动 / 连接一个注册表 MCP server 并列出它的工具（密钥取自本机环境变量）
 agent mcp test	help	
 agent mcp test	examples	
 agent mcp test	flag config	path to the gofer config file
@@ -40,7 +40,7 @@ agent mcp test	flag here	check the secret variables against THIS machine's envir
 agent mcp test	flag local	read the LOCAL config's registry even in client mode
 agent mcp test	flag server	server address (overrides config server.addr)
 agent mcp test	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent probe	desc	Run a probe job on an agent: one line of output, exit 0/1
+agent probe	desc	在某个 agent 上跑一个探测 job：输出一行，退出码 0/1
 agent probe	help	
 agent probe	examples	
 agent probe	flag config	path to the gofer config file
@@ -48,88 +48,88 @@ agent probe	flag project	project to run the probe in (default: the first one adm
 agent probe	flag server	server address (overrides config server.addr)
 agent probe	flag timeout	probe timeout in seconds (0 = server default 120)
 agent probe	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent rule	desc	Manage the server-side MANDATORY rule library (list/show/set/rm)
+agent rule	desc	管理 server 侧的强制规则库（list/show/set/rm）
 agent rule	help	
 agent rule	examples	
-agent rule list	desc	List rules with their size, sha256 prefix and description
+agent rule list	desc	列出规则及其大小、sha256 前缀与说明
 agent rule list	help	
 agent rule list	examples	
 agent rule list	flag config	path to the gofer config file
 agent rule list	flag server	server address (overrides config server.addr)
 agent rule list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent rule rm	desc	Delete a rule from the library
+agent rule rm	desc	从规则库删除一条规则
 agent rule rm	help	
 agent rule rm	examples	
 agent rule rm	flag config	path to the gofer config file
 agent rule rm	flag server	server address (overrides config server.addr)
 agent rule rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent rule set	desc	Create or replace a rule from a markdown file
+agent rule set	desc	用 markdown 文件创建或替换一条规则
 agent rule set	help	
 agent rule set	examples	
 agent rule set	flag config	path to the gofer config file
 agent rule set	flag file	read the rule text from this file ('-' = stdin)
 agent rule set	flag server	server address (overrides config server.addr)
 agent rule set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent rule show	desc	Show one rule: metadata and its text
+agent rule show	desc	查看一条规则：元数据与正文
 agent rule show	help	
 agent rule show	examples	
 agent rule show	flag config	path to the gofer config file
 agent rule show	flag server	server address (overrides config server.addr)
 agent rule show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent show	desc	Show an agent's configuration
+agent show	desc	查看某个 agent 的配置
 agent show	help	
 agent show	examples	
 agent show	flag config	path to the gofer config file
-agent skill	desc	Manage the server-side skill library (list/show/import/update/rm/export)
+agent skill	desc	管理 server 侧的技能库（list/show/import/update/rm/export）
 agent skill	help	
 agent skill	examples	
-agent skill export	desc	Write a skill out as a .zip
+agent skill export	desc	把一个技能导出为 .zip
 agent skill export	help	
 agent skill export	examples	
 agent skill export	flag config	path to the gofer config file
 agent skill export	flag out	output path (default: <name>.zip in the cwd)
 agent skill export	flag server	server address (overrides config server.addr)
 agent skill export	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent skill import	desc	Import a skill from a directory, .zip, http(s) .zip URL or git+https://…#subdir
+agent skill import	desc	从目录、.zip、http(s) 的 .zip 地址或 git+https://…#子目录 导入技能
 agent skill import	help	
 agent skill import	examples	
 agent skill import	flag config	path to the gofer config file
 agent skill import	flag server	server address (overrides config server.addr)
 agent skill import	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent skill list	desc	List skills with their version, size and description
+agent skill list	desc	列出技能及其版本、大小与说明
 agent skill list	help	
 agent skill list	examples	
 agent skill list	flag config	path to the gofer config file
 agent skill list	flag server	server address (overrides config server.addr)
 agent skill list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent skill rm	desc	Delete a skill from the library
+agent skill rm	desc	从技能库删除一个技能
 agent skill rm	help	
 agent skill rm	examples	
 agent skill rm	flag config	path to the gofer config file
 agent skill rm	flag server	server address (overrides config server.addr)
 agent skill rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent skill show	desc	Show a skill: metadata, file list and the SKILL.md body
+agent skill show	desc	查看一个技能：元数据、文件清单与 SKILL.md 正文
 agent skill show	help	
 agent skill show	examples	
 agent skill show	flag config	path to the gofer config file
 agent skill show	flag server	server address (overrides config server.addr)
 agent skill show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent skill update	desc	Re-fetch a skill from its recorded source and report the file-level diff
+agent skill update	desc	从记录的来源重新抓取技能并报告文件级差异
 agent skill update	help	
 agent skill update	examples	
 agent skill update	flag config	path to the gofer config file
 agent skill update	flag server	server address (overrides config server.addr)
 agent skill update	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-agent status	desc	Show agents with availability and recent-job health (provider failures)
+agent status	desc	查看各 agent 的可用性与最近 job 的健康状况（provider 失败）
 agent status	help	
 agent status	examples	
 agent status	flag config	path to the gofer config file
 agent status	flag server	server address (overrides config server.addr)
 agent status	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth	desc	Inspect permissions: who this credential is, what it holds, what routes need
+auth	desc	查看权限：这个凭据是谁、持有哪些权限、各路由需要什么
 auth	help	
 auth	examples	
-auth audit	desc	Show the admin audit trail: who called which write route, when, and how it ended
+auth audit	desc	查看管理员审计：谁在什么时候调用了哪个写路由，结果如何
 auth audit	help	Prints the admin audit, newest first: every write request (refusals included), with the
 caller, the route, the target resource, the status and the client IP. Request bodies and query
 values are never recorded. Needs the audit.read permission.
@@ -152,10 +152,10 @@ auth audit	flag since	not before: a duration back from now (24h), a date, an RFC
 auth audit	flag status	ok (status < 400) or fail (status >= 400)
 auth audit	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 auth audit	flag until	not after (same forms as --since)
-auth caller	desc	Manage callers: add, list, rotate, disable / enable, change the ceiling or the quota
+auth caller	desc	管理 caller：新增、列出、轮换、停用 / 启用、改上限或配额
 auth caller	help	
 auth caller	examples	
-auth caller add	desc	Create a caller and print its token once (the token is never shown again)
+auth caller add	desc	创建 caller 并只打印一次它的 token（之后不再显示）
 auth caller add	help	Creates a caller of this deployment and prints the token ONCE: the server keeps only its
 sha256, so a lost token has to be rotated, not recovered. The caller works on the next
 request — no reload, no restart, and the configuration file is not touched.
@@ -193,7 +193,7 @@ auth caller add	flag rate-burst	burst capacity of the submit rate (0 = derived f
 auth caller add	flag rate-limit	submits per second (0 = take the server.governance default)
 auth caller add	flag server	server address (overrides config server.addr)
 auth caller add	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller audit	desc	Show who changed which caller, when, with the masked values
+auth caller audit	desc	查看谁在何时改了哪个 caller，值已脱敏
 auth caller audit	help	Prints the audit lines of every caller change, newest first: who did it, when, which entry,
 and the masked before / after values (name, quota, ceiling, state, token hint — never a token
 and never its hash).
@@ -205,7 +205,7 @@ auth caller audit	flag config	path to the gofer config file
 auth caller audit	flag limit	how many lines to show (default 100, at most 500)
 auth caller audit	flag server	server address (overrides config server.addr)
 auth caller audit	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller disable	desc	Switch a caller off: it authenticates nothing and starts no new job
+auth caller disable	desc	停用一个 caller：它不再通过任何认证，也不再启动新 job
 auth caller disable	help	Switches a caller off. From the next request on its token authenticates nothing, every
 permission of it is empty, and no new job of its owner starts (queued jobs fail instead of
 running). The ceiling of the entry keeps bounding the jobs it already started, and the caller
@@ -218,7 +218,7 @@ auth caller disable	examples
 auth caller disable	flag config	path to the gofer config file
 auth caller disable	flag server	server address (overrides config server.addr)
 auth caller disable	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller enable	desc	Bring a disabled caller back
+auth caller enable	desc	重新启用已停用的 caller
 auth caller enable	help	Brings a disabled caller back: the same token works again (disabling is not revoking).
 
 A caller a configuration-file entry TOOK OVER (same id) can only come back after a rotation:
@@ -229,7 +229,7 @@ auth caller enable	examples
 auth caller enable	flag config	path to the gofer config file
 auth caller enable	flag server	server address (overrides config server.addr)
 auth caller enable	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller ls	desc	List the callers: source, state, token hint, ceiling and quota
+auth caller ls	desc	列出 caller：来源、状态、token 提示、上限与配额
 auth caller ls	help	Lists every caller this deployment knows: the ones declared in the configuration file and
 the ones stored in the database, including the disabled and the taken-over ones. The token is
 never shown — only `token_hint`, which is enough to tell two tokens apart.
@@ -241,7 +241,7 @@ auth caller ls	flag config	path to the gofer config file
 auth caller ls	flag json	print the server's answer as JSON
 auth caller ls	flag server	server address (overrides config server.addr)
 auth caller ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller repair	desc	Make a broken stored caller startable again (offline, server stopped)
+auth caller repair	desc	让损坏的已存 caller 重新可启动（离线，server 已停止）
 auth caller repair	help	Repairs ONE stored caller while the server is NOT running, so a server that refuses to start
 because of that row starts again. It only ever makes the caller more restrictive and never
 deletes the row or touches the token hash:
@@ -262,7 +262,7 @@ auth caller repair	examples
 auth caller repair	flag config	path to the gofer config file
 auth caller repair	flag force	repair even when the pid file names a running serve (only a warning)
 auth caller repair	flag offline	required: repair a stopped server's database
-auth caller rotate	desc	Replace a caller's token; the old one stops working at once
+auth caller rotate	desc	更换 caller 的 token；旧的立即失效
 auth caller rotate	help	Replaces the caller's token and prints the new one ONCE. The old token stops working at
 once (an open long connection of that caller ends), and the caller keeps its state: rotating a
 disabled caller does not enable it.
@@ -280,7 +280,7 @@ auth caller rotate	flag config	path to the gofer config file
 auth caller rotate	flag expires	new token lifetime: 90d, a date, or never (default: keep the current expiry)
 auth caller rotate	flag server	server address (overrides config server.addr)
 auth caller rotate	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller set-ceiling	desc	Replace a caller's ceiling (or remove it with --no-ceiling)
+auth caller set-ceiling	desc	替换 caller 的权限上限（用 --no-ceiling 去掉）
 auth caller set-ceiling	help	Replaces what the caller may reach. The whole ceiling is replaced, so a dimension left out is
 not restricted — EXCEPT runners: with no --ceiling-runner the caller may NOT use the machine
 runner (local), only remote workers.
@@ -306,7 +306,7 @@ auth caller set-ceiling	flag config	path to the gofer config file
 auth caller set-ceiling	flag no-ceiling	remove the ceiling: the caller becomes unlimited
 auth caller set-ceiling	flag server	server address (overrides config server.addr)
 auth caller set-ceiling	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth caller set-limits	desc	Replace a caller's quota (concurrency / submit rate)
+auth caller set-limits	desc	替换 caller 的配额（并发 / 提交频率）
 auth caller set-limits	help	Replaces the caller's quota overrides. A value left out means "take the server.governance
 default", so setting only --rate-limit clears the other two. A raised concurrency limit applies
 to the next job without a restart.
@@ -322,10 +322,10 @@ auth caller set-limits	flag rate-burst	burst capacity of the submit rate (0 = de
 auth caller set-limits	flag rate-limit	submits per second (0 = server.governance default)
 auth caller set-limits	flag server	server address (overrides config server.addr)
 auth caller set-limits	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth grant	desc	Renew a grant that is still in force (creation and revoking happen on the web console)
+auth grant	desc	给仍有效的授权续期（创建与撤销在 web 控制台做）
 auth grant	help	
 auth grant	examples	
-auth grant renew	desc	Give a session grant more time: renew <grant-id> --for <dur> (at most 24h)
+auth grant renew	desc	给会话授权多留些时间：renew <grant-id> --for <dur>（最多 24h）
 auth grant renew	help	Pushes back the deadline of a session grant that is still in force: the new deadline is now
 plus --for, at most 24 hours. Only the deadline moves — the granted pattern, what it expands to,
 the grantor and the session it is bound to all stay as they are, so a renewal cannot widen a grant.
@@ -341,7 +341,7 @@ auth grant renew	flag config	path to the gofer config file
 auth grant renew	flag for	how much longer the grant should last, from now (e.g. 4h, 90m; at most 24h)
 auth grant renew	flag server	server address (overrides config server.addr)
 auth grant renew	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth routes	desc	List the server's routes and the permissions each one needs
+auth routes	desc	列出 server 的路由及每个路由需要的权限
 auth routes	help	Prints every route of the running server with its declaration: who may call it
 (require / in_handler / public / no_user_surface), the permissions it asks for, and which other
 credential reaches it (a job credential, a worker token, or the route's own ticket / token).
@@ -352,7 +352,7 @@ auth routes	flag config	path to the gofer config file
 auth routes	flag json	print the server's answer as JSON
 auth routes	flag server	server address (overrides config server.addr)
 auth routes	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-auth whoami	desc	Show which caller this credential is and the permissions it holds
+auth whoami	desc	查看这个凭据是哪个 caller、持有哪些权限
 auth whoami	help	Prints the caller id, whether it is a root administrator, every permission it holds with
 its source (root / config / db) and the grant a database permission came from.
 
@@ -477,7 +477,7 @@ guest wait	help
 guest wait	examples	
 guest wait	flag group	组 id（本机只加入了一个组时可省略）
 guest wait	flag timeout	等待多久，如 60s
-hook	desc	Agent-CLI hook executor (called by .claude/settings.json / .codex/hooks.json; installs via `gofer init hooks`)
+hook	desc	Agent CLI 的 hook 执行器（由 .claude/settings.json / .codex/hooks.json 调用；用 `gofer init hooks` 安装）
 hook	help	
 hook	examples	
 hook	flag agent	generic: the gofer agent key the session is registered under (its session_resume / session_resume_interactive templates drive resume and takeover)
@@ -488,10 +488,10 @@ hook	flag runner	runner label to register the session under (default: worker id 
 hook	flag server	server address (overrides config server.addr)
 hook	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 hook	flag wait	Stop / PermissionRequest: seconds to block for a web reply (default 540; set below the hook timeout)
-issue	desc	Manage repository-local issues
+issue	desc	管理仓库本地的 issue
 issue	help	
 issue	examples	
-issue brief	desc	Handoff brief of an issue: the issue, its tree, design docs, related commits / code entries, jobs / plans, applicable memories and takeover hints
+issue brief	desc	Issue 的交接简报：issue 本身、子任务树、设计稿、相关提交 / 代码位置、job / plan、适用记忆与接手提示
 issue brief	help	
 issue brief	examples	
 issue brief	flag config	path to the gofer config file
@@ -500,20 +500,20 @@ issue brief	flag max-lines	cap the output; sections are cut in order, each says 
 issue brief	flag server	server address (overrides config server.addr)
 issue brief	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 issue brief	flag tracker	explicit .gofer/tracker directory
-issue close	desc	Close one or more issues (same --reason for each)
+issue close	desc	关闭一个或多个 issue（共用一个 --reason）
 issue close	help	
 issue close	examples	
 issue close	flag config	path to the gofer config file
 issue close	flag json	print JSON
 issue close	flag reason	close reason
 issue close	flag tracker	explicit .gofer/tracker directory
-issue comment	desc	Append a comment to an issue
+issue comment	desc	给 issue 追加一条评论
 issue comment	help	
 issue comment	examples	
 issue comment	flag config	path to the gofer config file
 issue comment	flag json	print JSON
 issue comment	flag tracker	explicit .gofer/tracker directory
-issue create	desc	Create an issue (title as the argument or --title)
+issue create	desc	创建 issue（标题作为参数或用 --title）
 issue create	help	
 issue create	examples	
 issue create	flag acceptance	acceptance criteria
@@ -532,30 +532,30 @@ issue create	flag tag	comma-separated tags (added)
 issue create	flag title	issue title
 issue create	flag tracker	explicit .gofer/tracker directory
 issue create	flag type	issue type (task|bug|feature|epic|chore|decision, free-form)
-issue dep	desc	Manage issue dependencies
+issue dep	desc	管理 issue 之间的依赖
 issue dep	help	
 issue dep	examples	
-issue dep add	desc	Make an issue depend on another (default kind: blocks)
+issue dep add	desc	让一个 issue 依赖另一个（默认类型：blocks）
 issue dep add	help	
 issue dep add	examples	
 issue dep add	flag config	path to the gofer config file
 issue dep add	flag json	print JSON
 issue dep add	flag tracker	explicit .gofer/tracker directory
 issue dep add	flag type	kind: blocks|related|relates-to|discovered-from|supersedes (only blocks gates ready)
-issue dep ls	desc	Show what an issue waits on and what waits on it
+issue dep ls	desc	查看某个 issue 在等什么、又被谁等待
 issue dep ls	help	
 issue dep ls	examples	
 issue dep ls	flag config	path to the gofer config file
 issue dep ls	flag json	print JSON
 issue dep ls	flag tracker	explicit .gofer/tracker directory
-issue dep rm	desc	Remove a dependency
+issue dep rm	desc	删除一条依赖
 issue dep rm	help	
 issue dep rm	examples	
 issue dep rm	flag config	path to the gofer config file
 issue dep rm	flag json	print JSON
 issue dep rm	flag tracker	explicit .gofer/tracker directory
 issue dep rm	flag type	only remove this kind (default: every kind)
-issue ls	desc	List issues (closed hidden unless --all or --status)
+issue ls	desc	列出 issue（已关闭的默认隐藏，除非用 --all 或 --status）
 issue ls	help	
 issue ls	examples	
 issue ls	flag all	include closed issues
@@ -574,26 +574,26 @@ issue ls	flag status	filter status (open|in_progress|blocked|closed)
 issue ls	flag tag	filter tag (repeatable or comma-separated, all required)
 issue ls	flag tracker	explicit .gofer/tracker directory
 issue ls	flag type	filter issue type
-issue ready	desc	List open unblocked issues
+issue ready	desc	列出未关闭且未被阻塞的 issue
 issue ready	help	
 issue ready	examples	
 issue ready	flag config	path to the gofer config file
 issue ready	flag json	print JSON
 issue ready	flag tracker	explicit .gofer/tracker directory
-issue reopen	desc	Reopen a closed issue (clears closed_at and close_reason)
+issue reopen	desc	重新打开已关闭的 issue（清空 closed_at 与 close_reason）
 issue reopen	help	
 issue reopen	examples	
 issue reopen	flag config	path to the gofer config file
 issue reopen	flag json	print JSON
 issue reopen	flag reason	why it is reopened (recorded as a comment)
 issue reopen	flag tracker	explicit .gofer/tracker directory
-issue show	desc	Show one or more issues with notes, comments, parent/children and dependencies
+issue show	desc	查看一个或多个 issue 及其备注、评论、父子关系与依赖
 issue show	help	
 issue show	examples	
 issue show	flag config	path to the gofer config file
 issue show	flag json	print JSON
 issue show	flag tracker	explicit .gofer/tracker directory
-issue update	desc	Update issue fields (only the flags you pass change; --clear empties a field)
+issue update	desc	更新 issue 字段（只有你传的 flag 才会改；--clear 清空某个字段）
 issue update	help	
 issue update	examples	
 issue update	flag acceptance	acceptance criteria
@@ -616,7 +616,7 @@ issue update	flag title	new title
 issue update	flag tracker	explicit .gofer/tracker directory
 issue update	flag type	issue type (task|bug|feature|epic|chore|decision, free-form)
 issue update	flag untag	remove comma-separated tags
-mcp	desc	Run the stdio MCP server
+mcp	desc	运行 stdio MCP server
 mcp	help	
 mcp	examples	
 mcp	flag config	path to the gofer config file
@@ -624,10 +624,10 @@ mcp	flag project	scope MCP to one project: <key> | auto (CWD/env) | empty=operat
 mcp	flag server	server address (overrides config server.addr)
 mcp	flag standalone	force in-process mode (ignore GOFER_SERVER_ADDR / --server)
 mcp	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-memory	desc	Manage repository-local memories
+memory	desc	管理仓库本地的记忆
 memory	help	
 memory	examples	
-memory accept	desc	Accept a knowledge candidate: write it as a server memory (default scope: the job's project; source job:<id>)
+memory accept	desc	接受一条知识候选：写成 server 记忆（默认范围：该 job 的项目；来源 job:<id>）
 memory accept	help	
 memory accept	examples	
 memory accept	flag config	path to the gofer config file
@@ -639,7 +639,7 @@ memory accept	flag project	write to this project's scope instead of the job's pr
 memory accept	flag server	server address (overrides config server.addr)
 memory accept	flag summary	one sentence (<= 80 chars); required for content > 200 chars
 memory accept	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-memory archive	desc	Move a memory to memories-archive.jsonl (out of prime; `ls --archived` finds it, `restore` brings it back)
+memory archive	desc	把记忆移到 memories-archive.jsonl（不再进 prime；`ls --archived` 能找到，`restore` 可以恢复）
 memory archive	help	
 memory archive	examples	
 memory archive	flag config	path to the gofer config file
@@ -660,7 +660,7 @@ memory candidates	flag json	print JSON
 memory candidates	flag project	only this project's candidates
 memory candidates	flag server	server address (overrides config server.addr)
 memory candidates	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-memory doctor	desc	Check memories for staleness: agent flags, expired handoffs, 90-day notes, missing paths / commits, missing summaries, duplicates, 30-day-old pending knowledge candidates (advisory, exit 0; --global / --project check server-scoped memories, without the path / commit checks)
+memory doctor	desc	检查记忆是否过期：agent 标记、已过期的交接、90 天以上的笔记、缺失的路径 / 提交、缺失的摘要、重复项、30 天前仍未处理的知识候选（只提示，退出码 0；--global / --project 检查 server 侧记忆，不做路径 / 提交检查）
 memory doctor	help	
 memory doctor	examples	
 memory doctor	flag config	path to the gofer config file
@@ -681,7 +681,7 @@ memory flag	flag reason	what no longer matches (required)
 memory flag	flag server	server address (overrides config server.addr)
 memory flag	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory flag	flag tracker	explicit .gofer/tracker directory
-memory ls	desc	List memories (kind, age, title, summary), or search key/title/summary/content with a keyword (case-insensitive)
+memory ls	desc	列出记忆（类型、时间、标题、摘要），或用关键词在 key/标题/摘要/正文中搜索（不区分大小写）
 memory ls	help	
 memory ls	examples	
 memory ls	flag archived	list / search archived memories (memories-archive.jsonl)
@@ -694,7 +694,7 @@ memory ls	flag server	server address (overrides config server.addr)
 memory ls	flag tag	filter tag (repeatable)
 memory ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory ls	flag tracker	explicit .gofer/tracker directory
-memory promote	desc	Turn a memory (typically a handoff) into a long-lived rule or note (clears the expiry, keeps source)
+memory promote	desc	把一条记忆（通常是交接）转成长期有效的规则或笔记（去掉有效期，保留来源）
 memory promote	help	
 memory promote	examples	
 memory promote	flag config	path to the gofer config file
@@ -706,14 +706,14 @@ memory promote	flag server	server address (overrides config server.addr)
 memory promote	flag summary	one-sentence summary (required for content > 200 chars without one)
 memory promote	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory promote	flag tracker	explicit .gofer/tracker directory
-memory reject	desc	Reject a knowledge candidate (nothing is written)
+memory reject	desc	拒绝一条知识候选（不写入任何内容）
 memory reject	help	
 memory reject	examples	
 memory reject	flag config	path to the gofer config file
 memory reject	flag json	print JSON
 memory reject	flag server	server address (overrides config server.addr)
 memory reject	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-memory restore	desc	Move an archived memory back into memories.jsonl
+memory restore	desc	把已归档的记忆移回 memories.jsonl
 memory restore	help	
 memory restore	examples	
 memory restore	flag config	path to the gofer config file
@@ -723,7 +723,7 @@ memory restore	flag project	use server project memory scope
 memory restore	flag server	server address (overrides config server.addr)
 memory restore	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory restore	flag tracker	explicit .gofer/tracker directory
-memory rm	desc	Remove a memory
+memory rm	desc	删除一条记忆
 memory rm	help	
 memory rm	examples	
 memory rm	flag config	path to the gofer config file
@@ -733,7 +733,7 @@ memory rm	flag project	use server project memory scope
 memory rm	flag server	server address (overrides config server.addr)
 memory rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory rm	flag tracker	explicit .gofer/tracker directory
-memory scope	desc	Suggest the applicable path of memories that have none (a workspace root holding several checkouts) and optionally write it
+memory scope	desc	为没有适用路径的记忆推断适用路径（例如存放多个检出目录的工作区根），并可选择写入
 memory scope	help	
 memory scope	examples	
 memory scope	flag apply	write the suggested when.paths (prints them first)
@@ -747,7 +747,7 @@ memory scope	flag server	server address (overrides config server.addr)
 memory scope	flag suggest	only list the suggestions (default)
 memory scope	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory scope	flag tracker	explicit .gofer/tracker directory
-memory set	desc	Set a memory (updating keeps every field you do not pass; "-" clears title/summary/source/when-*)
+memory set	desc	设置一条记忆（更新时保留你没传的字段；"-" 清空 title/summary/source/when-*）
 memory set	help	
 memory set	examples	
 memory set	flag config	path to the gofer config file
@@ -768,7 +768,7 @@ memory set	flag ttl	handoff lifetime, e.g. 14d (default), 2w, 36h
 memory set	flag when-commands	comma-separated command prefixes, e.g. 'git push,gofer worker upgrade'
 memory set	flag when-keywords	comma-separated prompt keywords that make it relevant
 memory set	flag when-paths	repo path globs, comma-separated and/or repeatable, e.g. 'web/**,internal/tunnel/**'; '' or - clears them
-memory show	desc	Show one or more memories by key
+memory show	desc	按键查看一个或多个记忆
 memory show	help	
 memory show	examples	
 memory show	flag config	path to the gofer config file
@@ -778,7 +778,7 @@ memory show	flag project	use server project memory scope
 memory show	flag server	server address (overrides config server.addr)
 memory show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory show	flag tracker	explicit .gofer/tracker directory
-memory sync	desc	Sync this machine's copy of the global memories with the server (--global; a repository syncs with `gofer repo sync`)
+memory sync	desc	把本机的全局记忆副本与 server 同步（用 --global；仓库内用 `gofer repo sync`）
 memory sync	help	
 memory sync	examples	
 memory sync	flag config	path to the gofer config file
@@ -819,7 +819,7 @@ memory synthesis show	flag config	path to the gofer config file
 memory synthesis show	flag json	print JSON
 memory synthesis show	flag server	server address (overrides config server.addr)
 memory synthesis show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-memory unflag	desc	Clear the flags of a memory after reviewing it (rewriting the content with `memory set` clears them too)
+memory unflag	desc	复核后清除记忆上的标记（用 `memory set` 重写内容也会清除）
 memory unflag	help	
 memory unflag	examples	
 memory unflag	flag config	path to the gofer config file
@@ -829,10 +829,10 @@ memory unflag	flag project	use server project memory scope
 memory unflag	flag server	server address (overrides config server.addr)
 memory unflag	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 memory unflag	flag tracker	explicit .gofer/tracker directory
-repo	desc	Manage this repository's local tracker
+repo	desc	管理本仓库的本地 tracker
 repo	help	
 repo	examples	
-repo changelog-merge	desc	Git merge driver for a Keep a Changelog CHANGELOG.md (merges the unreleased section); --install sets it up in this clone
+repo changelog-merge	desc	Keep a Changelog 格式 CHANGELOG.md 的 git merge 驱动（合并 unreleased 段）；--install 在当前克隆里安装
 repo changelog-merge	help	git runs it as `gofer repo changelog-merge %O %A %B %P` (base, ours, theirs, path); the result
 replaces <ours>. Only the unreleased section is auto-merged: its `### ` subsections merge per
 entry — ours keeps the entry order, theirs' new entries (multi-line and nested ones included)
@@ -853,7 +853,7 @@ repo changelog-merge	flag config	path to the gofer config file
 repo changelog-merge	flag file	changelog path relative to the repository root (--install)
 repo changelog-merge	flag install	configure the driver for this repository (.gitattributes + git config) instead of merging
 repo changelog-merge	flag unreleased	comma-separated section titles treated as unreleased (default: 未发布,Unreleased)
-repo init	desc	Initialize local issue and memory files
+repo init	desc	初始化本地的 issue 与 memory 文件
 repo init	help	
 repo init	examples	
 repo init	flag commit-policy	set commit_policy: local-commit | ask | none (default: keep the current value; a new tracker gets local-commit)
@@ -862,7 +862,7 @@ repo init	flag no-agents-md	do not write a managed agent instruction block
 repo init	flag no-hooks	do not install the session-start prime and command-memory hooks (.claude/settings.json, .codex/hooks.json)
 repo init	flag prefix	issue id prefix (default: repository directory name)
 repo init	flag tracker	explicit .gofer/tracker directory
-repo merge-driver	desc	Git merge driver for .gofer/tracker/*.jsonl (merges records by id); --install sets it up in this clone
+repo merge-driver	desc	.gofer/tracker/*.jsonl 的 git merge 驱动（按 id 合并记录）；--install 在当前克隆里安装
 repo merge-driver	help	git runs it as `gofer repo merge-driver %O %A %B %P` (base, ours, theirs, path); the result
 replaces <ours>. Records merge by issue id / memory key: one-sided adds, edits and deletes are
 taken; a record edited on both sides merges field by field (a field both changed takes the side
@@ -876,22 +876,22 @@ git config, which every worktree of the clone shares. Each new clone runs --inst
 repo merge-driver	examples	
 repo merge-driver	flag config	path to the gofer config file
 repo merge-driver	flag install	configure the driver for this repository (.gitattributes + git config) instead of merging
-repo mirror	desc	List or remove tracker mirrors on the server
+repo mirror	desc	列出或移除 server 上的 tracker 镜像
 repo mirror	help	
 repo mirror	examples	
-repo mirror ls	desc	List the repositories mirrored on the server
+repo mirror ls	desc	列出 server 上已镜像的仓库
 repo mirror ls	help	
 repo mirror ls	examples	
 repo mirror ls	flag config	path to the gofer config file
 repo mirror ls	flag json	print JSON
 repo mirror ls	flag server	server URL override
-repo mirror rm	desc	Remove one tracker mirror from the server (admin; the repository's own tracker is kept)
+repo mirror rm	desc	从 server 移除一个 tracker 镜像（管理员；仓库自己的 tracker 保留）
 repo mirror rm	help	
 repo mirror rm	examples	
 repo mirror rm	flag config	path to the gofer config file
 repo mirror rm	flag server	server URL override
 repo mirror rm	flag yes	confirm the removal
-repo prime	desc	Print repository tracker context
+repo prime	desc	打印仓库 tracker 的上下文
 repo prime	help	
 repo prime	examples	
 repo prime	flag agent	agent name for server memory injection
@@ -900,24 +900,24 @@ repo prime	flag hook-json	Claude SessionStart JSON output
 repo prime	flag keywords	comma-separated subsystems / languages / modules this session is about: the matching memories are injected in full and ranked first (default: $GOFER_PRIME_KEYWORDS)
 repo prime	flag session	session id whose own tasks are re-injected after a compact / resume (default: the SessionStart hook's session_id on stdin)
 repo prime	flag source	SessionStart source: compact | resume re-inject this session's own tasks; startup | clear do not (default: the hook's source on stdin)
-repo status	desc	Inspect local tracker status
+repo status	desc	查看本地 tracker 状态
 repo status	help	
 repo status	examples	
 repo status	flag changed	list issue/memory changes vs git HEAD
 repo status	flag config	path to the gofer config file
 repo status	flag json	print JSON
 repo status	flag tracker	explicit .gofer/tracker directory
-repo sync	desc	Synchronize the local tracker with a server mirror
+repo sync	desc	把本地 tracker 与 server 镜像同步
 repo sync	help	
 repo sync	examples	
 repo sync	flag config	path to the gofer config file
 repo sync	flag remote	ask the server to run the sync for this tracker_id (a hidden exec job in that repo's directory) instead of syncing here
 repo sync	flag server	tracker mirror URL override
 repo sync	flag timeout	request timeout for this manual sync (automatic sync after write commands keeps its short timeout)
-schedule	desc	Manage schedules via the bridge server
+schedule	desc	通过桥接 server 管理定时任务
 schedule	help	
 schedule	examples	
-schedule add	desc	Create a schedule from a job request
+schedule add	desc	按 job 请求创建定时任务
 schedule add	help	
 schedule add	examples	
 schedule add	flag agent	agent key (required)
@@ -950,13 +950,13 @@ schedule add	flag timeout	job timeout in seconds (0 = server default)
 schedule add	flag title	optional job title
 schedule add	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 schedule add	flag webhook	enable the external trigger endpoint: the server mints a trigger_token for POST /v1/schedules/{id}/trigger
-schedule disable	desc	Disable a schedule
+schedule disable	desc	停用定时任务
 schedule disable	help	
 schedule disable	examples	
 schedule disable	flag config	path to the gofer config file
 schedule disable	flag server	server address (overrides config server.addr)
 schedule disable	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule edit	desc	Edit a schedule in place: cron/at, title, params, enabled, timeout, overlap, run limits (the command, agent, runner and project cannot change)
+schedule edit	desc	就地修改定时任务：cron/at、标题、参数、是否启用、超时、重叠策略、运行次数上限（命令、agent、runner 与项目不能改）
 schedule edit	help	
 schedule edit	examples	
 schedule edit	flag at	new one-shot run time (RFC3339 or unix seconds)
@@ -979,13 +979,13 @@ schedule edit	flag server	server address (overrides config server.addr)
 schedule edit	flag timeout	new job timeout in seconds (0 = server default)
 schedule edit	flag title	new title
 schedule edit	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule enable	desc	Enable a schedule
+schedule enable	desc	启用定时任务
 schedule enable	help	
 schedule enable	examples	
 schedule enable	flag config	path to the gofer config file
 schedule enable	flag server	server address (overrides config server.addr)
 schedule enable	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule events	desc	List a schedule's own events (run_skipped, run_failed, paused…), newest first
+schedule events	desc	列出定时任务自己的事件（run_skipped、run_failed、paused 等），最新在前
 schedule events	help	
 schedule events	examples	
 schedule events	flag before	only events older than this seq
@@ -993,33 +993,33 @@ schedule events	flag config	path to the gofer config file
 schedule events	flag limit	max events (default 50, server caps at 200)
 schedule events	flag server	server address (overrides config server.addr)
 schedule events	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule list	desc	List schedules
+schedule list	desc	列出定时任务
 schedule list	help	
 schedule list	examples	
 schedule list	flag config	path to the gofer config file
 schedule list	flag project	filter by project key
 schedule list	flag server	server address (overrides config server.addr)
 schedule list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule rm	desc	Delete a schedule
+schedule rm	desc	删除定时任务
 schedule rm	help	
 schedule rm	examples	
 schedule rm	flag config	path to the gofer config file
 schedule rm	flag server	server address (overrides config server.addr)
 schedule rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule rotate-token	desc	Mint a fresh webhook trigger token for a schedule (also enables the webhook on one created without --webhook)
+schedule rotate-token	desc	为定时任务重新生成 webhook 触发 token（对创建时没加 --webhook 的任务同时开启 webhook）
 schedule rotate-token	help	
 schedule rotate-token	examples	
 schedule rotate-token	flag config	path to the gofer config file
 schedule rotate-token	flag server	server address (overrides config server.addr)
 schedule rotate-token	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule run	desc	Run a schedule now
+schedule run	desc	立即运行一次定时任务
 schedule run	help	
 schedule run	examples	
 schedule run	flag config	path to the gofer config file
 schedule run	flag param	override a declared param for this run, NAME=VALUE (repeatable)
 schedule run	flag server	server address (overrides config server.addr)
 schedule run	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-schedule show	desc	Show a schedule
+schedule show	desc	查看定时任务
 schedule show	help	
 schedule show	examples	
 schedule show	flag config	path to the gofer config file
@@ -1111,10 +1111,10 @@ seat unbind	flag config	path to the gofer config file
 seat unbind	flag project	只看一个项目（默认取当前目录所在项目）
 seat unbind	flag server	server address (overrides config server.addr)
 seat unbind	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-settings	desc	Read and write the server's extension settings (thresholds, exclusion lists, prompt overrides)
+settings	desc	读写 server 的扩展设置（阈值、排除列表、提示词覆盖）
 settings	help	
 settings	examples	
-settings export	desc	Print the changed settings as YAML (for a backup or another machine)
+settings export	desc	以 YAML 打印被改过的设置（用于备份或搬到另一台机器）
 settings export	help	Only the CHANGED keys are exported: a backup then carries what the operator
 decided, while unchanged keys keep following the binary's defaults.
 settings export	examples	
@@ -1122,7 +1122,7 @@ settings export	flag config	path to the gofer config file
 settings export	flag out	write the YAML to this file instead of stdout
 settings export	flag server	server address (overrides config server.addr)
 settings export	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-settings get	desc	Print one setting's current value
+settings get	desc	打印某项设置的当前值
 settings get	help	Prints the effective value: a string as it is, a list one item per line, a number
 or bool as written. Use --json for the whole entry (default, type, bounds, who changed it).
 settings get	examples	
@@ -1130,7 +1130,7 @@ settings get	flag config	path to the gofer config file
 settings get	flag json	print the whole entry as JSON
 settings get	flag server	server address (overrides config server.addr)
 settings get	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-settings import	desc	Apply a YAML settings file (dry run: shows every key's change first)
+settings import	desc	应用 YAML 设置文件（先空跑：显示每个键的改动）
 settings import	help	Every key is reported: set / reset / unchanged, and the reason a refused key was
 refused. WITHOUT --yes nothing is written (the server runs the same validation in its
 dry-run mode), so the default is a safe preview:
@@ -1143,7 +1143,7 @@ settings import	flag config	path to the gofer config file
 settings import	flag server	server address (overrides config server.addr)
 settings import	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 settings import	flag yes	write the values instead of printing the preview
-settings ls	desc	List every registered setting (key, type, whether it was changed, current value)
+settings ls	desc	列出所有已登记的设置（键、类型、是否被改过、当前值）
 settings ls	help	The keys are whatever this server registers: the noise-reduction thresholds and
 exclusion lists, and the prompt overrides. "changed" means a value is stored for the
 key; an unchanged key follows the binary's default.
@@ -1152,13 +1152,13 @@ settings ls	flag config	path to the gofer config file
 settings ls	flag json	print the full entries as JSON instead of a table
 settings ls	flag server	server address (overrides config server.addr)
 settings ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-settings reset	desc	Drop a stored value, so the registered default applies again
+settings reset	desc	删除已存的值，让登记的默认值重新生效
 settings reset	help	
 settings reset	examples	
 settings reset	flag config	path to the gofer config file
 settings reset	flag server	server address (overrides config server.addr)
 settings reset	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-settings set	desc	Write one setting (value argument, or --file for a multi-line value)
+settings set	desc	写入一项设置（值作为参数，多行值用 --file）
 settings set	help	The value is converted to the key's registered type, so a list key takes a
 comma-separated value and an int key a number:
 
@@ -1173,10 +1173,10 @@ settings set	flag config	path to the gofer config file
 settings set	flag file	read the value from this file ('-' reads stdin), for multi-line prompts
 settings set	flag server	server address (overrides config server.addr)
 settings set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done
+stage	desc	工作项的流程推进：design -> review -> plan -> doing -> verify -> done
 stage	help	
 stage	examples	
-stage approve	desc	A person's approval of the current step: passes the review gate and waives a gate this server cannot judge (refused inside a session)
+stage approve	desc	由人批准当前步：通过评审门禁，并豁免 server 无法判断的门禁（在会话内会被拒绝）
 stage approve	help	
 stage approve	examples	
 stage approve	flag config	path to the gofer config file
@@ -1184,7 +1184,7 @@ stage approve	flag json	print JSON
 stage approve	flag server	server address (overrides config server.addr)
 stage approve	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage approve	flag work	work item id (default: the flow of this session's work item)
-stage back	desc	Send the flow one step back (use when a review sends the work back)
+stage back	desc	把流程退回一步（评审把活儿打回时用）
 stage back	help	
 stage back	examples	
 stage back	flag config	path to the gofer config file
@@ -1193,7 +1193,7 @@ stage back	flag reason	why it goes back (required; goes to the journal)
 stage back	flag server	server address (overrides config server.addr)
 stage back	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage back	flag work	work item id (default: the flow of this session's work item)
-stage blocked	desc	Mark the flow blocked on its current step (a later `stage done` lifts it)
+stage blocked	desc	把流程标记为在当前步阻塞（之后的 `stage done` 会解除）
 stage blocked	help	
 stage blocked	examples	
 stage blocked	flag config	path to the gofer config file
@@ -1202,7 +1202,7 @@ stage blocked	flag reason	what it is blocked on (required)
 stage blocked	flag server	server address (overrides config server.addr)
 stage blocked	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage blocked	flag work	work item id (default: the flow of this session's work item)
-stage brief	desc	Print the task book of the current step: what it delivers, what the gate still needs, the links, how to finish it
+stage brief	desc	打印当前步的任务书：要交付什么、门禁还缺什么、相关链接、如何收尾
 stage brief	help	
 stage brief	examples	
 stage brief	flag config	path to the gofer config file
@@ -1211,7 +1211,7 @@ stage brief	flag server	server address (overrides config server.addr)
 stage brief	flag step	step the brief is for (default: the current one; any other step is a conflict)
 stage brief	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage brief	flag work	work item id (default: the flow of this session's work item)
-stage done	desc	Evaluate the current step's gate and move on when it passes (exit code 2 when it does not; the gate's missing items are printed)
+stage done	desc	判定当前步的门禁，通过则前进（不通过时退出码 2，并打印门禁缺的项）
 stage done	help	
 stage done	examples	
 stage done	flag config	path to the gofer config file
@@ -1220,7 +1220,7 @@ stage done	flag server	server address (overrides config server.addr)
 stage done	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage done	flag verified	自证完成验证步：<跑了什么、结果如何>（至少 10 个字；只适用于 small 流程且项目开着 stage.small_self_verify）
 stage done	flag work	work item id (default: the flow of this session's work item)
-stage drop	desc	Abandon the flow (the work item itself is untouched)
+stage drop	desc	放弃流程（工作项本身不动）
 stage drop	help	
 stage drop	examples	
 stage drop	flag config	path to the gofer config file
@@ -1246,7 +1246,7 @@ stage finish	flag reason	直接完成的原因（可不填，会写进工作项�
 stage finish	flag server	server address (overrides config server.addr)
 stage finish	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage finish	flag work	work item id (default: the flow of this session's work item)
-stage level	desc	Set how much the flow may do for itself: record (only note what it would do) | remind (also send the session a continue turn when the next step is the agent's); a person's command, refused inside a session
+stage level	desc	设置流程能自己做多少：record（只记录本来会做什么）| remind（下一步轮到 agent 时还会给会话发一个继续回合）；这是人的命令，在会话内会被拒绝
 stage level	help	
 stage level	examples	
 stage level	flag config	path to the gofer config file
@@ -1254,7 +1254,7 @@ stage level	flag json	print JSON
 stage level	flag server	server address (overrides config server.addr)
 stage level	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage level	flag work	work item id (default: the flow of this session's work item)
-stage ls	desc	List the flows in progress (--status done|dropped|all lists finished ones, earlier runs included)
+stage ls	desc	列出进行中的流程（--status done|dropped|all 列出已结束的，含更早的运行）
 stage ls	help	
 stage ls	examples	
 stage ls	flag config	path to the gofer config file
@@ -1263,7 +1263,7 @@ stage ls	flag project	only this project key
 stage ls	flag server	server address (overrides config server.addr)
 stage ls	flag status	open (default) | done | dropped | all
 stage ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-stage report	desc	How often what a level would have done matched what happened next (per action and per rule; newest 20 resolved)
+stage report	desc	某个等级本来会做的事与实际后续的吻合度（按动作、按规则；最近 20 条已解决项）
 stage report	help	
 stage report	examples	
 stage report	flag config	path to the gofer config file
@@ -1272,7 +1272,7 @@ stage report	flag project	project key (default: the project of this directory)
 stage report	flag server	server address (overrides config server.addr)
 stage report	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage report	flag work	work item id (default: every flow of the project)
-stage start	desc	Start a flow on the work item of <issue> (the linked one, else a new one); this session becomes a current session of it
+stage start	desc	在 <issue> 对应的工作项上启动流程（有已关联的就用它，否则新建）；当前会话成为它的当前会话
 stage start	help	
 stage start	examples	
 stage start	flag config	path to the gofer config file
@@ -1283,7 +1283,7 @@ stage start	flag server	server address (overrides config server.addr)
 stage start	flag size	template: feature (design->review->plan->doing->verify->done, default) | small (doing->verify->done)
 stage start	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage start	flag work	work item id (instead of / along with the issue)
-stage status	desc	Show the flow: current step, the steps line and what the current gate is still waiting for
+stage status	desc	查看流程：当前步、步骤条以及当前门禁还在等什么
 stage status	help	
 stage status	examples	
 stage status	flag config	path to the gofer config file
@@ -1292,10 +1292,10 @@ stage status	flag run	show this run of the flow (default: the current run; an ea
 stage status	flag server	server address (overrides config server.addr)
 stage status	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 stage status	flag work	work item id (default: the flow of this session's work item)
-steward	desc	The work steward: a resident agent that schedules and tidies your work items (status / start / stop / ask / notes / review)
+steward	desc	工作管家：一个常驻 agent，替你安排与整理工作项（status / start / stop / ask / notes / review）
 steward	help	
 steward	examples	
-steward ask	desc	Put a question to the steward (it starts if needed); prints its reply
+steward ask	desc	向管家提问（需要时会启动它）；打印它的回复
 steward ask	help	
 steward ask	examples	
 steward ask	flag config	path to the gofer config file
@@ -1304,28 +1304,28 @@ steward ask	flag no-wait	do not wait for the reply: print the session job id and
 steward ask	flag server	server address (overrides config server.addr)
 steward ask	flag timeout	seconds to wait for the reply
 steward ask	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward merge-accept	desc	Accept a merge suggestion: performs the merge
+steward merge-accept	desc	接受合并建议：执行合并
 steward merge-accept	help	
 steward merge-accept	examples	
 steward merge-accept	flag config	path to the gofer config file
 steward merge-accept	flag json	print JSON
 steward merge-accept	flag server	server address (overrides config server.addr)
 steward merge-accept	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward merge-dismiss	desc	Dismiss a merge suggestion
+steward merge-dismiss	desc	忽略一条合并建议
 steward merge-dismiss	help	
 steward merge-dismiss	examples	
 steward merge-dismiss	flag config	path to the gofer config file
 steward merge-dismiss	flag json	print JSON
 steward merge-dismiss	flag server	server address (overrides config server.addr)
 steward merge-dismiss	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward merges	desc	List the merge suggestions the steward recorded (a person confirms them: `merge-accept` / `merge-dismiss`)
+steward merges	desc	列出管家记录的合并建议（由人确认：`merge-accept` / `merge-dismiss`）
 steward merges	help	
 steward merges	examples	
 steward merges	flag config	path to the gofer config file
 steward merges	flag json	print JSON
 steward merges	flag server	server address (overrides config server.addr)
 steward merges	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward notes	desc	Show the steward's notes (versioned Markdown); --edit opens $EDITOR and saves a new version; --history lists versions
+steward notes	desc	查看管家的笔记（带版本的 Markdown）；--edit 打开 $EDITOR 并保存为新版本；--history 列出各版本
 steward notes	help	
 steward notes	examples	
 steward notes	flag config	path to the gofer config file
@@ -1344,14 +1344,14 @@ steward observations	flag json	print JSON
 steward observations	flag limit	最多几行（默认 50）
 steward observations	flag server	server address (overrides config server.addr)
 steward observations	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward restart	desc	End the session and open a fresh one from the prime (nothing is lost: it lives in the database)
+steward restart	desc	结束当前会话并按初始提示新开一个（什么都不丢：内容都在数据库里）
 steward restart	help	
 steward restart	examples	
 steward restart	flag config	path to the gofer config file
 steward restart	flag json	print JSON
 steward restart	flag server	server address (overrides config server.addr)
 steward restart	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward review	desc	Run a review now: the steward looks at the work items that changed since the last one (--force: even if none did)
+steward review	desc	立即巡检：管家查看自上次巡检以来有变化的工作项（--force：即使没有变化也跑）
 steward review	help	
 steward review	examples	
 steward review	flag config	path to the gofer config file
@@ -1359,21 +1359,21 @@ steward review	flag force	review even when nothing changed
 steward review	flag json	print JSON
 steward review	flag server	server address (overrides config server.addr)
 steward review	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward start	desc	Open the steward session now (it also starts on demand: a question, the daily review)
+steward start	desc	立即打开管家会话（它也会按需启动：有人提问、每日巡检）
 steward start	help	
 steward start	examples	
 steward start	flag config	path to the gofer config file
 steward start	flag json	print JSON
 steward start	flag server	server address (overrides config server.addr)
 steward start	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward status	desc	Show whether the steward is on, which agent, whether a session is running, and the last review
+steward status	desc	查看管家是否开启、用的哪个 agent、当前是否有会话在跑，以及上次巡检
 steward status	help	
 steward status	examples	
 steward status	flag config	path to the gofer config file
 steward status	flag json	print JSON
 steward status	flag server	server address (overrides config server.addr)
 steward status	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-steward stop	desc	End the steward session (the next need rebuilds it)
+steward stop	desc	结束管家会话（下次需要时重新建立）
 steward stop	help	
 steward stop	examples	
 steward stop	flag config	path to the gofer config file
@@ -1475,17 +1475,17 @@ team show	flag json	按 JSON 打印服务端返回
 team show	flag project	项目 key（默认取当前目录所在项目）
 team show	flag server	server address (overrides config server.addr)
 team show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-template	desc	Inspect task-book templates: job prompts rendered from files on the server
+template	desc	查看任务书模板：由 server 上的文件渲染出的 job 提示词
 template	help	
 template	examples	
-template ls	desc	List the templates a project can be driven with (project copies shadow global ones)
+template ls	desc	列出某个项目可用的模板（项目自己的副本会覆盖全局的）
 template ls	help	
 template ls	examples	
 template ls	flag config	path to the gofer config file
 template ls	flag project	project key (default: the project detected from the current dir)
 template ls	flag server	server address (overrides config server.addr)
 template ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-template show	desc	Print one template: source path, declared variables and the rendered body preview
+template show	desc	打印一个模板：来源路径、声明的变量与渲染后的正文预览
 template show	help	
 template show	examples	
 template show	flag config	path to the gofer config file
@@ -1557,13 +1557,13 @@ tool bg-agent reset	examples
 tool bg-agent reset	flag config	path to the gofer config file
 tool bg-agent reset	flag server	server address (overrides config server.addr)
 tool bg-agent reset	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tool cert	desc	Generate a local CA and HTTPS server certificate
+tool cert	desc	生成本地 CA 与 HTTPS server 证书
 tool cert	help	
 tool cert	examples	
 tool cert	flag config	path to the gofer config file
 tool cert	flag hosts	comma-separated DNS names or IP addresses for the server certificate
 tool cert	flag out-dir	certificate output directory (default: <config-dir>/certs)
-tool cp	desc	Copy one file between this host and a worker (or the server host)
+tool cp	desc	在本机与 worker（或 server 所在主机）之间复制一个文件
 tool cp	help	
 tool cp	examples	
 tool cp	flag config	path to the gofer config file
@@ -1574,7 +1574,7 @@ tool cp	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tool deliver	desc	运行从标准输入读取的交付计划（内部使用）
 tool deliver	help	
 tool deliver	examples	
-tool hook-test	desc	Run a decision hook once with a sample input and show how gofer would read its answer
+tool hook-test	desc	用样例输入跑一次决策 hook，并显示 gofer 会如何读取它的回答
 tool hook-test	help	The sample input is the JSON the hook receives on stdin (see the decision hook docs).
 It is read from --input, or from stdin when --input is not given. Nothing is submitted
 or delivered; the hook runs on this machine with this machine's config.
@@ -1636,10 +1636,10 @@ tool trigger show	flag config	path to the gofer config file
 tool trigger show	flag deliveries	列出最近多少条投递（0 为不列）
 tool trigger show	flag server	server address (overrides config server.addr)
 tool trigger show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tool xfer	desc	Manage staged file transfers
+tool xfer	desc	管理暂存的传输任务
 tool xfer	help	
 tool xfer	examples	
-tool xfer ls	desc	List the server's staging area
+tool xfer ls	desc	列出 server 的暂存区
 tool xfer ls	help	
 tool xfer ls	examples	
 tool xfer ls	flag config	path to the gofer config file
@@ -1647,22 +1647,22 @@ tool xfer ls	flag runner	filter by runner (a worker id, or server/local for the 
 tool xfer ls	flag server	server address (overrides config server.addr)
 tool xfer ls	flag state	filter by state: staged|dispatched|done|failed|expired
 tool xfer ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tool xfer rm	desc	Delete a transfer and its staged payload
+tool xfer rm	desc	删除一次传输及其暂存内容
 tool xfer rm	help	
 tool xfer rm	examples	
 tool xfer rm	flag config	path to the gofer config file
 tool xfer rm	flag server	server address (overrides config server.addr)
 tool xfer rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tool xfer show	desc	Print one transfer
+tool xfer show	desc	打印一次传输
 tool xfer show	help	
 tool xfer show	examples	
 tool xfer show	flag config	path to the gofer config file
 tool xfer show	flag server	server address (overrides config server.addr)
 tool xfer show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tunnel	desc	Manage TCP/UDP tunnels.
+tunnel	desc	管理 TCP/UDP 隧道。
 tunnel	help	
 tunnel	examples	
-tunnel check	desc	Check connectivity to a worker tunnel target.
+tunnel check	desc	检查到 worker 隧道目标的连通性。
 tunnel check	help	
 tunnel check	examples	
 tunnel check	flag config	path to the gofer config file
@@ -1670,13 +1670,13 @@ tunnel check	flag name	check every target of a saved preset
 tunnel check	flag server	server address (overrides config server.addr)
 tunnel check	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tunnel check	flag worker	worker id
-tunnel forget	desc	Delete a saved forward preset.
+tunnel forget	desc	删除已保存的转发预设。
 tunnel forget	help	
 tunnel forget	examples	
 tunnel forget	flag config	path to the gofer config file
 tunnel forget	flag server	server address (overrides config server.addr)
 tunnel forget	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tunnel forward	desc	Forward local ports (or a local SOCKS5 proxy) through a worker tunnel.
+tunnel forward	desc	通过 worker 隧道转发本地端口（或本地 SOCKS5 代理）。
 tunnel forward	help	
 tunnel forward	examples	
 tunnel forward	flag config	path to the gofer config file
@@ -1687,13 +1687,13 @@ tunnel forward	flag quiet	quiet
 tunnel forward	flag server	server address (overrides config server.addr)
 tunnel forward	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tunnel forward	flag worker	worker id
-tunnel ls	desc	List active worker tunnels.
+tunnel ls	desc	列出活动的 worker 隧道。
 tunnel ls	help	
 tunnel ls	examples	
 tunnel ls	flag config	path to the gofer config file
 tunnel ls	flag server	server address (overrides config server.addr)
 tunnel ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tunnel save	desc	Save a forward preset for reuse with --name (stored on the server).
+tunnel save	desc	保存转发预设，之后用 --name 复用（存在 server 上）。
 tunnel save	help	
 tunnel save	examples	
 tunnel save	flag config	path to the gofer config file
@@ -1702,22 +1702,22 @@ tunnel save	flag note	free-form remark shown by `tunnel saved`
 tunnel save	flag server	server address (overrides config server.addr)
 tunnel save	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tunnel save	flag worker	worker id
-tunnel saved	desc	List the forward presets saved on the server.
+tunnel saved	desc	列出存在 server 上的转发预设。
 tunnel saved	help	
 tunnel saved	examples	
 tunnel saved	flag config	path to the gofer config file
 tunnel saved	flag server	server address (overrides config server.addr)
 tunnel saved	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-tunnel stop	desc	Ask a running `tunnel forward` process (any machine) to exit; it stops at its next heartbeat (<= 30s).
+tunnel stop	desc	让正在运行的 `tunnel forward` 进程（任意机器）退出；它在下一个心跳时停止（不超过 30 秒）。
 tunnel stop	help	
 tunnel stop	examples	
 tunnel stop	flag config	path to the gofer config file
 tunnel stop	flag server	server address (overrides config server.addr)
 tunnel stop	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work	desc	Work items: what you are doing across terminal sessions (list / show / set / park / remind / report / merge) — a session reports with `work report`
+work	desc	工作项：你在各个终端会话里正在做的事（list / show / set / park / remind / report / merge）——会话用 `work report` 汇报
 work	help	
 work	examples	
-work accept	desc	Adopt a tidy-up suggestion (field: goal | blocker | blocker_kind | next | summary | status_hint)
+work accept	desc	采纳一条整理建议（字段：goal | blocker | blocker_kind | next | summary | status_hint）
 work accept	help	
 work accept	examples	
 work accept	flag config	path to the gofer config file
@@ -1733,7 +1733,7 @@ work archive-auto	flag json	print JSON
 work archive-auto	flag server	server address (overrides config server.addr)
 work archive-auto	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work archive-auto	flag yes	确认归档（不加则只列出并报错）
-work capture	desc	Jot an idea / issue / request / note into the capture box (status captured; sort it later from `work ls --status captured`)
+work capture	desc	把想法 / 问题 / 需求 / 笔记记进收件箱（状态 captured；之后用 `work ls --status captured` 整理）
 work capture	help	
 work capture	examples	
 work capture	flag config	path to the gofer config file
@@ -1742,7 +1742,7 @@ work capture	flag kind	idea|issue|request|note (default note)
 work capture	flag project	project key (optional)
 work capture	flag server	server address (overrides config server.addr)
 work capture	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work digest	desc	Show the daily work digest (deterministic); --send queues it to the webhooks now
+work digest	desc	查看每日工作简报（确定性生成）；--send 立即把它排进 webhook 队列
 work digest	help	
 work digest	examples	
 work digest	flag config	path to the gofer config file
@@ -1750,14 +1750,14 @@ work digest	flag json	print JSON
 work digest	flag send	send it now as a work.digest notification
 work digest	flag server	server address (overrides config server.addr)
 work digest	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work dismiss	desc	Drop a tidy-up suggestion (the same proposal is not made again)
+work dismiss	desc	丢弃一条整理建议（同样的建议不会再提）
 work dismiss	help	
 work dismiss	examples	
 work dismiss	flag config	path to the gofer config file
 work dismiss	flag json	print JSON
 work dismiss	flag server	server address (overrides config server.addr)
 work dismiss	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work dispatch	desc	Hand a captured item over: to a session (sends its text as a letter the session reads at its next turn), to an already-submitted job (links it), to a todo, to a repo issue, or archive / drop it
+work dispatch	desc	把收件箱里的项交出去：给会话（把文本作为信件发出，会话在下一个回合读到）、给已提交的 job（建立关联）、转成 todo、转成仓库 issue，或归档 / 丢弃
 work dispatch	help	
 work dispatch	examples	
 work dispatch	flag config	path to the gofer config file
@@ -1770,7 +1770,7 @@ work dispatch	flag title	issue title (--to issue; default the item's title)
 work dispatch	flag to	session|job|todo|issue|archive|drop
 work dispatch	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work dispatch	flag tracker	tracker repo id whose server mirror gets the new issue (--to issue; the repo needs an id prefix)
-work link	desc	Link an issue / plan / todo / job / session / document (--rm removes); a doc takes --role design|plan, a job --role review
+work link	desc	关联 issue / plan / todo / job / 会话 / 文档（--rm 解除）；文档用 --role design|plan，job 用 --role review
 work link	help	
 work link	examples	
 work link	flag acp	job id of an ACP persistent / pty session (attach it as a current session)
@@ -1786,7 +1786,7 @@ work link	flag server	server address (overrides config server.addr)
 work link	flag session	session id (attach it as a current session)
 work link	flag todo	plan todo id
 work link	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work ls	desc	List open work items (most recently active first)
+work ls	desc	列出未完成的工作项（最近活跃的在前）
 work ls	help	
 work ls	examples	
 work ls	flag all	include done / dropped items and items merged into another (shown as "已并入 <id>"); same set `work rm --status` previews
@@ -1801,14 +1801,14 @@ work ls	flag status	filter by status (comma-separated): active|needs_me|waiting_
 work ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work ls	flag unsorted	only auto-created drafts nobody has sorted yet
 work ls	flag workspace	filter by workspace directory
-work merge	desc	Merge other work items into <id> (sessions, links and journals move over)
+work merge	desc	把其他工作项并入 <id>（会话、关联与日志一并迁移）
 work merge	help	
 work merge	examples	
 work merge	flag config	path to the gofer config file
 work merge	flag json	print JSON
 work merge	flag server	server address (overrides config server.addr)
 work merge	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work new	desc	Create a work item
+work new	desc	创建工作项
 work new	help	
 work new	examples	
 work new	flag blocker	what is blocking
@@ -1825,14 +1825,14 @@ work new	flag status	status: active|needs_me|waiting_resource|needs_onsite|revie
 work new	flag summary	summary
 work new	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work new	flag workspace	workspace directory
-work note	desc	Append a note to the journal
+work note	desc	在工作项日志里追加一条笔记
 work note	help	
 work note	examples	
 work note	flag config	path to the gofer config file
 work note	flag json	print JSON
 work note	flag server	server address (overrides config server.addr)
 work note	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work park	desc	Park it (status parked) until a time and/or a condition; --captured parks every capture-box item instead
+work park	desc	挂起（状态 parked）到某个时间和 / 或某个条件；--captured 改为挂起收件箱里的所有项
 work park	help	
 work park	examples	
 work park	flag captured	rollback helper: move every capture-box item to parked (instead of <id>)
@@ -1842,7 +1842,7 @@ work park	flag note	condition, e.g. "到货后继续"
 work park	flag server	server address (overrides config server.addr)
 work park	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work park	flag until	wake-up time: 2h | 3d | 2026-10-08 | "2026-10-08 09:30" | RFC3339 | tomorrow
-work remind	desc	Set (or --clear) the reminder time
+work remind	desc	设置（或 --clear 清除）提醒时间
 work remind	help	
 work remind	examples	
 work remind	flag clear	remove the reminder
@@ -1850,7 +1850,7 @@ work remind	flag config	path to the gofer config file
 work remind	flag json	print JSON
 work remind	flag server	server address (overrides config server.addr)
 work remind	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work report	desc	Report where you are (a session runs this when asked): goal / status / blocker / next step / summary
+work report	desc	汇报你的进展（会话被问到时执行）：目标 / 状态 / 阻塞 / 下一步 / 摘要
 work report	help	
 work report	examples	
 work report	flag blocker	what is blocking
@@ -1865,7 +1865,7 @@ work report	flag status	active|needs_me|waiting_resource|needs_onsite|review|par
 work report	flag summary	how far it got
 work report	flag title	首次汇报时创建的工作项标题（默认取 --goal 的第一行）
 work report	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work requests	desc	Show the request ledger (report / hand-over / tidy-up asks and what became of them); with no id, every item
+work requests	desc	查看请求台账（汇报 / 交接 / 整理的请求及其结果）；不给 id 时列出所有工作项
 work requests	help	
 work requests	examples	
 work requests	flag all	include finished requests (default: only in flight)
@@ -1874,7 +1874,7 @@ work requests	flag json	print JSON
 work requests	flag limit	max rows
 work requests	flag server	server address (overrides config server.addr)
 work requests	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work rm	desc	Permanently delete finished (done / dropped) work items with everything attached: `work rm <id>...` or `work rm --status dropped` (a person's decision: not available to sessions, the steward or MCP)
+work rm	desc	永久删除已结束（done / dropped）的工作项及其全部附属内容：`work rm <id>...` 或 `work rm --status dropped`（这是人的决定：会话、管家与 MCP 都不能用）
 work rm	help	
 work rm	examples	
 work rm	flag config	path to the gofer config file
@@ -1884,7 +1884,7 @@ work rm	flag server	server address (overrides config server.addr)
 work rm	flag status	delete every item in this final status: dropped|done
 work rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work rm	flag yes	confirm the deletion (without it the items are only listed and the command fails)
-work set	desc	Change fields (a status you set here wins over the session-derived one; `--auto` hands it back)
+work set	desc	修改字段（这里设置的状态优先于按会话推断的状态；`--auto` 交还推断）
 work set	help	
 work set	examples	
 work set	flag auto	let the session state drive the status again
@@ -1904,14 +1904,14 @@ work set	flag summary	summary
 work set	flag title	new title
 work set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 work set	flag workspace	workspace directory
-work show	desc	Show one work item with its sessions, links and journal
+work show	desc	查看一个工作项及其会话、关联与日志
 work show	help	
 work show	examples	
 work show	flag config	path to the gofer config file
 work show	flag json	print JSON
 work show	flag server	server address (overrides config server.addr)
 work show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work split	desc	Split a new work item out of <id> (--session moves sessions; --keep leaves them on both)
+work split	desc	从 <id> 拆出一个新工作项（--session 迁移会话；--keep 两边都保留）
 work split	help	
 work split	examples	
 work split	flag config	path to the gofer config file
@@ -1921,14 +1921,14 @@ work split	flag keep	keep the sessions on the source too
 work split	flag server	server address (overrides config server.addr)
 work split	flag session	session id to hand over (repeatable)
 work split	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work summarize	desc	Tidy a work item up now: a cheap one-shot model reads the session's transcript tail and fills goal / blocker / next (what a person or the session wrote becomes a suggestion, see `work accept`)
+work summarize	desc	立即整理一个工作项：用一次性的廉价模型读会话记录的尾部，填写 goal / blocker / next（人与会话写的内容变成建议，见 `work accept`）
 work summarize	help	
 work summarize	examples	
 work summarize	flag config	path to the gofer config file
 work summarize	flag json	print JSON
 work summarize	flag server	server address (overrides config server.addr)
 work summarize	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-work to-todo	desc	Turn a work item into a plan todo (an existing --plan, or a new plan) and link it back; a second conversion is refused
+work to-todo	desc	把工作项转成计划里的 todo（用已有的 --plan 或新建计划）并关联回去；第二次转换会被拒绝
 work to-todo	help	
 work to-todo	examples	
 work to-todo	flag config	path to the gofer config file
@@ -1937,23 +1937,23 @@ work to-todo	flag new-plan	create a new plan with this title (default: the item'
 work to-todo	flag plan	existing plan id to add the todo to
 work to-todo	flag server	server address (overrides config server.addr)
 work to-todo	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow	desc	Submit and manage workflows (job chains) via the bridge server
+workflow	desc	通过桥接 server 提交与管理工作流（job 链）
 workflow	help	
 workflow	examples	
-workflow cancel	desc	Cancel a running workflow
+workflow cancel	desc	取消正在运行的工作流
 workflow cancel	help	
 workflow cancel	examples	
 workflow cancel	flag config	path to the gofer config file
 workflow cancel	flag server	server address (overrides config server.addr)
 workflow cancel	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow events	desc	Print a workflow's lifecycle event timeline
+workflow events	desc	打印工作流的生命周期事件时间线
 workflow events	help	
 workflow events	examples	
 workflow events	flag config	path to the gofer config file
 workflow events	flag server	server address (overrides config server.addr)
 workflow events	flag since	only events with seq strictly greater than this cursor
 workflow events	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow export	desc	Export a workflow's spec (secrets stripped) for re-import; default yaml (= `wf run` format)
+workflow export	desc	导出工作流的定义（已去掉密钥）以便再导入；默认 yaml（即 `wf run` 的格式）
 workflow export	help	
 workflow export	examples	
 workflow export	flag config	path to the gofer config file
@@ -1961,13 +1961,13 @@ workflow export	flag format	output format: yaml (default, = wf run input) | json
 workflow export	flag out	write the spec to this file instead of stdout
 workflow export	flag server	server address (overrides config server.addr)
 workflow export	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow init	desc	Write a starter workflow file (.gofer/workflows/verify.yaml or release.yaml) for a repository
+workflow init	desc	为仓库写出起步的工作流文件（.gofer/workflows/verify.yaml 或 release.yaml）
 workflow init	help	
 workflow init	examples	
 workflow init	flag config	path to the gofer config file
 workflow init	flag dir	repository directory (default: the current directory)
 workflow init	flag force	overwrite the file when it already exists
-workflow list	desc	List workflows with an optional status filter
+workflow list	desc	列出工作流，可按状态过滤
 workflow list	help	
 workflow list	examples	
 workflow list	flag config	path to the gofer config file
@@ -1975,7 +1975,7 @@ workflow list	flag server	server address (overrides config server.addr)
 workflow list	flag status	filter by status (running/done/failed/cancelled)
 workflow list	flag template	only runs submitted from this workflow template
 workflow list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow pick	desc	Select a fan of a join=pick step and continue the workflow
+workflow pick	desc	选定 join=pick 步骤的某个分支并继续工作流
 workflow pick	help	
 workflow pick	examples	
 workflow pick	flag cleanup-others	with --merge: remove the other fans' worktrees and branches
@@ -1986,7 +1986,7 @@ workflow pick	flag server	server address (overrides config server.addr)
 workflow pick	flag squash	with --merge: squash into one commit
 workflow pick	flag step	1-based workflow step
 workflow pick	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow rerun	desc	Re-run a finished workflow as a new one: only its failed steps, or from a step on
+workflow rerun	desc	把已结束的工作流作为新工作流重跑：只跑失败的步骤，或从某一步开始
 workflow rerun	help	
 workflow rerun	examples	
 workflow rerun	flag config	path to the gofer config file
@@ -1995,7 +1995,7 @@ workflow rerun	flag from	keep this step and every later one (1-based number or s
 workflow rerun	flag server	server address (overrides config server.addr)
 workflow rerun	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 workflow rerun	flag watch	poll the new workflow until it reaches a terminal state
-workflow run	desc	Submit a workflow from a yaml or json file (title + steps[])
+workflow run	desc	按 yaml 或 json 文件提交工作流（title + steps[]）
 workflow run	help	
 workflow run	examples	
 workflow run	flag config	path to the gofer config file
@@ -2005,7 +2005,7 @@ workflow run	flag template	workflow template name (project .gofer/workflows, con
 workflow run	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 workflow run	flag var	workflow template variable k=v (repeatable)
 workflow run	flag watch	poll the workflow until it reaches a terminal state, printing each step
-workflow save-as-template	desc	Save a workflow's exported spec as a named template
+workflow save-as-template	desc	把导出的工作流定义保存为命名模板
 workflow save-as-template	help	
 workflow save-as-template	examples	
 workflow save-as-template	flag config	path to the gofer config file
@@ -2013,14 +2013,14 @@ workflow save-as-template	flag global	write the global template (<config-dir>/wo
 workflow save-as-template	flag project	write the template into this project's workspace (.gofer/workflows)
 workflow save-as-template	flag server	server address (overrides config server.addr)
 workflow save-as-template	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow show	desc	Query a workflow's status + step chain
+workflow show	desc	查询工作流的状态与步骤链
 workflow show	help	
 workflow show	examples	
 workflow show	flag config	path to the gofer config file
 workflow show	flag server	server address (overrides config server.addr)
 workflow show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 workflow show	flag verbose	also print each step's working directory and ref
-workflow template	desc	List, show, save or remove workflow templates
+workflow template	desc	列出、查看、保存或删除工作流模板
 workflow template	help	
 workflow template	examples	
 workflow template ls	desc	
@@ -2030,7 +2030,7 @@ workflow template ls	flag config	path to the gofer config file
 workflow template ls	flag project	also search this project's .gofer/workflows
 workflow template ls	flag server	server address (overrides config server.addr)
 workflow template ls	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow template rm	desc	Remove a global or project template
+workflow template rm	desc	删除全局或项目模板
 workflow template rm	help	
 workflow template rm	examples	
 workflow template rm	flag config	path to the gofer config file
@@ -2038,7 +2038,7 @@ workflow template rm	flag global	write the global template (<config-dir>/workflo
 workflow template rm	flag project	write the template into this project's workspace (.gofer/workflows)
 workflow template rm	flag server	server address (overrides config server.addr)
 workflow template rm	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-workflow template save	desc	Save a template file to the global scope or a project workspace (validated first)
+workflow template save	desc	把模板文件保存到全局或某个项目工作区（先做校验）
 workflow template save	help	
 workflow template save	examples	
 workflow template save	flag config	path to the gofer config file

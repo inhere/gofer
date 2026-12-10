@@ -35,11 +35,11 @@ var templateShowOpts = templateShowFlags{}
 func NewTemplateCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "template",
-		Desc: "Inspect task-book templates: job prompts rendered from files on the server",
+		Desc: cliText("cli.template.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "ls",
-				Desc:    "List the templates a project can be driven with (project copies shadow global ones)",
+				Desc:    cliText("cli.template.ls.desc"),
 				Aliases: []string{"list"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -50,7 +50,7 @@ func NewTemplateCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Print one template: source path, declared variables and the rendered body preview",
+				Desc: cliText("cli.template.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

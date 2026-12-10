@@ -51,10 +51,10 @@ func NewStageCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "stage",
-		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done",
+		Desc: cliText("cli.stage.desc"),
 		Subs: []*gcli.Command{
 			{
-				Name: "start", Desc: "Start a flow on the work item of <issue> (the linked one, else a new one); this session becomes a current session of it",
+				Name: "start", Desc: cliText("cli.stage.start.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("issue", "tracker issue id the work is for", false)
@@ -67,7 +67,7 @@ func NewStageCmd() *gcli.Command {
 			},
 			{
 				Name: "status", Aliases: []string{"show"},
-				Desc: "Show the flow: current step, the steps line and what the current gate is still waiting for",
+				Desc: cliText("cli.stage.status.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -77,7 +77,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageStatus,
 			},
 			{
-				Name: "brief", Desc: "Print the task book of the current step: what it delivers, what the gate still needs, the links, how to finish it",
+				Name: "brief", Desc: cliText("cli.stage.brief.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -87,7 +87,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageBrief,
 			},
 			{
-				Name: "done", Desc: "Evaluate the current step's gate and move on when it passes (exit code 2 when it does not; the gate's missing items are printed)",
+				Name: "done", Desc: cliText("cli.stage.done.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -97,7 +97,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageDone,
 			},
 			{
-				Name: "back", Desc: "Send the flow one step back (use when a review sends the work back)",
+				Name: "back", Desc: cliText("cli.stage.back.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -116,7 +116,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageFeedback,
 			},
 			{
-				Name: "blocked", Desc: "Mark the flow blocked on its current step (a later `stage done` lifts it)",
+				Name: "blocked", Desc: cliText("cli.stage.blocked.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -126,7 +126,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageBlocked,
 			},
 			{
-				Name: "approve", Desc: "A person's approval of the current step: passes the review gate and waives a gate this server cannot judge (refused inside a session)",
+				Name: "approve", Desc: cliText("cli.stage.approve.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -145,7 +145,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageFinish,
 			},
 			{
-				Name: "drop", Desc: "Abandon the flow (the work item itself is untouched)",
+				Name: "drop", Desc: cliText("cli.stage.drop.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("work-id", stageWorkArgDesc, false)
@@ -155,7 +155,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageDrop,
 			},
 			{
-				Name: "level", Desc: "Set how much the flow may do for itself: record (only note what it would do) | remind (also send the session a continue turn when the next step is the agent's); a person's command, refused inside a session",
+				Name: "level", Desc: cliText("cli.stage.level.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("level", "record | remind", true)
@@ -165,7 +165,7 @@ func NewStageCmd() *gcli.Command {
 				Func: runStageLevel,
 			},
 			{
-				Name: "report", Desc: "How often what a level would have done matched what happened next (per action and per rule; newest 20 resolved)",
+				Name: "report", Desc: cliText("cli.stage.report.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.StrOpt(&stageOpts.work, "work", "", "", "work item id (default: every flow of the project)")
@@ -175,7 +175,7 @@ func NewStageCmd() *gcli.Command {
 			},
 			{
 				Name: "ls", Aliases: []string{"list"},
-				Desc: "List the flows in progress (--status done|dropped|all lists finished ones, earlier runs included)",
+				Desc: cliText("cli.stage.ls.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.StrOpt(&stageOpts.project, "project", "p", "", "only this project key")

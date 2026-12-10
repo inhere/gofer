@@ -40,7 +40,7 @@ var sessionScreenOpts struct {
 func newSessionWaitCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "wait",
-		Desc: "Block until a session reaches a state (idle | waiting_reply | ended). Exit 0 = reached, 2 = timeout, 1 = error",
+		Desc: cliText("cli.session.wait.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -58,7 +58,7 @@ func newSessionWaitCmd() *gcli.Command {
 func newSessionScreenCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "screen",
-		Desc: "Print the tail of what a session shows now (recent relay turns, or a takeover pty job's transcript); read-only",
+		Desc: cliText("cli.session.screen.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)

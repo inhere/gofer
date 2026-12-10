@@ -16,7 +16,9 @@ import (
 // `session` and the setup & config group do not cover) migrate to the CLI catalog
 // in this step (docs/design/2026-10-27-i18n-design.md §11 S2c). Both goldens were
 // generated from the code BEFORE that migration (GOFER_GOLDEN_UPDATE=1), so an
-// existing zh-CN deployment keeps exactly the help and the messages it had.
+// existing zh-CN deployment keeps exactly the help and the messages it had; the
+// help golden was regenerated once more when the command descriptions of these
+// subtrees (still English until then) moved into the catalog.
 var (
 	restHelpGolden    = filepath.Join("testdata", "cli-help-zh-CN.rest.golden")
 	restOutputsGolden = filepath.Join("testdata", "cli-rest-output-zh-CN.golden")

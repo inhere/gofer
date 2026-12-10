@@ -113,7 +113,7 @@ func (r *workerDoctorReport) extend(rows []workerDoctorRow) {
 func NewWorkerDoctorCmd(info buildinfo.Info) *gcli.Command {
 	return &gcli.Command{
 		Name: "doctor",
-		Desc: "Self-check this worker: config, hub urls, token, roots, agents, register handshake",
+		Desc: cliText("cli.worker.doctor.desc"),
 		Config: func(c *gcli.Command) {
 			c.StrOpt(&workerDoctorOpts.config, "worker-config", "", "", "path to the worker config file (default: <config-dir>/worker.yaml)")
 			c.StrOpt(&workerDoctorOpts.timeout, "timeout", "", "10s", "per-check timeout, e.g. 10s (host lookup / TCP dial / register handshake)")

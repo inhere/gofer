@@ -19,10 +19,10 @@ var repoMirrorOpts struct {
 // remove one (a test or abandoned repository's mirror otherwise stays forever).
 func newRepoMirrorCmd() *gcli.Command {
 	return &gcli.Command{
-		Name: "mirror", Desc: "List or remove tracker mirrors on the server",
+		Name: "mirror", Desc: cliText("cli.repo.mirror.desc"),
 		Subs: []*gcli.Command{
 			{
-				Name: "ls", Desc: "List the repositories mirrored on the server",
+				Name: "ls", Desc: cliText("cli.repo.mirror.ls.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&repoMirrorOpts.server, "server", "", "", "server URL override")
@@ -31,7 +31,7 @@ func newRepoMirrorCmd() *gcli.Command {
 				Func: runRepoMirrorList,
 			},
 			{
-				Name: "rm", Desc: "Remove one tracker mirror from the server (admin; the repository's own tracker is kept)",
+				Name: "rm", Desc: cliText("cli.repo.mirror.rm.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&repoMirrorOpts.server, "server", "", "", "server URL override")

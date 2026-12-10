@@ -32,18 +32,18 @@ func newAgentRuleCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "rule",
-		Desc: "Manage the server-side MANDATORY rule library (list/show/set/rm)",
+		Desc: cliText("cli.agent.rule.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "list",
-				Desc:    "List rules with their size, sha256 prefix and description",
+				Desc:    cliText("cli.agent.rule.list.desc"),
 				Aliases: []string{"ls"},
 				Config:  bindRuleConn,
 				Func:    runAgentRuleList,
 			},
 			{
 				Name: "show",
-				Desc: "Show one rule: metadata and its text",
+				Desc: cliText("cli.agent.rule.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindRuleConn(c)
 					c.AddArg("name", "rule name", true)
@@ -52,7 +52,7 @@ func newAgentRuleCmd() *gcli.Command {
 			},
 			{
 				Name: "set",
-				Desc: "Create or replace a rule from a markdown file",
+				Desc: cliText("cli.agent.rule.set.desc"),
 				Config: func(c *gcli.Command) {
 					bindRuleConn(c)
 					c.AddArg("name", "rule name (lower-case letters, digits and '-')", true)
@@ -62,7 +62,7 @@ func newAgentRuleCmd() *gcli.Command {
 			},
 			{
 				Name:    "rm",
-				Desc:    "Delete a rule from the library",
+				Desc:    cliText("cli.agent.rule.rm.desc"),
 				Aliases: []string{"remove"},
 				Config: func(c *gcli.Command) {
 					bindRuleConn(c)

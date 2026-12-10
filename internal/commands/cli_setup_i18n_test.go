@@ -22,7 +22,9 @@ import (
 // migrated to the CLI catalog after job / plan / session
 // (docs/design/2026-10-27-i18n-design.md §11 S2b2). These goldens were generated
 // from the code BEFORE that migration (GOFER_GOLDEN_UPDATE=1), so an existing
-// zh-CN deployment keeps exactly the help and messages it had.
+// zh-CN deployment keeps exactly the help and messages it had; the help golden was
+// regenerated once more when the command descriptions of these subtrees (still
+// English until then) moved into the catalog.
 var (
 	setupHelpGolden    = filepath.Join("testdata", "cli-help-zh-CN.setup.golden")
 	setupOutputsGolden = filepath.Join("testdata", "cli-setup-output-zh-CN.golden")

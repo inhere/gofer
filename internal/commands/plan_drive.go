@@ -38,11 +38,11 @@ const planDriveDefaultRecent = 20
 func newPlanDriveCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "drive",
-		Desc: "Turn a plan's driver on or off and show its state (autonomous advance; this version supports --level record only)",
+		Desc: cliText("cli.plan.drive.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name: "on",
-				Desc: "Enable the plan's driver: record what it would do, within an optional budget",
+				Desc: cliText("cli.plan.drive.on.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -56,7 +56,7 @@ func newPlanDriveCmd() *gcli.Command {
 			},
 			{
 				Name: "off",
-				Desc: "Disable the plan's driver (idempotent: a plan that is already off answers the same)",
+				Desc: cliText("cli.plan.drive.off.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -66,7 +66,7 @@ func newPlanDriveCmd() *gcli.Command {
 			},
 			{
 				Name: "status",
-				Desc: "Show whether the plan's driver is on, at which level and with which budget",
+				Desc: cliText("cli.plan.drive.status.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -76,7 +76,7 @@ func newPlanDriveCmd() *gcli.Command {
 			},
 			{
 				Name: "report",
-				Desc: "Compare what the driver recorded it would do with what actually happened: agreement per action and per rule",
+				Desc: cliText("cli.plan.drive.report.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

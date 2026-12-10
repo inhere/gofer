@@ -86,7 +86,7 @@ func bindBriefFlags(c *gcli.Command) {
 
 // newIssueBriefCmd is `gofer issue brief <id>`.
 func newIssueBriefCmd(trackerPath *string) *gcli.Command {
-	return &gcli.Command{Name: "brief", Desc: "Handoff brief of an issue: the issue, its tree, design docs, related commits / code entries, jobs / plans, applicable memories and takeover hints", Config: func(c *gcli.Command) {
+	return &gcli.Command{Name: "brief", Desc: cliText("cli.issue.brief.desc"), Config: func(c *gcli.Command) {
 		bindBriefFlags(c)
 		c.StrOpt(trackerPath, "tracker", "", "", "explicit .gofer/tracker directory")
 		c.AddArg("id", "issue id", true)
@@ -105,7 +105,7 @@ func newIssueBriefCmd(trackerPath *string) *gcli.Command {
 
 // newPlanBriefCmd is `gofer plan brief <plan-id>`.
 func newPlanBriefCmd() *gcli.Command {
-	return &gcli.Command{Name: "brief", Desc: "Handoff brief of a plan: fields, todos (status / deps / acceptance / job outcome), handoff note and the issues it names", Config: func(c *gcli.Command) {
+	return &gcli.Command{Name: "brief", Desc: cliText("cli.plan.brief.desc"), Config: func(c *gcli.Command) {
 		bindBriefFlags(c)
 		c.AddArg("plan-id", "plan id", true)
 	}, Func: func(c *gcli.Command, _ []string) error {

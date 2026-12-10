@@ -46,7 +46,7 @@ func NewApp(version string) *gcli.App {
 func NewAppWithBuildInfo(info buildinfo.Info) *gcli.App {
 	app := gcli.NewApp()
 	app.Name = "gofer"
-	app.Desc = "Run CLI agents and commands as async jobs across projects and remote workers - HTTP/CLI/MCP control plane with a built-in web console."
+	app.Desc = cliText("cli.app.desc")
 	if version := info.DisplayVersion(); version != "" {
 		app.Version = version
 	}

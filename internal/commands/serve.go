@@ -64,7 +64,7 @@ func NewServeCmd(infos ...buildinfo.Info) *gcli.Command {
 	}
 	return &gcli.Command{
 		Name:    "serve",
-		Desc:    "Start the gofer HTTP server",
+		Desc:    cliText("cli.serve.desc"),
 		Aliases: []string{"s"},
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
@@ -87,7 +87,7 @@ func NewServeCmd(infos ...buildinfo.Info) *gcli.Command {
 func NewServeReloadCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "reload",
-		Desc: "Reload the local serve process configuration without restarting",
+		Desc: cliText("cli.serve.reload.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			c.IntOpt(&serveReloadOpts.timeout, "timeout", "", 0, "seconds to wait for the reload result (default 10)")
@@ -164,7 +164,7 @@ func reloadConfigDirHint() string {
 func NewServeStopCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "stop",
-		Desc: "Stop a managed server, or an unregistered daemon via its pidfile",
+		Desc: cliText("cli.serve.stop.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			c.StrOpt(&manageOpts.name, "name", "", servicemgr.DefaultName, "managed instance name")

@@ -93,7 +93,7 @@ func NewToolCmd() *gcli.Command {
 	cp := &gcli.Command{
 		Name:    "cp",
 		Aliases: []string{"copy"},
-		Desc:    "Copy one file between this host and a worker (or the server host)",
+		Desc:    cliText("cli.tool.cp.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -107,7 +107,7 @@ func NewToolCmd() *gcli.Command {
 	ls := &gcli.Command{
 		Name:    "ls",
 		Aliases: []string{"list"},
-		Desc:    "List the server's staging area",
+		Desc:    cliText("cli.tool.xfer.ls.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -118,7 +118,7 @@ func NewToolCmd() *gcli.Command {
 	}
 	show := &gcli.Command{
 		Name: "show",
-		Desc: "Print one transfer",
+		Desc: cliText("cli.tool.xfer.show.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -129,7 +129,7 @@ func NewToolCmd() *gcli.Command {
 	rm := &gcli.Command{
 		Name:    "rm",
 		Aliases: []string{"remove", "delete"},
-		Desc:    "Delete a transfer and its staged payload",
+		Desc:    cliText("cli.tool.xfer.rm.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -139,7 +139,7 @@ func NewToolCmd() *gcli.Command {
 	}
 	cert := &gcli.Command{
 		Name: "cert",
-		Desc: "Generate a local CA and HTTPS server certificate",
+		Desc: cliText("cli.tool.cert.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			c.StrOpt(&toolCertOpts.outDir, "out-dir", "", "", "certificate output directory (default: <config-dir>/certs)")
@@ -149,7 +149,7 @@ func NewToolCmd() *gcli.Command {
 	}
 	hookTest := &gcli.Command{
 		Name: "hook-test",
-		Desc: "Run a decision hook once with a sample input and show how gofer would read its answer",
+		Desc: cliText("cli.tool.hook-test.desc"),
 		Help: `The sample input is the JSON the hook receives on stdin (see the decision hook docs).
 It is read from --input, or from stdin when --input is not given. Nothing is submitted
 or delivered; the hook runs on this machine with this machine's config.
@@ -183,7 +183,7 @@ or delivered; the hook runs on this machine with this machine's config.
 			cert,
 			hookTest,
 			backfill,
-			{Name: "xfer", Desc: "Manage staged file transfers", Subs: []*gcli.Command{ls, show, rm}},
+			{Name: "xfer", Desc: cliText("cli.tool.xfer.desc"), Subs: []*gcli.Command{ls, show, rm}},
 			NewToolApiCmd(),
 			NewToolTriggerCmd(),
 			NewToolBgAgentCmd(),

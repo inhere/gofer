@@ -54,7 +54,7 @@ const hookCommandMinDeadline = 20 * time.Millisecond
 func NewHookCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "hook",
-		Desc: "Agent-CLI hook executor (called by .claude/settings.json / .codex/hooks.json; installs via `gofer init hooks`)",
+		Desc: cliText("cli.hook.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)

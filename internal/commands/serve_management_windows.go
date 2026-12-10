@@ -20,7 +20,7 @@ var superviseSpecPath string
 func newServePlatformCommands() []*gcli.Command {
 	return []*gcli.Command{newServeUpgradeHelperCmd(), {
 		Name: "supervise", Hidden: true,
-		Desc: "Run the registered Windows server supervisor",
+		Desc: cliText("cli.serve.supervise.desc"),
 		Config: func(c *gcli.Command) {
 			c.StrOpt(&superviseSpecPath, "spec", "", "", "absolute managed service spec path")
 		},

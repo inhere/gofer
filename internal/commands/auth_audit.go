@@ -28,7 +28,7 @@ var authAuditOpts struct {
 func newAuthAuditCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "audit",
-		Desc: "Show the admin audit trail: who called which write route, when, and how it ended",
+		Desc: cliText("cli.auth.audit.desc"),
 		Help: `Prints the admin audit, newest first: every write request (refusals included), with the
 caller, the route, the target resource, the status and the client IP. Request bodies and query
 values are never recorded. Needs the audit.read permission.

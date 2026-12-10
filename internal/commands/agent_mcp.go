@@ -33,18 +33,18 @@ func newAgentMCPCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "mcp",
-		Desc: "Show the MCP server registry (mcp_servers) and where each entry is bound",
+		Desc: cliText("cli.agent.mcp.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "list",
-				Desc:    "List registry MCP servers with their type, bindings and secret readiness",
+				Desc:    cliText("cli.agent.mcp.list.desc"),
 				Aliases: []string{"ls"},
 				Config:  bind,
 				Func:    runAgentMCPList,
 			},
 			{
 				Name: "show",
-				Desc: "Show one registry MCP server: declaration, secret variables (names only) and bindings",
+				Desc: cliText("cli.agent.mcp.show.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("name", "MCP server name", true)
@@ -53,7 +53,7 @@ func newAgentMCPCmd() *gcli.Command {
 			},
 			{
 				Name: "test",
-				Desc: "Start / connect to one registry MCP server from THIS machine and list its tools (secrets from this machine's environment)",
+				Desc: cliText("cli.agent.mcp.test.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("name", "MCP server name", true)

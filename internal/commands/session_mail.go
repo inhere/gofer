@@ -54,11 +54,11 @@ func newSessionMailCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "mail",
-		Desc: "Letters between sessions, jobs and callers: send <address> <text> | ls | read <id> | reply <id> <text> | cancel <id> | conv <cv-id> | agents | redact <id>",
+		Desc: cliText("cli.session.mail.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name: "send",
-				Desc: "Send a letter: <address> is session:<sid> | job:<id> | agent:<name>[@<project>] | seat:<name>[@<project>] | team:<name>[@<project>] | topic:<keyword> | path:<sub-path> | caller (your own capture box); repeat --to or use each:topic:/each:path:/each:project:/each:agent: to send to every match",
+				Desc: cliText("cli.session.mail.send.desc"),
 				Config: func(c *gcli.Command) {
 					common(c)
 					c.AddArg("address", "session:<sid> | job:<id> | agent:<name>[@<project>] | seat:<name>[@<project>] | team:<name>[@<project>] | topic:<keyword> | path:<sub-path> | caller", false)
@@ -72,7 +72,7 @@ func newSessionMailCmd() *gcli.Command {
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-				Desc:    "List letters (both directions by default)",
+				Desc:    cliText("cli.session.mail.list.desc"),
 				Config: func(c *gcli.Command) {
 					common(c)
 					c.BoolOpt(&sessionMailOpts.in, "in", "", false, "only letters you received")
@@ -87,7 +87,7 @@ func newSessionMailCmd() *gcli.Command {
 			{
 				Name:    "conv",
 				Aliases: []string{"conversation"},
-				Desc:    "Show one conversation by its id (cv-…): who the two people are and the letters, oldest first",
+				Desc:    cliText("cli.session.mail.conv.desc"),
 				Config: func(c *gcli.Command) {
 					common(c)
 					c.AddArg("id", "conversation id (cv-…)", true)
@@ -103,10 +103,10 @@ func newSessionMailCmd() *gcli.Command {
 				idArg(c)
 				c.BoolOpt(&sessionMailOpts.done, "done", "", false, cliText("cli.mail.ack.done"))
 			}, Func: runSessionMailAck},
-			{Name: "read", Desc: "Read a letter (this marks it read: it is not injected again)", Config: idArg, Func: runSessionMailRead},
+			{Name: "read", Desc: cliText("cli.session.mail.read.desc"), Config: idArg, Func: runSessionMailRead},
 			{
 				Name: "reply",
-				Desc: "Answer a letter in its thread (the answer goes back to the sender)",
+				Desc: cliText("cli.session.mail.reply.desc"),
 				Config: func(c *gcli.Command) {
 					common(c)
 					c.AddArg("id", "letter id", true)
@@ -116,10 +116,10 @@ func newSessionMailCmd() *gcli.Command {
 				},
 				Func: runSessionMailReply,
 			},
-			{Name: "cancel", Desc: "Withdraw a letter that has not been delivered", Config: idArg, Func: runSessionMailCancel},
+			{Name: "cancel", Desc: cliText("cli.session.mail.cancel.desc"), Config: idArg, Func: runSessionMailCancel},
 			{
 				Name: "agents",
-				Desc: "List the mail agents (the names `agent:<name>` may use) and their resident sessions; --end stops one",
+				Desc: cliText("cli.session.mail.agents.desc"),
 				Config: func(c *gcli.Command) {
 					common(c)
 					c.StrOpt(&sessionMailAgentOpts.end, "end", "", "", "end the resident session of this agent name")
@@ -129,7 +129,7 @@ func newSessionMailCmd() *gcli.Command {
 			},
 			{
 				Name: "redact",
-				Desc: "Erase secrets from a letter (and from the collection-box summaries quoting it)",
+				Desc: cliText("cli.session.mail.redact.desc"),
 				Config: func(c *gcli.Command) {
 					common(c)
 					c.AddArg("id", "letter id", true)
