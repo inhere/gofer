@@ -55,7 +55,8 @@ type Options struct {
 	// poll holds a request for up to a minute; contexts bound every call instead).
 	HTTP *http.Client
 	// Remote replaces the base address of the link for every call (the link was made for another
-	// network, or a tunnel is in the way). Empty = use the link's address.
+	// network, or a tunnel is in the way). Empty = use the link's address. "host" or "host:<port>"
+	// finds this container's host by probing (see resolveHostRemote), for `gofer tool proxy`.
 	Remote string
 }
 
@@ -202,7 +203,11 @@ func (c *Client) Join(ctx context.Context, rawLink, name string) (State, error) 
 	}
 	base := link.Base
 	if c.remote != "" {
-		base = c.remote
+		// "host[:port]" means the proxy on this container's host: find its address once, here,
+		// and keep the address that answered (the state records it for every later call).
+		if base, err = c.resolveHostRemote(ctx, c.remote); err != nil {
+			return State{}, err
+		}
 	}
 	var out struct {
 		Group     string `json:"group"`

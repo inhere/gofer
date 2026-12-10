@@ -397,7 +397,7 @@ guest join	desc	用邀请链接加入访客组。token 是链接里 '#' 之后�
 guest join	help	
 guest join	examples	
 guest join	flag name	对方看到的名字（默认：本机主机名）
-guest join	flag remote	改用这个地址而非链接里的地址（服务器前面的隧道或反代）
+guest join	flag remote	改用这个地址而非链接里的地址（服务器前面的隧道或反代）；写 host[:端口] 则在本容器的主机上查找 gofer tool proxy（端口默认 18767）
 guest kick	desc	把一个访客移出该组
 guest kick	help	
 guest kick	examples	

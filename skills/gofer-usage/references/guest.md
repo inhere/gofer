@@ -76,15 +76,15 @@ gofer guest get <组> <文件 id> [-o 路径]
 
 ```bash
 # 宿主机（能访问到 server）
-gofer tool proxy --to http://<server-address>:8767 [--listen 0.0.0.0:18767] [--all]
+gofer tool proxy --to http://<server-address>:8767 [--listen <地址:端口>] [--all]
 
 # 容器里
-gofer guest join '<邀请链接>' --remote http://<主机地址>:18767
+gofer guest join "<邀请链接>" --remote host
 ```
 
+- `--remote host`（或 `host:<端口>`，端口默认 18767）：在容器里依次探测宿主机的常见地址——`host.docker.internal`、`gateway.docker.internal`、容器的默认网关、`192.168.65.254` / `192.168.65.2`（Docker Desktop）——用第一个能访问到代理的地址，记进本地状态，之后的命令都走它。都不通时报错并列出试过的地址。也可以直接写 `--remote http://<主机地址>:18767`。
 - 默认只放行 `/g/` 之下的访客路由（含 `/g/guest.js`、`/g/guest.css`），其它路径一律 403；`--all` 才转发全部路径。代理不做身份校验，member token 仍由 server 校验。
-- `<主机地址>` 是容器看到宿主机的地址，三种常见取法，在容器里逐个试：`host.docker.internal`、`192.168.65.254`（Docker Desktop）、容器自己的默认网关（容器里 `ip route` 的 `default via` 那一行）。
-- 默认监听 `127.0.0.1:18767`，只对本机可见；容器要用就把 `--listen` 改成 `0.0.0.0:18767`（或宿主机对容器可见的那个地址）。监听地址不是回环地址时启动会打印一条警告——这个端口在网络上可达。
+- 默认监听 `127.0.0.1:18767`。Docker Desktop 的容器经宿主机地址访问时落在宿主机的回环上，这样就够用；其它环境（如 Linux 原生 docker 经默认网关访问）访问不到时，把 `--listen` 改成宿主机对容器可见的地址。监听地址不是回环地址时启动会打印一条警告——这个端口在网络上可达。
 - 长轮询（最长 50 秒）与 WebSocket 都照常走，代理不设整体超时；每个请求打一行日志（时间、方法、路径、状态码、耗时），不记 query、不记任何请求头。
 - 前台运行，Ctrl+C 结束。
 
