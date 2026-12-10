@@ -33,7 +33,7 @@ var jobResultOpts struct {
 func newJobResultCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "result",
-		Desc: "Report how this job ended (pass|rework|fail|human|skip): the CLI face of gofer_submit_result, for agents whose session has no gofer MCP",
+		Desc: cliText("cli.job.result.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
