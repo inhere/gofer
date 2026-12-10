@@ -1,15 +1,156 @@
-body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; max-width: 48rem; line-height: 1.4; }
-h1 { font-size: 1.3rem; }
-.note { color: #444; }
-.error { color: #b00020; }
-.messages { list-style: none; padding: 0; }
-.msg { border: 1px solid #ccc; border-radius: 6px; margin: .5rem 0; padding: .5rem .75rem; }
-.msg.in { background: #f2f7ff; }
-.msg.sys { background: #f5f5f5; color: #555; }
-.msg .who { font-weight: 600; margin-right: .5rem; }
-.msg .at { color: #777; font-size: .85rem; }
-.msg .body { white-space: pre-wrap; word-break: break-word; margin: .4rem 0 0; font-family: inherit; }
-.file { margin-top: .4rem; }
-.compose, .join { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
-textarea, input[type="text"] { font: inherit; padding: .4rem; }
-button { font: inherit; padding: .4rem .8rem; width: fit-content; }
+:root {
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --ink: #1f2328;
+  --ink-2: #57606a;
+  --line: #d8dee4;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --mine: #e8f0fe;
+  --theirs: #ffffff;
+  --sys: #f6f8fa;
+  --danger: #b42318;
+  --radius: 10px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --card: #171a21;
+    --ink: #e6e8eb;
+    --ink-2: #9aa4b2;
+    --line: #2b313b;
+    --accent: #5b8def;
+    --mine: #1d2b45;
+    --theirs: #1c2029;
+    --sys: #14171d;
+    --danger: #f97066;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#app {
+  max-width: 46rem;
+  margin: 2rem auto;
+  padding: 1.25rem 1.5rem 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+@media (max-width: 600px) {
+  #app { margin: 0; min-height: 100vh; border: 0; border-radius: 0; padding: 1rem; }
+}
+
+h1 { margin: 0 0 .25rem; font-size: 1.35rem; font-weight: 650; }
+.note { margin: .25rem 0 .75rem; color: var(--ink-2); }
+.error { margin: .25rem 0 0; color: var(--danger); min-height: 1.2em; }
+.error:empty { min-height: 0; }
+
+/* conversation */
+.messages {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+.msg {
+  max-width: 85%;
+  padding: .55rem .8rem .6rem;
+  background: var(--theirs);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  border-top-left-radius: 3px;
+  align-self: flex-start;
+}
+.msg.in { /* this visitor's own message */
+  align-self: flex-end;
+  background: var(--mine);
+  border-color: transparent;
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: 3px;
+}
+.msg.sys {
+  align-self: center;
+  max-width: 100%;
+  background: var(--sys);
+  border-style: dashed;
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: .9em;
+}
+.msg .who { font-weight: 600; font-size: .85em; margin-right: .5rem; }
+.msg .at { color: var(--ink-2); font-size: .8em; }
+.msg .body {
+  margin: .3rem 0 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.msg .body:empty { display: none; }
+
+/* forms */
+.compose, .join {
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.join { border-top: 0; padding-top: 0; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.join input[type="text"] { flex: 1 1 14rem; }
+.join .error { flex-basis: 100%; }
+
+textarea, input[type="text"] {
+  font: inherit;
+  color: inherit;
+  padding: .55rem .7rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+}
+textarea { resize: vertical; min-height: 4.5rem; }
+textarea:focus, input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+input[type="file"] { font-size: .9em; color: var(--ink-2); }
+
+button {
+  font: inherit;
+  width: fit-content;
+  padding: .45rem 1.1rem;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.08); }
+button:disabled { opacity: .55; cursor: default; filter: none; }
+.compose button[type="submit"] { align-self: flex-end; }
+
+/* attachment chips inside a message */
+button.file {
+  display: inline-block;
+  margin: .4rem .4rem 0 0;
+  padding: .2rem .6rem;
+  font-size: .85em;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+button.file::before { content: "📎 "; }
+button.file:hover { border-color: var(--accent); filter: none; }
+
+a { color: var(--accent); }
