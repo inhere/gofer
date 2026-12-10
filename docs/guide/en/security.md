@@ -17,7 +17,7 @@ It is written for the deployment it is built for: **one developer, or a small te
 - For single-machine use, tighten it: `server.addr: 127.0.0.1:8765`. Open it to a LAN address only when other machines (workers, your phone, a colleague) need to connect.
 - Do not expose the server directly to the internet. For remote access use a VPN, a tunnel, or a reverse proxy with TLS that only admits trusted sources.
 - Behind a reverse proxy: pass the `Upgrade` header (WebSocket), disable response buffering, and keep the idle timeout above 60 seconds, or the console drops and log streams break.
-- For HTTPS (installing the console as a phone app, web push, access across networks): configure `server.tls`, generate a self-signed CA and certificate with `gofer tool cert --hosts <server-ip>`, and follow [https-pwa.md](../../runbook/https-pwa.md).
+- For HTTPS (installing the console as a phone app, web push, access across networks): configure `server.tls`, generate a self-signed CA and certificate with `gofer tool cert --hosts <server-ip>`, and follow [https-pwa.md](../../runbook/https-pwa.md) (Chinese).
 
 ## Several callers, and permission ceilings
 
@@ -42,7 +42,7 @@ server:
 
 - A **ceiling** is "the furthest this caller can reach": projects, runners, workers, agents, whether `exec` is allowed, whether it may write global memories, and whether it is read-only. What it can actually do is the intersection of the existing permission and the ceiling — both have to allow it. A caller without a `ceiling` behaves as before.
 - When a `ceiling` is written, **the local runner (`local` / `server`) and `exec` are denied by default**; you have to list `runners: [local]` or `allow_exec: true` explicitly. Once you do, the ceiling no longer constitutes a security boundary (the local runner is a host shell), and the server prints a warning at startup.
-- Permissions come in two layers: the **ceiling** decides what is in range, **permissions** decide what may be done with it. The fine-grained permissions (read other people's jobs, accept jobs, edit config, manage workers …) are catalogued in [`docs/reference/permissions.md`](../../reference/permissions.md). A root administrator can grant them temporarily to one terminal session from the console (1 / 4 / 24 hours, renewable) — **whoever can type in that terminal gets those permissions**.
+- Permissions come in two layers: the **ceiling** decides what is in range, **permissions** decide what may be done with it. The fine-grained permissions (read other people's jobs, accept jobs, edit config, manage workers …) are catalogued in [`docs/reference/permissions.md`](../../reference/permissions.md) (Chinese). A root administrator can grant them temporarily to one terminal session from the console (1 / 4 / 24 hours, renewable) — **whoever can type in that terminal gets those permissions**.
 - Out-of-range access is answered with "does not exist" (404), not "exists but forbidden".
 
 Why both exist:

@@ -142,7 +142,7 @@ Browse to `http://<server>:8765/` and paste the token. The home page, **Today**,
 
 - If the page does not load, check `server.addr` — a server bound to `127.0.0.1` is reachable only from that machine.
 - The console is served by `gofer serve` itself; only a `go install` binary shows a placeholder there.
-- For HTTPS, a PWA install and web push, configure `server.tls` and see [https-pwa.md](../../runbook/https-pwa.md).
+- For HTTPS, a PWA install and web push, configure `server.tls` and see [https-pwa.md](../../runbook/https-pwa.md) (Chinese).
 
 ## 6. Add a second machine (worker)
 
@@ -198,5 +198,6 @@ If no session shows up: hooks are per agent and per machine — the session must
 - [concepts.md](concepts.md) — what a server, worker, runner, agent, project, job, plan and session are, and how they fit together.
 - [features.md](features.md) — everything gofer does, one section per area, with links to the detailed references.
 - [security.md](security.md) — read this before letting another person or machine in.
-- [scenarios.md](../scenarios.md) — seven worked recipes (Chinese).
+- [stability.md](stability.md) — what you can rely on today, what is still experimental, and how to upgrade and roll back.
+- [scenarios.md](../scenarios.md) (Chinese) — seven worked recipes.
 - Inside your agent: `gofer repo prime` (issues and memories from the repository), `gofer issue brief <id>`, `gofer plan brief <plan>`.
