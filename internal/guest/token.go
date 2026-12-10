@@ -48,8 +48,10 @@ func randomID(prefix string, nBytes int) string {
 	return prefix + strings.ToLower(idEnc.EncodeToString(b))
 }
 
-// newGroupID is "gg-" + 128 random bits.
-func newGroupID() string { return randomID("gg-", 16) }
+// newGroupID is "gg-" + 64 random bits (13 base32 characters). The id is not a credential: every
+// group route also needs an invite, member or owner token, and /g/{group} answers the same for a
+// group that does not exist. 64 bits keep it unguessable while short enough to read out.
+func newGroupID() string { return randomID("gg-", 8) }
 
 // newMemberID is "gm-" + 64 random bits.
 func newMemberID() string { return randomID("gm-", 8) }
