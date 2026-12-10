@@ -279,9 +279,16 @@ func openBrowser(u string) error {
 // printGuestVisitorMessages renders the messages a waiting visitor received.
 func printGuestVisitorMessages(c *gcli.Command, msgs []guestclient.Message) {
 	for _, m := range msgs {
-		who := cliText("cli.guest.who_system")
-		if m.FromOwner() {
-			who = cliText("cli.guest.who_owner")
+		// The visitor's view: its own messages are "you", the group owner's are "host". The owner
+		// labels (who_owner = "you") are the other side's perspective and must not be reused here.
+		var who string
+		switch m.Dir {
+		case "in":
+			who = cliText("cli.guest.who_self")
+		case "out":
+			who = cliText("cli.guest.who_host")
+		default:
+			who = cliText("cli.guest.who_system")
 		}
 		c.Println(cliText("cli.guest.show.msg_line", "id", m.ID, "at", guestTime(m.At), "who", who, "text", m.Text))
 		for _, f := range m.Files {

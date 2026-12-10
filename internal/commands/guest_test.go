@@ -191,6 +191,10 @@ func TestGuestCommandsRoundTrip(t *testing.T) {
 	if !strings.Contains(out, "got them") || !strings.Contains(out, "answer.md") {
 		t.Fatalf("guest wait did not receive the reply:\n%s", out)
 	}
+	// The visitor's view: the owner's reply is from "host", never "you" (that is the owner's label).
+	if !regexp.MustCompile(`host: [^\n]*got them`).MatchString(out) || strings.Contains(out, "you: ") {
+		t.Errorf("guest wait labelled the owner's reply wrongly:\n%s", out)
+	}
 	fid := guestFilePattern.FindString(out)
 	if fid == "" {
 		t.Fatalf("the reply's attachment id is missing from:\n%s", out)
