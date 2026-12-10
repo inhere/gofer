@@ -97,12 +97,12 @@ func NewWorkflowCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "workflow",
 		Aliases: []string{"wf"},
-		Desc:    "Submit and manage workflows (job chains) via the bridge server",
+		Desc:    cliText("cli.workflow.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "run",
 				Aliases: []string{"add"},
-				Desc:    "Submit a workflow from a yaml or json file (title + steps[])",
+				Desc:    cliText("cli.workflow.run.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -116,7 +116,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "pick",
-				Desc: "Select a fan of a join=pick step and continue the workflow",
+				Desc: cliText("cli.workflow.pick.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -133,7 +133,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "template",
-				Desc: "List, show, save or remove workflow templates",
+				Desc: cliText("cli.workflow.template.desc"),
 				Subs: []*gcli.Command{
 					{
 						Name: "ls", Aliases: []string{"list"},
@@ -157,7 +157,7 @@ func NewWorkflowCmd() *gcli.Command {
 					},
 					{
 						Name: "save",
-						Desc: "Save a template file to the global scope or a project workspace (validated first)",
+						Desc: cliText("cli.workflow.template.save.desc"),
 						Config: func(c *gcli.Command) {
 							bindTemplateWriteFlags(c)
 							c.StrOpt(&wfTemplateWriteOpts.file, "file", "f", "", "template YAML file to read (default: stdin)")
@@ -167,7 +167,7 @@ func NewWorkflowCmd() *gcli.Command {
 					},
 					{
 						Name: "rm", Aliases: []string{"remove", "delete"},
-						Desc: "Remove a global or project template",
+						Desc: cliText("cli.workflow.template.rm.desc"),
 						Config: func(c *gcli.Command) {
 							bindTemplateWriteFlags(c)
 							c.AddArg("name", "workflow template name", true)
@@ -178,7 +178,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "init",
-				Desc: "Write a starter workflow file (.gofer/workflows/verify.yaml or release.yaml) for a repository",
+				Desc: cliText("cli.workflow.init.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&wfInitOpts.dir, "dir", "", "", "repository directory (default: the current directory)")
@@ -189,7 +189,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "save-as-template",
-				Desc: "Save a workflow's exported spec as a named template",
+				Desc: cliText("cli.workflow.save-as-template.desc"),
 				Config: func(c *gcli.Command) {
 					bindTemplateWriteFlags(c)
 					c.AddArg("id", "workflow id", true)
@@ -199,7 +199,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "rerun",
-				Desc: "Re-run a finished workflow as a new one: only its failed steps, or from a step on",
+				Desc: cliText("cli.workflow.rerun.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -212,7 +212,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Query a workflow's status + step chain",
+				Desc: cliText("cli.workflow.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -223,7 +223,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name:    "list",
-				Desc:    "List workflows with an optional status filter",
+				Desc:    cliText("cli.workflow.list.desc"),
 				Aliases: []string{"ls"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -235,7 +235,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "cancel",
-				Desc: "Cancel a running workflow",
+				Desc: cliText("cli.workflow.cancel.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -245,7 +245,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "export",
-				Desc: "Export a workflow's spec (secrets stripped) for re-import; default yaml (= `wf run` format)",
+				Desc: cliText("cli.workflow.export.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -257,7 +257,7 @@ func NewWorkflowCmd() *gcli.Command {
 			},
 			{
 				Name: "events",
-				Desc: "Print a workflow's lifecycle event timeline",
+				Desc: cliText("cli.workflow.events.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

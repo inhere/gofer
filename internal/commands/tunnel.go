@@ -31,7 +31,7 @@ var tunnelOpts struct {
 
 // NewTunnelCmd builds tunnel subcommands.
 func NewTunnelCmd() *gcli.Command {
-	f := &gcli.Command{Name: "forward", Aliases: []string{"fwd"}, Desc: "Forward local ports (or a local SOCKS5 proxy) through a worker tunnel.", Config: func(c *gcli.Command) {
+	f := &gcli.Command{Name: "forward", Aliases: []string{"fwd"}, Desc: cliText("cli.tunnel.forward.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		bindServerFlags(c)
 		c.StrOpt(&tunnelOpts.worker, "worker", "w", "", "worker id")
@@ -41,7 +41,7 @@ func NewTunnelCmd() *gcli.Command {
 		c.StrOpt(&tunnelOpts.name, "name", "n", "", "saved preset name (gofer tunnel saved)")
 		c.AddArg("spec", "forward spec: [udp/][bind:]lport:host:port, [udp/]=ip:port (listen on the target's own address) or socks/[bind:]port (SOCKS5 / HTTP CONNECT proxy, loopback only); one or more, comma or space separated; optional with --name", false, true)
 	}, Func: runTunnelForward}
-	save := &gcli.Command{Name: "save", Aliases: []string{"record"}, Desc: "Save a forward preset for reuse with --name (stored on the server).", Config: func(c *gcli.Command) {
+	save := &gcli.Command{Name: "save", Aliases: []string{"record"}, Desc: cliText("cli.tunnel.save.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		// TUN-03: `save` writes the server's preset store, so it needs the connection
 		// flags — without them a client node could not choose which hub to save to (the
@@ -53,26 +53,26 @@ func NewTunnelCmd() *gcli.Command {
 		c.AddArg("name", "preset name", true, false)
 		c.AddArg("spec", "forward spec: [udp/][bind:]lport:host:port, [udp/]=ip:port or socks/[bind:]port (one or more)", true, true)
 	}, Func: runTunnelSave}
-	saved := &gcli.Command{Name: "saved", Aliases: []string{"profiles"}, Desc: "List the forward presets saved on the server.", Config: func(c *gcli.Command) { bindConfigFlag(c); bindServerFlags(c) }, Func: runTunnelSaved}
-	forget := &gcli.Command{Name: "forget", Desc: "Delete a saved forward preset.", Config: func(c *gcli.Command) {
+	saved := &gcli.Command{Name: "saved", Aliases: []string{"profiles"}, Desc: cliText("cli.tunnel.saved.desc"), Config: func(c *gcli.Command) { bindConfigFlag(c); bindServerFlags(c) }, Func: runTunnelSaved}
+	forget := &gcli.Command{Name: "forget", Desc: cliText("cli.tunnel.forget.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		bindServerFlags(c)
 		c.AddArg("name", "preset name", true, false)
 	}, Func: runTunnelForget}
-	ch := &gcli.Command{Name: "check", Desc: "Check connectivity to a worker tunnel target.", Config: func(c *gcli.Command) {
+	ch := &gcli.Command{Name: "check", Desc: cliText("cli.tunnel.check.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		bindServerFlags(c)
 		c.StrOpt(&tunnelOpts.worker, "worker", "w", "", "worker id")
 		c.StrOpt(&tunnelOpts.name, "name", "n", "", "check every target of a saved preset")
 		c.AddArg("target", "[udp/]host:port", false)
 	}, Func: runTunnelCheck}
-	ls := &gcli.Command{Name: "ls", Aliases: []string{"list"}, Desc: "List active worker tunnels.", Config: func(c *gcli.Command) { bindConfigFlag(c); bindServerFlags(c) }, Func: runTunnelList}
-	stopFw := &gcli.Command{Name: "stop", Desc: "Ask a running `tunnel forward` process (any machine) to exit; it stops at its next heartbeat (<= 30s).", Config: func(c *gcli.Command) {
+	ls := &gcli.Command{Name: "ls", Aliases: []string{"list"}, Desc: cliText("cli.tunnel.ls.desc"), Config: func(c *gcli.Command) { bindConfigFlag(c); bindServerFlags(c) }, Func: runTunnelList}
+	stopFw := &gcli.Command{Name: "stop", Desc: cliText("cli.tunnel.stop.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		bindServerFlags(c)
 		c.AddArg("id", "forwarder id, as listed by `gofer tun ls`", true, false)
 	}, Func: runTunnelStop}
-	return &gcli.Command{Name: "tunnel", Aliases: []string{"tun"}, Desc: "Manage TCP/UDP tunnels.", Subs: []*gcli.Command{f, ch, ls, stopFw, save, saved, forget}}
+	return &gcli.Command{Name: "tunnel", Aliases: []string{"tun"}, Desc: cliText("cli.tunnel.desc"), Subs: []*gcli.Command{f, ch, ls, stopFw, save, saved, forget}}
 }
 func tunnelClient() (*client.Client, error) {
 	return newClient(config.InputCfgFile, jobConnOpts.server, jobConnOpts.token)

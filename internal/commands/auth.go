@@ -56,7 +56,7 @@ const authGrantRenewMaxSec = 24 * 60 * 60
 func NewAuthCmd() *gcli.Command {
 	whoami := &gcli.Command{
 		Name: "whoami",
-		Desc: "Show which caller this credential is and the permissions it holds",
+		Desc: cliText("cli.auth.whoami.desc"),
 		Help: `Prints the caller id, whether it is a root administrator, every permission it holds with
 its source (root / config / db) and the grant a database permission came from.
 
@@ -77,7 +77,7 @@ nothing is attached — a request never guesses a session.
 	}
 	routes := &gcli.Command{
 		Name: "routes",
-		Desc: "List the server's routes and the permissions each one needs",
+		Desc: cliText("cli.auth.routes.desc"),
 		Help: `Prints every route of the running server with its declaration: who may call it
 (require / in_handler / public / no_user_surface), the permissions it asks for, and which other
 credential reaches it (a job credential, a worker token, or the route's own ticket / token).
@@ -95,7 +95,7 @@ credential reaches it (a job credential, a worker token, or the route's own tick
 	// cannot be changed by it — renewing only moves expires_at.
 	renew := &gcli.Command{
 		Name: "renew",
-		Desc: "Give a session grant more time: renew <grant-id> --for <dur> (at most 24h)",
+		Desc: cliText("cli.auth.grant.renew.desc"),
 		Help: `Pushes back the deadline of a session grant that is still in force: the new deadline is now
 plus --for, at most 24 hours. Only the deadline moves — the granted pattern, what it expands to,
 the grantor and the session it is bound to all stay as they are, so a renewal cannot widen a grant.
@@ -116,12 +116,12 @@ prints its reason — grant it again from the web console instead.
 	}
 	tree := &gcli.Command{
 		Name: "grant",
-		Desc: "Renew a grant that is still in force (creation and revoking happen on the web console)",
+		Desc: cliText("cli.auth.grant.desc"),
 		Subs: []*gcli.Command{renew},
 	}
 	return &gcli.Command{
 		Name: "auth",
-		Desc: "Inspect permissions: who this credential is, what it holds, what routes need",
+		Desc: cliText("cli.auth.desc"),
 		Subs: []*gcli.Command{whoami, routes, tree, newAuthCallerCmd(), newAuthAuditCmd()},
 	}
 }

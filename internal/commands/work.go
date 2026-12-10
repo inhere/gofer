@@ -54,11 +54,11 @@ func NewWorkCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "work",
 		Aliases: []string{"wk"},
-		Desc:    "Work items: what you are doing across terminal sessions (list / show / set / park / remind / report / merge) — a session reports with `work report`",
+		Desc:    cliText("cli.work.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name: "ls", Aliases: []string{"list"},
-				Desc: "List open work items (most recently active first)",
+				Desc: cliText("cli.work.ls.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.StrOpt(&workOpts.status, "status", "", "", "filter by status (comma-separated): "+strings.Join(jobstore.WorkStatuses, "|"))
@@ -73,7 +73,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkList,
 			},
 			{
-				Name: "capture", Desc: "Jot an idea / issue / request / note into the capture box (status captured; sort it later from `work ls --status captured`)",
+				Name: "capture", Desc: cliText("cli.work.capture.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("text", "what to record", true)
@@ -83,7 +83,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkCapture,
 			},
 			{
-				Name: "show", Desc: "Show one work item with its sessions, links and journal",
+				Name: "show", Desc: cliText("cli.work.show.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id (unique prefix ok)", true)
@@ -91,7 +91,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkShow,
 			},
 			{
-				Name: "new", Desc: "Create a work item",
+				Name: "new", Desc: cliText("cli.work.new.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("title", "title", true)
@@ -101,7 +101,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkNew,
 			},
 			{
-				Name: "set", Desc: "Change fields (a status you set here wins over the session-derived one; `--auto` hands it back)",
+				Name: "set", Desc: cliText("cli.work.set.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -114,7 +114,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkSet,
 			},
 			{
-				Name: "note", Desc: "Append a note to the journal",
+				Name: "note", Desc: cliText("cli.work.note.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -123,7 +123,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkNote,
 			},
 			{
-				Name: "park", Desc: "Park it (status parked) until a time and/or a condition; --captured parks every capture-box item instead",
+				Name: "park", Desc: cliText("cli.work.park.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id (omit with --captured)", false)
@@ -134,7 +134,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkPark,
 			},
 			{
-				Name: "remind", Desc: "Set (or --clear) the reminder time",
+				Name: "remind", Desc: cliText("cli.work.remind.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -144,7 +144,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkRemind,
 			},
 			{
-				Name: "report", Desc: "Report where you are (a session runs this when asked): goal / status / blocker / next step / summary",
+				Name: "report", Desc: cliText("cli.work.report.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", cliText("cli.work.report_id_arg"), false)
@@ -170,7 +170,7 @@ func NewWorkCmd() *gcli.Command {
 			},
 			{
 				Name: "summarize", Aliases: []string{"tidy"},
-				Desc: "Tidy a work item up now: a cheap one-shot model reads the session's transcript tail and fills goal / blocker / next (what a person or the session wrote becomes a suggestion, see `work accept`)",
+				Desc: cliText("cli.work.summarize.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -178,7 +178,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkSummarize,
 			},
 			{
-				Name: "accept", Desc: "Adopt a tidy-up suggestion (field: goal | blocker | blocker_kind | next | summary | status_hint)",
+				Name: "accept", Desc: cliText("cli.work.accept.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -187,7 +187,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkAccept,
 			},
 			{
-				Name: "dismiss", Desc: "Drop a tidy-up suggestion (the same proposal is not made again)",
+				Name: "dismiss", Desc: cliText("cli.work.dismiss.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -197,7 +197,7 @@ func NewWorkCmd() *gcli.Command {
 			},
 			{
 				Name: "requests", Aliases: []string{"reqs"},
-				Desc: "Show the request ledger (report / hand-over / tidy-up asks and what became of them); with no id, every item",
+				Desc: cliText("cli.work.requests.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id (omit for all items)", false)
@@ -207,7 +207,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkRequests,
 			},
 			{
-				Name: "link", Desc: "Link an issue / plan / todo / job / session / document (--rm removes); a doc takes --role design|plan, a job --role review",
+				Name: "link", Desc: cliText("cli.work.link.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -224,7 +224,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkLink,
 			},
 			{
-				Name: "to-todo", Desc: "Turn a work item into a plan todo (an existing --plan, or a new plan) and link it back; a second conversion is refused",
+				Name: "to-todo", Desc: cliText("cli.work.to-todo.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id", true)
@@ -234,7 +234,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkToTodo,
 			},
 			{
-				Name: "dispatch", Desc: "Hand a captured item over: to a session (sends its text as a letter the session reads at its next turn), to an already-submitted job (links it), to a todo, to a repo issue, or archive / drop it",
+				Name: "dispatch", Desc: cliText("cli.work.dispatch.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "work item id (unique prefix ok)", true)
@@ -248,7 +248,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkDispatch,
 			},
 			{
-				Name: "merge", Desc: "Merge other work items into <id> (sessions, links and journals move over)",
+				Name: "merge", Desc: cliText("cli.work.merge.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "target work item id", true)
@@ -257,7 +257,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkMerge,
 			},
 			{
-				Name: "split", Desc: "Split a new work item out of <id> (--session moves sessions; --keep leaves them on both)",
+				Name: "split", Desc: cliText("cli.work.split.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "source work item id", true)
@@ -270,7 +270,7 @@ func NewWorkCmd() *gcli.Command {
 			},
 			{
 				Name: "rm", Aliases: []string{"delete"},
-				Desc: "Permanently delete finished (done / dropped) work items with everything attached: `work rm <id>...` or `work rm --status dropped` (a person's decision: not available to sessions, the steward or MCP)",
+				Desc: cliText("cli.work.rm.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("ids", "work item ids (unique prefix ok)", false, true)
@@ -281,7 +281,7 @@ func NewWorkCmd() *gcli.Command {
 				Func: runWorkRm,
 			},
 			{
-				Name: "digest", Desc: "Show the daily work digest (deterministic); --send queues it to the webhooks now",
+				Name: "digest", Desc: cliText("cli.work.digest.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.BoolOpt(&workOpts.send, "send", "", false, "send it now as a work.digest notification")

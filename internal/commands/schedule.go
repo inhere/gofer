@@ -64,11 +64,11 @@ func NewScheduleCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "schedule",
 		Aliases: []string{"sch"},
-		Desc:    "Manage schedules via the bridge server",
+		Desc:    cliText("cli.schedule.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name: "add",
-				Desc: "Create a schedule from a job request",
+				Desc: cliText("cli.schedule.add.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -79,7 +79,7 @@ func NewScheduleCmd() *gcli.Command {
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-				Desc:    "List schedules",
+				Desc:    cliText("cli.schedule.list.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -89,7 +89,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Show a schedule",
+				Desc: cliText("cli.schedule.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -99,7 +99,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "events",
-				Desc: "List a schedule's own events (run_skipped, run_failed, paused…), newest first",
+				Desc: cliText("cli.schedule.events.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -111,7 +111,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "enable",
-				Desc: "Enable a schedule",
+				Desc: cliText("cli.schedule.enable.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -121,7 +121,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "disable",
-				Desc: "Disable a schedule",
+				Desc: cliText("cli.schedule.disable.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -131,7 +131,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "edit",
-				Desc: "Edit a schedule in place: cron/at, title, params, enabled, timeout, overlap, run limits (the command, agent, runner and project cannot change)",
+				Desc: cliText("cli.schedule.edit.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -151,7 +151,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "run",
-				Desc: "Run a schedule now",
+				Desc: cliText("cli.schedule.run.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -162,7 +162,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "rotate-token",
-				Desc: "Mint a fresh webhook trigger token for a schedule (also enables the webhook on one created without --webhook)",
+				Desc: cliText("cli.schedule.rotate-token.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -172,7 +172,7 @@ func NewScheduleCmd() *gcli.Command {
 			},
 			{
 				Name: "rm",
-				Desc: "Delete a schedule",
+				Desc: cliText("cli.schedule.rm.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

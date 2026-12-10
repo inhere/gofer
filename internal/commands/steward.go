@@ -46,30 +46,30 @@ func NewStewardCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "steward",
 		Aliases: []string{"stw"},
-		Desc:    "The work steward: a resident agent that schedules and tidies your work items (status / start / stop / ask / notes / review)",
+		Desc:    cliText("cli.steward.desc"),
 		Subs: []*gcli.Command{
 			{
-				Name: "status", Desc: "Show whether the steward is on, which agent, whether a session is running, and the last review",
+				Name: "status", Desc: cliText("cli.steward.status.desc"),
 				Config: bind,
 				Func:   runStewardStatus,
 			},
 			{
-				Name: "start", Desc: "Open the steward session now (it also starts on demand: a question, the daily review)",
+				Name: "start", Desc: cliText("cli.steward.start.desc"),
 				Config: bind,
 				Func:   runStewardStart,
 			},
 			{
-				Name: "restart", Desc: "End the session and open a fresh one from the prime (nothing is lost: it lives in the database)",
+				Name: "restart", Desc: cliText("cli.steward.restart.desc"),
 				Config: bind,
 				Func:   runStewardRestart,
 			},
 			{
-				Name: "stop", Desc: "End the steward session (the next need rebuilds it)",
+				Name: "stop", Desc: cliText("cli.steward.stop.desc"),
 				Config: bind,
 				Func:   runStewardStop,
 			},
 			{
-				Name: "ask", Desc: "Put a question to the steward (it starts if needed); prints its reply",
+				Name: "ask", Desc: cliText("cli.steward.ask.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("question", cliText("cli.steward.ask.question_arg"), true)
@@ -79,7 +79,7 @@ func NewStewardCmd() *gcli.Command {
 				Func: runStewardAsk,
 			},
 			{
-				Name: "notes", Desc: "Show the steward's notes (versioned Markdown); --edit opens $EDITOR and saves a new version; --history lists versions",
+				Name: "notes", Desc: cliText("cli.steward.notes.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.BoolOpt(&stewardOpts.edit, "edit", "e", false, "edit the notes in $VISUAL/$EDITOR and save a new version")
@@ -90,7 +90,7 @@ func NewStewardCmd() *gcli.Command {
 				Func: runStewardNotes,
 			},
 			{
-				Name: "review", Desc: "Run a review now: the steward looks at the work items that changed since the last one (--force: even if none did)",
+				Name: "review", Desc: cliText("cli.steward.review.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.BoolOpt(&stewardOpts.force, "force", "", false, "review even when nothing changed")
@@ -106,12 +106,12 @@ func NewStewardCmd() *gcli.Command {
 				Func: runStewardObservations,
 			},
 			{
-				Name: "merges", Desc: "List the merge suggestions the steward recorded (a person confirms them: `merge-accept` / `merge-dismiss`)",
+				Name: "merges", Desc: cliText("cli.steward.merges.desc"),
 				Config: bind,
 				Func:   runStewardMerges,
 			},
 			{
-				Name: "merge-accept", Desc: "Accept a merge suggestion: performs the merge",
+				Name: "merge-accept", Desc: cliText("cli.steward.merge-accept.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "suggestion id (from `steward merges`)", true)
@@ -119,7 +119,7 @@ func NewStewardCmd() *gcli.Command {
 				Func: func(c *gcli.Command, _ []string) error { return runStewardMergeDecision(c, true) },
 			},
 			{
-				Name: "merge-dismiss", Desc: "Dismiss a merge suggestion",
+				Name: "merge-dismiss", Desc: cliText("cli.steward.merge-dismiss.desc"),
 				Config: func(c *gcli.Command) {
 					bind(c)
 					c.AddArg("id", "suggestion id (from `steward merges`)", true)

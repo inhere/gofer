@@ -63,7 +63,7 @@ var authCallerOpts struct {
 func newAuthCallerCmd() *gcli.Command {
 	add := &gcli.Command{
 		Name: "add",
-		Desc: "Create a caller and print its token once (the token is never shown again)",
+		Desc: cliText("cli.auth.caller.add.desc"),
 		Help: `Creates a caller of this deployment and prints the token ONCE: the server keeps only its
 sha256, so a lost token has to be rotated, not recovered. The caller works on the next
 request — no reload, no restart, and the configuration file is not touched.
@@ -100,7 +100,7 @@ configuration file and a worker binding all refuse the same id.
 	}
 	ls := &gcli.Command{
 		Name: "ls",
-		Desc: "List the callers: source, state, token hint, ceiling and quota",
+		Desc: cliText("cli.auth.caller.ls.desc"),
 		Help: `Lists every caller this deployment knows: the ones declared in the configuration file and
 the ones stored in the database, including the disabled and the taken-over ones. The token is
 never shown — only ` + "`token_hint`" + `, which is enough to tell two tokens apart.
@@ -116,7 +116,7 @@ never shown — only ` + "`token_hint`" + `, which is enough to tell two tokens 
 	}
 	rotate := &gcli.Command{
 		Name: "rotate",
-		Desc: "Replace a caller's token; the old one stops working at once",
+		Desc: cliText("cli.auth.caller.rotate.desc"),
 		Help: `Replaces the caller's token and prints the new one ONCE. The old token stops working at
 once (an open long connection of that caller ends), and the caller keeps its state: rotating a
 disabled caller does not enable it.
@@ -139,7 +139,7 @@ its current expiry.
 	}
 	disable := &gcli.Command{
 		Name: "disable",
-		Desc: "Switch a caller off: it authenticates nothing and starts no new job",
+		Desc: cliText("cli.auth.caller.disable.desc"),
 		Help: `Switches a caller off. From the next request on its token authenticates nothing, every
 permission of it is empty, and no new job of its owner starts (queued jobs fail instead of
 running). The ceiling of the entry keeps bounding the jobs it already started, and the caller
@@ -157,7 +157,7 @@ A caller declared in the configuration file cannot be disabled here: edit the fi
 	}
 	enable := &gcli.Command{
 		Name: "enable",
-		Desc: "Bring a disabled caller back",
+		Desc: cliText("cli.auth.caller.enable.desc"),
 		Help: `Brings a disabled caller back: the same token works again (disabling is not revoking).
 
 A caller a configuration-file entry TOOK OVER (same id) can only come back after a rotation:
@@ -173,7 +173,7 @@ otherwise the token from before the takeover would work again.
 	}
 	setCeiling := &gcli.Command{
 		Name: "set-ceiling",
-		Desc: "Replace a caller's ceiling (or remove it with --no-ceiling)",
+		Desc: cliText("cli.auth.caller.set-ceiling.desc"),
 		Help: `Replaces what the caller may reach. The whole ceiling is replaced, so a dimension left out is
 not restricted — EXCEPT runners: with no --ceiling-runner the caller may NOT use the machine
 runner (local), only remote workers.
@@ -198,7 +198,7 @@ write); a stored caller's ceiling is written to the database and applies at once
 	}
 	setLimits := &gcli.Command{
 		Name: "set-limits",
-		Desc: "Replace a caller's quota (concurrency / submit rate)",
+		Desc: cliText("cli.auth.caller.set-limits.desc"),
 		Help: `Replaces the caller's quota overrides. A value left out means "take the server.governance
 default", so setting only --rate-limit clears the other two. A raised concurrency limit applies
 to the next job without a restart.
@@ -219,7 +219,7 @@ change it with "gofer auth caller set-ceiling".
 	}
 	audit := &gcli.Command{
 		Name: "audit",
-		Desc: "Show who changed which caller, when, with the masked values",
+		Desc: cliText("cli.auth.caller.audit.desc"),
 		Help: `Prints the audit lines of every caller change, newest first: who did it, when, which entry,
 and the masked before / after values (name, quota, ceiling, state, token hint — never a token
 and never its hash).
@@ -235,7 +235,7 @@ and never its hash).
 	}
 	repair := &gcli.Command{
 		Name: "repair",
-		Desc: "Make a broken stored caller startable again (offline, server stopped)",
+		Desc: cliText("cli.auth.caller.repair.desc"),
 		Help: `Repairs ONE stored caller while the server is NOT running, so a server that refuses to start
 because of that row starts again. It only ever makes the caller more restrictive and never
 deletes the row or touches the token hash:
@@ -262,7 +262,7 @@ server first, so the repair cannot race a running one (` + "`--force`" + ` repai
 	}
 	group := &gcli.Command{
 		Name: "caller",
-		Desc: "Manage callers: add, list, rotate, disable / enable, change the ceiling or the quota",
+		Desc: cliText("cli.auth.caller.desc"),
 		Subs: []*gcli.Command{add, ls, rotate, disable, enable, setCeiling, setLimits, audit, repair},
 	}
 	return group
