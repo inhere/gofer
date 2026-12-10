@@ -125,6 +125,7 @@ export const guestGroups: PageDict = {
     'guests.dir.in': '访客',
     'guests.dir.out': '你',
     'guests.dir.sys': '系统',
+    'guests.msg.to': '发给 {name}',
 
     // 一条往来
     'guests.msg.files': '附件',
@@ -242,6 +243,7 @@ export const guestGroups: PageDict = {
     'guests.dir.in': 'Visitor',
     'guests.dir.out': 'You',
     'guests.dir.sys': 'System',
+    'guests.msg.to': 'to {name}',
 
     'guests.msg.files': 'Attachments',
     'guests.msg.download': 'Download {name}',

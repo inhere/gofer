@@ -22,7 +22,9 @@ defineEmits<{ download: [file: GuestFileRef] }>()
     >
       <div class="msg-head mono">
         <span class="dir" data-test="guest-msg-dir">{{ t(guestDirKey(m.dir)) }}</span>
-        <span v-if="m.dir !== 'sys'" class="name" data-test="guest-msg-name">{{ m.member_name || m.member }}</span>
+        <!-- 访客发来的消息，名字是发信人；本方的回复，名字是收信人（写成「发给 …」，免得像是你的名字）。 -->
+        <span v-if="m.dir === 'in'" class="name" data-test="guest-msg-name">{{ m.member_name || m.member }}</span>
+        <span v-else-if="m.dir === 'out'" class="name" data-test="guest-msg-name">{{ t('guests.msg.to', { name: m.member_name || m.member }) }}</span>
         <span class="at">{{ fmtAgo(m.at, nowSec) }}</span>
       </div>
       <p v-if="m.text" class="msg-text" data-test="guest-msg-text">{{ m.text }}</p>

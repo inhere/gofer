@@ -253,3 +253,18 @@ describe('guest group detail: read marks', () => {
     expect(pageSrc).toContain('@click="markReadNow"')
   })
 })
+
+// 本方回复的名字是收信人：写成「发给 <名字>」，不能紧跟在「你」后面像是你的名字。
+describe('guest conversation: who a reply went to', () => {
+  it('names the recipient of an outgoing message', async () => {
+    const out = decode(
+      await render(GuestConversation, {
+        messages: [msg({ id: 1, dir: 'in', member_name: 'tom' }), msg({ id: 2, dir: 'out', member_name: 'tom' })],
+        nowSec: 1_760_000_100,
+      }),
+    )
+    const want = dict.zh['guests.msg.to'].replace('{name}', 'tom')
+    expect(out).toContain(want)
+    expect(out.split(want).length - 1).toBe(1) // only the reply, not the visitor's own message
+  })
+})
