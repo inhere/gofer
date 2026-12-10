@@ -39,18 +39,18 @@ func newAgentSkillCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "skill",
-		Desc: "Manage the server-side skill library (list/show/import/update/rm/export)",
+		Desc: cliText("cli.agent.skill.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "list",
-				Desc:    "List skills with their version, size and description",
+				Desc:    cliText("cli.agent.skill.list.desc"),
 				Aliases: []string{"ls"},
 				Config:  bindSkillConn,
 				Func:    runAgentSkillList,
 			},
 			{
 				Name: "show",
-				Desc: "Show a skill: metadata, file list and the SKILL.md body",
+				Desc: cliText("cli.agent.skill.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindSkillConn(c)
 					c.AddArg("name", "skill name", true)
@@ -59,7 +59,7 @@ func newAgentSkillCmd() *gcli.Command {
 			},
 			{
 				Name: "import",
-				Desc: "Import a skill from a directory, .zip, http(s) .zip URL or git+https://…#subdir",
+				Desc: cliText("cli.agent.skill.import.desc"),
 				Config: func(c *gcli.Command) {
 					bindSkillConn(c)
 					c.AddArg("src", "source: local dir, local .zip, http(s) URL, git+https://…#subdir", true)
@@ -68,7 +68,7 @@ func newAgentSkillCmd() *gcli.Command {
 			},
 			{
 				Name: "update",
-				Desc: "Re-fetch a skill from its recorded source and report the file-level diff",
+				Desc: cliText("cli.agent.skill.update.desc"),
 				Config: func(c *gcli.Command) {
 					bindSkillConn(c)
 					c.AddArg("name", "skill name", true)
@@ -77,7 +77,7 @@ func newAgentSkillCmd() *gcli.Command {
 			},
 			{
 				Name:    "rm",
-				Desc:    "Delete a skill from the library",
+				Desc:    cliText("cli.agent.skill.rm.desc"),
 				Aliases: []string{"remove"},
 				Config: func(c *gcli.Command) {
 					bindSkillConn(c)
@@ -87,7 +87,7 @@ func newAgentSkillCmd() *gcli.Command {
 			},
 			{
 				Name: "export",
-				Desc: "Write a skill out as a .zip",
+				Desc: cliText("cli.agent.skill.export.desc"),
 				Config: func(c *gcli.Command) {
 					bindSkillConn(c)
 					c.AddArg("name", "skill name", true)

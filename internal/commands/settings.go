@@ -66,7 +66,7 @@ func NewSettingsCmd() *gcli.Command {
 	ls := &gcli.Command{
 		Name:    "ls",
 		Aliases: []string{"list"},
-		Desc:    "List every registered setting (key, type, whether it was changed, current value)",
+		Desc:    cliText("cli.settings.ls.desc"),
 		Help: `The keys are whatever this server registers: the noise-reduction thresholds and
 exclusion lists, and the prompt overrides. "changed" means a value is stored for the
 key; an unchanged key follows the binary's default.`,
@@ -79,7 +79,7 @@ key; an unchanged key follows the binary's default.`,
 	}
 	get := &gcli.Command{
 		Name: "get",
-		Desc: "Print one setting's current value",
+		Desc: cliText("cli.settings.get.desc"),
 		Help: `Prints the effective value: a string as it is, a list one item per line, a number
 or bool as written. Use --json for the whole entry (default, type, bounds, who changed it).`,
 		Config: func(c *gcli.Command) {
@@ -92,7 +92,7 @@ or bool as written. Use --json for the whole entry (default, type, bounds, who c
 	}
 	set := &gcli.Command{
 		Name: "set",
-		Desc: "Write one setting (value argument, or --file for a multi-line value)",
+		Desc: cliText("cli.settings.set.desc"),
 		Help: `The value is converted to the key's registered type, so a list key takes a
 comma-separated value and an int key a number:
 
@@ -113,7 +113,7 @@ The server validates the value and refuses (non-zero exit) with its reason.`,
 	}
 	reset := &gcli.Command{
 		Name: "reset",
-		Desc: "Drop a stored value, so the registered default applies again",
+		Desc: cliText("cli.settings.reset.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -123,7 +123,7 @@ The server validates the value and refuses (non-zero exit) with its reason.`,
 	}
 	export := &gcli.Command{
 		Name: "export",
-		Desc: "Print the changed settings as YAML (for a backup or another machine)",
+		Desc: cliText("cli.settings.export.desc"),
 		Help: `Only the CHANGED keys are exported: a backup then carries what the operator
 decided, while unchanged keys keep following the binary's defaults.`,
 		Config: func(c *gcli.Command) {
@@ -135,7 +135,7 @@ decided, while unchanged keys keep following the binary's defaults.`,
 	}
 	imp := &gcli.Command{
 		Name: "import",
-		Desc: "Apply a YAML settings file (dry run: shows every key's change first)",
+		Desc: cliText("cli.settings.import.desc"),
 		Help: `Every key is reported: set / reset / unchanged, and the reason a refused key was
 refused. WITHOUT --yes nothing is written (the server runs the same validation in its
 dry-run mode), so the default is a safe preview:
@@ -153,7 +153,7 @@ dry-run mode), so the default is a safe preview:
 	}
 	return &gcli.Command{
 		Name: "settings",
-		Desc: "Read and write the server's extension settings (thresholds, exclusion lists, prompt overrides)",
+		Desc: cliText("cli.settings.desc"),
 		Subs: []*gcli.Command{ls, get, set, reset, export, imp},
 	}
 }

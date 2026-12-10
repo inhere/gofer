@@ -126,7 +126,7 @@ func initTemplate(target string) (tmpl, defaultPath string, ok bool) {
 func NewInitCmd(info buildinfo.Info) *gcli.Command {
 	return &gcli.Command{
 		Name: "init",
-		Desc: "Scaffold a starter config, skill or agent hooks from the embedded templates (target: server | worker | client | skill | hooks)",
+		Desc: cliText("cli.init.desc"),
 		Config: func(c *gcli.Command) {
 			c.AddArg("target", "what to scaffold: server (default) | worker | client | skill | hooks", false)
 			c.StrOpt(&initOpts.config, "output", "o", "", "output path (config file for server/worker; .env for client; single skills parent dir for skill; project dir for hooks — overrides the default)")
@@ -616,12 +616,12 @@ func globalConfigPath(target string) (string, error) {
 func NewConfigCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "config",
-		Desc:    "Inspect and validate the gofer configuration",
+		Desc:    cliText("cli.config.desc"),
 		Aliases: []string{"cfg"},
 		Subs: []*gcli.Command{
 			{
 				Name:    "validate",
-				Desc:    "Validate a config (target: server | worker): load + per-project paths/agents/runners",
+				Desc:    cliText("cli.config.validate.desc"),
 				Aliases: []string{"check"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -631,7 +631,7 @@ func NewConfigCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Show the effective (overlay-merged) config of a project",
+				Desc: cliText("cli.config.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.AddArg("key", "project key", true)
@@ -640,7 +640,7 @@ func NewConfigCmd() *gcli.Command {
 			},
 			{
 				Name: "edit",
-				Desc: "Open the resolved config file in $VISUAL/$EDITOR (or code/vim/nano)",
+				Desc: cliText("cli.config.edit.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&configOpts.editKey, "key", "k", "", "open the file holding this top-level section (e.g. agents) when the config is split with include")
@@ -649,7 +649,7 @@ func NewConfigCmd() *gcli.Command {
 			},
 			{
 				Name: "split",
-				Desc: "Move top-level sections (default: agents, projects) of the server config into their own files and include them",
+				Desc: cliText("cli.config.split.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&configOpts.splitKeys, "keys", "", strings.Join(config.DefaultSplitKeys, ","), "comma-separated top-level sections to move")
@@ -660,7 +660,7 @@ func NewConfigCmd() *gcli.Command {
 			},
 			{
 				Name: "lint",
-				Desc: "Report config keys that can be deleted without changing the effective config (and agents that could use extends: builtin)",
+				Desc: cliText("cli.config.lint.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.AddArg("target", "what to lint: server (default, config.yaml and its include files) | worker (worker.yaml)", false)
@@ -670,7 +670,7 @@ func NewConfigCmd() *gcli.Command {
 			},
 			{
 				Name: "info",
-				Desc: "Show the resolved config path, key ENV and key settings",
+				Desc: cliText("cli.config.info.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 				},

@@ -44,12 +44,12 @@ var projectListOpts = struct {
 func NewProjectCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "project",
-		Desc:    "Manage registered projects",
+		Desc:    cliText("cli.project.desc"),
 		Aliases: []string{"p", "proj"},
 		Subs: []*gcli.Command{
 			{
 				Name:    "list",
-				Desc:    "List projects: local config by GOFER_RUN_MODE (server→config.yaml / worker→worker.yaml), or the server's live projects (--remote; always in client mode)",
+				Desc:    cliText("cli.project.list.desc"),
 				Aliases: []string{"ls"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -60,7 +60,7 @@ func NewProjectCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Show a project's details (from the server in client mode)",
+				Desc: cliText("cli.project.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c) // client mode reads the server's /v1/meta view
@@ -70,7 +70,7 @@ func NewProjectCmd() *gcli.Command {
 			},
 			{
 				Name: "add",
-				Desc: "Register a new project",
+				Desc: cliText("cli.project.add.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&projectAddOpts.hostPath, "host-path", "", "", "absolute host path of the project (required)")
@@ -92,7 +92,7 @@ func NewProjectCmd() *gcli.Command {
 			},
 			{
 				Name:    "remove",
-				Desc:    "Remove a registered project",
+				Desc:    cliText("cli.project.remove.desc"),
 				Aliases: []string{"rm"},
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
@@ -103,7 +103,7 @@ func NewProjectCmd() *gcli.Command {
 			{
 				Name:    "validate",
 				Aliases: []string{"check"},
-				Desc:    "Validate a project's paths, agents and runners (against the server in client mode)",
+				Desc:    cliText("cli.project.validate.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c) // client mode validates the server's /v1/meta view

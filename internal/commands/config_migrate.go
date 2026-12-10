@@ -22,7 +22,7 @@ import (
 func newConfigMigrateCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "migrate",
-		Desc: "Move this deployment's configuration entries and users into the database (the server runs it)",
+		Desc: cliText("cli.config.migrate.desc"),
 		Help: `Moves a file-mode deployment into store mode. The server does the work, under its
 configuration write lock:
 
@@ -56,7 +56,7 @@ tokens after a rollback.
 func newConfigExportCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "export",
-		Desc: "Print the merged configuration (file + database + users) as YAML, secrets masked",
+		Desc: cliText("cli.config.export.desc"),
 		Help: `Prints the configuration the server runs with: file entries, database entries and users
 (never a token hash) as one YAML document. Secret fields are masked; --include-secrets shows
 them and needs the root administrator. -o writes the document to a file with mode 0600.

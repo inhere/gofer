@@ -18,7 +18,7 @@ func newRepoMergeDriverCmd() *gcli.Command {
 	var install bool
 	return &gcli.Command{
 		Name: "merge-driver",
-		Desc: "Git merge driver for .gofer/tracker/*.jsonl (merges records by id); --install sets it up in this clone",
+		Desc: cliText("cli.repo.merge-driver.desc"),
 		Help: "git runs it as `gofer repo merge-driver %O %A %B %P` (base, ours, theirs, path); the result\n" +
 			"replaces <ours>. Records merge by issue id / memory key: one-sided adds, edits and deletes are\n" +
 			"taken; a record edited on both sides merges field by field (a field both changed takes the side\n" +

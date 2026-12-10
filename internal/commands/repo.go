@@ -29,11 +29,11 @@ func NewRepoCmd() *gcli.Command {
 	var syncTimeout time.Duration
 	var noAgents, noHooks, asJSON bool
 	return &gcli.Command{
-		Name: "repo", Desc: "Manage this repository's local tracker",
+		Name: "repo", Desc: cliText("cli.repo.desc"),
 		Subs: []*gcli.Command{
 			newRepoMirrorCmd(),
 			{
-				Name: "sync", Desc: "Synchronize the local tracker with a server mirror",
+				Name: "sync", Desc: cliText("cli.repo.sync.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&syncServer, "server", "", "", "tracker mirror URL override")
@@ -84,7 +84,7 @@ func NewRepoCmd() *gcli.Command {
 				},
 			},
 			{
-				Name: "prime", Desc: "Print repository tracker context",
+				Name: "prime", Desc: cliText("cli.repo.prime.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&primeAgent, "agent", "", "", "agent name for server memory injection")
@@ -136,7 +136,7 @@ func NewRepoCmd() *gcli.Command {
 				},
 			},
 			{
-				Name: "init", Desc: "Initialize local issue and memory files",
+				Name: "init", Desc: cliText("cli.repo.init.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&initTracker, "tracker", "", "", "explicit .gofer/tracker directory")
@@ -183,7 +183,7 @@ func NewRepoCmd() *gcli.Command {
 			newRepoMergeDriverCmd(),
 			newRepoChangelogMergeCmd(),
 			{
-				Name: "status", Desc: "Inspect local tracker status",
+				Name: "status", Desc: cliText("cli.repo.status.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					c.StrOpt(&statusTracker, "tracker", "", "", "explicit .gofer/tracker directory")

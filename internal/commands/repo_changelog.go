@@ -21,7 +21,7 @@ func newRepoChangelogMergeCmd() *gcli.Command {
 	var file, unreleased string
 	return &gcli.Command{
 		Name: "changelog-merge",
-		Desc: "Git merge driver for a Keep a Changelog CHANGELOG.md (merges the unreleased section); --install sets it up in this clone",
+		Desc: cliText("cli.repo.changelog-merge.desc"),
 		Help: "git runs it as `gofer repo changelog-merge %O %A %B %P` (base, ours, theirs, path); the result\n" +
 			"replaces <ours>. Only the unreleased section is auto-merged: its `### ` subsections merge per\n" +
 			"entry — ours keeps the entry order, theirs' new entries (multi-line and nested ones included)\n" +
