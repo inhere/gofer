@@ -75,8 +75,8 @@ func NewProjectCmd() *gcli.Command {
 					bindConfigFlag(c)
 					c.StrOpt(&projectAddOpts.hostPath, "host-path", "", "", "absolute host path of the project (required)")
 					c.StrOpt(&projectAddOpts.containerPath, "container-path", "", "", "container mount path of the project")
-					c.StrOpt(&projectAddOpts.exchangeSubdir, "exchange-subdir", "", "tmp", "data exchange subdir under the project")
-					c.StrOpt(&projectAddOpts.resultSubdir, "result-subdir", "", "gofer", "result subdir under the exchange subdir")
+					c.StrOpt(&projectAddOpts.exchangeSubdir, "exchange-subdir", "", projectAddDefaultExchangeSubdir, "data exchange subdir under the project")
+					c.StrOpt(&projectAddOpts.resultSubdir, "result-subdir", "", projectAddDefaultResultSubdir, "result subdir under the exchange subdir")
 					c.StrOpt(&projectAddOpts.defaultAgent, "default-agent", "", "", "default agent for this project")
 					c.VarOpt(&projectAddOpts.allowAgents, "allow-agent", "", "allowed agent (repeatable)")
 					c.VarOpt(&projectAddOpts.allowRunners, "allow-runner", "", "allowed runner (repeatable)")
@@ -114,6 +114,14 @@ func NewProjectCmd() *gcli.Command {
 		},
 	}
 }
+
+// The flag defaults of `project add`. File mode writes them into the entry; a store
+// deployment cannot carry either field, so addProjectViaServer refuses only a value that
+// differs from them (a default the operator never typed must not trip the refusal).
+const (
+	projectAddDefaultExchangeSubdir = "tmp"
+	projectAddDefaultResultSubdir   = "gofer"
+)
 
 // argKey returns the required <key> positional from the gcli-bound named arg.
 // key is declared via AddArg(..., true), so gcli enforces presence; this only

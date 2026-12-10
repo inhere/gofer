@@ -194,9 +194,11 @@ func storeModeRegistry() bool {
 //
 // The API body carries the fields projectWriteReq declares; exchange_subdir /
 // result_subdir are not among them, so a caller that asked for one is refused instead
-// of being told a value was stored that the server never saw.
+// of being told a value was stored that the server never saw. The flag defaults are not a
+// request: only a value other than projectAddDefault*Subdir counts as one.
 func addProjectViaServer(c *gcli.Command, key string, proj config.ProjectConfig, force bool) error {
-	if proj.ExchangeSubdir != "" || proj.ResultSubdir != "" {
+	if (proj.ExchangeSubdir != "" && proj.ExchangeSubdir != projectAddDefaultExchangeSubdir) ||
+		(proj.ResultSubdir != "" && proj.ResultSubdir != projectAddDefaultResultSubdir) {
 		return fmt.Errorf("a store deployment keeps projects in the database, whose write API has no exchange_subdir/result_subdir: set them on the project entry in the config file instead")
 	}
 	ch := serverOnlyChoice()

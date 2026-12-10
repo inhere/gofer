@@ -213,9 +213,64 @@ func TestProjectAddWritesThroughServerAPI(t *testing.T) {
 	}
 
 	// A field the project write API does not carry is refused, not silently dropped.
-	projectAddOpts.exchangeSubdir = "tmp"
+	projectAddOpts.exchangeSubdir = "custom-exchange"
 	err = runProjectAdd(c, []string{"svr"})
 	if err == nil || !strings.Contains(err.Error(), "exchange_subdir") {
 		t.Fatalf("exchange_subdir in store mode must be refused, got: %v", err)
+	}
+	projectAddOpts.exchangeSubdir = ""
+	projectAddOpts.resultSubdir = "custom-result"
+	err = runProjectAdd(c, []string{"svr"})
+	if err == nil || !strings.Contains(err.Error(), "result_subdir") {
+		t.Fatalf("result_subdir in store mode must be refused, got: %v", err)
+	}
+}
+
+// TestProjectAddStoreModeAcceptsFlagDefaults: the exchange/result subdir flags carry
+// defaults, so a plain `project add demo --host-path /x` reaches the store path with both
+// set. Those defaults are not a request for a value the write API cannot carry; refusing
+// them made the command unusable on every fresh store deployment.
+func TestProjectAddStoreModeAcceptsFlagDefaults(t *testing.T) {
+	isolateConfigEnv(t)
+	t.Setenv(config.EnvRunMode, "server")
+	cfgPath := writeRawConfig(t, storeModeConfigBody)
+	config.InputCfgFile = cfgPath
+	t.Cleanup(func() { config.InputCfgFile = "" })
+
+	var gotMethod string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/meta", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"projects":[]}`))
+	})
+	mux.HandleFunc("/v1/projects/", func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"key":"demo","host_path":"/x"}`))
+	})
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	jobConnOpts.server = ts.URL
+	t.Cleanup(func() { jobConnOpts.server = "" })
+
+	addCmd := findSub(t, NewProjectCmd(), "add")
+	c := gcli.NewCommand(addCmd.Name, addCmd.Desc, nil)
+	addCmd.Config(c)
+	c.Arg("key").WithValue("demo")
+	projectAddOpts.hostPath = t.TempDir()
+	// What the flag parser leaves in the options when --exchange-subdir / --result-subdir
+	// are not typed: the registered defaults.
+	projectAddOpts.exchangeSubdir = projectAddDefaultExchangeSubdir
+	projectAddOpts.resultSubdir = projectAddDefaultResultSubdir
+	projectAddOpts.defaultAgent, projectAddOpts.allowAgents, projectAddOpts.allowRunners = "", nil, nil
+	projectAddOpts.allowExec, projectAddOpts.force = false, false
+
+	var err error
+	_ = captureOutput(t, func() { err = runProjectAdd(c, []string{"demo"}) })
+	if err != nil {
+		t.Fatalf("project add with the flag defaults: %v", err)
+	}
+	if gotMethod != http.MethodPut {
+		t.Fatalf("the project was not written through the server API (method=%q)", gotMethod)
 	}
 }
