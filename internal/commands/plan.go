@@ -399,10 +399,10 @@ var planHandoffOpts struct {
 func NewPlanCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "plan",
-		Desc: "Create and inspect job grouping plans",
+		Desc: cliText("cli.plan.desc"),
 		Subs: []*gcli.Command{
 			{
-				Name: "handoff", Desc: "Show or update a plan handoff note",
+				Name: "handoff", Desc: cliText("cli.plan.handoff.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -416,7 +416,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "create",
-				Desc: "Create a plan",
+				Desc: cliText("cli.plan.create.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -439,7 +439,7 @@ func NewPlanCmd() *gcli.Command {
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-				Desc:    "List plans",
+				Desc:    cliText("cli.plan.list.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -455,7 +455,7 @@ func NewPlanCmd() *gcli.Command {
 			newPlanBriefCmd(),
 			{
 				Name: "show",
-				Desc: "Show a plan and its jobs",
+				Desc: cliText("cli.plan.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -465,7 +465,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "set",
-				Desc: "Set a plan-level field (--leader on|off turns this plan's leader rounds on or off)",
+				Desc: cliText("cli.plan.set.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -482,7 +482,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "attach",
-				Desc: "Attach an existing job to a plan",
+				Desc: cliText("cli.plan.attach.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -493,7 +493,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "set-status",
-				Desc: "Set a plan status",
+				Desc: cliText("cli.plan.set-status.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -504,7 +504,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "archive",
-				Desc: "Archive a plan",
+				Desc: cliText("cli.plan.archive.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -515,7 +515,7 @@ func NewPlanCmd() *gcli.Command {
 			{
 				Name:    "add-todo",
 				Aliases: []string{"todo-add"},
-				Desc:    "Add a todo to a plan (the item is created pending; --assign describes who runs it once it is ready)",
+				Desc:    cliText("cli.plan.add-todo.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -531,7 +531,7 @@ func NewPlanCmd() *gcli.Command {
 			{
 				Name:    "set-todo",
 				Aliases: []string{"todo-done"},
-				Desc:    "Update a todo: --status pending|ready|doing|done|skipped and/or --note, and/or its dispatch fields; bare = done, --undone = pending. A ready item with an assignee is dispatched at once",
+				Desc:    cliText("cli.plan.set-todo.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -548,7 +548,7 @@ func NewPlanCmd() *gcli.Command {
 			planImportCmd(),
 			{
 				Name: "comment",
-				Desc: "Comment on a plan (or, with --todo, on one of its checklist items). A mention like @omp or @reviewer in a USER's comment dispatches a job for it",
+				Desc: cliText("cli.plan.comment.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -560,7 +560,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "comments",
-				Desc: "List a plan's comment thread",
+				Desc: cliText("cli.plan.comments.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -570,7 +570,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "dispatch",
-				Desc: "Dispatch a todo's assigned agent now, whatever its status (the explicit fallback to \"ready + assigned\")",
+				Desc: cliText("cli.plan.dispatch.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -580,7 +580,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "reject-todo",
-				Desc: "Send a done or doing todo back: it becomes `revision` and the --replace items take its place in the chain (a same-agent touch-up is `job reject --resume` instead)",
+				Desc: cliText("cli.plan.reject-todo.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -594,7 +594,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "run",
-				Desc: "Start a plan's chain: queue every pending item whose dependencies are done and that has an assignee (roots included), and release a pause/block",
+				Desc: cliText("cli.plan.run.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -604,7 +604,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "pause",
-				Desc: "Hold a plan's automatic chain advance (running items are not cancelled)",
+				Desc: cliText("cli.plan.pause.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -616,7 +616,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "resume",
-				Desc: "Release a plan's pause and block, then advance the chain",
+				Desc: cliText("cli.plan.resume.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -630,7 +630,7 @@ func NewPlanCmd() *gcli.Command {
 			newPlanDriveCmd(),
 			{
 				Name: "ask",
-				Desc: "Raise a decision question for a human (does NOT wait; blocking wait is the MCP gofer_ask_human semantics)",
+				Desc: cliText("cli.plan.ask.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -645,7 +645,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "decisions",
-				Desc: "List decisions, optionally filtered by state/plan",
+				Desc: cliText("cli.plan.decisions.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -656,7 +656,7 @@ func NewPlanCmd() *gcli.Command {
 			},
 			{
 				Name: "answer",
-				Desc: "Answer an OPEN decision",
+				Desc: cliText("cli.plan.answer.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

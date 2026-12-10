@@ -30,7 +30,7 @@ const planImportReportBytes = 256 * 1024
 func planImportCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "import",
-		Desc: "Create a todo chain from a plan's ```gofer-todos``` block (a planner job's report or a file): one item per step chained by `after`, each `check` an exec item gating the next steps",
+		Desc: cliText("cli.plan.import.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
