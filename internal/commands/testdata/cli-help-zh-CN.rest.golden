@@ -477,7 +477,7 @@ guest wait	help
 guest wait	examples	
 guest wait	flag group	组 id（本机只加入了一个组时可省略）
 guest wait	flag timeout	等待多久，如 60s
-hook	desc	Agent-CLI hook executor (called by .claude/settings.json / .codex/hooks.json / the omp extension / jcode config.toml; installs via `gofer init hooks`)
+hook	desc	Agent-CLI hook executor (called by .claude/settings.json / .codex/hooks.json; installs via `gofer init hooks`)
 hook	help	
 hook	examples	
 hook	flag agent	generic: the gofer agent key the session is registered under (its session_resume / session_resume_interactive templates drive resume and takeover)
@@ -1173,7 +1173,7 @@ settings set	flag config	path to the gofer config file
 settings set	flag file	read the value from this file ('-' reads stdin), for multi-line prompts
 settings set	flag server	server address (overrides config server.addr)
 settings set	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / brief / done / back / feedback / blocked / approve / finish / drop / level / report / ls)
+stage	desc	Flow progression of a work item: design -> review -> plan -> doing -> verify -> done
 stage	help	
 stage	examples	
 stage approve	desc	A person's approval of the current step: passes the review gate and waives a gate this server cannot judge (refused inside a session)

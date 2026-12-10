@@ -51,7 +51,7 @@ func NewStageCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "stage",
-		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done (start / status / brief / done / back / feedback / blocked / approve / finish / drop / level / report / ls)",
+		Desc: "Flow progression of a work item: design -> review -> plan -> doing -> verify -> done",
 		Subs: []*gcli.Command{
 			{
 				Name: "start", Desc: "Start a flow on the work item of <issue> (the linked one, else a new one); this session becomes a current session of it",
