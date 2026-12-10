@@ -66,12 +66,12 @@ func NewSessionCmd() *gcli.Command {
 	return &gcli.Command{
 		Name:    "session",
 		Aliases: []string{"sess"},
-		Desc:    "Terminal agent sessions registered via hooks: list / relay on|off / say (web ↔ terminal message relay)",
+		Desc:    cliText("cli.session.desc"),
 		Subs: []*gcli.Command{
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-				Desc:    "List registered agent sessions (waiting_reply first)",
+				Desc:    cliText("cli.session.list.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -86,7 +86,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "show",
-				Desc: "Show one session and its recent relay turns",
+				Desc: cliText("cli.session.show.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -96,7 +96,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "relay",
-				Desc: "Set a session's web relay mode auto|on|off (omit --session: the session of the current directory)",
+				Desc: cliText("cli.session.relay.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -107,7 +107,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "inject-mode",
-				Desc: "Set how a message is typed into a session's terminal: auto (only into a confirmed-empty input area) | hold (never type, the message waits for the next hook) | force (type without looking)",
+				Desc: cliText("cli.session.inject-mode.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -120,7 +120,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "say",
-				Desc: "Answer a session's waiting turn from the CLI (same as the web input box; --deliver also reaches an idle session in tmux)",
+				Desc: cliText("cli.session.say.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -135,7 +135,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "watch",
-				Desc: "Register a job for the current agent session's Stop-hook completion notice",
+				Desc: cliText("cli.session.watch.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -147,7 +147,7 @@ func NewSessionCmd() *gcli.Command {
 			{
 				Name:    "remove",
 				Aliases: []string{"rm"},
-				Desc:    "Remove a session registration (its turns stay for audit)",
+				Desc:    cliText("cli.session.remove.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -157,7 +157,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "resume",
-				Desc: "Wake a session up: start a new `--resume` pty process for it (works for ended sessions too); then attach in the web console",
+				Desc: cliText("cli.session.resume.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -169,7 +169,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "release-takeover",
-				Desc: "Give a session taken over by a `--resume` pty job back to its original terminal (cancels that job, session returns to idle)",
+				Desc: cliText("cli.session.release-takeover.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -179,7 +179,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "owner",
-				Desc: "Hand a session to another caller (admin only; needs can_admin): the way out of a token split, where the hook now reports as a caller the session does not belong to",
+				Desc: cliText("cli.session.owner.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -190,7 +190,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "topic",
-				Desc: "Record what the current session works on (one sentence) and the sub-paths it owns, so others can find it with `session find`",
+				Desc: cliText("cli.session.topic.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -203,7 +203,7 @@ func NewSessionCmd() *gcli.Command {
 			},
 			{
 				Name: "find",
-				Desc: "Find which session works on a topic or a path (ranked; shows why each matched)",
+				Desc: cliText("cli.session.find.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)

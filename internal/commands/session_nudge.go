@@ -21,7 +21,7 @@ func newSessionNudgeCmd() *gcli.Command {
 	}
 	return &gcli.Command{
 		Name: "nudge",
-		Desc: "Remind a session on a timer: nudge <sid> (--every <dur> | --when-stalled <dur>) -m <text> [--until <time>]; ls / rm / pause / resume",
+		Desc: cliText("cli.session.nudge.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
@@ -36,7 +36,7 @@ func newSessionNudgeCmd() *gcli.Command {
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-				Desc:    "List nudges (of one session, or all); ended ones with --all",
+				Desc:    cliText("cli.session.nudge.list.desc"),
 				Config: func(c *gcli.Command) {
 					bindConfigFlag(c)
 					bindServerFlags(c)
@@ -45,11 +45,11 @@ func newSessionNudgeCmd() *gcli.Command {
 				},
 				Func: runSessionNudgeList,
 			},
-			{Name: "remove", Aliases: []string{"rm"}, Desc: "Delete a nudge", Config: idArg,
+			{Name: "remove", Aliases: []string{"rm"}, Desc: cliText("cli.session.nudge.remove.desc"), Config: idArg,
 				Func: func(c *gcli.Command, _ []string) error { return runSessionNudgeAct(c, "rm") }},
-			{Name: "pause", Desc: "Pause an active nudge", Config: idArg,
+			{Name: "pause", Desc: cliText("cli.session.nudge.pause.desc"), Config: idArg,
 				Func: func(c *gcli.Command, _ []string) error { return runSessionNudgeAct(c, "pause") }},
-			{Name: "resume", Desc: "Resume a paused nudge (failure count cleared, timers restart now)", Config: idArg,
+			{Name: "resume", Desc: cliText("cli.session.nudge.resume.desc"), Config: idArg,
 				Func: func(c *gcli.Command, _ []string) error { return runSessionNudgeAct(c, "resume") }},
 		},
 	}
