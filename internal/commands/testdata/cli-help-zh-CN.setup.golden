@@ -1,4 +1,4 @@
-init	desc	Scaffold a starter config, skill or agent hooks from the embedded templates (target: server | worker | client | skill | hooks)
+init	desc	按内置模板生成起步配置、技能或 agent hook（目标：server | worker | client | skill | hooks）
 init	help	
 init	examples	
 init	flag adopt-store	server: re-attach the database with this config store id after the configuration file was lost (needs --db)
@@ -10,29 +10,29 @@ init	flag prime-only	hooks: install or remove only the memory injection (Session
 init	flag project	write to the current directory (project level): ./.gofer.yaml|worker.yaml|.env, ./.claude/skills + ./.agents/skills, the agents' project configs; without it each target goes to its user-global place (<config-dir>/config.yaml|worker.yaml|.env, ~/.claude/skills and ~/.agents/skills, ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)
 init	flag remove	hooks: remove gofer's hook entries instead of installing them
 init	flag workspace	server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime
-config	desc	Inspect and validate the gofer configuration
+config	desc	查看并校验 gofer 配置
 config	help	
 config	examples	
-config doctor	desc	Check every stored configuration entry and list the broken ones (--offline)
+config doctor	desc	检查每一条已存配置项并列出坏掉的（--offline）
 config doctor	help	
 config doctor	examples	
 config doctor	flag config	path to the gofer config file
 config doctor	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
-config edit	desc	Open the resolved config file in $VISUAL/$EDITOR (or code/vim/nano)
+config edit	desc	用 $VISUAL/$EDITOR（或 code/vim/nano）打开解析出的配置文件
 config edit	help	
 config edit	examples	
 config edit	flag config	path to the gofer config file
 config edit	flag key	open the file holding this top-level section (e.g. agents) when the config is split with include
-config entry	desc	Repair stored configuration entries (offline, server stopped)
+config entry	desc	修复已存的配置项（离线，server 已停止）
 config entry	help	
 config entry	examples	
-config entry rm	desc	Delete one stored entry after printing its old value (--offline)
+config entry rm	desc	打印旧值后删除一条已存配置项（--offline）
 config entry rm	help	
 config entry rm	examples	
 config entry rm	flag config	path to the gofer config file
 config entry rm	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
 config entry rm	flag yes	delete without asking
-config export	desc	Print the merged configuration (file + database + users) as YAML, secrets masked
+config export	desc	以 YAML 打印合并后的配置（文件 + 数据库 + 用户），密钥已脱敏
 config export	help	Prints the configuration the server runs with: file entries, database entries and users
 (never a token hash) as one YAML document. Secret fields are masked; --include-secrets shows
 them and needs the root administrator. -o writes the document to a file with mode 0600.
@@ -51,16 +51,16 @@ config export	flag offline	work on the database file directly; needs the server 
 config export	flag output	write the YAML to this file (mode 0600) instead of stdout
 config export	flag server	server address (overrides config server.addr)
 config export	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-config info	desc	Show the resolved config path, key ENV and key settings
+config info	desc	查看解析出的配置路径、关键环境变量与关键设置
 config info	help	
 config info	examples	
 config info	flag config	path to the gofer config file
-config lint	desc	Report config keys that can be deleted without changing the effective config (and agents that could use extends: builtin)
+config lint	desc	报告删掉也不影响生效配置的配置键（以及可以改用 extends: builtin 的 agent）
 config lint	help	
 config lint	examples	
 config lint	flag config	path to the gofer config file
 config lint	flag fix	delete the removable keys (files are backed up; the result is checked to load the same)
-config migrate	desc	Move this deployment's configuration entries and users into the database (the server runs it)
+config migrate	desc	把本部署的配置项与用户迁入数据库（由 server 执行）
 config migrate	help	Moves a file-mode deployment into store mode. The server does the work, under its
 configuration write lock:
 
@@ -87,36 +87,36 @@ config migrate	flag dry-run	report what would happen and change nothing
 config migrate	flag root-admin	the caller that becomes the root administrator when none exists (stays in the file)
 config migrate	flag server	server address (overrides config server.addr)
 config migrate	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-config show	desc	Show the effective (overlay-merged) config of a project
+config show	desc	查看某个项目生效的配置（overlay 合并后）
 config show	help	
 config show	examples	
 config show	flag config	path to the gofer config file
-config split	desc	Move top-level sections (default: agents, projects) of the server config into their own files and include them
+config split	desc	把 server 配置的顶级段（默认：agents、projects）拆到单独文件并 include 它们
 config split	help	
 config split	examples	
 config split	flag config	path to the gofer config file
 config split	flag dir	directory for the section files, relative to the main config file
 config split	flag dry-run	print what would change without writing
 config split	flag keys	comma-separated top-level sections to move
-config store	desc	Inspect and repair the database configuration store (offline, server stopped)
+config store	desc	查看与修复数据库配置存储（离线，server 已停止）
 config store	help	
 config store	examples	
-config store rebuild	desc	Give an empty database a new store id and renew the marker in the configuration file (--offline)
+config store rebuild	desc	给空数据库生成新的 store id，并更新配置文件里的标记（--offline）
 config store rebuild	help	
 config store rebuild	examples	
 config store rebuild	flag config	path to the gofer config file
 config store rebuild	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
-config store show	desc	Print the store id, entry and user counts and has_data of a database (--offline)
+config store show	desc	打印数据库的 store id、配置项与用户数以及 has_data（--offline）
 config store show	help	
 config store show	examples	
 config store show	flag config	path to the gofer config file
 config store show	flag db	database file to read (default: the one the configuration resolves to)
 config store show	flag offline	work on the database file directly; needs the server stopped (it holds the database lock)
-config validate	desc	Validate a config (target: server | worker): load + per-project paths/agents/runners
+config validate	desc	校验配置（目标：server | worker）：加载 + 逐项目的路径 / agent / runner
 config validate	help	
 config validate	examples	
 config validate	flag config	path to the gofer config file
-worker	desc	As worker that dials a central hub and executes dispatched jobs locally
+worker	desc	作为 worker 连接中心 hub，并在本机执行派发来的 job
 worker	help	
 worker	examples	
 worker	flag daemon	run in background (detached); logs to <config-dir>/run/worker-<id>.log
@@ -124,7 +124,7 @@ worker	flag upgrade-from	(internal) pid of the worker process this one replaces 
 worker	flag upgrade-id	(internal) remote upgrade id this process registers with
 worker	flag upgrade-ready	(internal) readiness marker file written once registered after a remote upgrade
 worker	flag worker-config	path to the worker config file (default: <config-dir>/worker.yaml)
-worker add	desc	Register a worker on the server and print its one-time token
+worker add	desc	在 server 上注册 worker 并打印一次性 token
 worker add	help	
 worker add	examples	
 worker add	flag binary	local gofer binary to upload when remote download is unavailable
@@ -138,14 +138,14 @@ worker add	flag ssh	remote SSH target user@host; provision and start the worker 
 worker add	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 worker add	flag wait	time to wait for the worker to connect
 worker add	flag wsl	WSL distribution to provision and start
-worker doctor	desc	Self-check this worker: config, hub urls, token, roots, agents, register handshake
+worker doctor	desc	自检本 worker：配置、hub 地址、token、路径映射、agent、注册握手
 worker doctor	help	
 worker doctor	examples	
 worker doctor	flag connect	run the hub register handshake (skipped automatically while this worker_id runs locally)
 worker doctor	flag json	machine-readable JSON instead of the table
 worker doctor	flag timeout	per-check timeout, e.g. 10s (host lookup / TCP dial / register handshake)
 worker doctor	flag worker-config	path to the worker config file (default: <config-dir>/worker.yaml)
-worker init	desc	Onboard THIS machine as a worker in one command: ask the server for its projects, infer roots, probe agents, write worker.yaml, run doctor
+worker init	desc	一条命令把本机接入为 worker：向 server 取项目、推断路径映射、探测 agent、写出 worker.yaml、跑自检
 worker init	help	
 worker init	examples	
 worker init	flag admin-token	server administrator token: register this worker once (never written to disk)
@@ -159,7 +159,7 @@ worker init	flag token	this worker's hub token (written to <config-dir>/.env as 
 worker init	flag token-stdin	read the worker token from stdin (used by remote provisioning; never put secrets in process arguments)
 worker init	flag workspace	directory to create as the default workspace (default: $GOFER_WORKSPACE, else ~/.gofer/workspace)
 worker init	flag yes	non-interactive: accept every inferred value without prompting
-worker join	desc	Ask a server to admit this machine as a worker: it prints a pairing code a person accepts in the console, then writes the token and worker.yaml here
+worker join	desc	请求 server 接纳本机为 worker：打印配对码由人在控制台确认，然后在本机写入 token 与 worker.yaml
 worker join	help	
 worker join	examples	
 worker join	flag config	path to the gofer config file
@@ -172,19 +172,19 @@ worker join	flag start	start the worker in the background once the config is wri
 worker join	flag timeout	per-check timeout for the doctor run, e.g. 10s
 worker join	flag workspace	directory to create as the default workspace (default: $GOFER_WORKSPACE, else ~/.gofer/workspace)
 worker join	flag yes	non-interactive: accept inferred values without prompting
-worker list	desc	List workers registered on the server
+worker list	desc	列出 server 上已注册的 worker
 worker list	help	
 worker list	examples	
 worker list	flag config	path to the gofer config file
 worker list	flag server	server address (overrides config server.addr)
 worker list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-worker projects	desc	Show a worker's effective project list
+worker projects	desc	查看某个 worker 实际生效的项目列表
 worker projects	help	
 worker projects	examples	
 worker projects	flag config	path to the gofer config file
 worker projects	flag server	server address (overrides config server.addr)
 worker projects	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-worker reload	desc	Ask a connected worker to re-read its config (no restart); waits for its receipt
+worker reload	desc	让已连接的 worker 重新读取配置（不重启）；等待其回执
 worker reload	help	
 worker reload	examples	
 worker reload	flag config	path to the gofer config file
@@ -193,57 +193,57 @@ worker reload	flag reason	why the reload was triggered (forwarded to the worker,
 worker reload	flag server	server address (overrides config server.addr)
 worker reload	flag timeout	seconds to wait for the worker's receipt (0 = server default)
 worker reload	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-worker remove	desc	Remove a worker registration and disconnect it
+worker remove	desc	移除 worker 注册并断开连接
 worker remove	help	
 worker remove	examples	
 worker remove	flag config	path to the gofer config file
 worker remove	flag server	server address (overrides config server.addr)
 worker remove	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-worker service	desc	Manage the OS-level registration that keeps this host's worker running
+worker service	desc	管理让本机 worker 常驻的系统服务注册
 worker service	help	
 worker service	examples	
 worker service	flag config	path to the gofer config file
 worker service	flag id	worker id (default: worker_id from worker.yaml)
-worker service register	desc	Register this host's worker as a user-level OS service (does not start it)
+worker service register	desc	把本机 worker 注册为用户级系统服务（不启动）
 worker service register	help	
 worker service register	examples	
 worker service register	flag config	path to the gofer config file
 worker service register	flag id	worker id (default: worker_id from worker.yaml)
 worker service register	flag start	start after registration
-worker service start	desc	Start the registered worker service
+worker service start	desc	启动已注册的 worker 服务
 worker service start	help	
 worker service start	examples	
 worker service start	flag config	path to the gofer config file
 worker service start	flag id	worker id (default: worker_id from worker.yaml)
-worker service status	desc	Inspect the registered worker service
+worker service status	desc	查看已注册的 worker 服务
 worker service status	help	
 worker service status	examples	
 worker service status	flag config	path to the gofer config file
 worker service status	flag id	worker id (default: worker_id from worker.yaml)
 worker service status	flag json	print JSON
-worker service stop	desc	Stop the registered worker service
+worker service stop	desc	停止已注册的 worker 服务
 worker service stop	help	
 worker service stop	examples	
 worker service stop	flag config	path to the gofer config file
 worker service stop	flag id	worker id (default: worker_id from worker.yaml)
-worker service uninstall	desc	Stop and remove the OS registration
+worker service uninstall	desc	停止并删除系统服务注册
 worker service uninstall	help	
 worker service uninstall	examples	
 worker service uninstall	flag config	path to the gofer config file
 worker service uninstall	flag id	worker id (default: worker_id from worker.yaml)
 worker service uninstall	flag purge	also delete worker.yaml, the GOFER_WORKER_TOKEN .env line and run/worker-<id>.*
-worker show	desc	Show one worker connection, protocol, capabilities and policy state
+worker show	desc	查看某个 worker 的连接、协议、能力与策略状态
 worker show	help	
 worker show	examples	
 worker show	flag config	path to the gofer config file
 worker show	flag server	server address (overrides config server.addr)
 worker show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 worker show	flag verbose	also show each declared tool's description and executable
-worker stop	desc	Stop the running worker via its pidfile (id auto-detected when only one is running)
+worker stop	desc	按 pidfile 停止正在运行的 worker（只运行一个时自动识别 id）
 worker stop	help	
 worker stop	examples	
 worker stop	flag worker-config	worker config to resolve the default worker_id when none is running (default: <config-dir>/worker.yaml)
-worker upgrade	desc	Upgrade a connected worker's binary remotely (drain, hand over, roll back on failure)
+worker upgrade	desc	远程升级已连接 worker 的二进制（先排空、再换手，失败回滚）
 worker upgrade	help	
 worker upgrade	examples	
 worker upgrade	flag config	path to the gofer config file
@@ -256,10 +256,10 @@ worker upgrade	flag source	where the binary comes from: auto | server (this serv
 worker upgrade	flag timeout	seconds to wait for the final result (0 = drain timeout + 90s)
 worker upgrade	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 worker upgrade	flag version	release version to download for another platform (default: the server's version)
-project	desc	Manage registered projects
+project	desc	管理已注册的项目
 project	help	
 project	examples	
-project add	desc	Register a new project
+project add	desc	注册新项目
 project add	help	
 project add	examples	
 project add	flag allow-agent	allowed agent (repeatable)
@@ -273,30 +273,30 @@ project add	flag force	overwrite an existing project entry
 project add	flag host-path	absolute host path of the project (required)
 project add	flag interactive	interactively add the current directory (prompts for key/paths/agents)
 project add	flag result-subdir	result subdir under the exchange subdir
-project list	desc	List projects: local config by GOFER_RUN_MODE (server→config.yaml / worker→worker.yaml), or the server's live projects (--remote; always in client mode)
+project list	desc	列出项目：按 GOFER_RUN_MODE 读本地配置（server→config.yaml / worker→worker.yaml），或用 --remote 列出 server 上的实时项目（client 模式下一律如此）
 project list	help	
 project list	examples	
 project list	flag config	path to the gofer config file
 project list	flag remote	list the server's live projects via API (GET /v1/meta) instead of local config (the default when GOFER_RUN_MODE=client)
 project list	flag server	server address (overrides config server.addr)
 project list	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-project remove	desc	Remove a registered project
+project remove	desc	移除已注册的项目
 project remove	help	
 project remove	examples	
 project remove	flag config	path to the gofer config file
-project show	desc	Show a project's details (from the server in client mode)
+project show	desc	查看项目详情（client 模式下从 server 读取）
 project show	help	
 project show	examples	
 project show	flag config	path to the gofer config file
 project show	flag server	server address (overrides config server.addr)
 project show	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-project validate	desc	Validate a project's paths, agents and runners (against the server in client mode)
+project validate	desc	校验项目的路径、agent 与 runner（client 模式下以 server 为准）
 project validate	help	
 project validate	examples	
 project validate	flag config	path to the gofer config file
 project validate	flag server	server address (overrides config server.addr)
 project validate	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
-serve	desc	Start the gofer HTTP server
+serve	desc	启动 gofer HTTP server
 serve	help	
 serve	examples	
 serve	flag addr	HTTP listen address (default from config / 0.0.0.0:8765)
@@ -306,7 +306,7 @@ serve	flag daemon	run in background (detached); logs to <config-dir>/run/serve.l
 serve	flag no-web	disable the web console (static UI)
 serve	flag token	bearer token override (prefer config/env)
 serve	flag web-dir	serve the web console from this on-disk dir (dev; e.g. web/dist)
-serve logs	desc	Read the managed application log
+serve logs	desc	查看受管服务的应用日志
 serve logs	help	
 serve logs	examples	
 serve logs	flag config	path to the gofer config file
@@ -314,7 +314,7 @@ serve logs	flag follow	follow appended lines
 serve logs	flag journal	read Linux systemd journal instead
 serve logs	flag lines	last N lines (1..1000)
 serve logs	flag name	managed instance name
-serve register	desc	Register a managed native server service (no start by default)
+serve register	desc	注册本机受管服务（默认不启动）
 serve register	help	
 serve register	examples	
 serve register	flag addr	non-secret listen address override
@@ -330,38 +330,38 @@ serve register	flag scope	Linux system|user scope (default system)
 serve register	flag start	start after registration
 serve register	flag web-dir	on-disk Web directory
 serve register	flag work-dir	server working directory (default config directory)
-serve reload	desc	Reload the local serve process configuration without restarting
+serve reload	desc	不重启地重新加载本机 serve 进程的配置
 serve reload	help	
 serve reload	examples	
 serve reload	flag config	path to the gofer config file
 serve reload	flag timeout	seconds to wait for the reload result (default 10)
-serve restart	desc	Stop then start a registered native server
+serve restart	desc	先停止再启动已注册的本机服务
 serve restart	help	
 serve restart	examples	
 serve restart	flag config	path to the gofer config file
 serve restart	flag name	managed instance name
-serve start	desc	Start a registered native server
+serve start	desc	启动已注册的本机服务
 serve start	help	
 serve start	examples	
 serve start	flag config	path to the gofer config file
 serve start	flag name	managed instance name
-serve status	desc	Inspect native registration, server identity and health
+serve status	desc	查看本机服务注册、server 身份与健康状况
 serve status	help	
 serve status	examples	
 serve status	flag config	path to the gofer config file
 serve status	flag json	print JSON
 serve status	flag name	managed instance name
-serve stop	desc	Stop a managed server, or an unregistered daemon via its pidfile
+serve stop	desc	停止受管 server，或按 pidfile 停止未注册的守护进程
 serve stop	help	
 serve stop	examples	
 serve stop	flag config	path to the gofer config file
 serve stop	flag name	managed instance name
-serve uninstall	desc	Stop and remove the native registration; keep server assets
+serve uninstall	desc	停止并删除本机服务注册；保留 server 的资源
 serve uninstall	help	
 serve uninstall	examples	
 serve uninstall	flag config	path to the gofer config file
 serve uninstall	flag name	managed instance name
-serve upgrade	desc	Upgrade a registered server from a prebuilt binary
+serve upgrade	desc	用预编译二进制升级已注册的 server
 serve upgrade	help	
 serve upgrade	examples	
 serve upgrade	flag binary	prebuilt candidate binary path
@@ -369,13 +369,13 @@ serve upgrade	flag config	path to the gofer config file
 serve upgrade	flag drain-timeout	how long the drain waits for in-flight jobs before giving up, as a duration (e.g. 90s, 5m)
 serve upgrade	flag name	managed instance name
 serve upgrade	flag no-wait	return after durable drain acceptance
-serve upgrade status	desc	Read a durable upgrade result
+serve upgrade status	desc	查看持久记录的升级结果
 serve upgrade status	help	
 serve upgrade status	examples	
 serve upgrade status	flag config	path to the gofer config file
 serve upgrade status	flag json	print JSON
 serve upgrade status	flag name	managed instance name
-serve upgrade-helper	desc	Resume a registered server upgrade transaction
+serve upgrade-helper	desc	继续执行已注册 server 未完成的升级事务
 serve upgrade-helper	help	
 serve upgrade-helper	examples	
 serve upgrade-helper	flag receipt	absolute managed upgrade receipt path
