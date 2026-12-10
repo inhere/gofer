@@ -304,3 +304,7 @@ flowchart LR
 - **Windows 上的私密文件**（迁移备份、`config export -o`、init / adopt 写出的配置）用 icacls 收紧为仅当前用户（`internal/privfile`，与证书私钥共用）。
 - **已知限制**：库锁只在同一操作系统内互斥（Windows 主机与挂载同一目录的容器之间不互斥）；受管升级预检的只读合并校验只有单元测试覆盖，没有独立命令行入口。
 - **受管升级时序**：新进程等库锁最多 30 秒，健康检查窗口 20 秒；旧进程拖过 20 秒未退出时走现有回滚，不是新失败类别。
+
+## 实施记录（新装默认文件模式）
+
+2026-12：高危写入路径（`config.exec.write`、`/v1/config/exec/*`，计划 T12）尚未实现，存储模式下新用户无法设置 `allow_exec`，且 `project add` 必须经运行中的 server。T12 落地前 `gofer init server` 新装默认写文件模式配置（无 `config_store` 标记、不建库），存储模式用 `gofer init server --store` 选择加入；已有部署与 `config migrate` 不变，存储模式的拒绝范围不变。T12 落地后再评估是否恢复默认入库。

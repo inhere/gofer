@@ -88,8 +88,8 @@ func TestInitWritesEmbeddedTemplate(t *testing.T) {
 
 	c := bindCmd(NewInitCmd(buildinfo.Info{}))
 
-	// First write: file does not exist → succeeds with the embedded template PLUS the
-	// store marker (assertServerConfigFromTemplate).
+	// First write: file does not exist → succeeds with the embedded template (file mode)
+	// without a store marker (assertServerConfigFromTemplate).
 	initOpts.config = path
 	initOpts.force = false
 	if err := runInit(c, buildinfo.Info{}); err != nil {
@@ -464,15 +464,15 @@ func TestInitSkillRefusesExistingAndForce(t *testing.T) {
 }
 
 // assertServerConfigFromTemplate asserts a generated server config is the embedded
-// starter template plus the store marker, and carries no `default` project (the runtime
+// starter template (file mode: no store marker), and carries no `default` project (the runtime
 // injects it).
 func assertServerConfigFromTemplate(t *testing.T, got string) {
 	t.Helper()
 	if strings.Contains(got, "\n  default:\n") {
 		t.Fatalf("generated server config must not declare a `default` project:\n%s", got)
 	}
-	if !strings.Contains(got, "\nconfig_store:\n  id: ") {
-		t.Fatalf("generated server config has no store marker:\n%s", got)
+	if strings.Contains(got, "\nconfig_store:") {
+		t.Fatalf("a default server config is file mode and carries no store marker:\n%s", got)
 	}
 	if !strings.HasPrefix(got, strings.TrimRight(configtmpl.ExampleYAML[:strings.Index(configtmpl.ExampleYAML, "\n")], "\n")) {
 		t.Fatalf("the embedded template was not preserved")

@@ -9,6 +9,7 @@ init	flag output	output path (config file for server/worker; .env for client; si
 init	flag prime-only	hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)
 init	flag project	write to the current directory (project level): ./.gofer.yaml|worker.yaml|.env, ./.claude/skills + ./.agents/skills, the agents' project configs; without it each target goes to its user-global place (<config-dir>/config.yaml|worker.yaml|.env, ~/.claude/skills and ~/.agents/skills, ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)
 init	flag remove	hooks: remove gofer's hook entries instead of installing them
+init	flag store	server：把配置存进数据库（store 模式：写入 config_store 标记并创建配置库）。不加则新装为文件模式：项目、agent 与 exec 字段都写在配置文件里
 init	flag workspace	server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime
 config	desc	查看并校验 gofer 配置
 config	help	

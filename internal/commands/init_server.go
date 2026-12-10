@@ -29,6 +29,7 @@ func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
 		Force:    initOpts.force,
 		AdoptID:  strings.TrimSpace(initOpts.adoptStore),
 		AdoptDB:  strings.TrimSpace(initOpts.db),
+		Store:    initOpts.store,
 	})
 	if err != nil {
 		if errors.Is(err, core.ErrInitRefused) {
@@ -55,7 +56,7 @@ func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
 	case res.FileMode:
 		c.Println("The database already holds data but no configuration store: a file-mode configuration was written (no config_store marker).")
 		c.Println("Run `gofer config migrate` to move the configuration into the database.")
-	default:
+	case res.StoreID != "":
 		c.Printf("store id:    %s\n", res.StoreID)
 	}
 	return nil

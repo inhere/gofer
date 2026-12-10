@@ -1029,7 +1029,7 @@ server:
 | 文件模式 | 没有 `config_store` | 全在配置文件；与以前完全一样，命令不需要 server 在线 |
 | 存储模式 | 有 `config_store: {id: <store-id>}` | 在 server 的数据库里，server 启动 / reload 时把它们叠到文件上 |
 
-标记里只写一个库 id，由 `gofer init server`（新装）或 `gofer config migrate`（已有部署迁移）写入，**不要手改**：库里的 id 与标记不一致、库文件不存在、或某个入库条目非法时 server 拒绝启动并说明原因（非法条目会点出路径）。没有标记的部署不读条目表，行为与以前完全一致。
+标记里只写一个库 id，由 `gofer init server --store`（新装且选择存储模式）或 `gofer config migrate`（已有部署迁移）写入，**不要手改**：库里的 id 与标记不一致、库文件不存在、或某个入库条目非法时 server 拒绝启动并说明原因（非法条目会点出路径）。没有标记的部署不读条目表，行为与以前完全一致。
 
 ### 文件优先与遮蔽
 
@@ -1061,14 +1061,14 @@ server:
 
 ### init server
 
-`gofer init server` 新装即进存储模式，全程持数据库锁（`<db_path>.lock`，server 运行时持有它），按下面的顺序做：
+`gofer init server` 新装默认是**文件模式**：不写 `config_store` 标记、不建配置库，`gofer project add --allow-exec` 等直接写文件，先于 `gofer serve` 也能用；加 `--store` 才进存储模式（会执行命令的字段如 `allow_exec` 在存储模式下只能改文件）。已有库已绑定配置存储（有 id）时，不带 `--store` 的 init 拒绝（避免丢掉绑定），提示加 `--store`。以下按 `--store` 描述，全程持数据库锁（`<db_path>.lock`，server 运行时持有它），按下面的顺序做：
 
 1. 按将写出的文件内容、用当前环境（`GOFER_CONFIG_DIR`、HOME）解析出库路径；目标文件已存在时，它解析出的库路径必须与此相同，否则拒绝并打印两边路径。
 2. 检查现有文件及全部 include：任一处读不了、解析失败或已带 `config_store` 标记，一律拒绝（`--force` 也不行），改用 `config store rebuild --offline`；现有文件有自己的 `storage` 节时 `--force` 也拒绝。
-3. 探测库：不存在或空库 → 建库并绑定新 id；有 id 无数据 → 复用 id（init 中途崩溃后重跑即此情形）；无 id 有数据 → 不动库，写出不带标记的文件模式配置并提示 `config migrate`；有 id 有数据 → 拒绝，不写文件。
+3. 探测库：不存在或空库 → 建库并绑定新 id（不带 `--store` 时不建库、不写标记）；有 id 无数据 → 复用 id（init 中途崩溃后重跑即此情形）；无 id 有数据 → 不动库，写出不带标记的文件模式配置并提示 `config migrate`；有 id 有数据 → 拒绝，不写文件。
 4. 写文件走同目录临时文件加 rename；目标是符号链接时写到链接目标。
 
-写出的配置带 `config_store: {id: <store-id>}` 标记，不含 `default` 项目（内置项目由 server 运行时注入）。server 正在使用这个库时 init 报「server 正在使用这个库」并非零退出。
+`--store` 写出的配置带 `config_store: {id: <store-id>}` 标记，不含 `default` 项目（内置项目由 server 运行时注入）。server 正在使用这个库时 init 报「server 正在使用这个库」并非零退出。
 
 配置文件丢了、库还在：
 

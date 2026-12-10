@@ -26,7 +26,7 @@ func initEnv(t *testing.T) (dir, cfgPath string) {
 
 func runInit(t *testing.T, path string, mut func(*InitServerOptions)) (InitServerResult, error) {
 	t.Helper()
-	o := InitServerOptions{Path: path, Template: testInitTemplate}
+	o := InitServerOptions{Path: path, Template: testInitTemplate, Store: true}
 	if mut != nil {
 		mut(&o)
 	}
@@ -391,4 +391,38 @@ func TestInitServerAdoptStore(t *testing.T) {
 			t.Fatalf("db path = %q, want %q", got, db)
 		}
 	})
+}
+
+// Without --store a fresh install is file mode: no marker, no database is created.
+func TestInitServerDefaultIsFileMode(t *testing.T) {
+	dir, cfgPath := initEnv(t)
+	res, err := runInit(t, cfgPath, func(o *InitServerOptions) { o.Store = false })
+	if err != nil || res.StoreID != "" || res.FileMode {
+		t.Fatalf("res = %+v, err = %v", res, err)
+	}
+	if strings.Contains(readFile(t, cfgPath), "config_store") {
+		t.Fatal("a file-mode config carries no marker")
+	}
+	if _, err := os.Stat(filepath.Join(dir, config.DBFileName)); err == nil {
+		t.Fatal("no database may be created in file mode")
+	}
+	if cfg, _, err := config.Load(cfgPath); err != nil {
+		t.Fatal(err)
+	} else if id, _ := cfg.StoreMarkerID(); id != "" {
+		t.Fatalf("marker id = %q", id)
+	}
+}
+
+// A database that is already bound to a store is never downgraded to a file-mode file.
+func TestInitServerWithoutStoreRefusesBoundDatabase(t *testing.T) {
+	dir, cfgPath := initEnv(t)
+	id := jobstore.NewStoreID()
+	seedDB(t, filepath.Join(dir, config.DBFileName), id, false)
+	_, err := runInit(t, cfgPath, func(o *InitServerOptions) { o.Store = false })
+	if !errors.Is(err, ErrInitRefused) || !strings.Contains(err.Error(), "--store") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(cfgPath); err == nil {
+		t.Fatal("no file may be written")
+	}
 }

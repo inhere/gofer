@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **`gofer init server` 新装默认写文件模式配置，存储模式改为 `--store` 选择加入**。此前新装即带 `config_store` 标记，`gofer project add` 必须经运行中的 server，且 `allow_exec` 等会执行命令的字段在存储模式下被拒绝，新用户按 README 走完第一个 exec job 前要手改文件。现在默认不写标记、不建配置库，`project add --allow-exec` 直接写文件；要把配置放进数据库用 `gofer init server --store`（或之后 `gofer config migrate`）。已带标记的配置、存储模式拒绝哪些字段的规则都不变；库已绑定配置存储时不带 `--store` 的 init 会拒绝而不是降级。
+
 ### 修复
 
 - **store 部署下 `gofer project add` 不再被默认值拒绝**。`--exchange-subdir` / `--result-subdir` 的默认值（`tmp` / `gofer`）曾让每次不带这两个参数的 `project add demo --host-path …` 都报「write API has no exchange_subdir/result_subdir」；现在只有显式传入不同于默认值的取值才会被拒绝，文件模式行为不变。

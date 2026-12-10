@@ -47,6 +47,8 @@ var initOpts = struct {
 	// (`init server --adopt-store <id> --db <path>`).
 	adoptStore string
 	db         string
+	// store opts the new server config in to store mode (`init server --store`).
+	store bool
 	// Flags accepted only to provide a migration error for the removed alias. They are
 	// hidden from `gofer init --help`; the onboarding wizard is `gofer worker init`.
 	server     string
@@ -137,6 +139,7 @@ func NewInitCmd(info buildinfo.Info) *gcli.Command {
 			c.BoolOpt(&initOpts.primeOnly, "prime-only", "", false, "hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)")
 			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime")
 			c.StrOpt(&initOpts.adoptStore, "adopt-store", "", "", "server: re-attach the database with this config store id after the configuration file was lost (needs --db)")
+			c.BoolOpt(&initOpts.store, "store", "", false, cliText("cli.init.store_flag"))
 			c.StrOpt(&initOpts.db, "db", "", "", "server: with --adopt-store, the database file to re-attach")
 			// Keep these hidden long enough to turn old invocations into an actionable
 			// migration error; the wizard itself lives under `gofer worker init`.

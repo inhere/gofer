@@ -14,7 +14,7 @@ import (
 // keys) keeps every byte when a write only touches entries of the database.
 func TestStoreUpdateKeepsInitTemplateFileBytes(t *testing.T) {
 	_, cfgPath := initEnv(t)
-	res, err := InitServer(InitServerOptions{Path: cfgPath, Template: configtmpl.ExampleYAML})
+	res, err := InitServer(InitServerOptions{Path: cfgPath, Template: configtmpl.ExampleYAML, Store: true})
 	assert.NoErr(t, err)
 	assert.NotEq(t, "", res.StoreID)
 
@@ -42,7 +42,7 @@ func TestStoreUpdateKeepsInitTemplateFileBytes(t *testing.T) {
 // With the template file, a change of an entry the file declares still rewrites the file.
 func TestStoreUpdateWritesInitTemplateFileForFileEntry(t *testing.T) {
 	_, cfgPath := initEnv(t)
-	_, err := InitServer(InitServerOptions{Path: cfgPath, Template: configtmpl.ExampleYAML})
+	_, err := InitServer(InitServerOptions{Path: cfgPath, Template: configtmpl.ExampleYAML, Store: true})
 	assert.NoErr(t, err)
 	loaded, _, err := cfgpkg.Load(cfgPath)
 	assert.NoErr(t, err)

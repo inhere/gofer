@@ -310,6 +310,7 @@ gofer settings import <file|-> [--yes]            # 默认预览：逐键 新增
 
 ```bash
 gofer init [server|worker|client]       # 从内置模板生成配置（默认 server），默认写到用户级全局位置；client 只生成 <config-dir>/.env
+gofer init server --store                            # 新装进存储模式（默认是文件模式，不写标记）
 gofer init server --adopt-store <id> --db <库文件>   # 配置文件丢了、库还在：接回并重新生成根管理员 token（见 server-config.md）
 gofer init -p worker                    # -p/--project：写到当前目录（./worker.yaml），而不是全局 config 目录
 gofer init [-p] skill [-o <dir>] [--force]   # 装本 skill：默认写 ~/.claude/skills 与 ~/.agents/skills；-p 写当前目录的两处

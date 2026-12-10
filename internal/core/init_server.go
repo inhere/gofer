@@ -50,6 +50,10 @@ type InitServerOptions struct {
 	AdoptID string
 	// AdoptDB is the database to adopt (required with AdoptID).
 	AdoptDB string
+	// Store opts in to store mode: the database is created and bound, and the file carries
+	// the config_store marker. Without it a fresh install is file mode (no marker, no store
+	// is created) until the high-risk exec write path exists for store mode.
+	Store bool
 }
 
 // InitServerResult says what InitServer did.
@@ -149,6 +153,13 @@ func InitServer(opts InitServerOptions) (InitServerResult, error) {
 			"re-attach it with `gofer init server --adopt-store %s --db %s`", dbPath, probe.StoreID, probe.StoreID, dbPath)
 	case probe.StoreID == "" && probe.HasData:
 		res.FileMode = true
+		content = starterContent(opts.Template, "")
+	case probe.StoreID != "" && !opts.Store:
+		// A bound database without data: writing a marker-less file would orphan its id.
+		return InitServerResult{}, initRefusef("the database %s is already bound to a configuration store (id %s): "+
+			"run `gofer init server --store` to keep it in store mode (a file-mode configuration would orphan the store)", dbPath, probe.StoreID)
+	case !opts.Store:
+		// File mode (the default): no store is created and no marker is written.
 		content = starterContent(opts.Template, "")
 	default:
 		id := probe.StoreID

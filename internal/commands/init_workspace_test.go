@@ -58,8 +58,8 @@ func TestInitServerWorkspaceFlag(t *testing.T) {
 		if len(def.AllowedAgents) != 2 || def.AllowedAgents[0] != "claude" || def.AllowedAgents[1] != "codex" {
 			t.Fatalf("allowed_agents = %v, want the detected [claude codex]", def.AllowedAgents)
 		}
-		if id, _ := cfg.StoreMarkerID(); id == "" {
-			t.Fatal("the store marker must still be written")
+		if id, _ := cfg.StoreMarkerID(); id != "" {
+			t.Fatal("a default (file mode) init must not write the store marker")
 		}
 	})
 

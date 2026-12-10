@@ -55,7 +55,7 @@ projects:
 
 ## 存储模式下的最小 server 配置
 
-新装时 `gofer init server` 写出的是完整模板加 `config_store` 标记：文件里仍然可以有条目（文件优先，库里那份标为被遮蔽），但用 web 配置页或 CLI 新建的条目只进数据库。配置文件丢了、只有库还在时，`gofer init server --adopt-store <id> --db <库文件>` 写出的是最小的一份——只含启动必需项与标记：
+新装时 `gofer init server` 默认写出文件模式配置（不带标记，不建配置库，项目、agent 与 `allow_exec` 等字段都直接写在文件里）；加 `--store` 才写出完整模板加 `config_store` 标记，进入存储模式：文件里仍然可以有条目（文件优先，库里那份标为被遮蔽），但用 web 配置页或 CLI 新建的条目只进数据库。配置文件丢了、只有库还在时，`gofer init server --adopt-store <id> --db <库文件>` 写出的是最小的一份——只含启动必需项与标记：
 
 ```yaml
 server:

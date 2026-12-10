@@ -36,7 +36,7 @@ gofer init server
 export GOFER_TOKEN=change-me          # Windows: $env:GOFER_TOKEN = "change-me"
 ```
 
-`init server` writes `<config-dir>/config.yaml` — `~/.config/gofer/config.yaml`, or `%USERPROFILE%\.config\gofer\config.yaml` on Windows — and prints that path with a hint to set `GOFER_CONFIG`. `-p/--project` writes `./.gofer.yaml` in the current directory instead. The generated file reads the bearer token from `GOFER_TOKEN` (`server.token_env`), so the token never sits in the config.
+`init server` writes `<config-dir>/config.yaml` — `~/.config/gofer/config.yaml`, or `%USERPROFILE%\.config\gofer\config.yaml` on Windows — and prints that path with a hint to set `GOFER_CONFIG`. `-p/--project` writes `./.gofer.yaml` in the current directory instead. The generated file reads the bearer token from `GOFER_TOKEN` (`server.token_env`), so the token never sits in the config. A new install is file mode: projects and agents are written straight into this file, so `gofer project add` works before the server runs. `gofer init server --store` opts in to keeping the configuration in the database instead (store mode).
 
 Now register a project. A project is a directory you allow work to run in, plus what is allowed there:
 
