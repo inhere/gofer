@@ -185,6 +185,7 @@ or delivered; the hook runs on this machine with this machine's config.
 			backfill,
 			{Name: "xfer", Desc: cliText("cli.tool.xfer.desc"), Subs: []*gcli.Command{ls, show, rm}},
 			NewToolApiCmd(),
+			NewToolProxyCmd(),
 			NewToolTriggerCmd(),
 			NewToolBgAgentCmd(),
 			NewRefsCmd(),
