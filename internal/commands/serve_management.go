@@ -144,7 +144,7 @@ type serveAuthTokenStatus struct {
 }
 
 func newServeManagementCommands(info buildinfo.Info) []*gcli.Command {
-	register := &gcli.Command{Name: "register", Desc: "Register a managed native server service (no start by default)",
+	register := &gcli.Command{Name: "register", Desc: cliText("cli.serve.register.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			c.StrOpt(&registerOpts.name, "name", "", servicemgr.DefaultName, "managed instance name")
@@ -160,33 +160,33 @@ func newServeManagementCommands(info buildinfo.Info) []*gcli.Command {
 			c.StrOpt(&registerOpts.webDir, "web-dir", "", "", "on-disk Web directory")
 			c.BoolOpt(&registerOpts.allowEmptyToken, "allow-empty-token", "", false, "allow server without an auth token")
 		}, Func: func(c *gcli.Command, _ []string) error { return runServeRegister(c, info) }}
-	start := &gcli.Command{Name: "start", Desc: "Start a registered native server", Config: bindManageName,
+	start := &gcli.Command{Name: "start", Desc: cliText("cli.serve.start.desc"), Config: bindManageName,
 		Func: func(c *gcli.Command, _ []string) error { return runServeManagedAction(c, "start") }}
-	restart := &gcli.Command{Name: "restart", Desc: "Stop then start a registered native server", Config: bindManageName,
+	restart := &gcli.Command{Name: "restart", Desc: cliText("cli.serve.restart.desc"), Config: bindManageName,
 		Func: func(c *gcli.Command, _ []string) error { return runServeManagedAction(c, "restart") }}
-	uninstall := &gcli.Command{Name: "uninstall", Desc: "Stop and remove the native registration; keep server assets", Config: bindManageName,
+	uninstall := &gcli.Command{Name: "uninstall", Desc: cliText("cli.serve.uninstall.desc"), Config: bindManageName,
 		Func: func(c *gcli.Command, _ []string) error { return runServeManagedAction(c, "uninstall") }}
-	status := &gcli.Command{Name: "status", Desc: "Inspect native registration, server identity and health", Config: func(c *gcli.Command) {
+	status := &gcli.Command{Name: "status", Desc: cliText("cli.serve.status.desc"), Config: func(c *gcli.Command) {
 		bindManageName(c)
 		c.BoolOpt(&manageOpts.asJSON, "json", "", false, "print JSON")
 		// The verdict is already in the output (state=...) and the exit code; the
 		// default handler would print the coded error again (and corrupt --json).
 		c.On(gcli.EvtCmdRunError, func(*gcli.HookCtx) bool { return true })
 	}, Func: runServeManagedStatus}
-	logs := &gcli.Command{Name: "logs", Desc: "Read the managed application log", Config: func(c *gcli.Command) {
+	logs := &gcli.Command{Name: "logs", Desc: cliText("cli.serve.logs.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		c.StrOpt(&logsOpts.name, "name", "", servicemgr.DefaultName, "managed instance name")
 		c.IntOpt(&logsOpts.lines, "lines", "n", 50, "last N lines (1..1000)")
 		c.BoolOpt(&logsOpts.follow, "follow", "f", false, "follow appended lines")
 		c.BoolOpt(&logsOpts.journal, "journal", "", false, "read Linux systemd journal instead")
 	}, Func: runServeManagedLogs}
-	upgradeStatus := &gcli.Command{Name: "status", Desc: "Read a durable upgrade result", Config: func(c *gcli.Command) {
+	upgradeStatus := &gcli.Command{Name: "status", Desc: cliText("cli.serve.upgrade.status.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		c.StrOpt(&upgradeStatusOpts.name, "name", "", servicemgr.DefaultName, "managed instance name")
 		c.BoolOpt(&upgradeStatusOpts.asJSON, "json", "", false, "print JSON")
 		c.AddArg("upgrade_id", "durable upgrade id", true)
 	}, Func: runServeUpgradeStatus}
-	upgrade := &gcli.Command{Name: "upgrade", Desc: "Upgrade a registered server from a prebuilt binary", Config: func(c *gcli.Command) {
+	upgrade := &gcli.Command{Name: "upgrade", Desc: cliText("cli.serve.upgrade.desc"), Config: func(c *gcli.Command) {
 		bindConfigFlag(c)
 		c.StrOpt(&upgradeOpts.name, "name", "", servicemgr.DefaultName, "managed instance name")
 		c.StrOpt(&upgradeOpts.binary, "binary", "", "", "prebuilt candidate binary path")

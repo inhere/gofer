@@ -46,7 +46,7 @@ type workerServiceState struct {
 // logout (systemd --user on Linux, a logon task on Windows).
 func NewWorkerServiceCmd() *gcli.Command {
 	register := &gcli.Command{
-		Name: "register", Desc: "Register this host's worker as a user-level OS service (does not start it)",
+		Name: "register", Desc: cliText("cli.worker.service.register.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			c.StrOpt(&workerServiceOpts.id, "id", "", "", "worker id (default: worker_id from worker.yaml)")
@@ -54,22 +54,22 @@ func NewWorkerServiceCmd() *gcli.Command {
 		},
 		Func: runWorkerServiceRegister,
 	}
-	start := &gcli.Command{Name: "start", Desc: "Start the registered worker service", Config: bindWorkerServiceID,
+	start := &gcli.Command{Name: "start", Desc: cliText("cli.worker.service.start.desc"), Config: bindWorkerServiceID,
 		Func: func(c *gcli.Command, _ []string) error { return runWorkerServiceAction(c, "start") }}
-	stop := &gcli.Command{Name: "stop", Desc: "Stop the registered worker service", Config: bindWorkerServiceID,
+	stop := &gcli.Command{Name: "stop", Desc: cliText("cli.worker.service.stop.desc"), Config: bindWorkerServiceID,
 		Func: func(c *gcli.Command, _ []string) error { return runWorkerServiceAction(c, "stop") }}
-	status := &gcli.Command{Name: "status", Desc: "Inspect the registered worker service", Config: func(c *gcli.Command) {
+	status := &gcli.Command{Name: "status", Desc: cliText("cli.worker.service.status.desc"), Config: func(c *gcli.Command) {
 		bindWorkerServiceID(c)
 		c.BoolOpt(&workerServiceOpts.asJSON, "json", "", false, "print JSON")
 		// The verdict is already in the output (state=...) and the exit code; the
 		// default handler would print the coded error again (and corrupt --json).
 		c.On(gcli.EvtCmdRunError, func(*gcli.HookCtx) bool { return true })
 	}, Func: runWorkerServiceStatus}
-	uninstall := &gcli.Command{Name: "uninstall", Desc: "Stop and remove the OS registration", Config: func(c *gcli.Command) {
+	uninstall := &gcli.Command{Name: "uninstall", Desc: cliText("cli.worker.service.uninstall.desc"), Config: func(c *gcli.Command) {
 		bindWorkerServiceID(c)
 		c.BoolOpt(&workerServiceOpts.purge, "purge", "", false, "also delete worker.yaml, the GOFER_WORKER_TOKEN .env line and run/worker-<id>.*")
 	}, Func: func(c *gcli.Command, _ []string) error { return runWorkerServiceAction(c, "uninstall") }}
-	return &gcli.Command{Name: "service", Desc: "Manage the OS-level registration that keeps this host's worker running",
+	return &gcli.Command{Name: "service", Desc: cliText("cli.worker.service.desc"),
 		Config: bindWorkerServiceID,
 		Subs:   []*gcli.Command{register, start, stop, status, uninstall}}
 }

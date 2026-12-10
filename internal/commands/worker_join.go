@@ -83,7 +83,7 @@ type joinPollResult struct {
 func NewWorkerJoinCmd(info buildinfo.Info) *gcli.Command {
 	return &gcli.Command{
 		Name: "join",
-		Desc: "Ask a server to admit this machine as a worker: it prints a pairing code a person accepts in the console, then writes the token and worker.yaml here",
+		Desc: cliText("cli.worker.join.desc"),
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c) // G011: one shared -c/--config binding
 			c.StrOpt(&workerJoinOpts.server, "server", "s", "", "hub address to join, e.g. http://<server-ip>:8767 (required)")

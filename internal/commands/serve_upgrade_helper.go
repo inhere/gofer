@@ -18,7 +18,7 @@ var upgradeHelperReceiptPath string
 func newServeUpgradeHelperCmd() *gcli.Command {
 	return &gcli.Command{
 		Name: "upgrade-helper", Hidden: true,
-		Desc: "Resume a registered server upgrade transaction",
+		Desc: cliText("cli.serve.upgrade-helper.desc"),
 		Config: func(c *gcli.Command) {
 			c.StrOpt(&upgradeHelperReceiptPath, "receipt", "", "", "absolute managed upgrade receipt path")
 		},
