@@ -411,6 +411,7 @@ gofer tool trigger ls | show <name> [-n 5]               # 入站触发器的脱
 gofer tool trigger invoke <name> --body <file|-> [--id <事件号>] (--secret-env <变量名> | --secret-stdin) [-H Name=Value]…   # 给请求体签名并调 invoke 入口自测（密钥不进参数、不回显）
 gofer tool bg-agent ls [--json] | reset <summarizer|steward|job_check>   # 后台 agent 的会话与当日统计（需要 settings.read）；reset 让下一次运行新开会话（需要 settings.write，不改配置、不中断进行中的运行）
 gofer tool api [-X METHOD] <path> [-f key=value]… [-F key=@file]… [--input file|-] [-q <路径>] [-i]   # 直接调 server 的 HTTP API
+gofer tool proxy --to <server-url> [--listen 127.0.0.1:18767] [--all]   # 单目标反向代理，默认只放行 /g/ 访客路由（容器里加入用，见 [guest.md](guest.md)）
 ```
 
 `tool api` 用和其他命令同一套地址与 token，`path` 写 `jobs` 或 `/v1/jobs` 都行：`-f` 组 body（GET 时变 query，值能当 JSON 解析就按 JSON 发），`-F key=@file` 把文件内容作为字符串值，`--input` 给原始 body；`-q 'jobs.*.id'` 取响应里的值（路径语法 `top.sub` / `jobs.0.id` / `jobs.*.id`，字符串原样、其余 JSON），`-i` 打状态行与响应头；非 2xx 退出码非零、错误体打到 stderr。

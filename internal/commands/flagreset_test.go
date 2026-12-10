@@ -134,6 +134,7 @@ func flagGlobals() map[string]any {
 		"toolBgAgentLsOpts":     &toolBgAgentLsOpts,
 		"toolHookTestOpts":      &toolHookTestOpts,
 		"toolCpOpts":            &toolCpOpts,
+		"toolProxyOpts":         &toolProxyOpts,
 		"toolStatsBackfillOpts": &toolStatsBackfillOpts,
 		"toolStepOpts":          &toolStepOpts,
 		"toolTriggerInvokeOpts": &toolTriggerInvokeOpts,

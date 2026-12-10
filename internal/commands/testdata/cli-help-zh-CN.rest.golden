@@ -1584,6 +1584,19 @@ tool hook-test	examples
 tool hook-test	flag config	path to the gofer config file
 tool hook-test	flag input	file with the sample input (default: stdin)
 tool hook-test	flag point	decision point (default: the hook's first point)
+tool proxy	desc	把某台 gofer server 的访客路由单目标反向代理出去，让访问不到该 server 的机器也能加入访客组
+tool proxy	help	只转发到一个 base URL，默认只放行 /g/ 之下的访客路由——`gofer guest join/send/wait/get/view/leave` 用的就是它们（HTTP、WebSocket 与长轮询）。其它路径一律 403；--all 解除这个限制。
+
+在能访问到该 server 的地方运行（例如容器的宿主机），然后在容器里把访客命令指向这个端口：
+
+  gofer tool proxy --to http://<server-ip>:8767
+  gofer guest join '<link>' --remote http://<host-address>:18767   # 在容器里
+
+默认监听 127.0.0.1:18767；--listen 可改成别的地址，不是回环地址时会打印一条警告，因为那时这个端口在网络上可达。Ctrl+C 结束。
+tool proxy	examples	
+tool proxy	flag all	转发全部路径，不再只放行 /g/ 之下的访客路由
+tool proxy	flag listen	监听地址 host:port
+tool proxy	flag to	要转发到的 gofer server base URL，例如 http://<server-ip>:8767（只支持 http / https；带路径前缀会保留）
 tool refs	desc	列出引用某个 issue、job、plan、todo 或 workflow 的对象
 tool refs	help	对象类型由 id 前缀推断（gofer-、job-、plan-、todo-、wf-），每个引用来源输出一行。
 tool refs	examples	gofer tool refs gofer-abcd
