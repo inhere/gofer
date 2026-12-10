@@ -15,6 +15,8 @@
 
 - **访客对话（`gofer guest`）：让服务器之外的 agent 与你的一个会话直接对话**。本方 `gofer guest open --session <会话>` 建一个访客组，得到一条**只显示一次**的邀请链接（`reset-invite` 可换，旧链接立即失效）；组默认 24 小时、最长 7 天，到期前 `renew` 续期，换了新对话用 `rebind` 改绑。对方装了 gofer 用 `gofer guest join <链接>`，没装就按 `GET /g/<组>` 返回的纯文本说明用 curl，凭 `Authorization: Bearer` 收发消息与 UTF-8 文本附件（单条 64 KB、单文件 1 MB、每成员每分钟 30 条）；访客只能在这个组里说话，服务器上其它能力一概没有。访客每发一条消息，绑定的会话收到一封合并的唤醒提醒，本方用 `gofer guest show <组>/<成员> --unread` 读、`gofer guest reply` 回；回复的正文与附件都过秘密扫描，命中即拒绝并给出规则名，入站的命中只做标记、原文不改。建组需要新权限 `guest.manage`（只有根管理员默认持有），本方所有接口都不接受 job 凭据；web 控制台新增「访客组」页（`/guests`）。配置 `guest.enabled` / `guest.base_url` / `guest.retention`（结束的组默认留 30 天后删除）；对外地址、https 与反向代理等网络可达由使用者负责，`guest.base_url` 非 https 时建组会给出警告。
 
+- **`gofer tool proxy`：把一台 server 的访客路由单目标反向代理出去，让访问不到 server 的容器也能加入访客组**。在宿主机上 `gofer tool proxy --to http://<server>:8767`，容器里 `gofer guest join '<邀请链接>' --remote http://<主机地址>:18767`。默认只转发 `/g/` 之下的访客路由（含 `/g/guest.js`、`/g/guest.css`），其它路径 403，`--all` 才全部转发；路径判断在 `path.Clean` 之后做，`/g/../v1/jobs` 之类的绕过被拒。WebSocket 升级与长轮询（最长 50 秒）照常走——监听端只设 `ReadHeaderTimeout`，不设读写超时；目标不可达返回 502 与一句说明。默认监听 `127.0.0.1:18767`，`--listen` 可改，非回环地址启动时打印一条暴露警告。每个请求一行日志（时间、方法、路径、状态码、耗时），不记 query、不记任何请求头。
+
 ### 变更
 
 - **`gofer -h` 与各命令的说明在中文环境下全部说中文**：此前只有一部分命令组的说明走语言包，`GOFER_LANG=zh-CN` 的 `--help` 与子命令列表里中英混杂。现在所有命令与子命令的说明（含顶层列表那一行、应用自身的说明）都走语言包，覆盖 `job` / `plan` / `session` / `work` / `workflow` / `stage` / `agent` / `auth` / `config` / `issue` / `memory` / `worker` / `serve` / `tool` 等全部命令组；英文环境（`GOFER_LANG=en`，或不设且系统语言非中文）的输出与之前逐字相同，`--json` 等机器可读输出不变。

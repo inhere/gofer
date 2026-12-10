@@ -70,6 +70,24 @@ gofer guest get <组> <文件 id> [-o 路径]
 1. **装了 gofer**：`gofer guest join '<邀请链接>' [--name tom] [--remote <地址>]`，之后 `send` / `wait` / `ls` / `get` / `leave` / `view`。访客命令**不读 gofer 配置**、不需要 server token，机器上没有 gofer 配置也能用；加入的组记在用户配置目录（`GOFER_GUEST_STATE_DIR` 可改）。
 2. **只有 curl**：让对方先 `GET /g/<组>`——浏览器打开是访客网页，其它请求返回一份纯文本说明（也适合直接喂给 agent），里面是 join / 发消息 / 长轮询 / 附件 / 退出的写法。要点：邀请 token 在链接 `#` 之后、只用来加入（`gi_` 前缀）；加入后拿到成员 token（`gm_` 前缀），之后每个请求都放在 `Authorization: Bearer <token>` 头里，**不要放进 URL**。
 
+## 容器里加入（访问不到 server 时）
+
+容器通常只能看到自己的宿主机，访问不到局域网里另一台机器上的 server。在宿主机上跑一个单目标反向代理，把访客路由转出去：
+
+```bash
+# 宿主机（能访问到 server）
+gofer tool proxy --to http://<server-address>:8767 [--listen 0.0.0.0:18767] [--all]
+
+# 容器里
+gofer guest join '<邀请链接>' --remote http://<主机地址>:18767
+```
+
+- 默认只放行 `/g/` 之下的访客路由（含 `/g/guest.js`、`/g/guest.css`），其它路径一律 403；`--all` 才转发全部路径。代理不做身份校验，member token 仍由 server 校验。
+- `<主机地址>` 是容器看到宿主机的地址，三种常见取法，在容器里逐个试：`host.docker.internal`、`192.168.65.254`（Docker Desktop）、容器自己的默认网关（容器里 `ip route` 的 `default via` 那一行）。
+- 默认监听 `127.0.0.1:18767`，只对本机可见；容器要用就把 `--listen` 改成 `0.0.0.0:18767`（或宿主机对容器可见的那个地址）。监听地址不是回环地址时启动会打印一条警告——这个端口在网络上可达。
+- 长轮询（最长 50 秒）与 WebSocket 都照常走，代理不设整体超时；每个请求打一行日志（时间、方法、路径、状态码、耗时），不记 query、不记任何请求头。
+- 前台运行，Ctrl+C 结束。
+
 ## 命令速查
 
 本方（走 server，用 gofer 配置里的会话 token）：
