@@ -11,6 +11,8 @@
 
 ## [未发布]
 
+## [0.232.1] - 2026-12-10
+
 ### 变更
 
 - **`gofer init server` 新装默认写文件模式配置，存储模式改为 `--store` 选择加入**。此前新装即带 `config_store` 标记，`gofer project add` 必须经运行中的 server，且 `allow_exec` 等会执行命令的字段在存储模式下被拒绝，新用户按 README 走完第一个 exec job 前要手改文件。现在默认不写标记、不建配置库，`project add --allow-exec` 直接写文件；要把配置放进数据库用 `gofer init server --store`（或之后 `gofer config migrate`）。已带标记的配置、存储模式拒绝哪些字段的规则都不变；库已绑定配置存储时不带 `--store` 的 init 会拒绝而不是降级。
@@ -20,6 +22,8 @@
 - **store 部署下 `gofer project add` 不再被默认值拒绝**。`--exchange-subdir` / `--result-subdir` 的默认值（`tmp` / `gofer`）曾让每次不带这两个参数的 `project add demo --host-path …` 都报「write API has no exchange_subdir/result_subdir」；现在只有显式传入不同于默认值的取值才会被拒绝，文件模式行为不变。
 - **store 模式下写入被拒绝的字段不再返回 500**。`PUT/POST/DELETE /v1/projects` 等遇到「该字段只能写在配置文件里」（如 `allow_exec`）的拒绝时，现在与 `/v1/config/*` 一致返回 400，错误文本不变；哪些字段被拒绝的安全规则未改。
 - **`gofer init` 生成的配置注释跟随 CLI 语言**：以前无论语言设置如何，`gofer init server` / `init worker` 写出的 `config.yaml` / `worker.yaml` 注释都是中文（英文环境下也一样）。现在新增英文模板 `config/gofer.example.en.yaml`、`config/worker.example.en.yaml`，英文环境生成英文注释，zh-CN 仍是原来的中文文件；两份模板**只有注释不同**，键、值、缩进、空行与顺序逐行一致（`TestEnglishTemplatesMirrorChinese` 同时比对解码后的 YAML 与去注释的文本）。
+- **英文 README 与英文指南只链接英文文档**：此前英文 README 的大部分链接指向中文的 skill 参考与 runbook。新增英文 `docs/guide/en/stability.md`，`docs/guide/en/features.md` 补齐 seat、team、工作项与 stage、访客对话、用户与权限、入站触发、定时任务、Today 等板块；只有中文的参考资料在链接后标注 (Chinese)。文档里第一个 job 的示例从 `go version` 改为 `git --version`，没装 Go 的机器也能跑通。
+- **`gofer tool proxy` 的请求日志不再包装响应写入**：响应体直接交给底层连接，行为不变；消除代码扫描对该处的告警。
 
 ### 新增
 
