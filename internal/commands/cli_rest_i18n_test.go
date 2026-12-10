@@ -27,7 +27,7 @@ var (
 // restHelpRoots are the command subtrees this step migrates.
 var restHelpRoots = []string{
 	"agent", "auth", "guest", "hook", "issue", "mcp", "memory", "repo", "schedule", "seat",
-	"settings", "stage", "steward", "team", "template", "thread", "tool", "tunnel", "work", "workflow", "doctor",
+	"settings", "stage", "steward", "team", "template", "thread", "tool", "tunnel", "version", "work", "workflow", "doctor",
 }
 
 // TestZhRestCliHelpIsUnchanged pins the zh-CN help text (descriptions, help,

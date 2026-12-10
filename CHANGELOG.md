@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **`gofer version`**：新增顶级子命令，输出与 `gofer --version` 相同的版本信息（版本号 + 短提交），便于脚本与 agent 用子命令形式取版本；描述与其他 CLI 文案一样跟随 `GOFER_LANG` / 系统语言。
+
 ### 修复
 
 - **`gofer init` 生成的配置注释跟随 CLI 语言**：以前无论语言设置如何，`gofer init server` / `init worker` 写出的 `config.yaml` / `worker.yaml` 注释都是中文（英文环境下也一样）。现在新增英文模板 `config/gofer.example.en.yaml`、`config/worker.example.en.yaml`，英文环境生成英文注释，zh-CN 仍是原来的中文文件；两份模板**只有注释不同**，键、值、缩进、空行与顺序逐行一致（`TestEnglishTemplatesMirrorChinese` 同时比对解码后的 YAML 与去注释的文本）。

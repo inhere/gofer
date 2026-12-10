@@ -1727,6 +1727,9 @@ tunnel stop	examples
 tunnel stop	flag config	path to the gofer config file
 tunnel stop	flag server	server address (overrides config server.addr)
 tunnel stop	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
+version	desc	打印版本信息（与 --version 相同）
+version	help	
+version	examples	
 work	desc	工作项：你在各个终端会话里正在做的事（list / show / set / park / remind / report / merge）——会话用 `work report` 汇报
 work	help	
 work	examples	

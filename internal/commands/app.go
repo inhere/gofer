@@ -47,9 +47,7 @@ func NewAppWithBuildInfo(info buildinfo.Info) *gcli.App {
 	app := gcli.NewApp()
 	app.Name = "gofer"
 	app.Desc = cliText("cli.app.desc")
-	if version := info.DisplayVersion(); version != "" {
-		app.Version = version
-	}
+	app.Version = appVersion(info)
 
 	// Client request failures (timeouts, 5xx, 401/403) need a trace that outlives
 	// the command's stderr; wire it here so every command has it.
@@ -72,7 +70,7 @@ func NewAppWithBuildInfo(info buildinfo.Info) *gcli.App {
 			app.Add(c)
 		}
 	}
-	addGroup("Setup & config", NewInitCmd(info), NewConfigCmd(), NewSettingsCmd(), NewProjectCmd(), NewAgentCmd(), NewMcpCmd(), NewHookCmd(), NewDoctorCmd(info))
+	addGroup("Setup & config", NewInitCmd(info), NewConfigCmd(), NewSettingsCmd(), NewProjectCmd(), NewAgentCmd(), NewMcpCmd(), NewHookCmd(), NewDoctorCmd(info), NewVersionCmd(info))
 	addGroup("Repository tracking", NewRepoCmd(), NewIssueCmd(), NewMemoryCmd())
 	addGroup("Control plane", NewServeCmd(info), NewWorkerCmd(info), NewTunnelCmd(), NewAuthCmd())
 	addGroup("Jobs & workflows", NewJobCmd(), NewWorkflowCmd(), NewPlanCmd(), NewScheduleCmd(), NewSessionCmd(), NewSeatCmd(), NewTeamCmd(), NewWorkCmd(), NewThreadCmd(), NewStageCmd(), NewStewardCmd(), NewTemplateCmd(), NewGuestCmd())
