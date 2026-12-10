@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 修复
+
+- **`gofer init` 生成的配置注释跟随 CLI 语言**：以前无论语言设置如何，`gofer init server` / `init worker` 写出的 `config.yaml` / `worker.yaml` 注释都是中文（英文环境下也一样）。现在新增英文模板 `config/gofer.example.en.yaml`、`config/worker.example.en.yaml`，英文环境生成英文注释，zh-CN 仍是原来的中文文件；两份模板**只有注释不同**，键、值、缩进、空行与顺序逐行一致（`TestEnglishTemplatesMirrorChinese` 同时比对解码后的 YAML 与去注释的文本）。
+
 ## [0.232.0] - 2026-12-10
 
 ### 新增

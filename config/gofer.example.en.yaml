@@ -1,0 +1,891 @@
+# gofer example configuration.
+# Recommended: one server per machine, this file at ~/.config/gofer/config.yaml:
+#   gofer init server            # writes it straight to the global <config-dir>/config.yaml and prints a GOFER_CONFIG hint
+# Then export GOFER_CONFIG=~/.config/gofer/config.yaml and every command in any directory reads this one file.
+# Project-only preferences (result_subdir / default_agent …) can live in the project's .gofer.project.yaml;
+# the admission fields allowed_agents / allowed_runners are configured in this file only.
+#
+# Config file lookup order (`gofer init server` also writes this template to <config-dir>/config.yaml; with -p it writes
+# ./.gofer.yaml in the current directory — run `gofer config validate` after editing):
+#   1. --config <path>
+#   2. the GOFER_CONFIG environment variable
+#   3. ./.gofer[.local].yaml
+#   4. ~/.config/gofer/config.yaml
+#
+# Two ways to keep it:
+#   - File mode (no config_store): every section below lives in the file, as before.
+#   - Store mode (the file carries config_store: {id: ...}): projects, agents, runners, roles and the MCP registry
+#     live in the server's database and are layered over the file at startup; only the values that must be read
+#     before startup (server.addr, token, storage, log, include) stay in the file. A section declared in the file wins.
+#   The config_store marker is written by `gofer init server` (fresh install) or `gofer config migrate` (migrating an
+#   existing deployment) — do not edit it by hand; the server refuses to start when the store id and the marker disagree.
+#   In store mode, change configuration in the web config page or with the CLI (`gofer project add` writes the store, not the
+#   file); an entry written in the file still takes effect (the file wins) and the stored copy becomes a shadowed, inactive one.
+
+server:
+  # language of the text gofer generates: auto, en or zh-CN (aliases such as zh / zh_CN.UTF-8 / english are accepted
+  # and normalized to the canonical value). It drives the prompt sections injected into agents, delivery notes and more;
+  # each project may override it with projects.<key>.language. auto (= what an unset value means) picks the language
+  # of the server machine's system locale, falling back to en when that cannot be detected; pin en or zh-CN to fix it.
+  language: auto
+  # auto_resume_max: 1                  # how many times a transient agent error is resumed automatically; 0 = off
+  # Listen address. Default 0.0.0.0:8765; containers reach the host through host.docker.internal;
+  # security relies on the mandatory token plus internal-network access control.
+  addr: 0.0.0.0:8765
+  # Read the bearer token from an environment variable where possible; do not write it into the file.
+  token_env: GOFER_TOKEN
+  # token: ""              # token inline instead (never commit a real token)
+  # It must be explicitly set to true to allow starting without any token.
+  allow_empty_token: false
+  # health:                # health self-checks (every 60 seconds; results on GET /v1/health/checks)
+  #   fail_threshold: 3    # how many consecutive failures of one check count as broken; 0/unset = 3
+  # Local service paths may start with {config_dir}: it comes from GOFER_CONFIG_DIR, and -c only selects the
+  # config file, it does not change it. Only the local path fields that support it expand the prefix (project / worker paths do not).
+  # tls:
+  #   addr: 0.0.0.0:8766
+  #   cert_file: "{config_dir}/certs/server.crt"
+  #   key_file: "{config_dir}/certs/server.key"
+  # `gofer tool cert` writes to <config-dir>/certs by default. When migrating an existing installation, copy the
+  # existing CA, certificates and private key over together; do not switch the CA while clients already trust it.
+  # push:
+  #   # Web Push (RFC 8292 VAPID) contact address; empty defaults to mailto:gofer@localhost.
+  #   # the key pair is generated automatically in <config-dir>/push/vapid.json.
+  #   vapid_subject: mailto:ops@example.com
+  # web_enabled: true      # true when unset; false = do not serve the web console
+  # web_dir: "{config_dir}/web"  # optional: load the web build from a directory; releases use the embedded web
+  # path_view: host         # which paths the gofer process sees: host (default) uses the project's host_path;
+  #                         # container uses container_path (falling back to host_path when unset).
+  #                         # Switched explicitly by the operator — gofer never detects whether it is in a container.
+  #
+  # max_job_timeout_sec: 3600  # ceiling of a job timeout in seconds, default 3600 (1h). A submitted timeout_sec above it
+  #                         # is clamped to that value and stated explicitly: the response carries requested_timeout_sec /
+  #                         # timeout_clamped, the CLI prints a warning to stderr on submit, and `job show`
+  #                         # displays the effective timeout. Raise it for long jobs (a 2h build), or give a single
+  #                         # project its own max_timeout_sec. 0 / unset = 3600.
+  #
+  # job_recover_window_sec: 120  # worker reconnect window in seconds, default 120. When a worker's connection flaps,
+  #                         # its running jobs do not fail at once but sit in the non-terminal `recovering` state this long
+  #                         # waiting for the same worker process (same instance_id) to reconnect: still holding the job, it goes
+  #                         # back to running, the log continues from where the server already stored it, and results finished
+  #                         # while disconnected are sent on reconnect; when the window expires, or a new process connects, they fail
+  #                         # with `worker lost …`. Explicit 0 = no recovery (fail immediately); unset = 120. A serve restart behaves
+  #                         # the same: a worker reconnecting inside the window takes the job over (back to running, the log keeps
+  #                         # being written), and only a job nobody claims before the window ends fails. This is a server-side switch:
+  #                         # changing it needs a serve restart (SIGHUP reloads threshold settings only).
+  #
+  # dir_lock: true         # serialized lock per directory, default true: a writable agent job (cli-agent / acp-agent,
+  #                         # not --read-only, not interactive) owns its working directory; another exclusive job on the same
+  #                         # directory (ancestors, subdirectories, symlinks and Windows 8.3 short names count as one path) waits
+  #                         # in the non-terminal `waiting_dir` state and the job.waiting_dir event names the holder. exec and
+  #                         # read-only jobs share it by default (inspections need no queue); a single job overrides it with
+  #                         # `--shared-dir`; a --worktree job has a directory of its own and takes no lock.
+  #                         # false = every job shares the directory.
+  #
+  # stall_timeout_sec: 900  # output-stall window in seconds, default 900 (15min). A running non-interactive job that writes no
+  #                         # stdout / stderr for that long (acp session/update goes to stderr and counts) is judged
+  #                         # stalled: event job.stalled, the process is killed, the job fails with
+  #                         # error=`stalled: no output for Ns`; that error is one of the built-in transient ones, so
+  #                         # auto-resume / failover take over as usual.
+  #                         # Precedence: job run --stall-timeout > agents.<key>.stall_timeout_sec
+  #                         # > this value > default 900; exec jobs never stall by default (builds / tests often print
+  #                         # nothing for long; pass --stall-timeout explicitly), interactive jobs never stall, and waiting
+  #                         # for a person (pending_interaction) or a verify step does not count. 0 = off globally;
+  #                         # `job run --no-stall` turns it off for a single job.
+
+  # session_messaging: the messenger behind the web "send a message" action for terminal sessions. One resident
+  # stream-json process per runner, shared by every target session.
+  # session_messaging:
+  #   enabled: true                    # on when unset; false = no "send message" action
+  #   messenger_command: claude        #    messenger command (a path is allowed)
+  #   messenger_timeout_sec: 90        #    delivery timeout of one message
+  #   messenger_idle_sec: 600          #    exit the resident process after this much idle time; changing it needs a restart
+  #   messenger_max_messages: 50       #    rebuild between two messages once that many are handled (fresh context); 0 = no limit
+  #   messenger_max_age_sec: 7200      #    rebuild once it has lived this long; 0 = no limit
+
+  # callers: multi-caller authentication. Each entry maps a bearer token to a caller id recorded on the submitted job
+  # (auditing / filtering per caller). The single token above stays valid (its caller id reads "default"); removing an
+  # entry and reloading revokes that caller. Prefer token_env over writing the token here.
+  #
+  # The whole section hot-reloads: edit the file, reload, no restart. It can also stay untouched: a root administrator adds
+  # people with `gofer auth caller add <id> --ceiling-…|--no-ceiling`, or in web "Settings → Users";
+  # the token is shown once and only its sha256 is stored; rotating / disabling / enabling / changing ceilings and quotas work too.
+  # Users declared in the file cannot be rotated, disabled or enabled from the web/CLI (that would write the plaintext token back); only their ceilings and quotas are editable.
+  # Per-caller optional quotas / rate limits (unset: the governance defaults apply, then no limit):
+  #   max_concurrent_jobs  how many jobs this caller runs at once (excess jobs queue for a slot, they are not rejected)
+  #   rate_limit           submit requests per second (token-bucket rate; only POST /v1/jobs and /v1/workflows)
+  #   rate_burst           bucket size (burst); omitted or <= 0 means max(1, ceil(rate_limit))
+  # Excess concurrency → queued; excess rate → 429 + Retry-After. Changing rate_* takes effect on SIGHUP.
+  # callers:
+  #   - id: ci-bot
+  #     name: CI Bot                 # optional display name (display only, unique, at most 64 characters); id is the identity
+  #     token_env: GOFER_TOKEN_CI
+  #     max_concurrent_jobs: 8       # overrides governance.default_caller_max_concurrent
+  #     rate_limit: 20               # overrides governance.default_rate_limit
+  #     rate_burst: 40               # overrides governance.default_rate_burst
+  #     # ceiling: the upper bound of what this token may touch (it only narrows, never widens; omitted = unrestricted). Optional.
+  #     # With a ceiling, the local runner (local/server) and exec are denied unless listed explicitly;
+  #     # the ceiling subtree is decoded strictly against known keys (a typo fails the load), and ceiling: {} is an error.
+  #     ceiling:
+  #       projects: ["app-*", "docs"]  # accessible projects (glob); omitted = all
+  #       runners: ["w-linux-*"]        # submittable runners (glob, local/server included); omitted = workers only
+  #       workers: ["w-linux-*"]        # routable workers (glob); omitted = all
+  #       agents: [codex, claude*]      # usable agents (glob); omitted = all
+  #       allow_exec: false             # whether exec jobs are allowed; omitted = not allowed
+  #       global_memory: false          # whether global memory may be written; omitted = not allowed
+  #       read_only: false              # read-only caller: every state-changing request is refused; omitted = no
+  #   - id: ops
+  #     token_env: GOFER_CALLER_OPS_TOKEN
+
+  # workers: authentication and binding of remote workers. The key is the worker_id; a worker whose self-reported
+  # worker_id disagrees with the worker bound to the token it presents is rejected. Even with allow_empty_token, a worker
+  # needs a token of its own. labels are used for display and scheduling hints only.
+  #
+  # For a worker to really connect and show up, three places must carry the same worker_id (builder-1 below):
+  #   1. the key under server.workers            = builder-1   (this section)
+  #   2. worker_id in the worker's own config    = builder-1   (the worker's *.yaml)
+  #   3. runners.<name>.worker_id                = builder-1   (the runners section below, for the roster and dispatch)
+  # and the worker's server_link.token must resolve to the same token as server.workers.builder-1.
+  # Without the server.workers section the registration is rejected (log: "hub rejected worker registration ...
+  # worker_id not bound to this token"); without the runners section it connects but /v1/runners (web) does not show it.
+  # workers:
+  #   builder-1:
+  #     token_env: GOFER_WORKER_BUILDER1_TOKEN
+  #     labels: [linux, gpu]
+
+  # runner_probe: active health probing of peer-http runners. Unset or <= 0 probes every 30s with a
+  # 5s timeout. Probing only happens when a peer-http runner is configured.
+  # runner_probe:
+  #   interval_seconds: 30
+  #   timeout_seconds: 5
+
+  # xfer: limits of file transfer (`gofer tool cp`). File content is staged over HTTP under
+  # <storage.root or the config dir>/xfer/<id> and verified with sha256 end to end; the WebSocket carries commands only.
+  #   max_bytes: byte limit of one file, default 268435456 (256MB). Going over it is refused before staging (HTTP 413).
+  #   ttl_sec:   how many seconds a staged file is kept, default 86400 (24h). Expiry is handled by a separate cleanup loop (every 10
+  #              minutes) that marks the entry expired and removes the staging directory (independent of storage.retention);
+  #              `gofer tool xfer rm <id>` deletes it at once.
+  #   collect_max_bytes: total byte limit of what one job collects with --collect, default 1073741824 (1GB);
+  #                      beyond it the remaining files are skipped and recorded in that job's xfer.skipped,
+  #                      while each single file still obeys max_bytes.
+  # xfer:
+  #   max_bytes: 268435456
+  #   ttl_sec: 86400
+  #   collect_max_bytes: 1073741824
+
+  # attachments: workbench image attachments (PNG / JPEG / GIF / WebP, typed by file header; SVG is always refused).
+  # They are uploaded to the server first and sent with a message; files live under <config dir>/attachments/. Screenshots may carry sensitive data.
+  # Unset or 0 = the default, a negative value fails the load; a change applies to the next upload after a reload.
+  #   max_bytes: byte limit of one image, default 10485760 (10MiB), at most 104857600; going over it is HTTP 413.
+  #   max_per_message: how many images one message may carry, default 6 (checked on send).
+  #   hourly_per_caller: uploads one caller may make per hour, default 200; going over it is HTTP 429.
+  # attachments:
+  #   max_bytes: 10485760
+  #   max_per_message: 6
+  #   hourly_per_caller: 200
+
+  # metrics: the Prometheus /metrics scrape endpoint. It sits next to /health and outside the /v1 auth group: scrapers
+  # rarely carry a bearer token, so internal-network access control is what protects it. The section is optional; note that
+  # leaving it out entirely means the endpoint is on and unauthenticated (the behaviour of older configs), which is why
+  # init writes it explicitly off. A server that listens on a non-loopback address, has no token and keeps
+  # metrics on lets anyone who can connect read the job counts by caller / project / agent / runner
+  metrics:
+    enabled: false                 # unset / true = serve /metrics; false = do not
+    token: ""                      # empty = unauthenticated scraping; non-empty = require Authorization: Bearer <token>
+    # example: enabled: true + token: "<long random string>"
+
+  # audit_retention_days: how many days the audit tables (administrative actions in admin_audit, authorization in auth_audit)
+  # are kept; serve's cleanup loop deletes older rows. Unset / 0 = 90 days; a negative value = keep forever.
+  audit_retention_days: 90
+
+  # triggers: external event -> one-off job with a fixed brief; off by default and file-only (see docs/reference/http-api.md).
+  # provider defaults to generic (HMAC + timestamp); github is compatible with GitHub webhooks (X-Hub-Signature-256,
+  # X-GitHub-Delivery with persistent dedup). A github trigger may only reference whitelisted variables as github.<field>: repository / number /
+  # title / url / sender / branch / base_branch / sha / event / action / conclusion.
+  # triggers:
+  #   - name: pr-review
+  #     enabled: false
+  #     provider: github
+  #     owner_caller: <non-root-caller>
+  #     project: <project>
+  #     template: <template>
+  #     auth: {secret_env: GOFER_TRIGGER_PR_REVIEW}   # the same Secret as the GitHub webhook
+  #     github:
+  #       events: [pull_request.opened, issue_comment.created, check_run.completed]
+  #       conditions:                                  # narrow a matching event by payload fields (all must hold)
+  #         - {event: check_run.completed, field: check_run.conclusion, equals: [failure]}
+  #       max_age_sec: 3600                            # optional: refuse events whose payload is older than this many seconds
+  #     input:
+  #       vars: {repo: github.repository, number: github.number, title: github.title, url: github.url}
+
+  # thread: once a trigger carries a thread: block, events are grouped by a thread key into one external thread (batching,
+  # one in-flight job per thread, events that arrive meanwhile queue and are merged into one batch) instead of one job per
+  # event; a trigger without thread: behaves as before. key is a template with {{references}}, written like input.vars (IM
+  # defaults to {{im.conversation_id}}, github to {{github.repository}}#{{github.number}}, generic requires them); owner: job (default) | seat:<name> | session:<id>.
+  #     thread:
+  #       key: "{{body.room}}"
+  #       owner: job
+  #       idle_close_hours: 72      # no new event for this long turns it idle, another same-length stretch turns it closed
+  #       merge_window_sec: 20      # -1 = do not wait
+  #       cooldown_sec: 0
+  #       max_dispatch_per_day: 20  # -1 = no limit; over the limit a "waiting for me" card appears and events stay pending
+
+  # IM inbound (provider: dingtalk | feishu): a group-chat text message -> one-off job, nothing is posted back to IM. Variables may only be im.<field>:
+  # provider / sender_id / sender_name / conversation_id / text / timestamp.
+  # feishu's secret_env is the Encrypt Key and additionally needs verification_token_env; dingtalk's secret_env is the bot app secret.
+  #   - name: chat-run
+  #     enabled: false
+  #     provider: feishu
+  #     owner_caller: <non-root-caller>
+  #     project: <project>
+  #     template: <template>
+  #     auth: {secret_env: GOFER_TRIGGER_CHAT_KEY, verification_token_env: GOFER_TRIGGER_CHAT_TOKEN}
+  #     im: {command_prefix: /run, allow_conversations: [<chat-id>]}
+  #     input:
+  #       vars: {who: im.sender_id, text: im.text}
+
+  # governance: global defaults for caller quotas / rate limits (they apply to a caller that sets none). A section left
+  # out, or all zeros, means no limit. Each caller may override them with the same fields in callers (see above).
+  #   default_caller_max_concurrent  how many jobs a caller runs at once by default (excess jobs queue, they are not rejected)
+  #   default_rate_limit             submit requests per second by default (token bucket; submit-type write endpoints only)
+  #   default_rate_burst             bucket size (burst) by default; <= 0 means max(1, ceil(rate))
+  # governance:
+  #   default_caller_max_concurrent: 4
+  #   default_rate_limit: 5          # 5 submits per second
+  #   default_rate_burst: 10
+  # Permissions (creating a tunnel, joining a terminal, answering / accepting, changing config …) are not switches in this
+  # file: the root administrator (can_admin: true in callers, or "default" when only server.token is set) holds all of them,
+  # other callers are granted theirs in web "Settings → Permissions" (or `gofer auth grant`), see docs/reference/permissions.md.
+  # callers:
+  #   - id: operator
+  #     token_env: GOFER_CALLER_OPERATOR_TOKEN
+
+  # web_base_url: the address people use to reach this console from outside (e.g. https://gofer.example.com).
+  # Only outgoing notifications need it: behind a reverse proxy / internal IP the server cannot infer its public address.
+  # Left empty, notifications carry no clickable link.
+  # web_base_url: https://gofer.example.com
+
+  # notification: outgoing webhook notifications. When a key event happens (job.terminal and interaction.created by
+  # default) gofer POSTs to every subscribed webhook (durable delivery; failures retry with a 30s→2m→5m→15m→60m backoff).
+  # Security: an outbound host allowlist (allow_hosts) + https only + loopback / internal addresses refused (SSRF)
+  # + HMAC signing (secret_env; the secret is never stored or logged). Leave the section out = off (no delivery loop).
+  # notification:
+  #   webhooks:
+  #     - url: https://hooks.example.com/gofer       # outbound target (must be in allow_hosts and a public address)
+  #       events: [job.terminal, interaction.created] # subscribed events (omitted = the default set)
+  #       secret_env: GOFER_WEBHOOK_SECRET            # environment variable holding the HMAC secret (never stored)
+  #       projects: [demo]                            # push for these projects only (omitted = all)
+  #   allow_hosts: [hooks.example.com]                # outbound host allowlist (empty = refuse everything)
+  #   allow_http: false                               # https only by default; true is for local testing
+  #   max_attempts: 6                                 # delivery attempt limit (default 6 = first try + 5 retries)
+  #   desktop:                                        # desktop notifications: a system notification on the server host
+  #     enabled: true                                 #   false = pause but keep events / projects
+  #     events: [job.awaiting_approval, interaction.created, session.awaiting_reply, job.needs_review]
+  #                                                   #   omitted = these four "waiting for you right now" events
+  #     projects: [demo]                              #   notify for these projects only (omitted = all)
+  #     merge_sec: 10                                 #   merge window of events of one kind (default 10s); 0 = no merging
+  #   Windows raises a Windows.UI.Notifications toast (clicking it opens the matching web_base_url page);
+  #   macOS uses osascript, Linux uses notify-send (skipped when not installed). As a service (session 0), without a desktop
+  #   session, or with notifications disabled by the system (on Windows turn on the notification master switch and
+  #   Windows PowerShell in "Settings → System → Notifications" — gofer borrows its AUMID) it is skipped automatically and the log
+  #   records one notify.desktop_skipped (with the setting and the fix, once per cause). Leave the section out = off.
+  #
+  # kind: the outbound format. Omitted or generic = the {event, job} machine format above + HMAC headers;
+  # dingtalk / feishu = the JSON message of that group bot.
+  # A DingTalk custom bot can only post to a group; to reach just yourself, create a small group and remove the other members.
+  # Pick one of three security modes: keyword (write keyword; it is prepended to the title when the message lacks it),
+  # sign (set secret_env; DingTalk signs in the query, Feishu in the body — gofer handles it per kind),
+  # IP allowlist (nothing to configure in gofer; fill in the server's egress IP on the bot).
+  # A delivery the bot refuses (errors≠0: keyword not matched / bad signature / dead token) is recorded failed without a retry,
+  # while rate limiting (DingTalk 130101 / Feishu 11232) still follows the backoff table above.
+  # The session-reply event session.awaiting_reply is not in the default subscription set: list it in events explicitly to get it.
+  # notification:
+  #   allow_hosts: [oapi.dingtalk.com, open.feishu.cn]
+  #   webhooks:
+  #     - url: https://oapi.dingtalk.com/robot/send?access_token=xxx
+  #       kind: dingtalk
+  #       keyword: gofer                      # only for a bot with "custom keyword" on; must match the bot's word
+  #       secret_env: GOFER_DINGTALK_SECRET   # only for the sign mode; leave empty with a keyword
+  #       events: [session.awaiting_reply, session.attention, job.terminal]
+  #     - url: https://open.feishu.cn/open-apis/bot/v2/hook/xxx
+  #       kind: feishu
+  #       events: [session.awaiting_reply]
+
+  # event_hooks: event hooks. When an event happens, run a command on this machine (the server host) with the event JSON
+  # (the same body the generic webhook POSTs) on stdin; a read-only side channel whose output never goes back into gofer;
+  # a non-zero exit retries with the backoff table above. Not affected by notification.enabled / a project's notify_enabled.
+  # Security: a hook runs a command on this machine, so it can only be changed in the config file (the web config page is
+  # read-only and the config write API refuses it); env values never show up in any API read view.
+  # event_hooks:
+  #   - name: audit-log                             # required, unique; the delivery record's target = hook:audit-log
+  #     command: ["python3", "hooks/audit.py"]      # required, argv form, never through a shell
+  #     events: [job.terminal, plan.completed]      # omitted = the same default set as webhooks; ["*"] = all
+  #     projects: [demo]                            # omitted = all projects
+  #     dir: hooks                                  # working directory (relative = under the gofer config dir; omitted = the config dir)
+  #     env: {AUDIT_ENDPOINT: "http://127.0.0.1:9000"}  # extra environment variables
+  #     timeout_sec: 30                             # default 30, at most 300; a timeout kills the whole process tree
+  #     max_attempts: 3                             # default 3 (first try included)
+  #     enabled: true                               # false = pause but keep the declaration
+
+  # decision_hooks: decision hooks. Before a job is submitted (job.submit) and before a worktree branch is delivered
+  # (job.deliver), run a command synchronously with the operation on stdin and a JSON answer on stdout: allow, deny, or
+  # a conservative adjustment only (add acceptance criteria, make it await approval, lower the timeout; rewrite the PR
+  # title and body, flip draft). An error (timeout / non-zero / unparsable output / an out-of-scope patch) counts as deny;
+  # decision_hooks:
+  #   - name: no-push-main                          # required, unique
+  #     points: [job.submit]                        # required: job.submit / job.deliver
+  #     command: ["python3", "hooks/policy.py"]     # required, argv form, never through a shell
+  #     projects: [demo]                            # omitted = all projects
+  #     timeout_sec: 5                              # default 5, at most 30
+  #     on_error: deny                              # deny (default) | allow
+  #     include_internal: false                     # gofer's own jobs are not asked by default
+
+# server.update: update checks (the web "Settings → About" page can check manually; a server running as a service can update in one click).
+# Every 2 hours it looks for the latest GitHub release; set latest_url to query an internal mirror instead (the
+# latest.yaml and per-platform binaries that make build-all produces). File-only.
+# server:
+#   update:
+#     enabled: true                              # false turns off the scheduled check only; manual checks still work
+#     interval: 2h                               # at least 10m
+#     proxy: ""                                  # proxy for updates only; empty = follow http_proxy / the environment
+#     repo: inhere/gofer                         # the GitHub source
+#     latest_url: "http://mirror.example.com/tools/{name}/latest.yaml"
+#     url_template: "http://mirror.example.com/tools/{name}/{name}-{os}-{arch}{ext}"
+
+# worker_enrollment: self-service worker enrollment. Off by default. When it is on, a worker machine runs `gofer worker join`
+# to apply, an administrator checks the pairing code and accepts or refuses it in the console; only acceptance registers the
+# worker and hands the token to the applicant. The section hot-reloads (edit and reload, no restart); once off, no new
+# applications are accepted while existing ones still expire on schedule. trusted_proxies is file-only.
+# server:
+#   worker_enrollment:
+#     enabled: false
+#     decide_sec: 120            # window for the administrator's decision, 30-600
+#     collect_sec: 60            # window for the applicant to collect after acceptance, 30-600
+#     per_source_per_min: 3      # applications per source address per minute, 1-60
+#     max_pending: 20            # simultaneous pending applications, 1-200
+#     trusted_proxies: []        # reverse-proxy CIDRs, e.g. ["127.0.0.1/32"]; only when a proxy sits in front
+
+# http_proxy: requests the server makes itself (update checks and downloads, skill imports, notification webhooks, Web Push,
+# delivery API) use proxy_url for sites in allow_sites and otherwise keep following HTTPS_PROXY / NO_PROXY as before.
+# allow_sites: "example.com" covers its subdomains, "*.example.com" only the subdomains, "*" everything; omitted = every site.
+# File-only; takes effect on the next reload.
+# http_proxy:
+#   proxy_url: http://127.0.0.1:7890             # http / https / socks5
+#   allow_sites:
+#     - github.com                               # covers api.github.com
+#     - "*.githubusercontent.com"                # release asset downloads redirect here
+
+# secrets: job secrets (`job run --secret <name>`). Only the environment variable of the local gofer process that holds
+# the value is written here (it may live in <config-dir>/.env); the value enters neither the config nor the job request,
+# and it is masked as *** when a job's output is written to disk. File-only; a project allows the entries it lists in projects.<p>.secrets; the server's own runner only.
+# secrets:
+#   gh-token:
+#     env: GITHUB_TOKEN          # required: the variable the value comes from (must not start with GOFER_)
+#     as: GH_TOKEN               # variable name inside the job; omitted = the name upper-cased, - and . become _
+#     description: pushing and opening PRs
+# projects:
+#   demo:
+#     secrets: [gh-token]
+
+# Work items (`gofer work` / the web "Work" page): the daily digest work.digest (in the default subscription set; it
+# needs a notification webhook), passive tidying (once a session is idle / offline / ended, a cheap model reads the tail
+# of its transcript one time, read-only, to fill in goal / blockers / next step), and report / handoff requests. Everything
+# below is optional and the comments carry the defaults; the web "Settings → Work" page edits it (hot).
+# work:
+#   digest_time: "09:00"      # local HH:MM, default 09:00; a bad value falls back to the default instead of silently disabling
+#   digest_enabled: true      # false = no daily digest (work.remind reminders are unaffected)
+#   summarizer_agent: claude  # the tidier: an installed cli-agent with a read-only mode (claude / codex are built in, other agents need read_only_args); when it is unavailable, automatic tidying is off
+#   summarizer_args: ["--model", "haiku", "--tools", "", "--no-session-persistence"]   # extra arguments; the default suits claude (cheap model + no tools), write your own for another agent
+#   summarizer_project: ""    # which project the tidying job runs in (it must allow that agent + the local runner); the default is the work item's own project, else the default project (~/.gofer/workspace; the server injects one when the config declares none)
+#   summarizer_session_max_runs: 20    # one agent session per project is reused for tidying; after this many runs a new one starts (negative = never rotate by count)
+#   summarizer_session_max_age: 24h    # and a session older than this is replaced too
+#   summarize_enabled: true   # false = keep manual tidying only, no automatic runs
+#   summarize_idle_min: 15    # how long a session may be idle (idle / waiting_reply) before tidying; offline / ended are tidied at once (only with new activity)
+#   summarize_min_interval_min: 30   # minimum interval between two tidy runs of the same session
+#   summarize_daily_limit: 50 # automatic tidy runs per day; -1 = no limit (manual runs are never limited)
+#   auto_handoff: true        # when a person parks a work item / marks it as needing attention on site, ask the running session for a handoff; false turns that off
+#   request_timeout_min: 30   # a report / handoff request with no answer for this long is marked timed out and falls back to tidying
+#   stall_after: 4h           # "today" lane health: a running work item / plan with no log, linked job or session activity for this long is marked stalled (Go duration such as 90m / 4h); items waiting on a resource / parked are never stalled
+
+# steward (`gofer steward` / the work page's "ask the steward"): a resident continuous ACP session that only schedules and
+# tidies work items (it cannot mark them done / abandoned, submit jobs or change config — its dedicated job credential is
+# enforced server-side). Off by default; the web "Settings → Work" page's steward area edits it (hot). Switching the agent
+# ends the current steward session, and the next one is rebuilt with the notes + open work items + 24h log + in-flight requests.
+# steward:
+#   enabled: false            # off by default (it spends model quota)
+#   agent: claude-acp         # any installed acp-agent (claude-acp / codex-acp / omp-acp …); without one it cannot start
+#   project: ""               # which project the steward session runs in; the default is the built-in default project (it must allow that agent + the local runner)
+#   review_time: ""           # daily review HH:MM; the default is 10 minutes before work.digest_time (08:50)
+#   idle_end_min: 30          # how long it may be idle before the session ends
+#   review_max_items: 20      # how many changed work items one review handles at most
+#   event_wake: false         # true = batch-wake the steward when a session goes offline / expires / drafts pile up (default: only note it for the next review)
+#   event_throttle_min: 30    # minimum interval between two event wakeups
+#   # tool approval policy of the steward session itself (same structure as a project's approval): by default
+#   # mode: ask with gofer's read-only / advice-only tools and the steward's own write tools auto-allowed
+#   # (work_update / work_note / work_remind / work_request_report / work_summarize / steward_notes / session_ask); otherwise
+#   # every note or reminder the steward records would wait for a person, time out and fail the whole review. It replaces the
+#   # and fail the whole review. It replaces the policy of this one session only — other ACP sessions in the
+#   # project are unaffected; writing files / running commands / tools of other MCP servers still ask,
+#   # and mode: strict asks about everything.
+#   approval:
+#     mode: ask               # ask (default) | strict | off
+#     # ask_tools: []
+#     # timeout_sec: 1800
+#     # on_timeout: reject
+
+# Terminal session relay: each session's switch is three-state, auto | on | off, kept on the server side
+# Terminal session relay: each session's switch is three-state, auto | on | off, kept on the server side
+# (CLI `gofer session relay on|off|auto`, or a choice on the web session page).
+#   on   = every stop waits on the web for your reply
+#   off  = never wait (an open wait is released)
+session:
+  # rule one (keyboard/mouse idle): on every Stop / idle notification the hook reports for how many seconds
+  # the keyboard and mouse have been idle (Windows GetLastInputInfo / macOS ioreg HIDIdleTime / Linux xprintidle;
+  # unavailable or timed out = unknown). Once a person has been away that long, the stop message goes to the web for a
+  # reply even if nobody flipped a switch, and the wait is released the moment someone touches the keyboard again
+  # (the web session list shows `auto (idle 12m)`). Unset = 300 (5 minutes); explicit 0 = this rule off.
+  # auto_relay_idle_sec: 300
+  #
+  # rule two (time since the last human input): a hook in a container cannot read the host keyboard (anything but X11 reads as
+  # unknown), so this rule looks at how long ago the last human input in this session (a UserPromptSubmit / SessionStart
+  # that was not injected) instead. Reaching the threshold also waits automatically; release is the person coming back:
+  # pressing Esc ends the wait, or typing anything in the terminal does (a UserPromptSubmit / Interrupt event ends the wait and
+  # records released_by=user_returned). Unset = 900 (15 minutes); explicit 0 = this rule off.
+  # auto_relay_turn_sec: 900
+  # server-side ceiling for how long a Stop may block waiting on a web reply (seconds): an explicit relay on and an auto
+  # relay each take their own value below, and the hook waits min(--wait, that value); 0 = no ceiling. Hot reload.
+  # relay_on_wait_sec: 3600
+  # relay_auto_wait_sec: 600
+  # PostToolUse progress reporting throttle (seconds); unset = 30, explicit 0 = off.
+  # progress_interval_sec: 30
+  #
+  # Policy for making Stop block on a "watched job" (a plan bound this session, or a job carrying this session's
+  # source_session_id): away | always | never; unset or misspelt = away (a typo never reintroduces the old behaviour). Hot reload.
+  #   away   block on jobs only while the person is away. The test matches the relay's own: relay=on (explicitly on), or
+  #          relay=auto with keyboard idle above auto_relay_idle_sec; an unknown idle reading (a container cannot read
+  #          the host keyboard) counts as "the person is here", as does an explicit relay=off. With someone at the keyboard Stop
+  #          releases at once and the terminal stays usable.
+  #   always the old behaviour: as long as a watched job is unfinished, block until one job finishes (at most --wait).
+  #   never  never block on a job, always release at once.
+  # Not blocking does not mean losing the notification: the job-finished notice is still delivered by the next SessionStart / UserPromptSubmit.
+  # A hook that finds a local config file uses that one; without one (a hook in a container, say) it uses the server's.
+  # stop_job_wait: away
+  #
+  # Sending text when no turn is waiting (the web drawer's "send to terminal" / `session say --deliver`): the server starts an
+  # internal exec job on the session's machine and types the text into the session's tmux pane. It refuses (exit 4 pane_busy)
+  # when the foreground command is not in the allowlist below, so the text never lands in the vim / shell a person is using.
+  # Unset = the built-in list claude|codex|omp|node|gemini|opencode.
+  # Note: the injection job is an exec job, so the project needs allow_exec: true.
+  # inject_commands: [claude, codex, omp, node, gemini, opencode]
+  #
+  # Without tmux, take the session over with a new process (the web "take over with a new process and send" / `session say
+  # --deliver --takeover`, which needs project allow_interactive: true): start an interactive pty job with the session's
+  # session_id (`claude --resume <sid>` and the like) and type the text as that terminal's first input. The milliseconds below
+  # are "how long the child must be quiet after its first output before the text is written" (waiting for the TUI to draw its
+  # prompt): unset = 1500; explicit 0 = write as soon as there is output. However chatty the child is, it writes after 10 seconds at most.
+  # takeover_input_delay_ms: 1500
+
+# wakeups: when an "event subscription / timer" registered on a job fires, the job is resumed automatically. Only the TTL is
+# global configuration; each wakeup's shape is fixed at registration time, and scanning follows the schedule tick (no extra loop).
+wakeup:
+  # How long one wakeup may live (seconds); when it expires it is disabled and job.wakeup_expired is recorded.
+  # Unset = 604800 (7 days). When retention cleans up the target job, its wakeups are deleted with it.
+  # ttl_sec: 604800
+
+# Mail deliverer: a periodic server task that nudges idle sessions, delivers letter bodies straight into suga / ACP session
+# jobs, and moves letters past their delivery deadline into the collection box. All optional; 0 / unset = the default; a
+mail:
+  # How often the deliverer scans (seconds). Unset = 30.
+  # tick_sec: 30
+  # How long ago a session's (idle / offline) last real activity must be before a nudge is sent (urgent letters ignore this while
+  # idle). Unset = 300. Real activity excludes heartbeats such as the post-Stop idle notification (Notification) and the leave
+  # summary (SubagentStop).
+  # Minimum interval between two nudges of one session (seconds). Unset = 600.
+  # wake_interval_sec: 600
+  # Delivery deadline of a new letter (seconds); past it the letter goes to the collection box as "unassigned". Unset = 86400 (24 hours).
+  # deliver_by_sec: 86400
+  # Lease on a letter the deliverer took (seconds); unconfirmed letters return to pending. Unset = 60.
+  # claim_lease_sec: 60
+  # Recipients of one broadcast at most. Beyond it the request is refused (telling the caller to narrow the selector). Unset = 20.
+  # broadcast_max_recipients: 20
+  # Broadcast rate "<count>/<window>": how many broadcasts one caller may send per window (a broadcast counts once, not per
+  # Broadcast rate "<count>/<window>": how many broadcasts one caller may send per window (a broadcast counts once, not per
+  #
+  # Recipient agents (the `agent:<name>` address): gofer keeps one resident continuous ACP session per
+  #
+  # Recipient agents (the `agent:<name>` address): gofer keeps one resident continuous ACP session per
+  # (name, project) pair, delivers letters into it, and replies go back through the mailbox tools. The agent
+  # must be an acp-agent. A bare name (without @project) means the sender's project.
+  # agents:
+  #   suga:
+  #     agent: suga-acp              # required: which acp-agent to use
+  #     idle_minutes: 120            # optional: end the session after this much idle time (unset = 120)
+  #     runner: ""                   # optional: empty = the project's default runner
+  #     max_hours: 24                # optional: rotate after it has lived this long (unset = 24; 0 = no limit)
+  #     prompt: ""                   # optional: extra prompt appended to the opening briefing
+  #     approval: {mode: ask}        # optional: ACP approval for this recipient session alone (same structure as a project's
+  #     prompt: ""                   # optional: extra prompt appended to the opening briefing
+  #     approval: {mode: ask}        # optional: ACP approval for this recipient session alone (same structure as a project's
+  #                                  # mode: ask auto-allows reads and asks a person for each file write / command;
+  #                                  # mode: ask auto-allows reads and asks a person for each file write / command;
+  #                                  # use strict to be asked about reads too.
+  #                                  # It governs this resident session only, not the project's other ACP sessions.
+
+# Logging: server / worker write JSONL logs to a file under <config-dir>/run by default; plain CLI subcommands write to
+# stderr only. file and dir are mutually exclusive; an explicitly configured path that cannot be written blocks startup,
+log:
+  # stderr only. file and dir are mutually exclusive; an explicitly configured path that cannot be written blocks startup,
+  # while a failing DEFAULT path degrades to stderr.
+  max_size_mb: 50
+  max_age_days: 14
+  max_backups: 10
+
+storage:
+  # Each project's data exchange subdirectory defaults to tmp; without a result subdirectory the result lives in
+  # Each project's data exchange subdirectory defaults to tmp; without a result subdirectory the result lives in
+  # Setting default_exchange_subdir / default_result_subdir explicitly, or a project's
+  # exchange_subdir / result_subdir, keeps the older exchange-directory layout.
+  # default_exchange_subdir: tmp
+  # default_result_subdir: gofer
+  # Optional global storage root. When it is set, results are written to
+  # Optional global storage root. When it is set, results are written to
+  # root: "{config_dir}/results"
+  # db_path: path of the SQLite metadata database. Left empty, it is <root>/gofer.db when root is set,
+  # else <config-dir>/gofer.db (~/.config/gofer).
+  # db_path: "{config_dir}/gofer.db"
+
+  # retention: caps how many finished jobs (and their logs) are kept; serve's cleanup loop enforces it. Unset (all <= 0)
+  # retention: caps how many finished jobs (and their logs) are kept; serve's cleanup loop enforces it. Unset (all <= 0)
+  # retention:
+  # retention:
+  #   max_count: 5000
+  #   prune_interval_minutes: 60
+
+  # mail_retention_days: how long mail is kept (letters, collection-box entries and the summaries in a work journal differ from
+  # this). Finished letters (delivered / answered / expired / failed / cancelled) older than it are deleted by the same cleanup
+  # this). Finished letters (delivered / answered / expired / failed / cancelled) older than it are deleted by the same cleanup
+  # loop, 90 days by default; unread / in-flight and "unassigned" (held) letters are kept. A negative value = never clean up mail.
+
+  # attachment_retention_days: how long workbench image attachments are kept (sent or not); the same cleanup loop deletes the
+  # files and records when they expire, 14 days by default; a negative value = keep forever.
+  # files and records when they expire, 14 days by default; a negative value = keep forever.
+
+  # cast: recording of interactive pty sessions (asciinema format). Recording must be switched on explicitly: without
+  # cast: recording of interactive pty sessions (asciinema format). Recording must be switched on explicitly: without
+  # recording is kept (24h by default when on, at most 168). An unencrypted recording may contain keyboard input, so it is kept
+  # 24h at most; turn encryption on to keep it longer. The AES-256-GCM key comes from an environment variable (never from this
+  # cast:
+  #   enabled: true
+  # cast:
+  #   enabled: true
+  #     enabled: true
+  #     key_env: GOFER_CAST_KEY
+
+projects:
+  # The built-in default project: when no `default:` is written here the server injects one pointing at the default workspace
+  # (~/.gofer/workspace, change it with GOFER_WORKSPACE; allowed_runners=[local], allowed_agents=the agents available here),
+  # marked "built-in" in lists and deletable only by dropping that injection. To change it, declare default: here and it replaces it.
+  # Two sample projects follow (commented out; init generates none): replace /path/to/project with a real path and uncomment,
+  # or add one with `gofer project add <key> --host-path <path> ...`. host_path / container_path must be absolute paths
+  # on the system running the server (starting with / on Linux/macOS, D:/projects/demo style on Windows).
+  # demo:
+  #   host_path: /path/to/project/demo
+  #   # dir_lock_mode: repo              # with nested repositories under the top directory, require a writable job to declare --lock / shared / exclusive
+  #   container_path: /path/to/container/demo
+  #   exchange_subdir: tmp
+  #   result_subdir: gofer
+  #   default_agent: codex
+  #   allowed_agents: [codex, claude, exec]
+  #   # allowed_runners lists runner NAMES (the keys under runners:), not types.
+  #   # The built-in (local) runner has two spellings: the canonical local and the CLI spelling server (the default of
+  #   # `--runner`); either one admits it (it is the same runner and is stored and reported as local).
+  #   # To dispatch jobs to a worker, add that worker-runner's name here (builder in the sample below):
+  #   #   allowed_runners: [local, builder]
+  #   # Note that a worker needs configuration on both sides:
+  #   #   - the dispatching side (this server's project) lists the worker-runner name (builder) in allowed_runners → dispatch is allowed;
+  #   #   - the executing side (the same-named project in the worker's own *.yaml) lists local in allowed_runners → the worker runs it locally;
+  #   #   - and the project key must match on both sides: once a job reaches the worker, the worker resolves the same
+  #   #     key from its own config and refuses an unknown one.
+  #   allowed_runners: [local]
+  #   allow_exec: true
+  #   # allow_interactive: the project-level pty / interactive job switch (`job run --interactive`), false by default.
+  #   # It uses the same vocabulary as allow_exec above and the worker's guards.allow_interactive. When it is off every interactive
+  #   # submission is refused:
+  #   #   project "x" does not allow interactive jobs (allow_interactive)
+  #   # The codex / claude this project admits both have an interactive mode (see the agents section below), so it is on here.
+  #   # It is the only interactive switch on the project side; to admit only some agents, define an agent variant without interactive_args.
+  #   allow_interactive: true
+  #   max_concurrent_jobs: 4
+  #   # max_timeout_sec: project-level job timeout ceiling (seconds), overriding server.max_job_timeout_sec. It may be higher than
+  #   # the server's (only this project runs a 2h build) or lower (a project that must not exceed 10min).
+  #   # 0 / unset = inherit the server value (then the 3600 default). A longer timeout_sec is clamped to it and stated explicitly:
+  #   # requested_timeout_sec / timeout_clamped in the response + a CLI stderr warning + the timeout line of `job show`.
+  #   # max_timeout_sec: 7200
+
+  #   # continue_max_chain: how many times in a row a plan item with continue_from may continue the previous item's session;
+  #   # after that the next item starts a new session. Default 3; 0 = no limit; at most 10.
+  #   # continue_max_chain: 3
+
+  #   # stage: process flow of this project's work items (design → review → plan → implement → verify → done).
+  #   # enabled defaults to true; false stops the "start a flow before implementing" reminders, running flows are unaffected.
+  #   # verify_templates: the verify step's gate looks at runs of these workflow templates, default [verify].
+  #   # verify_cmd: the check command the built-in verify template must run (a bash script, same semantics as the template's run:);
+  #   # a run of the built-in template only counts when its command is identical, and `wf run --template verify` without a cmd uses it too.
+  #   # With only the built-in verify and no verify_cmd the verify step needs a person's confirmation. It runs a command, so it is file-only.
+  #   # small_self_verify: the verify step of a small flow may be completed by the agent itself (default true). While it is on, verify
+  #   # template runs inside the repository (.gofer/workflows) count too, and the agent can self-certify with
+  #   # `gofer stage done --verified "<what ran, what came out>"`; off, small follows the same rule as feature (a workflow run or a person's approval).
+  #   # Only server-side configuration counts — a repository's .gofer/stage.yaml cannot set it (the agent can edit that file).
+  #   # A nested-repository project checks out and runs in the code repository the flow records (`stage start --repo`).
+  #   # stage:
+  #   #   enabled: true
+  #   #   verify_templates: [verify]
+  #   #   verify_cmd: go test ./...
+  #   #   small_self_verify: true
+
+  #   # capture_diff: whether a job's result records the git diff: auto (default) / on / off.
+  #   # auto records it when the cwd is a git work tree; off turns it off entirely.
+  #   # capture_diff: auto
+
+  #   # tracker_prime: which tracker the `tracker-prime` rule injected into a job (commit policy + rule text + memory index) comes from.
+  #   #   nearest (default) walks up from the job cwd to the closest .gofer/tracker: projects in a workspace belong together, so a
+  #   #           nested repository without a tracker of its own uses the workspace's;
+  #   #   repo    only looks inside the git repository holding the job cwd, stopping at its top: a nested standalone repository
+  #   #           (its own .git, no .gofer/tracker) gets neither the outer workspace's rules nor its memories;
+  #   #   off     does not inject tracker-prime (`gofer repo prime` is unaffected).
+  #   # Bound rules (server.rules / projects.<k>.rules / agent.rules) and `.gofer/RULES.md` are injected as usual.
+  #   # In every mode the injected content is chosen by the job's cwd: a rule whose `when.paths` does not cover that cwd is not
+  #   # injected in full, and the index lists only memories that apply there (those without when.paths, or matching ones); a cwd at the
+  #   # repository root lists them all. Give language / subsystem-specific memories a when.paths (such as `java/**`), or they show up in every job under other directories.
+  #   # tracker_prime: nearest
+
+  #   # worktree_default: every job of this project runs in a managed git worktree, i.e. `--worktree` on each submission.
+  #   # The worktree lives in <repository top>/tmp/gofer/wt/<job-id> and commits land on their own gofer/<job-id> branch (kept by default;
+  #   # the commits on it are the deliverable), so parallel agent jobs editing one checkout never fight over index.lock.
+  #   # The cwd must be a git checkout, otherwise the submission is refused:
+  #   #   worktree requires a git checkout
+  #   # Cleanup: `gofer job worktree ls` shows which branches are still unmerged; `gofer job worktree rm <job-id>`
+  #   # (uncommitted changes need --force; the branch is kept by default, add --delete-branch to drop it after merging). When retention
+  #   # removes a job, only the worktrees with no uncommitted changes and a merged branch go with it; the rest stay and are logged.
+  #   # worktree_default: false
+
+  #   # delivery: when a worktree job ends (after Accept when acceptance is on) hand the branch over: merge folds it into the main
+  #   # checkout, push pushes the branch, pr pushes it and opens a PR / MR (GitHub, GitLab, Gitea / Forgejo, recognized from the remote). Nothing is delivered by default; pushing needs allow_push.
+  #   # The platform token is read from the environment of the machine that delivers only (GITHUB_TOKEN / GITLAB_TOKEN / GITEA_TOKEN, or the one token_env names).
+  #   # delivery:
+  #   #   mode: pr
+  #   #   allow_push: true
+  #   #   branch: "gofer/{{job_id}}"
+  #   #   draft: true
+  #   #   proxy: "http://127.0.0.1:7890"   # when the platform is only reachable through a proxy: both the push and the API go through it
+
+  #   # approval: the approval gate, for acp-agent only. When an agent asks for approval over ACP
+  #   # session/request_permission, gofer applies this policy to allow it or stop and wait for a person.
+  #   # The default is mode: off (allow everything, so upgrading gofer never leaves an existing job waiting); to require a
+  #   # person's consent before an agent edits code / runs commands, turn ask on:
+  #   # approval:
+  #   #   mode: ask                # off = allow everything | ask = decide by kind | strict = approve everything
+  #   #   auto_allow_kinds: [read, search, think, fetch]      # these kinds are not asked (default)
+  #   #   ask_kinds: [edit, delete, move, execute, other, switch_mode]   # these kinds always ask (default)
+  #   #   timeout_sec: 1800        # how long to wait for a person in seconds; a timeout follows on_timeout (default 1800)
+  #   #   on_timeout: reject       # reject = choose deny on timeout (default) | allow = allow on timeout
+  #   #   remember_allow_always: true   # once someone picks allow_always, requests of that kind in this job are not asked (default true)
+  #   #   # Allow / always-ask by tool name (whatever kind the agent reported). Omitting auto_allow_tools = the default list:
+  #   #   # gofer's own read-only MCP tools + its advice-only tools (gofer_work_list, gofer_today_list,
+  #   #   # gofer_today_advise, gofer_work_merge_suggest and others; the list lives in
+  #   #   # internal/mcptools). Writing it replaces the default list (gofer's read-only tools included, so list the ones you keep).
+  #   #   # A name may be bare or MCP-qualified (mcp__gofer__gofer_today_advise), case-insensitive; ask_tools
+  #   #   # wins (setting both asks); tools of other MCP servers may be named too (mcp__docs__search).
+  #   #   # gofer_* names only match gofer's own MCP server: a same-named tool of another server, or the bare name when this
+  #   #   # session never got the gofer MCP, does not count and the policy applies.
+  #   #   auto_allow_tools: [gofer_work_list, gofer_today_list, gofer_today_advise]
+  #   #   ask_tools: [gofer_work_request_report]   # these tool names always ask (empty by default)
+  #   # kind values are the ACP ToolKind vocabulary (checked on load, a typo fails startup); ask_kinds wins over
+  #   # auto_allow_kinds (setting both asks), and a kind in neither list asks too (request approval when unsure);
+  #   # the same holds for tool names: ask_tools wins, and a request is asked when neither its tool name nor its kind allows it.
+  #   # The agent side can only tighten: agents.<key>.acp.permission_policy = ask|strict lifts this project's off to
+  #   # ask / strict, but can never loosen a project's ask / strict to automatic allowance.
+  #   # While a request waits the job sits in pending_interaction and the web interaction panel shows an approval card (the tool
+  #   # call, the option buttons and a countdown); the answer is the ACP optionId:
+  #   #   gofer job interactions <job-id>                      # list pending requests and their optionIds
+  #   #   gofer job answer <job-id> <interaction-id> <optionId>
+  #   # You can also click in the web or answer through the MCP gofer_answer_interaction; IM only notifies (subscribe to
+  #   # job.permission_requested), it cannot answer.
+  # # A second project: the short form, only host_path / container_path and the allowed_agents admission,
+  # # everything else (exchange_subdir / result_subdir / default_agent / max_concurrent_jobs …) takes the defaults.
+  # api:
+  #   host_path: /path/to/project/api
+  #   container_path: /path/to/container/api
+  #   allowed_agents: [exec]
+
+agents:
+  # This section can be left out entirely: the built-in templates (claude / codex / opencode / suga / claude-acp / codex-acp / gemini-acp /
+  # omp-acp / jcode-acp / suga-acp, plus the always-present exec) are injected when serve starts, gated on whether the CLI is installed here.
+  # So an agent that this file never mentions showing up in the web Agents page / `gofer agent ls` is normal: it carries an `injected`
+  # mark (the web shows a "built-in" badge) and expands to show its command line.
+  # Declaring a key of the same name here replaces the template as a whole and is no longer affected by detection; injected templates are never written back here.
+  # To change just a few items of a template, write `extends: builtin`: the built-in template of that name is the base, and only the keys written are
+  # replaced (as a whole, including false / []), the rest come from the template, which follows gofer upgrades:
+  #   claude:
+  #     extends: builtin
+  #     interactive_args: [--enable-auto-mode]
+  #     rules: [house-rules]
+  # `extends: "builtin:<template>"` uses the given template as the base (the agent name may differ); `extends: <agent name>` uses another agent
+  # declared in this config (inheritance chains are fine, a cycle is an error).
+  # `gofer config lint` points out which declarations can be rewritten this way and which keys equal the defaults and can be dropped.
+  #
+  # Placeholders `args` supports: {{prompt}} {{cwd}} {{job_id}} {{result_dir}}. Each argument element is replaced on its own, so the
+  # argv array keeps its shape: {{prompt}} stays one argv element and a prompt with spaces / quotes is never re-split by a shell
+  # (no shell is involved).
+  #
+  # Batch and interactive (`interactive_args`): `args` is the batch argv (`job run`) and `interactive_args` the pty argv
+  # (`job run --interactive`); one key serves both modes. Four combinations:
+  #   1. no `interactive: true` and no `interactive_args`         -> batch only.
+  #   2. `interactive_args` set (`[]` = start the bare TUI)       -> batch + interactive.
+  #   3. `interactive: true` and `args` without {{prompt}}        -> interactive only, `args` is the interactive argv.
+  #   4. `interactive: true` and `args` with {{prompt}}           -> load error, telling you to move the TUI argv into `interactive_args`.
+  # {{prompt}} is refused inside `interactive_args` (load error: the prompt is typed into the pty, it is not rendered into argv),
+  # and `type: exec` cannot set it. A CLI with no reliable way to start a bare TUI should not declare `interactive_args` (batch only).
+
+  # codex: batch runs `codex exec "<prompt>"`, and there is a pty mode. An empty `interactive_args` starts the bare TUI
+  # (`codex` with no subcommand opens the interactive UI). The built-in codex template is exactly that pair, so `job run -a codex` and
+  # `job run -a codex --interactive` both use this one key, with no separate interactive entry.
+  codex:
+    type: cli-agent
+    command: codex
+    # options placed before the subcommand; they are also passed on resume.
+    global_args: [-s, danger-full-access, -a, never]
+    args: [exec, "{{prompt}}"]        # batch: job run
+    interactive_args: []              # pty: job run --interactive (bare TUI)
+    # max_concurrent: 2               # how many jobs this agent runs at once (excess jobs queue, they are not rejected); 0 / unset = no limit
+    # stall_timeout_sec: 300          # this agent's stall window (0 = its jobs never stall); unset = server.stall_timeout_sec
+    detect:
+      command: codex
+      args: [--version]
+  # claude: the Claude Code CLI, run non-interactively with `-p` (print). Plain text output prints the final result only at the end, so a long
+  # agent run shows nothing until it finishes and a timed-out one shows nothing at all. `--output-format stream-json --verbose`
+  # emits JSON events live, the gofer log shows progress and a timed-out job keeps partial output. The price is a log of
+  # NDJSON events instead of prose (the final text is in the `result` event). Drop the two flags for plain text output, or keep them
+  # and add `output_format: ndjson` to project the event stream as it is collected: stdout.log keeps the final answer and the trimmed
+  # events go to stderr.log (see the omp entry below).
+  # The flags follow the CLI you installed.
+  # The `interactive_args: []` below adds the pty mode: a bare `claude` opens the REPL and the pty carries the session (the same as the
+  # built-in claude template). Drop that line and the key is batch-only.
+  claude:
+    type: cli-agent
+    command: claude
+    global_args: []                       # the default has no global options; resume uses this field too
+    args: ["-p", "--output-format", "stream-json", "--verbose", "{{prompt}}"]
+    interactive_args: []              # pty: a bare `claude` opens the REPL
+    detect:
+      command: claude
+      args: [--version]
+    # inject_guard:                   # input-area detection before typing into a tmux pane (auto mode); one Go regex per line, matched against every non-empty line of the pane's last 30
+    #   selecting: ['❯ \d+\.']        # a question / selection dialog (Enter answers for the person); checked first
+    #   empty: ['^> *$']               # the input area is confirmed empty; only then does auto type
+    #   has_input: ['^> \S']           # someone has already typed half a line
+    # The built-in claude / codex rules are the defaults; a list you write replaces the built-in list of the same name, an omitted list keeps the built-in one;
+    # pane content matching no rule = unsure, nothing is typed and the message waits in the mailbox.
+  # omp: structured (ndjson) collection. `--mode json` prints one JSON event per line, and its per-token incremental events
+  # (message_update / tool_execution_update) inflate the log 10-30x. `output_format: ndjson` projects the event
+  # stream as it is collected:
+  #   - stdout.log = the agent's final answer (the last complete assistant message), written once at the end,
+  #     as plain text rather than JSON;
+  #   - stderr.log = the trimmed events (omp's built-in allowlist: session, tool_execution_start/end, message_end,
+  #     turn_end, agent_end, advisor_cost_changed), at most 2KB per line, long fields marked `…(truncated)`;
+  #     the web job page's "structured" view renders this stream as a timeline.
+  # The `session` event is always read (session capture / resume prefer it over scanning with regexes). Text agents are unaffected:
+  # without `output_format` nothing is projected.
+  #   output_format: text|ndjson   text by default.
+  #   ndjson_keep: [<event>, ...]  the event allowlist deciding what enters the projection. A name without dots matches the top-level
+  #                                JSON `type`; a name with dots reads a nested path (`message.role`). Unset = the agent's
+  #                                built-in list (omp / claude, matched by key name or command name); explicitly empty = keep
+  #                                everything (every event passes through, still bounded in length).
+  #   ndjson_events_to: stderr|stdout  where the trimmed events go (stderr by default).
+  #   ndjson_stdout: assistant_text|final_text|events
+  #                                the content of stdout.log: every non-empty assistant message (omp's default; the last one
+  #                                is not necessarily the report), the final answer only (claude's default), or the trimmed events
+  #                                (`events`, no answer extracted).
+  #   ndjson_stdout_path: <path>   the JSON dot path of the final answer (such as result.result), for agents whose built-in projection
+  #                                finds none; it wins over the built-in rules.
+  #   ndjson_fields: {<type>: [<path>, ...]}  the content kept per event type, e.g.
+  #                                {turn_end: [type, usage, model]}: overrides the projection's default fields for that type
+  #                                (a dot path keeps its last segment as the key).
+  #   ndjson_raw: true             also write every unfiltered line to <result_dir>/stdout.raw.log
+  #                                (for troubleshooting only, off by default).
+  # The job result reports the projection: ndjson_kept / ndjson_dropped / ndjson_truncated (the last counts the lines
+  # cut by the 2KB limit).
+  omp:
+    type: cli-agent
+    command: omp
+    args: [--approval-mode=yolo, --mode, json, -p, "{{prompt}}"]
+    output_format: ndjson
+    detect:
+      command: omp
+      args: [--version]
+  # opencode: runs non-interactively with `run <prompt>`. The flags follow the CLI you installed. As written it is batch-only:
+  # the built-in opencode template has no `interactive_args`, so until you have confirmed this machine's CLI starts a TUI,
+  # `job run --interactive` on this key is refused.
+  opencode:
+    type: cli-agent
+    command: opencode
+    args: [run, "{{prompt}}"]
+    detect:
+      command: opencode
+      args: [--version]
+  # exec is a built-in agent, usable without this section; it is listed only to show its type and give it a detect command.
+  # It runs the argv of the request verbatim and ignores the prompt / template.
+  exec:
+    type: exec
+    detect:
+      command: sh
+      args: [-c, "true"]
+
+runners:
+  # local is the built-in runner and needs no declaration.
+  local:
+    type: local
+  # Calls back into a peer service running in a container (peer-http).
+  docker-peer:
+    type: peer-http
+    base_url: http://127.0.0.1:8766
+    token_env: CONTAINER_BRIDGE_TOKEN
+  # Dispatch to a registered remote worker. Declaring this runner ① makes the worker show up in the /v1/runners roster (visible in the web);
+  # ② lets `runner: <this runner name>` jobs reach it.
+  # worker_id must equal the key of server.workers above (that is, the worker_id the worker reports).
+  # One worker-runner points at exactly one worker.
+  # The submitting side's project still needs this runner name in allowed_runners (see the projects section).
+  # builder:
+  #   type: worker
+  #   worker_id: builder-1
+
+# External tools available on this machine: they apply to agent jobs of the server's local runner (their prompt gains a list;
+# exec jobs, resumes and jobs with --no-rules do not). A worker declares its own in its worker.yaml. They are descriptive only:
+# PATH is untouched and nothing is scheduled by them. name is required and unique, desc / bin optional (bin defaults to name). Takes effect on serve reload.
+# tools:
+#   - name: docker
+#     desc: container builds and runs
+#   - name: my-cli
+#     bin: /opt/my-cli/bin/my-cli
+
+# MCP registry: declare an MCP server once here, then bind it with server.mcp / agents.<k>.mcp / projects.<k>.mcp /
+# `job run --mcp <name>` (the four levels are merged, --no-mcp turns it off). It is injected per agent on dispatch: acp-agents over the protocol,
+# claude through a generated --mcp-config file, codex with -c mcp_servers.*. Secrets are named by environment variable only; the value is read
+# from the environment of the machine running the job and never enters the command line / records / logs. `gofer agent mcp ls|show|test` inspects and tests it.
+# mcp_servers:
+#   docs-search:
+#     desc: internal documentation search
+#     command: npx                     # stdio (default)
+#     args: [-y, "@example/docs-mcp"]
+#     secret_env:
+#       DOCS_TOKEN: DOCS_MCP_TOKEN     # name inside the MCP process: the variable holding the value
+#   issues-api:
+#     type: http
+#     url: https://mcp.example.internal/mcp
+#     secret_headers:
+#       Authorization: ISSUES_MCP_AUTH # the full header value in the variable, e.g. "Bearer xxx"
+
+# Price table: usage an agent does not report a cost for (terminal sessions, token-only jobs) is estimated from it and marked "estimated" in the UI.
+# USD price per million tokens; a key is a model name or a pattern with * (an exact name wins, then the longest pattern). No prices are built in.
+# pricing:
+#   "<model-name>":    { input: 0, output: 0, cache_read: 0, cache_write: 0 }
+#   "<model-prefix>*": { input: 0, output: 0 }

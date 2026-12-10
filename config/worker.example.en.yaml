@@ -1,0 +1,151 @@
+# gofer ws-worker example configuration.
+# Run with:  gofer worker -c worker.yaml   (the worker config has NO auto-discovery
+# chain — the path is always explicit). Generate this starter with:
+#   gofer init worker            # writes <config-dir>/worker.yaml; -p writes ./worker.yaml
+# Or let the CFG-05 wizard write a ready-to-run one (asks the server which projects
+# this worker may run, infers roots, probes the installed agents, then runs doctor):
+#   gofer worker init --server http://<host>:8767 --token <worker token> --id w-laptop
+#   docs/runbook/2026-09-26-worker-init-runbook.md
+#
+# A worker is a SEPARATE process that dials the server's hub over WebSocket,
+# registers, and runs dispatched jobs LOCALLY with its own config (it re-validates
+# project/agent/exec against THIS file). See the server example's `server.workers`
+# + `runners` comments for the connect-side requirements.
+#
+# PROJECT SOURCING — two modes (the worker picks one by what THIS file contains):
+#   * POLICY (recommended): declare `roots:` below. The SERVER pushes the set of
+#     projects this worker may run; the worker maps each server-side path onto a
+#     local root and runs it. Add/point a project server-side with NO worker edit.
+#   * LEGACY (deprecated): declare `projects:` (and NO roots). The worker sources
+#     projects from THIS file and ignores any pushed policy. Still works; migrate
+#     to roots — see docs/runbook/2026-07-15-worker-policy-migration.md.
+# roots present ⇒ POLICY (any leftover `projects:` is ignored, with a warning).
+# Config recipes (identity mapping / another drive / Windows / a worker-only project / keeping LEGACY …, OS-agnostic):
+#   skills/gofer-usage/references/worker-config.md  (or the installed .claude/skills/gofer-usage/)
+
+# worker_id must equal the KEY of the server's server.workers section (and runners.<name>.worker_id).
+# The register frame reports this id; when it does not match the worker the token is bound to, the hub refuses it (log: "registration
+# rejected ... worker_id not bound to this token")。
+worker_id: w-host
+
+# server_link: how to reach the server hub.
+server_link:
+  # One or more hub addresses (rotated on failure; several entry points of one hub, or several hubs).
+  # The path is always /v1/workers/connect and the address must match the server's server.addr.
+  urls: [ws://127.0.0.1:LIVE-PORT/v1/workers/connect]
+  # Credentials: prefer token_env (read from the environment) over writing the token into the file.
+  # The resolved token must be the same one as the server's server.workers.<worker_id>.
+  token_env: GOFER_WORKER_TOKEN
+  # token: "..."          # inline override (for local testing; never commit a real token)
+  # reconnect: reconnect backoff + heartbeat (all <= 0 takes the defaults).
+  # reconnect:
+  #   initial_backoff_ms: 1000
+  #   max_backoff_ms: 30000
+  #   ping_interval_ms: 15000
+  #   read_deadline_ms: 45000
+
+# TCP tunnel is disabled by default. Add allow entries to opt in; each entry is
+# host:port, CIDR:port, host:* (any port), or [IPv6]:port. The port half may also
+# be a comma separated list or an inclusive range, so one device is one line:
+# "192.168.1.10:502,1217,11740-11743". max_conns limits simultaneous tunnels and
+# dial_timeout_sec bounds device dialing.
+# tunnel:
+#   allow: ["192.168.1.10:502,1217", "192.168.1.0/24:502"]   # keep entries as narrow as possible
+#   # UDP unicast example: only UDP 1502 is allowed (the forward command uses the udp/ prefix)
+#   # allow: ["udp/192.168.1.10:1502"]
+#   max_conns: 8
+#   dial_timeout_sec: 5
+
+# labels: display + scheduling hints (automatic scheduling picks workers by label).
+labels: [host, codex, claude]
+
+# max_concurrent: how many jobs this worker runs at once.
+max_concurrent: 4
+
+# tools: which external tools this machine has. An agent job dispatched here sees this list in its prompt
+# (exec jobs, resumes and --no-rules jobs do not), and the job environment also carries GOFER_WORKER_ID. Descriptive only: PATH is
+# untouched and nothing is scheduled by it. name is required and unique (case-insensitive), desc optional, bin optional (an
+# executable name or absolute path, defaulting to name; validate / doctor only warn when it is missing here). Takes effect on worker reload.
+# tools:
+#   - name: ffmpeg
+#     desc: audio and video transcoding
+#   - name: my-cli
+#     desc: internal release tooling, read-only queries
+#     bin: /opt/my-cli/bin/my-cli
+
+# roots (the core of POLICY mode): map the server-side logical path prefix from onto this machine's to.
+# Every project the server pushes carries a logical host_path; the worker translates it with the longest matching
+# root into a real local directory and runs there. Adding a root DELIBERATELY widens the directory tree this machine can run,
+# so roots are maintained locally only (never rewritten remotely, never exposed through the API).
+#
+#   * to must be a directory that REALLY EXISTS on this machine; from is the logical prefix as the server sees it (it may be
+#     a Windows drive form, case-insensitive; POSIX prefixes are case-sensitive).
+#   * Matching prefers the LONGEST from: a longer from is therefore a "more specific root override" — it can move a project
+#     root and its subpaths together (an exception directory is another tree anyway, so no per-project override is needed).
+#   * Escape protection: the mapped result must still lie under to (symlinks included), otherwise the project is refused (path_outside_roots).
+roots:
+  # Wildcard root: every project under D:/work/x on the server → the same-named subdirectory under /host/projects/x here.
+  - from: D:/work/x
+    to: /host/projects/x
+  # More specific root override (an exception): when the server's last path segment differs here, rewrite it precisely with a longer from.
+  # A project it matches (and its subpaths) maps to /host/projects/proj-b instead of .../proj-a under the wildcard root.
+  - from: D:/work/x/proj-a
+    to: /host/projects/proj-b
+
+# guards: this worker's LOCAL tightening of what it is allowed to run. The default semantics = no extra tightening:
+#   * a missing / unset field = not tightened (exec and interactive are both allowed, as before the upgrade);
+#   * only an explicit false refuses: allow_exec:false refuses every exec job; allow_interactive:false refuses every pty/interactive job.
+# When migrating to policy mode, declare them explicitly rather than relying on the default, so this machine's posture is obvious (doctor WARNs otherwise).
+guards:
+  allow_exec: true
+  allow_interactive: false
+
+# projects (DEPRECATED / LEGACY): only used when there is NO roots section — then the worker runs jobs with ITS OWN
+# project config (the dispatching side validates once, and after dispatch the worker resolves THE SAME KEY from this file;
+# a mismatch is refused as an unknown project). With roots above this section is NOT needed (it is ignored with a warning). Kept as an example only:
+# projects:
+#   w-host:
+#     host_path: /host/projects/x/w-host   # the real working directory on this machine
+#     default_agent: exec
+#     allowed_agents: [exec]
+#     allowed_runners: [local]             # the worker really runs it with the local runner
+#     allow_exec: true
+
+# agents: to run a cli-agent (codex / claude / …), define its command here (the worker must have those CLIs installed).
+# A plain exec job needs no such section. The structure is the same as the server example's agents.
+# claude's --output-format stream-json --verbose streams the output live (progress on long / timed-out runs)
+# at the cost of a log of NDJSON events (the final text is in the result event); drop both flags for plain text.
+# agents:
+#   claude:
+#     type: cli-agent
+#     command: claude
+#     global_args: [] # command-level options before the subcommand; reused on resume
+#     args: ["-p", "--output-format", "stream-json", "--verbose", "{{prompt}}"]
+
+# log: worker JSONL logs default to <config-dir>/run/worker-<worker_id>.log.
+# file and dir are mutually exclusive; setting either makes failures fatal.
+log:
+  # The worker writes <config-dir>/run/worker-<worker_id>.log by default (JSONL).
+  # file and dir are mutually exclusive; an explicitly configured path that cannot be written blocks startup, while a failing default path degrades to stderr.
+  # file: C:/var/log/gofer/worker.log
+  # dir: C:/var/log/gofer
+  max_size_mb: 50
+  max_age_days: 14
+  max_backups: 10
+
+# storage: where this worker writes results / logs (same as the server example's storage).
+# db: no root needs to be set by hand — the worker metadata database lives in
+#     <config-dir>/worker/<worker_id>.db by default, so it never collides with serve's <config-dir>/gofer.db or
+#     another worker's database (config.ResolveWorkerDBPath). Set db_path only to customize it (explicit wins) or
+#     root (then db=<root>/<worker_id>.db); note that root also moves the "result root", so do not point it at a git-tracked
+#     directory (result files are not *.db and would be tracked).
+storage:
+  # The exchange directory defaults to tmp; without a result subdirectory results go to <project root>/.gofer/jobs/<job-id>.
+  # Setting the fields below or a project path field keeps the older layout.
+  # default_exchange_subdir: tmp
+  # default_result_subdir: gofer
+
+# xfer_timeout_sec: timeout in seconds of one file transfer (receive / send), default 600 (10 minutes). After the server
+# dispatches a file_xfer command, this worker uses it to fetch / upload the payload; a timeout marks that transfer failed (there is
+# no resume — a retry re-runs the whole file). At most 2 transfers run at once (the rest wait for the earlier ones).
+# xfer_timeout_sec: 600
