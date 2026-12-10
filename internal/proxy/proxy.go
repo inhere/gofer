@@ -249,7 +249,9 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 }
 
 // statusRecorder remembers the status code for the log line and the upstream
-// error, if any, that turned the request into a 502.
+// error, if any, that turned the request into a 502. It does not wrap Write: the
+// body passes straight to the real writer (ReverseProxy always calls WriteHeader
+// first, and a handler that writes without it is logged as 200 by logRequests).
 type statusRecorder struct {
 	http.ResponseWriter
 	status      int
@@ -261,13 +263,6 @@ func (r *statusRecorder) WriteHeader(code int) {
 		r.status = code
 	}
 	r.ResponseWriter.WriteHeader(code)
-}
-
-func (r *statusRecorder) Write(b []byte) (int, error) {
-	if r.status == 0 {
-		r.status = http.StatusOK
-	}
-	return r.ResponseWriter.Write(b)
 }
 
 // Flush keeps a streaming response streaming through the wrapper.
