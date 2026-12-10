@@ -46,7 +46,7 @@ func withMemoryCandidateCmds(cmd *gcli.Command) *gcli.Command {
 			c.StrOpt(&o.job, "job", "", "", "only this job's candidates")
 			c.BoolOpt(&o.all, "all", "", false, "include accepted and rejected candidates")
 		}, Func: runMemoryCandidates},
-		&gcli.Command{Name: "accept", Desc: "Accept a knowledge candidate: write it as a server memory (default scope: the job's project; source job:<id>)", Config: func(c *gcli.Command) {
+		&gcli.Command{Name: "accept", Desc: cliText("cli.memory.accept.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("id", "candidate id (from `memory candidates`)", true)
 			c.StrOpt(&o.key, "key", "", "", "memory key (required)")
@@ -55,7 +55,7 @@ func withMemoryCandidateCmds(cmd *gcli.Command) *gcli.Command {
 			c.BoolOpt(&o.global, "global", "", false, "write to the global scope instead of the job's project")
 			c.StrOpt(&o.project, "project", "", "", "write to this project's scope instead of the job's project")
 		}, Func: runMemoryAccept},
-		&gcli.Command{Name: "reject", Desc: "Reject a knowledge candidate (nothing is written)", Config: func(c *gcli.Command) {
+		&gcli.Command{Name: "reject", Desc: cliText("cli.memory.reject.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("id", "candidate id (from `memory candidates`)", true)
 		}, Func: runMemoryReject},

@@ -101,8 +101,8 @@ func NewIssueCmd() *gcli.Command {
 		}
 		return nil
 	}
-	return &gcli.Command{Name: "issue", Desc: "Manage repository-local issues", Subs: []*gcli.Command{
-		{Name: "ready", Desc: "List open unblocked issues", Config: bind, Func: func(c *gcli.Command, _ []string) error {
+	return &gcli.Command{Name: "issue", Desc: cliText("cli.issue.desc"), Subs: []*gcli.Command{
+		{Name: "ready", Desc: cliText("cli.issue.ready.desc"), Config: bind, Func: func(c *gcli.Command, _ []string) error {
 			s, err := store()
 			if err != nil {
 				return err
@@ -113,7 +113,7 @@ func NewIssueCmd() *gcli.Command {
 			}
 			return printIssues(c, items)
 		}},
-		{Name: "ls", Aliases: []string{"list"}, Desc: "List issues (closed hidden unless --all or --status)", Config: func(c *gcli.Command) {
+		{Name: "ls", Aliases: []string{"list"}, Desc: cliText("cli.issue.ls.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.StrOpt(&f.status, "status", "", "", "filter status (open|in_progress|blocked|closed)")
 			c.StrOpt(&f.typ, "type", "", "", "filter issue type")
@@ -159,7 +159,7 @@ func NewIssueCmd() *gcli.Command {
 			}
 			return printIssues(c, items)
 		}},
-		{Name: "show", Desc: "Show one or more issues with notes, comments, parent/children and dependencies", Config: func(c *gcli.Command) {
+		{Name: "show", Desc: cliText("cli.issue.show.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("ids", "one or more issue ids", true, true)
 		}, Func: func(c *gcli.Command, _ []string) error {
@@ -191,7 +191,7 @@ func NewIssueCmd() *gcli.Command {
 			return nil
 		}},
 		newIssueBriefCmd(&f.trackerPath),
-		{Name: "create", Desc: "Create an issue (title as the argument or --title)", Config: func(c *gcli.Command) {
+		{Name: "create", Desc: cliText("cli.issue.create.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("title", "issue title (alternative to --title)", false)
 			c.StrOpt(&f.title, "title", "t", "", "issue title")
@@ -225,7 +225,7 @@ func NewIssueCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printIssue(c, item)
 		}},
-		{Name: "update", Desc: "Update issue fields (only the flags you pass change; --clear empties a field)", Config: func(c *gcli.Command) {
+		{Name: "update", Desc: cliText("cli.issue.update.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("ids", "one or more issue ids (the same patch applies to each)", true, true)
 			c.BoolOpt(&f.claim, "claim", "", false, "claim and start the issue")
@@ -262,7 +262,7 @@ func NewIssueCmd() *gcli.Command {
 				return s.UpdateIssue(id, patch)
 			})
 		}},
-		{Name: "comment", Desc: "Append a comment to an issue", Config: func(c *gcli.Command) {
+		{Name: "comment", Desc: cliText("cli.issue.comment.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("id", "issue id", true)
 			c.AddArg("text", "comment text (several words are joined with spaces)", true, true)
@@ -278,7 +278,7 @@ func NewIssueCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printIssue(c, item)
 		}},
-		{Name: "close", Desc: "Close one or more issues (same --reason for each)", Config: func(c *gcli.Command) {
+		{Name: "close", Desc: cliText("cli.issue.close.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("ids", "one or more issue ids", true, true)
 			c.StrOpt(&f.closeReason, "reason", "", "", "close reason")
@@ -291,7 +291,7 @@ func NewIssueCmd() *gcli.Command {
 				return s.CloseIssue(id, f.closeReason)
 			})
 		}},
-		{Name: "reopen", Desc: "Reopen a closed issue (clears closed_at and close_reason)", Config: func(c *gcli.Command) {
+		{Name: "reopen", Desc: cliText("cli.issue.reopen.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("id", "issue id", true)
 			c.StrOpt(&f.reopenReason, "reason", "", "", "why it is reopened (recorded as a comment)")
@@ -307,8 +307,8 @@ func NewIssueCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printIssue(c, item)
 		}},
-		{Name: "dep", Desc: "Manage issue dependencies", Subs: []*gcli.Command{
-			{Name: "add", Desc: "Make an issue depend on another (default kind: blocks)", Config: func(c *gcli.Command) {
+		{Name: "dep", Desc: cliText("cli.issue.dep.desc"), Subs: []*gcli.Command{
+			{Name: "add", Desc: cliText("cli.issue.dep.add.desc"), Config: func(c *gcli.Command) {
 				bind(c)
 				c.AddArg("id", "issue id", true)
 				c.AddArg("on", "issue it depends on", true)
@@ -325,7 +325,7 @@ func NewIssueCmd() *gcli.Command {
 				tryAutoSync(c, s)
 				return printIssue(c, item)
 			}},
-			{Name: "rm", Aliases: []string{"remove"}, Desc: "Remove a dependency", Config: func(c *gcli.Command) {
+			{Name: "rm", Aliases: []string{"remove"}, Desc: cliText("cli.issue.dep.rm.desc"), Config: func(c *gcli.Command) {
 				bind(c)
 				c.AddArg("id", "issue id", true)
 				c.AddArg("on", "issue it depends on", true)
@@ -342,7 +342,7 @@ func NewIssueCmd() *gcli.Command {
 				tryAutoSync(c, s)
 				return printIssue(c, item)
 			}},
-			{Name: "ls", Aliases: []string{"list"}, Desc: "Show what an issue waits on and what waits on it", Config: func(c *gcli.Command) {
+			{Name: "ls", Aliases: []string{"list"}, Desc: cliText("cli.issue.dep.ls.desc"), Config: func(c *gcli.Command) {
 				bind(c)
 				c.AddArg("id", "issue id", true)
 			}, Func: func(c *gcli.Command, _ []string) error {

@@ -177,8 +177,8 @@ func NewMemoryCmd() *gcli.Command {
 		c.Print(tracker.MemoryDetailIn(cliLang(), item, time.Now()))
 		return nil
 	}
-	return withMemorySynthesisCmds(withMemoryCandidateCmds(&gcli.Command{Name: "memory", Desc: "Manage repository-local memories", Subs: []*gcli.Command{
-		{Name: "set", Aliases: []string{"remember"}, Desc: "Set a memory (updating keeps every field you do not pass; \"-\" clears title/summary/source/when-*)", Config: func(c *gcli.Command) {
+	return withMemorySynthesisCmds(withMemoryCandidateCmds(&gcli.Command{Name: "memory", Desc: cliText("cli.memory.desc"), Subs: []*gcli.Command{
+		{Name: "set", Aliases: []string{"remember"}, Desc: cliText("cli.memory.set.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("key", "memory key", true)
 			c.AddArg("content", "memory content (full text)", true)
@@ -241,7 +241,7 @@ func NewMemoryCmd() *gcli.Command {
 			}
 			return nil
 		}},
-		{Name: "ls", Aliases: []string{"list", "memories"}, Desc: "List memories (kind, age, title, summary), or search key/title/summary/content with a keyword (case-insensitive)", Config: func(c *gcli.Command) {
+		{Name: "ls", Aliases: []string{"list", "memories"}, Desc: cliText("cli.memory.ls.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("kw", "keyword", false)
 			c.VarOpt(&listTags, "tag", "", "filter tag (repeatable)")
@@ -307,7 +307,7 @@ func NewMemoryCmd() *gcli.Command {
 			}
 			return nil
 		}},
-		{Name: "show", Aliases: []string{"recall"}, Desc: "Show one or more memories by key", Config: func(c *gcli.Command) {
+		{Name: "show", Aliases: []string{"recall"}, Desc: cliText("cli.memory.show.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("keys", "one or more memory keys", true, true)
 		}, Func: func(c *gcli.Command, _ []string) error {
@@ -372,7 +372,7 @@ func NewMemoryCmd() *gcli.Command {
 			}
 			return nil
 		}},
-		{Name: "rm", Aliases: []string{"forget"}, Desc: "Remove a memory", Config: func(c *gcli.Command) { bind(c); c.AddArg("key", "memory key", true) }, Func: func(c *gcli.Command, _ []string) error {
+		{Name: "rm", Aliases: []string{"forget"}, Desc: cliText("cli.memory.rm.desc"), Config: func(c *gcli.Command) { bind(c); c.AddArg("key", "memory key", true) }, Func: func(c *gcli.Command, _ []string) error {
 			if cli, scopeName, scopeKey, err := scopedClient(); scopeName != "" || err != nil {
 				if err != nil {
 					return err
@@ -450,7 +450,7 @@ func NewMemoryCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printMemory(c, item)
 		}},
-		{Name: "unflag", Desc: "Clear the flags of a memory after reviewing it (rewriting the content with `memory set` clears them too)", Config: func(c *gcli.Command) {
+		{Name: "unflag", Desc: cliText("cli.memory.unflag.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("key", "memory key", true)
 		}, Func: func(c *gcli.Command, _ []string) error {
@@ -476,7 +476,7 @@ func NewMemoryCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printMemory(c, item)
 		}},
-		{Name: "doctor", Desc: "Check memories for staleness: agent flags, expired handoffs, 90-day notes, missing paths / commits, missing summaries, duplicates, 30-day-old pending knowledge candidates (advisory, exit 0; --global / --project check server-scoped memories, without the path / commit checks)", Config: bind, Func: func(c *gcli.Command, _ []string) error {
+		{Name: "doctor", Desc: cliText("cli.memory.doctor.desc"), Config: bind, Func: func(c *gcli.Command, _ []string) error {
 			now := time.Now()
 			var out memoryDoctorOutput
 			cli, scopeName, scopeKey, err := scopedClient()
@@ -527,7 +527,7 @@ func NewMemoryCmd() *gcli.Command {
 			c.Print(formatStaleCandidates(out.StaleCandidates))
 			return nil
 		}},
-		{Name: "scope", Desc: "Suggest the applicable path of memories that have none (a workspace root holding several checkouts) and optionally write it", Config: func(c *gcli.Command) {
+		{Name: "scope", Desc: cliText("cli.memory.scope.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.BoolOpt(&scopeSuggest, "suggest", "", false, "only list the suggestions (default)")
 			c.BoolOpt(&scopeApply, "apply", "", false, "write the suggested when.paths (prints them first)")
@@ -549,7 +549,7 @@ func NewMemoryCmd() *gcli.Command {
 			}
 			return runMemoryScope(c, s, memoryScopeOptions{Apply: scopeApply, MinConfidence: scopeMinConfidence, Only: scopeOnly}, asJSON)
 		}},
-		{Name: "archive", Desc: "Move a memory to memories-archive.jsonl (out of prime; `ls --archived` finds it, `restore` brings it back)", Config: func(c *gcli.Command) {
+		{Name: "archive", Desc: cliText("cli.memory.archive.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("key", "memory key", true)
 			c.StrOpt(&archiveReason, "reason", "", "", "why it is archived")
@@ -572,7 +572,7 @@ func NewMemoryCmd() *gcli.Command {
 			c.Printf("memory %s archived\n", item.Key)
 			return nil
 		}},
-		{Name: "restore", Desc: "Move an archived memory back into memories.jsonl", Config: func(c *gcli.Command) {
+		{Name: "restore", Desc: cliText("cli.memory.restore.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("key", "archived memory key", true)
 		}, Func: func(c *gcli.Command, _ []string) error {
@@ -590,7 +590,7 @@ func NewMemoryCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printMemory(c, item)
 		}},
-		{Name: "promote", Desc: "Turn a memory (typically a handoff) into a long-lived rule or note (clears the expiry, keeps source)", Config: func(c *gcli.Command) {
+		{Name: "promote", Desc: cliText("cli.memory.promote.desc"), Config: func(c *gcli.Command) {
 			bind(c)
 			c.AddArg("key", "memory key", true)
 			c.StrOpt(&promoteKind, "kind", "", "", "rule | note (required)")
@@ -610,7 +610,7 @@ func NewMemoryCmd() *gcli.Command {
 			tryAutoSync(c, s)
 			return printMemory(c, item)
 		}},
-		{Name: "sync", Desc: "Sync this machine's copy of the global memories with the server (--global; a repository syncs with `gofer repo sync`)", Config: bind, Func: func(c *gcli.Command, _ []string) error {
+		{Name: "sync", Desc: cliText("cli.memory.sync.desc"), Config: bind, Func: func(c *gcli.Command, _ []string) error {
 			if !globalScope {
 				return fmt.Errorf("memory sync works on the global memories (--global); sync a repository tracker with `gofer repo sync`")
 			}
