@@ -17,8 +17,8 @@
 #   - Store mode (the file carries config_store: {id: ...}): projects, agents, runners, roles and the MCP registry
 #     live in the server's database and are layered over the file at startup; only the values that must be read
 #     before startup (server.addr, token, storage, log, include) stay in the file. A section declared in the file wins.
-#   The config_store marker is written by `gofer init server` (fresh install) or `gofer config migrate` (migrating an
-#   existing deployment) — do not edit it by hand; the server refuses to start when the store id and the marker disagree.
+#   A fresh install is file mode; the config_store marker is written by `gofer init server --store` or `gofer config migrate`
+#   (migrating an existing deployment) — do not edit it by hand; the server refuses to start when the store id and the marker disagree.
 #   In store mode, change configuration in the web config page or with the CLI (`gofer project add` writes the store, not the
 #   file); an entry written in the file still takes effect (the file wins) and the stored copy becomes a shadowed, inactive one.
 
