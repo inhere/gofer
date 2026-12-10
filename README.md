@@ -29,12 +29,15 @@ That is a working server on one machine. Your first job, a second machine as a w
 | Stable enough to rely on | Still changing quickly |
 |---|---|
 | [Jobs and their logs](docs/guide/en/features.md#job) | [Squad / leader orchestration](skills/gofer-usage/references/plans-workflows.md) |
-| [Worktree isolation and merge](docs/runbook/parallel-jobs-with-worktree.md) | [Steward](skills/gofer-usage/references/work-items.md) |
-| [Human review and acceptance](docs/guide/en/features.md#review-and-quality-gates) | [Workspace agent](docs/guide/stability.md) |
-| [Worker onboarding and fleet updates](skills/gofer-usage/references/worker-config.md) | [Some web console pages](skills/gofer-usage/references/web-console.md) |
-| [Session registration and relay](docs/runbook/session-relay.md) | [i18n phase 3: server and web text](skills/gofer-usage/references/server-config.md) |
-| [Tracker issues and memory](skills/gofer-usage/references/tracker.md) | |
-| [Plans and todos](skills/gofer-usage/references/plans-workflows.md) | |
+| [Worktree isolation and merge](docs/runbook/parallel-jobs-with-worktree.md) | [Seats: sessions with a stable identity](skills/gofer-usage/references/sessions-relay.md) |
+| [Human review and acceptance](docs/guide/en/features.md#review-and-quality-gates) | [Teams](skills/gofer-usage/references/teams.md) |
+| [Worker onboarding and fleet updates](skills/gofer-usage/references/worker-config.md) | [Work items and stage flows](skills/gofer-usage/references/stage.md) |
+| [Session registration and relay](docs/runbook/session-relay.md) | [Steward and the capture box](skills/gofer-usage/references/work-items.md) |
+| [Tracker issues and memory](skills/gofer-usage/references/tracker.md) | [Users and config stored in the database](skills/gofer-usage/references/server-config.md) |
+| [Plans and todos](skills/gofer-usage/references/plans-workflows.md) | [Inbound triggers and external threads](skills/gofer-usage/references/server-config.md) |
+| [Schedules](docs/runbook/2026-06-30-cron-schedule-runbook.md) | [Job diagnosis, transcripts and process control](skills/gofer-usage/references/job-advanced.md) |
+| [Today and the decisions waiting on you](skills/gofer-usage/references/web-console.md#今天与待我决策) | [Some web console pages](skills/gofer-usage/references/web-console.md) |
+| [Callers and the permission matrix](docs/reference/permissions.md) | [i18n: the remaining server and web text](docs/reference/web-console.md#界面语言) |
 
 ## What it is
 

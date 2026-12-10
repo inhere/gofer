@@ -29,12 +29,15 @@ gofer serve                             # Web 控制台在 http://<server>:8765/
 | 可以放心依赖 | 仍在快速变化 |
 |---|---|
 | [Job 与日志](docs/guide/features.md#job) | [Squad / leader 编排](skills/gofer-usage/references/plans-workflows.md) |
-| [Worktree 隔离与合并](docs/runbook/parallel-jobs-with-worktree.md) | [管家](skills/gofer-usage/references/work-items.md) |
-| [人工验收关口](docs/guide/features.md#验收与质量关口) | [工作区代理](docs/guide/stability.md) |
-| [Worker 接入与机群升级](skills/gofer-usage/references/worker-config.md) | [部分 Web 控制台页面](skills/gofer-usage/references/web-console.md) |
-| [会话登记与传话](docs/runbook/session-relay.md) | [i18n 阶段 3：服务端与 Web 文本](skills/gofer-usage/references/server-config.md) |
-| [Tracker issue 与 memory](skills/gofer-usage/references/tracker.md) | |
-| [计划与 todo](skills/gofer-usage/references/plans-workflows.md) | |
+| [Worktree 隔离与合并](docs/runbook/parallel-jobs-with-worktree.md) | [常驻会话 seat](skills/gofer-usage/references/sessions-relay.md) |
+| [人工验收关口](docs/guide/features.md#验收与质量关口) | [团队 team](skills/gofer-usage/references/teams.md) |
+| [Worker 接入与机群升级](skills/gofer-usage/references/worker-config.md) | [工作项与 stage 流程](skills/gofer-usage/references/stage.md) |
+| [会话登记与传话](docs/runbook/session-relay.md) | [管家与收集箱](skills/gofer-usage/references/work-items.md) |
+| [Tracker issue 与 memory](skills/gofer-usage/references/tracker.md) | [用户与配置入库](skills/gofer-usage/references/server-config.md) |
+| [计划与 todo](skills/gofer-usage/references/plans-workflows.md) | [入站触发与外部线程](skills/gofer-usage/references/server-config.md) |
+| [定时任务](docs/runbook/2026-06-30-cron-schedule-runbook.md) | [job 诊断、按回合记录与进程管控](skills/gofer-usage/references/job-advanced.md) |
+| [今天与待我决策](skills/gofer-usage/references/web-console.md#今天与待我决策) | [部分 Web 控制台页面](skills/gofer-usage/references/web-console.md) |
+| [调用方与权限矩阵](docs/reference/permissions.md) | [i18n：服务端与 Web 剩余文本](docs/reference/web-console.md#界面语言) |
 
 ## 是什么
 
