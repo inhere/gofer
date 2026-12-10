@@ -2,7 +2,7 @@
 
 > 一句话定位：把 codex / claude 等 agent 与普通命令桥接成可追踪、可验收的异步任务（job）的控制平面，提供 CLI / HTTP / MCP / Web 四种入口；自身不内置模型。
 >
-> **适用版本：截至 v0.231.0**（CHANGELOG 最新已发布版本，2026-12-09）。
+> **适用版本：截至 v0.232.0**（CHANGELOG 最新已发布版本，2026-12-10）。
 
 ## 维护说明
 
@@ -122,6 +122,7 @@
 | 会话里向人提问 | ACP 持续会话可用 MCP 工具 `gofer_ask` 提单选 / 多选 / 自由文本问题（推荐项、「其他」、过期），在工作台与「等我」显示为可点选卡片，答案作为工具结果返回；终端会话里 agent 的 AskUserQuestion 同样显示为选项卡并回填答案 | MCP `gofer_ask`；Web 工作台对话卡片 | 变化中（v0.215.0） | job-advanced.md、sessions-relay.md |
 | 权限档位 | 提交 ACP 会话时选 `auto` / `ask` / `strict`，只会比项目审批策略更严；`ask` 时支持的 agent 进入「问我」模式，权限请求在 web 出卡；worker 需协议 v31 | CLI `job run --permission-tier`；HTTP / MCP `permission_tier`；Web 新建会话「权限」 | 变化中（v0.215.0） | job-advanced.md |
 | 等待输入时让出目录锁 | 持续会话等你输入时默认释放工作目录锁、下一轮前重新获取（`--keep-dir-lock` 保持）；等锁超时这一轮不发送、会话不判失败；下一轮附等待期间用过该目录的 job | CLI `job run --keep-dir-lock`；Web 新建会话「保持目录锁」 | 变化中（v0.215.0） | job-advanced.md |
+| 访客对话 guest | 给服务器之外的 agent 开一条私人通道：建访客组并绑一个会话，一条只显示一次的邀请链接（可重置）让对方用 `gofer guest` 或纯 curl 加入，双向收发文本消息与 UTF-8 文本附件，访客在本组里没有别的能力；访客消息唤醒绑定会话（每成员同时只有一封合并提醒，正文里对方提供的片段先转义），本方的读与回复不认 job 凭据；出站秘密扫描命中即拒并给出规则名，入站只标记；默认 24 小时、最长 7 天（可续期、可改绑会话），到期 / 关闭 / 踢出后访客一律 410，结束的组按留存期清理；加入后直接打印一条 60 秒一次性的网页链接，组 id 为 `gg-` 加 13 个字符 | CLI 本方 `guest open\|groups\|show\|get\|reply\|renew\|rebind\|reset-invite\|close\|rm\|kick`、访客 `guest join\|send\|wait\|ls\|get\|leave\|view`；HTTP `/v1/guest-groups*`、`/g/{group}*`；Web `/guests`；配置 `guest.enabled` / `guest.base_url` / `guest.retention`；权限 `guest.manage` | 变化中（v0.232.0 新增） | [../skills/gofer-usage/references/guest.md](../skills/gofer-usage/references/guest.md)、[reference/http-api.md](reference/http-api.md)、[reference/permissions.md](reference/permissions.md)、[design/2026-12-09-guest-chat-design.md](design/2026-12-09-guest-chat-design.md) |
 
 ## 任务跟踪与记忆
 
@@ -149,6 +150,7 @@
 | 配置重载 | worker / server 不重启重读配置 | CLI `worker reload`、`serve reload`；Web 设置「重新读取文件」 | 稳定 | [../skills/gofer-usage/references/operations.md](../skills/gofer-usage/references/operations.md)「重载配置」 |
 | 自升级 | 从控制台或命令升级整个 worker 舰队，任意 OS / 架构；排空不等空闲可接回的会话（v0.216.0） | CLI `worker upgrade <id>`；HTTP `POST /v1/workers/{id}/upgrade`；Web Runners | 稳定 | operations.md「远程升级 worker」；[runbook/release-and-binary-swap.md](runbook/release-and-binary-swap.md) |
 | TCP 隧道 | 本机端口转发到 worker 所在网络；SOCKS5 / HTTP CONNECT 代理；同地址转发；预设；UDP | CLI `tunnel forward\|save\|saved\|forget\|check\|ls\|stop`；Web Tunnels | 未标注（运维类稳定项含隧道） | [runbook/tcp-tunnel.md](runbook/tcp-tunnel.md) |
+| 访客代理 `tool proxy` | 把一台 server 的访客路由（`/g/`）代理到另一台机器，让只能看到宿主机的容器也能加入访客组：默认只放行 `/g/` 之下（`path.Clean` 后判断，`../` 绕过被拒），`--all` 全部转发；WebSocket 与最长 50 秒的长轮询不被截断，目标不可达 502；默认监听 `127.0.0.1:18767`，非回环地址有暴露警告；每请求一行日志，不记 query 与请求头；容器里 `guest join --remote host` 自动探测宿主机上的代理 | CLI `tool proxy` | 变化中（v0.232.0 新增） | [../skills/gofer-usage/references/guest.md](../skills/gofer-usage/references/guest.md)「容器里加入」 |
 | 文件传输 | 单文件在 server 与 runner 之间对拷；job 自带文件上传 / 收集；传输暂存区；读写限定在项目目录内，不跟随指向项目外的链接（v0.213.0） | CLI `tool cp`、`tool xfer ls\|show\|rm`、`job run --upload` / `--collect` | 稳定 | [../skills/gofer-usage/references/files-and-wakeup.md](../skills/gofer-usage/references/files-and-wakeup.md) |
 | 工作区附件 | Web 工作台 / 会话抽屉附图；未显式配置存储路径时默认存到项目根 `.gofer/attachments/<日期>` | HTTP `/v1/attachments*` | 未标注 | web-console.md |
 | 断线补传 | worker 断线期间的审批事件、结果摘要与 ACP 记录按序号缓冲并在重连后重放，server 去重（协议 v30） | 自动 | 变化中（v0.215.0） | worker-config.md |
@@ -241,6 +243,4 @@
 
 | 能力 | 状态 | 说明 | 设计稿 |
 |---|---|---|---|
-| 访客对话 guest | 已合并，待发版 | 给服务器之外的 agent 开一条私人通道：建访客组并绑一个会话，一条只显示一次的邀请链接（可重置）让对方用 `gofer guest` 或纯 curl 加入，双向收发文本消息与 UTF-8 文本附件，访客在本组里没有别的能力；访客消息唤醒绑定会话（每成员同时只有一封合并提醒，正文里对方提供的片段先转义），本方的读与回复不认 job 凭据；出站秘密扫描命中即拒并给出规则名，入站只标记；默认 24 小时、最长 7 天（可续期、可改绑会话），到期 / 关闭 / 踢出后访客一律 410，结束的组按留存期清理。入口：CLI 本方 `guest open\|groups\|show\|get\|reply\|renew\|rebind\|reset-invite\|close\|rm\|kick`、访客 `guest join\|send\|wait\|ls\|get\|leave\|view`；HTTP `/v1/guest-groups*`、`/g/{group}*`；Web `/guests`；配置 `guest.enabled` / `guest.base_url` / `guest.retention`；权限 `guest.manage`；文档 [../skills/gofer-usage/references/guest.md](../skills/gofer-usage/references/guest.md)、[reference/http-api.md](reference/http-api.md)、[reference/permissions.md](reference/permissions.md) | [design/2026-12-09-guest-chat-design.md](design/2026-12-09-guest-chat-design.md) |
-| `gofer tool proxy`（单目标反向代理） | 已合并，待发版 | 把一台 server 的访客路由（`/g/`）代理到另一台机器，让只能看到宿主机的容器也能加入访客组：默认只放行 `/g/` 之下（`path.Clean` 后判断，`../` 绕过被拒），`--all` 全部转发；WebSocket 与最长 50 秒的长轮询不被截断，目标不可达 502；默认监听 `127.0.0.1:18767`，非回环地址有暴露警告；每请求一行日志，不记 query 与请求头。入口：CLI `tool proxy`；文档 [../skills/gofer-usage/references/guest.md](../skills/gofer-usage/references/guest.md)「容器里加入」 | — |
 | IM 入站的自动回复 | 未排期 | 入站只派一次性 job，结果经已有出站通知反馈；回复会话、回答交互、发信另立设计 | [design/2026-10-28-trigger-design.md](design/2026-10-28-trigger-design.md) |

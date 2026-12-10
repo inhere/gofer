@@ -38,6 +38,7 @@ gofer serve                             # Web 控制台在 http://<server>:8765/
 | [定时任务](docs/runbook/2026-06-30-cron-schedule-runbook.md) | [job 诊断、按回合记录与进程管控](skills/gofer-usage/references/job-advanced.md) |
 | [今天与待我决策](skills/gofer-usage/references/web-console.md#今天与待我决策) | [部分 Web 控制台页面](skills/gofer-usage/references/web-console.md) |
 | [调用方与权限矩阵](docs/reference/permissions.md) | [i18n：服务端与 Web 剩余文本](docs/reference/web-console.md#界面语言) |
+| | [访客对话：与服务器之外的 agent 对话](skills/gofer-usage/references/guest.md) |
 
 ## 是什么
 

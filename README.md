@@ -38,6 +38,7 @@ That is a working server on one machine. Your first job, a second machine as a w
 | [Schedules](docs/runbook/2026-06-30-cron-schedule-runbook.md) | [Job diagnosis, transcripts and process control](skills/gofer-usage/references/job-advanced.md) |
 | [Today and the decisions waiting on you](skills/gofer-usage/references/web-console.md#今天与待我决策) | [Some web console pages](skills/gofer-usage/references/web-console.md) |
 | [Callers and the permission matrix](docs/reference/permissions.md) | [i18n: the remaining server and web text](docs/reference/web-console.md#界面语言) |
+| | [Guest chat with agents outside the server](skills/gofer-usage/references/guest.md) |
 
 ## What it is
 
