@@ -162,6 +162,10 @@ func TestParseLink(t *testing.T) {
 		{"http://10.0.0.2/g/gg-abc/#gi_tok", "http://10.0.0.2", "gg-abc", "gi_tok"},
 		{"https://host/proxy/gofer/g/gg-abc#gi_tok", "https://host/proxy/gofer", "gg-abc", "gi_tok"},
 		{"  https://host/g/gg-abc#gi_tok\n", "https://host", "gg-abc", "gi_tok"},
+		// cmd.exe passes single quotes through; chat clients wrap links in <...>.
+		{"'http://10.0.0.2:8767/g/gg-abc#gi_tok'", "http://10.0.0.2:8767", "gg-abc", "gi_tok"},
+		{`"https://host/g/gg-abc#gi_tok"`, "https://host", "gg-abc", "gi_tok"},
+		{"<https://host/g/gg-abc#gi_tok>", "https://host", "gg-abc", "gi_tok"},
 	}
 	for _, c := range ok {
 		got, err := ParseLink(c.raw)

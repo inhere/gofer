@@ -141,7 +141,9 @@ type Link struct {
 
 // ParseLink reads an invite link of the form <base>/g/<group>#<token>.
 func ParseLink(raw string) (Link, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
+	// Quotes and angle brackets around a pasted link are not part of it: cmd.exe passes
+	// 'single quotes' through literally, and chat clients wrap links in <...>.
+	u, err := url.Parse(strings.Trim(strings.TrimSpace(raw), `'"<> `))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return Link{}, errors.New("guest: the link must be an http(s) URL like https://host:8080/g/<group>#<token>")
 	}
