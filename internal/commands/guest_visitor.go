@@ -74,6 +74,13 @@ func runGuestJoin(c *gcli.Command, _ []string) error {
 	}
 	c.Println(cliText("cli.guest.join.joined", "title", dashIfEmpty(st.Title), "name", st.Name, "group", st.Group))
 	c.Println(cliText("cli.guest.join.expires", "at", guestTime(st.ExpiresAt)))
+	// The page link carries a one-time view ticket, not the member token; failing to get one
+	// does not undo the join.
+	if sess, err := guestVisitorSession(st.Group); err == nil {
+		if u, err := sess.ViewURL(ctx); err == nil {
+			c.Println(cliText("cli.guest.join.page", "url", u))
+		}
+	}
 	c.Println(cliText("cli.guest.join.next"))
 	return nil
 }

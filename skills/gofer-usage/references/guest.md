@@ -98,7 +98,7 @@ gofer guest get <组> <文件 id> [-o 路径]
 | `guest ls` | 本机加入的组（不连服务器） |
 | `guest get <文件 id> [-o <路径>] [-g]` | 下载附件 |
 | `guest leave [-g]` | 退出，成员 token 失效 |
-| `guest view [-g]` | 浏览器打开本人往来（60 秒一次性票据，不把 token 放进地址） |
+| `guest view [-g]` | 浏览器打开本人往来（60 秒一次性票据，不把 token 放进地址；`join` 成功时也会打印一条） |
 
 `guest get` 是同一个名字的两种用法：两个操作数是本方（组 + 文件 id），一个是访客（文件 id，用 `-g` 选组）。多个组都用 `-g <组 id>` 选。
 

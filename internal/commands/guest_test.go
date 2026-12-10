@@ -143,6 +143,10 @@ func TestGuestCommandsRoundTrip(t *testing.T) {
 	if !strings.Contains(out, "tom") || !strings.Contains(out, "design review") {
 		t.Errorf("guest join did not report the group:\n%s", out)
 	}
+	// join prints the page link with a one-time view ticket, never the member token.
+	if !strings.Contains(out, link[:strings.Index(link, "#")+1]+guest.PrefixTicket) || strings.Contains(out, guest.PrefixMember) {
+		t.Errorf("guest join did not print a ticketed page link (or leaked the member token):\n%s", out)
+	}
 
 	// 3. visitor: send a message with a text attachment.
 	notes := filepath.Join(t.TempDir(), "notes.md")
