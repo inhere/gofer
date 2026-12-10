@@ -11,6 +11,11 @@
 
 ## [未发布]
 
+### 修复
+
+- **store 部署下 `gofer project add` 不再被默认值拒绝**。`--exchange-subdir` / `--result-subdir` 的默认值（`tmp` / `gofer`）曾让每次不带这两个参数的 `project add demo --host-path …` 都报「write API has no exchange_subdir/result_subdir」；现在只有显式传入不同于默认值的取值才会被拒绝，文件模式行为不变。
+- **store 模式下写入被拒绝的字段不再返回 500**。`PUT/POST/DELETE /v1/projects` 等遇到「该字段只能写在配置文件里」（如 `allow_exec`）的拒绝时，现在与 `/v1/config/*` 一致返回 400，错误文本不变；哪些字段被拒绝的安全规则未改。
+
 ## [0.232.0] - 2026-12-10
 
 ### 新增

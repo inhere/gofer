@@ -326,6 +326,8 @@ func (s *Server) handleCallerAudit(c *rux.Context) {
 func (s *Server) writeCallerError(c *rux.Context, msg string, err error) {
 	status := http.StatusInternalServerError
 	switch {
+	case isWriteRefusal(err):
+		status = http.StatusBadRequest
 	case errors.Is(err, config.ErrCallerInvalid):
 		status = http.StatusBadRequest
 	case errors.Is(err, config.ErrCallerNotFound):

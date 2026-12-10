@@ -200,7 +200,7 @@ func (s *Server) handleCreateProject(c *rux.Context) {
 			writeError(c, http.StatusConflict, "project already exists", err.Error())
 			return
 		}
-		writeError(c, http.StatusInternalServerError, "create project failed", err.Error())
+		writeError(c, writeFailureStatus(err), "create project failed", err.Error())
 		return
 	}
 	recordConfigProjectEvent("created", caller, key)
@@ -238,7 +238,7 @@ func (s *Server) handleUpdateProject(c *rux.Context) {
 		return
 	}
 	if err := s.projects.Add(key, proj, true); err != nil {
-		writeError(c, http.StatusInternalServerError, "update project failed", err.Error())
+		writeError(c, writeFailureStatus(err), "update project failed", err.Error())
 		return
 	}
 	recordConfigProjectEvent("updated", caller, key)
@@ -260,7 +260,7 @@ func (s *Server) handleDeleteProject(c *rux.Context) {
 			writeError(c, http.StatusNotFound, "unknown project", err.Error())
 			return
 		}
-		writeError(c, http.StatusInternalServerError, "delete project failed", err.Error())
+		writeError(c, writeFailureStatus(err), "delete project failed", err.Error())
 		return
 	}
 	recordConfigProjectEvent("deleted", caller, key)

@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gookit/rux/v2"
 
+	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/i18n"
 )
 
@@ -101,4 +103,20 @@ func writeError(c *rux.Context, status int, msg, detail string) {
 // (rateLimitMiddleware) before this.
 func writeRateLimited(c *rux.Context, caller string) {
 	writeError(c, http.StatusTooManyRequests, "rate limited", "caller "+caller+" exceeded its submit rate; retry shortly")
+}
+
+// isWriteRefusal reports whether err is (or wraps) a store-mode write refusal: the caller
+// asked to change a field a plain configuration write may not touch.
+func isWriteRefusal(err error) bool {
+	var refusal *config.WriteRefusal
+	return errors.As(err, &refusal)
+}
+
+// writeFailureStatus is the status for a failed configuration write: a refusal is the
+// caller's 400 (the same status writeConfigError gives it), anything else this server's 500.
+func writeFailureStatus(err error) int {
+	if isWriteRefusal(err) {
+		return http.StatusBadRequest
+	}
+	return http.StatusInternalServerError
 }
