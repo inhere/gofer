@@ -13,6 +13,7 @@
 
 ### 修复
 
+- **派到「在该 worker 上被拒收」的项目的 job，报错说清原因**：worker 的 project 映射不到本机 root 时会上报 `rejected: <key> (path_outside_roots)`，但 server 的 `project list` / `worker projects` 仍把它当可用，job 派过去后在 worker 上撞到一个同名的内置 `default`，报成 `agent "exec" is not allowed in project "default"`，看起来像 agent 白名单问题。现在 server 侧在提交时就拒（`project <key> is rejected on worker <id>: <reason> (host_path=… 不在该 worker 的 roots 内)`，中英都有），按标签自动选 worker 时也会跳过拒收该项目的 worker；`gofer worker projects` 把生效的与被拒收（带原因）分开列，`gofer worker ls` 的 `projects=` 只列生效的、被拒收的写进行尾 `rejected=` 段（无拒收时输出与以前一致）。项目本身的映射与下发规则未改。
 - **Windows 上 `gofer init server` 给 PowerShell 写法的环境变量提示**：以前一律提示 `export GOFER_CONFIG=…`，Windows 下改为 `$env:GOFER_CONFIG="…"`。
 - **一键更新能从预发布版本升到同号正式版**：版本比较把 `-dev`、`-rc1` 这类后缀和 git describe 的 `-2-gabc`、`-dirty` 一样当成「已超过该正式版」，于是装着 `0.232.1-dev` 的 server 认为 `0.232.1` 不是新版本、一键更新什么也不做。现在预发布后缀排在同号正式版之前；git describe 与 `-dirty` 的构建照旧视为已超过。
 - **控制台计划看板的空列只显示图标与 0，列名不见了**：没有卡片的列会被收窄（约普通列三分之一），此前连带把列名整块收起，于是「就绪」「待验收」只看图标分不出来。现在空列照旧收窄，列名与计数一起显示，窄到放不下时列名折行。

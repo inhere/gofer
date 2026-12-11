@@ -20,9 +20,9 @@
 ## 看 worker
 
 ```bash
-gofer worker ls                       # server 上登记的 worker
+gofer worker ls                       # server 上登记的 worker（被拒收的 project 在行尾 rejected= 段）
 gofer worker show <id>                # 连接状态、版本、在跑 job 数、projects / agents、声明的工具（-v 带说明）、传话进程状态、默认工作空间、策略状态、被拒 / 降级项、最近升级
-gofer worker projects <id>            # 该 worker 实际生效的 project 清单（排查「project 不在该 worker」先看它）
+gofer worker projects <id>            # 该 worker 实际生效的 project 清单 + rejected: 被拒收的（带原因）；排查「project 不在该 worker」先看它
 gofer worker doctor                   # 在 worker 机器本机自检：配置、地址解析与连通、token、roots、agent 是否装了、注册握手
 ```
 

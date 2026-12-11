@@ -148,7 +148,7 @@ roots:
 2. **边界对齐**：`/a/b` 不匹配 `/a/bc`。
 3. **归一化**：`\` → `/`、去尾斜杠；Windows 盘符大小写不敏感，Linux 敏感。
 4. **不许逃出**：`..` / symlink 逃出 `to` 一律拒。
-5. **映射不到 = 拒**：该 project 被拒（`path_outside_roots`），不进配置（绝不落到进程当前目录）。
+5. **映射不到 = 拒**：该 project 被拒（`path_outside_roots`），不进配置（绝不落到进程当前目录）。被拒的 project 上报给 server，`gofer worker show` / `worker projects` 的 `rejected:` 段可查；派往它的 job 在提交时就被拒并说明原因（见 [troubleshooting.md](troubleshooting.md)「project 不在 worker 上」）。
 6. **`to` 必须是本机存在的目录**：`gofer worker doctor` / `gofer config validate worker` 都会验，`gofer worker init` 向导里改路径时当场重问（不存在最多重输 3 次，之后报错让你改用 `--roots from=to`）。
 
 ### roots 是「能力」、只在本机配
