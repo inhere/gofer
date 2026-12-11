@@ -423,16 +423,16 @@ onMounted(async () => {
       <p v-if="!loading" class="page-summary" data-test="page-summary">
         {{ t('issues.summary', { n: filteredIssues.length }) }}<template v-if="showTree">{{ t('issues.summaryTree') }}</template> · {{ t('issues.summaryPage', { page: currentPage, pages: pageCount }) }}
       </p>
-      <section v-if="!loading" ref="tableEl" class="table" role="table">
+      <section v-if="!loading" ref="tableEl" class="table" :class="{ 'table--all': isAllMode }" role="table">
         <div class="thead" role="row">
           <span class="check-col"><input type="checkbox" :aria-label="t('issues.table.checkPage')" data-test="check-page" :checked="headState === 'all'" :indeterminate="headState === 'some'" :disabled="isAllMode || pageIds.length === 0" @change="selectedIds = togglePage(selectedIds, pageIds)" /></span>
-          <span>{{ t('issues.col.id') }}</span><span>{{ t('issues.col.title') }}</span><span v-if="isAllMode">{{ t('issues.col.repo') }}</span><span>{{ t('issues.col.status') }}</span><span>{{ t('issues.col.priority') }}</span><span>{{ t('issues.col.type') }}</span><span>{{ t('issues.col.tags') }}</span><span class="updated-col">{{ t('issues.col.updated') }}</span>
+          <span>{{ t('issues.col.id') }}</span><span>{{ t('issues.col.title') }}</span><span v-if="isAllMode" class="repo-cell">{{ t('issues.col.repo') }}</span><span>{{ t('issues.col.status') }}</span><span>{{ t('issues.col.priority') }}</span><span>{{ t('issues.col.type') }}</span><span>{{ t('issues.col.tags') }}</span><span class="updated-col">{{ t('issues.col.updated') }}</span>
         </div>
         <div v-for="{ e, row } in pageRows" :key="row.id" class="trow" :class="{ picked: selectedIds.has(row.id) }" role="button" tabindex="0" data-test="issue-row" :data-depth="e.depth" @click="openIssue(row)" @keydown.enter.self="openIssue(row)">
           <span class="check-col" @click.stop><input type="checkbox" :aria-label="t('issues.table.checkRow', { id: row.id })" data-test="check-row" :disabled="isAllMode" :checked="selectedIds.has(row.id)" @click.stop="onCheck(row.id, $event)" /></span>
           <span class="idcell mono" :style="{ paddingLeft: `${e.depth * 16}px` }"><button v-if="showTree && e.visibleChildren > 0" type="button" class="caret" :class="{ open: e.expanded }" :aria-label="e.expanded ? t('issues.caret.collapse') : t('issues.caret.expand')" data-test="caret" @click.stop="toggleExpand(e.id, e.expanded)"></button><span v-else-if="showTree" class="caret-gap"></span>{{ row.id }}</span>
           <strong class="titlecell"><span>{{ row.data.title || '—' }}</span><small v-if="e.childTotal > 0" class="progress" data-test="progress">{{ t('issues.progress', { closed: e.childClosed, total: e.childTotal }) }}</small><button v-if="showTree && e.childTotal > 0" type="button" class="family-btn" data-test="family" :title="t('issues.familyTitle')" @click.stop="selectFamily(row.id)">{{ t('issues.family') }}</button><small v-if="e.orphanParent" class="orphan" data-test="orphan"><a href="#" @click.stop.prevent="openById(e.orphanParent!)">{{ t('issues.orphan', { label: parentLabel(e.orphanParent) }) }}</a></small></strong>
-          <span v-if="isAllMode" class="dim" data-test="issue-row-repo">{{ repoLabelOf(row.trackerId) }}</span>
+          <span v-if="isAllMode" class="repo-cell dim" data-test="issue-row-repo">{{ repoLabelOf(row.trackerId) }}</span>
           <span><StatusPill :status="(row.data.status || 'open') as any" /></span>
           <span class="mono">{{ row.data.priority ?? 0 }}</span>
           <span>{{ row.data.type || '—' }}</span>
@@ -658,7 +658,9 @@ onMounted(async () => {
 .table {
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
-  overflow: hidden;
+  /* 列多（「全部项目」多一列仓库）时不压缩列宽，改为横向滑动：以前多出的单元格
+     落到隐式行，表头与日期被挤成竖排。 */
+  overflow-x: auto;
   background: var(--surface);
 }
 .thead,
@@ -668,6 +670,14 @@ onMounted(async () => {
   gap: var(--s2);
   align-items: center;
   padding: 9px var(--s3);
+  /* 网格轨道放不下时整行横向滑动，而不是把短列压成竖排。 */
+  min-width: 940px;
+}
+/* 「全部项目」在标题后多一列仓库：网格轨道与最小宽度同步加一份。 */
+.table--all .thead,
+.table--all .trow {
+  grid-template-columns: 28px minmax(120px, 160px) minmax(180px, 1.4fr) 140px 120px 70px 90px minmax(100px, 1fr) 140px;
+  min-width: 1000px;
 }
 .thead {
   background: var(--surface-2);
@@ -675,6 +685,7 @@ onMounted(async () => {
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .trow {
   border-top: 1px solid var(--line);
@@ -765,8 +776,17 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   min-width: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   color: var(--accent);
+}
+/* 仓库与更新时间只占一行：短列折行会变成一字符一行。 */
+.repo-cell,
+.updated-col {
+  white-space: nowrap;
+}
+.repo-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .titlecell {
   display: flex;
@@ -893,11 +913,14 @@ onMounted(async () => {
   .thead {
     display: none;
   }
-  .trow {
+  .trow,
+  .table--all .trow {
     display: flex;
     flex-wrap: wrap;
     gap: 4px var(--s2);
     padding: var(--s2) var(--s3);
+    /* 卡片布局铺满屏宽，不因桌面端的最小宽度横向滑动。 */
+    min-width: 0;
   }
   .trow > .check-col {
     order: 0;
