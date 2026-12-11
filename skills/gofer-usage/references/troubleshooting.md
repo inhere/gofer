@@ -54,11 +54,12 @@
 
 ## project 不在 worker 上
 
-`gofer worker projects <id>` 看该 worker **实际生效**的 project 清单，再分模式：
+`gofer worker projects <id>` 看该 worker **实际生效**的 project 清单（`projects:` 只列能跑的；被拒收的另列在 `rejected:` 段并带原因），`gofer worker ls` 的 `projects=` 同样只列生效的、被拒收的写在行尾 `rejected=` 段，再分模式：
 
 - **LEGACY**（worker.yaml 有 `projects:`、没有 `roots:`）：该 project 要在 worker.yaml 里也定义（`allowed_runners: [local]`）。
 - **POLICY**（有 `roots:`）：project 来自 server，检查 ① server 侧该 project 的 `allowed_runners` 是否含这台 worker 的 runner 名；② worker 的 `roots` 是否覆盖该 project 的 `host_path`（不覆盖 → `path_outside_roots` 被拒）；③ worker 是否已应用策略（重连窗口内会短暂 `policy_pending`）。
 - 自检：worker 机器上 `gofer config validate worker` + `gofer project list`（列映射后的本机路径）；`gofer worker doctor` 还查连通性、agent 是否真装了、注册握手。
+- 提交直接报 `project <key> is rejected on worker ...` / `项目 <key> 在 worker ... 上被拒收`：这不是 agent 白名单问题。worker 已上报该项目被拒（原因常见 `path_outside_roots`，信息里带 server 侧该 project 的 `host_path`），按上面 POLICY 的 ② 修 roots 后重投，或换一个该 worker 收的 project。server 未在提交时拦下的 dispatch，worker 侧也会报同一条（写 `on this worker`，不带 `host_path`），看 `worker show <id>` 的 `rejected:` 即可。
 - worker 连不上 / Web 看不到：`worker_id` 三处没对齐（见 [worker-config.md](worker-config.md)「worker_id 三处对齐」）。
 
 ## 日志在哪

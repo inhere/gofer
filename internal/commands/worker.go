@@ -403,12 +403,52 @@ func runWorkerProjects(c *gcli.Command, _ []string) error {
 		status = "connected"
 	}
 	c.Printf("worker: %s\nstatus: %s\nprojects:\n", w.WorkerID, status)
+	var rejected []client.WorkerPolicyRejection
 	if w.Worker != nil {
-		for _, p := range w.Worker.Projects {
+		rejected = w.Worker.PolicyRejected
+		effective, _ := workerEffectiveProjects(w.Worker.Projects, rejected)
+		for _, p := range effective {
 			c.Printf("- %s\n", p)
 		}
 	}
+	// A rejected project is NOT listed above on purpose: the worker cannot run it, so
+	// naming it under `projects:` reads as "dispatch here". Its reason is the actionable
+	// half — a project whose host_path is not under any root needs a root mapping on
+	// that machine (gofer-l1kn).
+	if len(rejected) > 0 {
+		c.Printf("rejected:\n")
+		for _, r := range rejected {
+			c.Printf("- %s (%s)\n", r.Key, r.Reason)
+		}
+	}
 	return nil
+}
+
+// workerEffectiveProjects splits a worker's advertised project list into the projects it
+// can actually run and a compact summary of the ones its policy push REJECTED
+// (gofer-l1kn). A rejected project stays in the advertised list — a POLICY worker
+// injects its built-in `default` over a rejected `default` key, so the set says "served"
+// while the real project lives elsewhere — so a display that joins the list verbatim
+// names a project every dispatch to it fails on. The summary is "key(reason),…" and
+// empty when nothing was rejected, which keeps the existing output byte-identical.
+func workerEffectiveProjects(projects []string, rejected []client.WorkerPolicyRejection) ([]string, string) {
+	if len(rejected) == 0 {
+		return projects, ""
+	}
+	burned := make(map[string]struct{}, len(rejected))
+	summary := make([]string, 0, len(rejected))
+	for _, r := range rejected {
+		burned[r.Key] = struct{}{}
+		summary = append(summary, fmt.Sprintf("%s(%s)", r.Key, r.Reason))
+	}
+	effective := make([]string, 0, len(projects))
+	for _, p := range projects {
+		if _, ok := burned[p]; ok {
+			continue
+		}
+		effective = append(effective, p)
+	}
+	return effective, strings.Join(summary, ",")
 }
 
 // NewWorkerListCmd builds `gofer worker list`, a read-only server view of all
@@ -445,8 +485,16 @@ func runWorkerList(c *gcli.Command, _ []string) error {
 		if w.Connected {
 			status = "connected"
 		}
-		c.Printf("%-24s status=%-12s labels=%s projects=%s agents=%s\n",
-			w.ID, status, strings.Join(w.Labels, ","), strings.Join(w.Projects, ","), strings.Join(w.Agents, ","))
+		projects, rejected := workerEffectiveProjects(w.Projects, w.Rejected)
+		line := fmt.Sprintf("%-24s status=%-12s labels=%s projects=%s agents=%s",
+			w.ID, status, strings.Join(w.Labels, ","), strings.Join(projects, ","), strings.Join(w.Agents, ","))
+		// The rejected segment only appears when this worker's policy push left a project
+		// out, so every other line keeps its exact previous shape. Without it `default`
+		// looks runnable on a worker that refused it (gofer-l1kn).
+		if rejected != "" {
+			line += " rejected=" + rejected
+		}
+		c.Printf("%s\n", line)
 	}
 	return nil
 }

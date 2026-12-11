@@ -157,6 +157,17 @@ type Client struct {
 	capsMu sync.RWMutex
 	caps   wsproto.Caps
 
+	// rejectedMu guards rejected: the projects the last APPLIED policy could not map
+	// onto this machine's roots (wsproto.AppliedRejection, e.g. path_outside_roots).
+	// The applied config does not contain them, so a dispatch for one would be resolved
+	// against whatever else answers to that key here (a POLICY worker injects its own
+	// built-in `default` over a rejected `default`, which then rejects the job with a
+	// misleading allowlist error). Keeping the list lets handleDispatch refuse it with
+	// the real reason — the fallback for a hub that does not do that check itself
+	// (gofer-l1kn).
+	rejectedMu sync.RWMutex
+	rejected   []wsproto.AppliedRejection
+
 	// goferVersion is buildinfo.Info.DisplayVersion(), threaded from the worker
 	// command; startedAt is this process's start time (unix sec). Both are node
 	// info reported on register for observability.

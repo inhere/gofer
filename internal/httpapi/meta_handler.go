@@ -102,6 +102,11 @@ type metaWorker struct {
 	// detail (key/type/interactive) the P4 cascade narrows the agent dropdown by.
 	Agents    []string     `json:"agents,omitempty"`
 	AgentCaps []AgentBrief `json:"agent_caps,omitempty"`
+	// Rejected lists the projects its policy push could NOT apply (e.g. path_outside_roots).
+	// They are still advertised in Projects — the worker injects its built-in `default`
+	// over a rejected `default` key — so `gofer worker ls` marks them instead of letting
+	// the list read as "this worker runs that project" (gofer-l1kn).
+	Rejected []PolicyRejection `json:"rejected,omitempty"`
 	// ProtocolVersion is the wire version the online worker registered with; the
 	// form uses it to grey out runners that cannot host a resident ACP session
 	// (needs >= wsproto.SessionJobMinProtocolVersion). Absent = offline / unknown.
@@ -308,6 +313,7 @@ func (s *Server) metaWorkers() []metaWorker {
 				mw.Projects = ws.Projects
 				mw.Agents = ws.Agents
 				mw.AgentCaps = ws.AgentCaps
+				mw.Rejected = ws.PolicyRejected
 				mw.ProtocolVersion = ws.ProtocolVersion
 			}
 		}

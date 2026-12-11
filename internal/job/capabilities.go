@@ -25,6 +25,10 @@ type runnerCaps struct {
 	WorkerID            string
 	PolicyPending       bool
 	PolicyRev           int64
+	// Rejected is the projects the worker's policy projection could not apply (its
+	// own reason included). Admission refuses a job for one of them with that reason
+	// instead of letting the dispatch fail on the worker (gofer-l1kn).
+	Rejected []RejectedProject
 }
 
 // capabilitiesFor returns the capability view of the runner a job would execute
@@ -65,6 +69,7 @@ func (s *Service) capabilitiesFor(cfg *config.Config, runner, explicitWorkerID s
 			WorkerID:            wid,
 			PolicyPending:       cand.PolicyPending,
 			PolicyRev:           cand.PolicyRev,
+			Rejected:            cand.PolicyRejected,
 		}, true
 	}
 	return runnerCaps{Projects: localProjectKeys(cfg), Agents: localAgentKeys(cfg)}, true

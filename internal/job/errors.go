@@ -24,6 +24,12 @@ var (
 	// ErrAgentNotOnRunner is returned when the target worker is resolvable and online
 	// but does not report the requested agent (the resume SOURCE agent for a resume).
 	ErrAgentNotOnRunner = fmt.Errorf("%w: agent not available on target runner", ErrInvalidRequest)
+	// ErrProjectRejectedOnRunner is returned when the target worker is resolvable and
+	// online but its policy projection REJECTED the requested project (e.g.
+	// path_outside_roots: the project's host_path maps to none of that machine's
+	// roots). Admission refuses the job with the worker's own reason up front instead
+	// of dispatching it to fail there (gofer-l1kn).
+	ErrProjectRejectedOnRunner = fmt.Errorf("%w: project rejected by target runner policy", ErrInvalidRequest)
 	// ErrNoCapableWorker is returned by the label auto-select path when no connected
 	// worker satisfies the request's labels/pty AND its project+agent (G2).
 	ErrNoCapableWorker = fmt.Errorf("%w: no online worker satisfies the required project+agent", ErrNoEligibleWorker)

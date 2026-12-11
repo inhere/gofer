@@ -14,7 +14,18 @@ type WorkerMeta struct {
 	Projects  []string          `json:"projects,omitempty"`
 	Agents    []string          `json:"agents,omitempty"`
 	AgentCaps []RunnerAgentMeta `json:"agent_caps,omitempty"`
-	Connected bool              `json:"connected"`
+	// Rejected are the projects the worker's policy push could not apply; they stay in
+	// Projects (its advertised caps) but every job sent for one fails on arrival.
+	Rejected  []WorkerPolicyRejection `json:"rejected,omitempty"`
+	Connected bool                    `json:"connected"`
+}
+
+// WorkerPolicyRejection is one project a worker reported as rejected by its policy
+// projection, with the worker's own reason (e.g. path_outside_roots: the project's
+// host_path maps to none of that machine's roots).
+type WorkerPolicyRejection struct {
+	Key    string `json:"key"`
+	Reason string `json:"reason"`
 }
 
 type WorkerDetail struct {
@@ -64,13 +75,10 @@ type RunnerWorkerDetail struct {
 			Exists bool   `json:"exists"`
 		} `json:"workspace,omitempty"`
 	} `json:"dirs,omitempty"`
-	PolicyPending  bool  `json:"policy_pending,omitempty"`
-	PolicyRev      int64 `json:"policy_rev,omitempty"`
-	AppliedRev     int64 `json:"applied_rev,omitempty"`
-	PolicyRejected []struct {
-		Key    string `json:"key"`
-		Reason string `json:"reason"`
-	} `json:"policy_rejected,omitempty"`
+	PolicyPending  bool                    `json:"policy_pending,omitempty"`
+	PolicyRev      int64                   `json:"policy_rev,omitempty"`
+	AppliedRev     int64                   `json:"applied_rev,omitempty"`
+	PolicyRejected []WorkerPolicyRejection `json:"policy_rejected,omitempty"`
 	PolicyDegraded []struct {
 		Key  string `json:"key"`
 		Gate string `json:"gate"`

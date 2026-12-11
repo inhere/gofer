@@ -167,7 +167,7 @@ agents:
 ## 配方 5：诊断「project / agent 不能跑」
 
 ```bash
-gofer worker projects <id>        # 该 worker 实际生效的 project
+gofer worker projects <id>        # 该 worker 实际生效的 project（被拒收的另列在 rejected:）
 gofer config validate worker      # 模式? roots 对不对? to 目录在不在?（在 worker 机器上）
 gofer project list                # POLICY: 当前生效 project + 映射路径
 ```

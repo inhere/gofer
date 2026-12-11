@@ -200,6 +200,7 @@ func (cl *Client) runReload(p *wsproto.Policy) (ReloadOutcome, error) {
 	out, err := cl.reloadFn(p)
 	if err == nil {
 		cl.storeCaps(out.Caps)
+		cl.storeRejected(out.Rejected)
 		if out.Tunnel != nil {
 			cl.applyTunnel(outTunnel(*out.Tunnel))
 		}
@@ -225,6 +226,29 @@ func (cl *Client) storeCaps(c wsproto.Caps) {
 	cl.capsMu.Lock()
 	cl.caps = c
 	cl.capsMu.Unlock()
+}
+
+// storeRejected records the projects the policy just applied could NOT map onto this
+// machine's roots, so handleDispatch can refuse a job for one with the real reason
+// (gofer-l1kn). A legacy/local reload reports none, which clears the list: the projects
+// it serves are read from the worker's own yaml, so nothing was rejected.
+func (cl *Client) storeRejected(rejected []wsproto.AppliedRejection) {
+	cl.rejectedMu.Lock()
+	cl.rejected = rejected
+	cl.rejectedMu.Unlock()
+}
+
+// rejectedReason returns the worker's own reason for refusing project key, or "" when the
+// key was not rejected by the last applied policy.
+func (cl *Client) rejectedReason(key string) string {
+	cl.rejectedMu.RLock()
+	defer cl.rejectedMu.RUnlock()
+	for _, r := range cl.rejected {
+		if r.Key == key {
+			return r.Reason
+		}
+	}
+	return ""
 }
 
 // currentCaps returns the capability snapshot to advertise (register frame).
