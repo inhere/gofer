@@ -378,6 +378,27 @@ func (s *Service) validate(cfg *config.Config, req JobRequest, remote bool) (con
 	// so admission falls through and dispatch fails later as before.
 	if isWorker && (req.WorkerID != "" || len(req.WorkerLabels) == 0) {
 		if caps, online := s.capabilitiesFor(cfg, req.Runner, req.WorkerID); online {
+			// gofer-l1kn: a project the worker's own policy projection REJECTED (its reason
+			// carried in the Applied receipt) is refused here, with that reason. It can still
+			// sit in caps.Projects — a POLICY worker injects its built-in `default` over a
+			// rejected `default` key, so the advertised set says "served" while the real
+			// project lives on another machine — which is why this check comes BEFORE the
+			// membership test and does not depend on it. Without it the dispatch is admitted
+			// and then dies on the worker with a misleading agent/allowlist error.
+			// gofer's own internal delivery into the default workspace is exempt, exactly as
+			// the agent-allowlist and runner gates above exempt it (systemExec): that job runs
+			// THIS machine's argv in the EXECUTING machine's built-in `default`, which the
+			// worker resolves from its own injected project — the rejected key is the same
+			// NAME on the server, not the directory the job would run in.
+			if rej, rejected := rejectedProject(caps.Rejected, req.ProjectKey); rejected && !systemExec {
+				hostPath := proj.HostPath
+				if hostPath == "" {
+					hostPath = "-"
+				}
+				return config.ProjectConfig{}, fmt.Errorf("%w: %s", ErrProjectRejectedOnRunner,
+					i18n.T(s.notifyLang(req.ProjectKey), "job.errors.project_rejected_on_runner",
+						"project", req.ProjectKey, "worker", caps.WorkerID, "reason", rej.Reason, "host_path", hostPath))
+			}
 			if !slices.Contains(caps.Projects, req.ProjectKey) {
 				// T4-E (H1): policy_pending ONLY swaps the error MESSAGE — it must not add a
 				// rejection path. The pre-existing gate already fires here (project not in the
@@ -426,6 +447,19 @@ func (s *Service) validate(cfg *config.Config, req JobRequest, remote bool) (con
 		proj = remoteMirrorStore(cfg, proj, req.ProjectKey, targetWorkerSegment(cfg, req))
 	}
 	return proj, nil
+}
+
+// rejectedProject reports whether the worker's last policy apply rejected key, and with
+// which reason (the worker's own code, e.g. "path_outside_roots"). It is the lookup the
+// admission gate above refuses a job with — kept a plain linear scan: the list holds the
+// handful of projects a single worker could not map.
+func rejectedProject(rejected []RejectedProject, key string) (RejectedProject, bool) {
+	for _, r := range rejected {
+		if r.Key == key {
+			return r, true
+		}
+	}
+	return RejectedProject{}, false
 }
 
 // gateAgentOf returns the agent identity admission checks run against: for a

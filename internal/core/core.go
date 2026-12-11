@@ -559,7 +559,25 @@ func workerCandidate(ws wshub.WorkerSnapshot, now int64) job.WorkerCandidate {
 		PolicyPending: ws.PolicyPending,
 		PolicyRev:     ws.PolicyRev,
 		AppliedRev:    ws.AppliedRev,
+		// gofer-l1kn: the projects the worker reported as REJECTED by its last policy apply
+		// reach admission too, so a job for one is refused with the worker's own reason
+		// instead of being dispatched to fail there.
+		PolicyRejected: rejectedFromSnapshot(ws),
 	}
+}
+
+// rejectedFromSnapshot converts the wshub snapshot's Applied receipts into job's local
+// RejectedProject list — the same "range without naming wsproto.AppliedRejection" trick
+// agentBriefsFromSnapshot uses, so job stays free of any wshub/wsproto import (G022).
+func rejectedFromSnapshot(ws wshub.WorkerSnapshot) []job.RejectedProject {
+	if len(ws.PolicyRejected) == 0 {
+		return nil
+	}
+	out := make([]job.RejectedProject, 0, len(ws.PolicyRejected))
+	for _, r := range ws.PolicyRejected {
+		out = append(out, job.RejectedProject{Key: r.Key, Reason: r.Reason})
+	}
+	return out
 }
 
 // agentBriefsFromSnapshot converts the wshub snapshot's typed agent capabilities

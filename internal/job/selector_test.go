@@ -67,6 +67,30 @@ func TestSelectWorkerOrdersByLoadThenAge(t *testing.T) {
 	}
 }
 
+// TestSelectWorkerSkipsRejectedProject: a worker that advertises the project but reported
+// it REJECTED by its policy projection (path_outside_roots) is not a candidate — the
+// dispatch would only fail there with a misleading allowlist error (gofer-l1kn). The
+// worker that really serves the project still wins.
+func TestSelectWorkerSkipsRejectedProject(t *testing.T) {
+	t.Parallel()
+	cands := []WorkerCandidate{
+		{
+			WorkerID: "w-bad", Labels: []string{"gpu"}, HeartbeatAge: time.Second,
+			Projects: []string{"default"}, Agents: []string{"exec"},
+			PolicyRejected: []RejectedProject{{Key: "default", Reason: "path_outside_roots"}},
+		},
+		{WorkerID: "w-good", Labels: []string{"gpu"}, HeartbeatAge: 5 * time.Second,
+			Projects: []string{"default"}, Agents: []string{"exec"}},
+	}
+	if got := selectWorker(cands, []string{"gpu"}, false, "default", "exec"); got != "w-good" {
+		t.Fatalf("the rejected-project worker must be skipped, got %q want w-good", got)
+	}
+	// Only the rejecting worker advertises the project ⇒ no eligible candidate.
+	if got := selectWorker(cands[:1], []string{"gpu"}, false, "default", ""); got != "" {
+		t.Fatalf("a single rejecting candidate must yield empty, got %q", got)
+	}
+}
+
 // TestSelectWorkerInteractiveRequiresPtyCapable verifies pty capability is only
 // part of selection for interactive requests; non-interactive label selection is
 // unchanged.

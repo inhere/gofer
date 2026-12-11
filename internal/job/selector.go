@@ -22,6 +22,16 @@ type AgentBrief struct {
 	Batch       bool
 }
 
+// RejectedProject is one project a worker could NOT apply from the pushed policy: its
+// host_path maps to none of that machine's roots (reason "path_outside_roots"), so the
+// worker does not serve it and a job dispatched for it fails on arrival. It is the
+// worker's own report (wsproto.AppliedRejection), restated here so the job package
+// never imports wsproto (G022).
+type RejectedProject struct {
+	Key    string
+	Reason string
+}
+
 // WorkerCandidate is the neutral, point-in-time snapshot selectWorker scores. It
 // is populated by the commands layer from the hub registry (see
 // commands.hubWorkerSelector) so the job package never imports wshub.
@@ -56,10 +66,17 @@ type WorkerCandidate struct {
 	// adds a rejection: a pending worker is still running its previous, fully valid config
 	// and dispatch keeps working, so admission uses it ONLY to swap in a clearer error
 	// message when the requested project happens not to be in the reported caps yet.
-	// PolicyRev/AppliedRev are the pushed/applied revs (diagnostics for the message).
 	PolicyPending bool
-	PolicyRev     int64
-	AppliedRev    int64
+	// PolicyRejected lists the projects the worker's most recent policy apply could NOT
+	// apply, with the worker's own reason. Such a project is not runnable there: the
+	// worker either does not know the key at all or — when it injects its built-in
+	// `default` over a rejected `default` — resolves it to a DIFFERENT directory, so a
+	// dispatch gets a misleading allowlist error on arrival. Admission refuses it up
+	// front with this reason instead (gofer-l1kn).
+	PolicyRejected []RejectedProject
+	// PolicyRev/AppliedRev are the pushed/applied revs (diagnostics for the message).
+	PolicyRev  int64
+	AppliedRev int64
 }
 
 // WorkerSelector exposes the currently-connected worker candidates for
@@ -117,6 +134,15 @@ func selectWorker(cands []WorkerCandidate, required []string, interactive bool, 
 		// dispatching to it would only earn a remote rejection.
 		if project != "" && !slices.Contains(w.Projects, project) {
 			continue
+		}
+		// A project the worker's policy projection REJECTED is not runnable there even
+		// when its advertised caps still carry the key (a POLICY worker injects its
+		// built-in `default` over a rejected `default`), so it is no more a candidate
+		// than one that never reported the project (gofer-l1kn).
+		if project != "" {
+			if _, rejected := rejectedProject(w.PolicyRejected, project); rejected {
+				continue
+			}
 		}
 		if agent != "" && !slices.Contains(w.Agents, agent) {
 			continue
