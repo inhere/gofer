@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/messenger"
 	"github.com/inhere/gofer/internal/runner"
@@ -70,6 +71,23 @@ func (cl *Client) handleDispatch(ctx context.Context, sessionURL string, d wspro
 		cl.sendResult(ctx, d.JobID, wsproto.Result{
 			JobID: d.JobID, Status: job.StatusFailed, ExitCode: -1,
 			Error: "interactive dispatch missing relay credentials",
+		})
+		return
+	}
+
+	// gofer-l1kn: a project the last APPLIED policy rejected (its host_path maps to none
+	// of this machine's roots) is not runnable here. The local config may still answer to
+	// the same key — a POLICY worker injects its own built-in `default` over a rejected
+	// `default` — which would fail the job below with a misleading agent/allowlist error,
+	// so refuse it with the real reason first. A hub that knows the rejection already
+	// refuses at submit time; this is the worker-side fallback for one that does not.
+	if reason := cl.rejectedReason(d.ProjectKey); reason != "" {
+		errText := i18n.T(i18n.Default, "job.errors.project_rejected_here", map[string]any{
+			"project": d.ProjectKey, "reason": reason,
+		})
+		slog.Warn("worker.job_rejected", "event", "worker.job_rejected", "component", "worker", "worker_id", cl.workerID, "job_id", d.JobID, "reason", errText)
+		cl.sendResult(ctx, d.JobID, wsproto.Result{
+			JobID: d.JobID, Status: job.StatusFailed, ExitCode: -1, Error: errText,
 		})
 		return
 	}

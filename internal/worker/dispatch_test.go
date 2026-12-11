@@ -355,6 +355,36 @@ func TestHandleDispatchValidateFail(t *testing.T) {
 	}
 }
 
+// TestHandleDispatchRejectedProject is the gofer-l1kn worker-side fallback: a dispatch for
+// a project the applied policy REJECTED must fail with that reason instead of reaching the
+// local Submit, where a same-named injected project (a POLICY worker's built-in `default`)
+// would answer it and report a misleading agent/allowlist error. A hub that knows the
+// rejection refuses at submit time; this covers one that does not.
+func TestHandleDispatchRejectedProject(t *testing.T) {
+	jobs := &stubJobs{}
+	client, frames := connectClientToFakeHub(t, jobs)
+	client.storeRejected([]wsproto.AppliedRejection{{Key: "alpha", Reason: "path_outside_roots"}})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	StartClient(t, ctx, client)
+
+	res := waitForResult(t, frames, "d1")
+	if res.Status != job.StatusFailed {
+		t.Fatalf("result status = %q, want failed", res.Status)
+	}
+	for _, want := range []string{"alpha", "path_outside_roots"} {
+		if !strings.Contains(res.Error, want) {
+			t.Fatalf("refusal must name %q, got %q", want, res.Error)
+		}
+	}
+	jobs.mu.Lock()
+	calls := jobs.submitCalls
+	jobs.mu.Unlock()
+	if calls != 0 {
+		t.Fatalf("a rejected project must not reach the local Submit, submitCalls=%d", calls)
+	}
+}
+
 func TestRegisterRejected(t *testing.T) {
 	// A hub that rejects the register → runSession returns the rejection error.
 	// (Run, the reconnect supervisor, would back off and RETRY a rejection — the
