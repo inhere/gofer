@@ -2,6 +2,7 @@ package commands
 
 import (
 	"errors"
+	"runtime"
 	"strings"
 
 	"github.com/gookit/gcli/v3"
@@ -45,7 +46,7 @@ func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
 	printBuiltinAgentInstallWarnings(c, initAgentDetector)
 	c.Printf("%s\n", cliText("cli.setup.init.server", "path", res.Path))
 	if usedGlobal {
-		c.Printf("%s\n", cliText("cli.setup.init.server_global_hint", "path", res.Path))
+		c.Printf("%s\n", cliText("cli.setup.init.server_global_hint", "cmd", setConfigEnvCmd(runtime.GOOS, res.Path)))
 	}
 	c.Printf("database:    %s\n", res.DBPath)
 	switch {
@@ -60,4 +61,13 @@ func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
 		c.Printf("store id:    %s\n", res.StoreID)
 	}
 	return nil
+}
+
+// setConfigEnvCmd is the shell line that points GOFER_CONFIG at path: PowerShell syntax on
+// Windows (the shell a Windows user most likely runs), POSIX export elsewhere.
+func setConfigEnvCmd(goos, path string) string {
+	if goos == "windows" {
+		return `$env:GOFER_CONFIG="` + path + `"`
+	}
+	return "export GOFER_CONFIG=" + path
 }

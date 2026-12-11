@@ -256,7 +256,7 @@ func runInit(c *gcli.Command, info buildinfo.Info) error {
 	} else {
 		c.Printf("%s\n", cliText("cli.setup.init.server", "path", path))
 		if usedGlobal {
-			c.Printf("%s\n", cliText("cli.setup.init.server_global_hint", "path", path))
+			c.Printf("%s\n", cliText("cli.setup.init.server_global_hint", "cmd", setConfigEnvCmd(runtime.GOOS, path)))
 		}
 	}
 	return nil

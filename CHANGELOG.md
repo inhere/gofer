@@ -13,6 +13,7 @@
 
 ### 修复
 
+- **Windows 上 `gofer init server` 给 PowerShell 写法的环境变量提示**：以前一律提示 `export GOFER_CONFIG=…`，Windows 下改为 `$env:GOFER_CONFIG="…"`。
 - **一键更新能从预发布版本升到同号正式版**：版本比较把 `-dev`、`-rc1` 这类后缀和 git describe 的 `-2-gabc`、`-dirty` 一样当成「已超过该正式版」，于是装着 `0.232.1-dev` 的 server 认为 `0.232.1` 不是新版本、一键更新什么也不做。现在预发布后缀排在同号正式版之前；git describe 与 `-dirty` 的构建照旧视为已超过。
 
 ## [0.232.1] - 2026-12-10
