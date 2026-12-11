@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gookit/gcli/v3"
@@ -21,10 +23,27 @@ import (
 // command.
 const autoSyncTimeout = 5 * time.Second
 
+var (
+	// autoSyncNotice is where the "auto_sync is off" hint goes: stderr, so a --json
+	// payload on stdout stays parseable. Tests swap it for a buffer.
+	autoSyncNotice io.Writer = os.Stderr
+	autoSyncHintMu sync.Mutex
+	// autoSyncHinted remembers the trackers already announced in this process, so a
+	// command that writes several records says it once.
+	autoSyncHinted = map[string]bool{}
+)
+
 func tryAutoSync(c *gcli.Command, s *tracker.Store) {
 	_ = c
 	cfg, err := s.ReadConfig()
-	if err != nil || !cfg.AutoSync {
+	if err != nil {
+		return
+	}
+	if !cfg.AutoSync {
+		// auto_sync=false used to be a silent return, so a tracker whose config kept the
+		// value (every one imported by the offline transfer, gofer-00cy) stopped reaching
+		// the server after each write without a word. Say it once; never block the write.
+		noteAutoSyncOff(s)
 		return
 	}
 	cli, err := trackerClient()
@@ -48,6 +67,48 @@ func tryAutoSync(c *gcli.Command, s *tracker.Store) {
 
 func trackerClient() (*client.Client, error) {
 	return newClient(config.InputCfgFile, os.Getenv("GOFER_SERVER_ADDR"), os.Getenv("GOFER_SERVER_TOKEN"))
+}
+
+// noteAutoSyncOff prints the one-line notice that this tracker does not sync by itself.
+// It is limited to once per process and tracker, and only when a server is configured
+// (without one there is nothing the write could have reached).
+func noteAutoSyncOff(s *tracker.Store) {
+	if !autoSyncServerConfigured() {
+		return
+	}
+	autoSyncHintMu.Lock()
+	seen := autoSyncHinted[s.Dir]
+	autoSyncHinted[s.Dir] = true
+	autoSyncHintMu.Unlock()
+	if seen {
+		return
+	}
+	fmt.Fprintln(autoSyncNotice, cliText("cli.repo.sync.auto_off", "config", filepath.Join(s.Dir, "config.yaml"), "cmd", autoSyncCommand(s)))
+}
+
+// autoSyncServerConfigured reports whether this machine names a gofer server for write
+// commands: an explicit GOFER_SERVER_ADDR, or a client config file that exists. A config
+// path that merely got defaulted would name an address nobody serves, and the hint would
+// be noise on a machine that never had a server.
+func autoSyncServerConfigured() bool {
+	if strings.TrimSpace(os.Getenv("GOFER_SERVER_ADDR")) != "" {
+		return true
+	}
+	path, err := config.Resolve(config.InputCfgFile)
+	if err != nil || path == "" {
+		return false
+	}
+	_, statErr := os.Stat(path)
+	return statErr == nil
+}
+
+// autoSyncCommand is the command that pushes this tracker: the global memory copy has
+// its own sync; a repository tracker uses `gofer repo sync`.
+func autoSyncCommand(s *tracker.Store) string {
+	if dir, err := config.ConfigDir(); err == nil && filepath.Join(dir, tracker.GlobalDirName) == s.Dir {
+		return "gofer memory sync --global"
+	}
+	return "gofer repo sync"
 }
 
 // globalMemoryStore opens this machine's copy of the global memories

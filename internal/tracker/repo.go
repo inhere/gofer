@@ -253,6 +253,7 @@ type RepoStatus struct {
 	Issues         map[string]int `json:"issues"`
 	Memories       int            `json:"memories"`
 	CommitPolicy   string         `json:"commit_policy"`
+	AutoSync       bool           `json:"auto_sync"`
 	ManagedBlock   bool           `json:"managed_block"`
 	Hooks          string         `json:"hooks"`
 	Sync           string         `json:"sync"`
@@ -287,7 +288,7 @@ func (s *Store) StatusIn(lang i18n.Lang) (RepoStatus, error) {
 	if err != nil {
 		return RepoStatus{}, err
 	}
-	status := RepoStatus{Tracker: s.Dir, Issues: map[string]int{"open": 0, "in_progress": 0, "blocked": 0, "closed": 0}, Memories: len(memories), CommitPolicy: cfg.CommitPolicy, ProjectKey: cfg.ProjectKey, Hooks: i18n.T(lang, "cli.tracker.repo.hooks_checked"), Sync: i18n.T(lang, "cli.tracker.repo.sync_unsynced")}
+	status := RepoStatus{Tracker: s.Dir, Issues: map[string]int{"open": 0, "in_progress": 0, "blocked": 0, "closed": 0}, Memories: len(memories), CommitPolicy: cfg.CommitPolicy, AutoSync: cfg.AutoSync, ProjectKey: cfg.ProjectKey, Hooks: i18n.T(lang, "cli.tracker.repo.hooks_checked"), Sync: i18n.T(lang, "cli.tracker.repo.sync_unsynced")}
 	status.PrimeBytes, status.PrimeTruncated, err = s.PrimeEstimate()
 	if err != nil {
 		return RepoStatus{}, err

@@ -18,6 +18,8 @@
 - **控制台计划看板的空列只显示图标与 0，列名不见了**：没有卡片的列会被收窄（约普通列三分之一），此前连带把列名整块收起，于是「就绪」「待验收」只看图标分不出来。现在空列照旧收窄，列名与计数一起显示，窄到放不下时列名折行。
 - **控制台工作台侧栏「常驻会话」的标题与计数挤在一起**（`Resident sessions0`）：分组头那套样式原本只写在侧栏的 scoped 样式里，名册组件里没有生效。现在名册的分组头与「ACTIVE 3」那几组同一套：名字占满一行、计数靠右。
 - **控制台 Runners「添加 worker」里系统标签与安装命令连在一起**（`Linux / macOScurl -fsSL …`）：这一块此前没有任何样式。现在是一块带边框的面板，每行「系统标签 + 命令」，标签与命令之间留出间距、命令带底色可横向滚动。
+- **迁移过来的 tracker 写命令不再同步到 server**：离线迁移（`scripts/tracker-transfer`）导入的 tracker 一直留着暂存阶段的 `auto_sync: false`，之后 `issue create` / `comment` / `close`、`memory set` 等写命令都静默只写本地，server 镜像停在迁移那一刻（Web 上新 issue 详情 404，手动 `gofer repo sync` 后才恢复）。现在只有导入暂存与校验期间关闭自动同步，发布出来的 tracker 写成 `auto_sync: true`，与 `gofer repo init` 一致。已经迁移过的仓库仍要自己把 `.gofer/tracker/config.yaml` 的 `auto_sync` 改成 `true`（或留着关闭，见下一条提示）。
+- **`auto_sync` 关闭不再无声**：`gofer repo status` 现在显示 `auto_sync` 与上次同步时间（从未同步时写「从未同步」），开关关闭时提示用哪个命令推送；`issue` / `memory` 等写命令在关闭且本机配了 server 时也会提示一行（同一进程每个 tracker 只提示一次，不阻塞命令、不影响 `--json` 输出），说明改动只在本地。此前这两处都没有任何提示，改动会悄悄停在本地。
 
 ## [0.232.1] - 2026-12-10
 
