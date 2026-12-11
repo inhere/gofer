@@ -16,6 +16,22 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// TestDetachFlagsUseHiddenConsole pins the daemon start flags: CREATE_NO_WINDOW (the
+// daemon keeps a HIDDEN console its children inherit, so nothing pops a window) and
+// never DETACHED_PROCESS (a console-less child makes Windows open a visible console
+// for every console program it starts — the flash reported on Windows).
+func TestDetachFlagsUseHiddenConsole(t *testing.T) {
+	if detachFlags&windows.CREATE_NO_WINDOW == 0 {
+		t.Fatalf("detachFlags %#x must include CREATE_NO_WINDOW", detachFlags)
+	}
+	if detachFlags&windows.DETACHED_PROCESS != 0 {
+		t.Fatalf("detachFlags %#x must not include DETACHED_PROCESS", detachFlags)
+	}
+	if detachFlags&windows.CREATE_NEW_PROCESS_GROUP == 0 {
+		t.Fatalf("detachFlags %#x must keep CREATE_NEW_PROCESS_GROUP", detachFlags)
+	}
+}
+
 // TestSessionInfoInteractiveIsAnyUserSession pins what W2 measured on an RDP-only
 // host: "interactive" must mean "can touch a user desktop", i.e. anything but the
 // service session 0 — an RDP session qualifies (there the console session is the

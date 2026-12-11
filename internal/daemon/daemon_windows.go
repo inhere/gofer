@@ -16,12 +16,18 @@ import (
 // Windows has no setsid, and a process without a console receives no signals, so
 // the three daemon primitives are built out of different pieces:
 //
-//   - detach: DETACHED_PROCESS means the child inherits NO console, so closing the
+//   - detach: CREATE_NO_WINDOW gives the child its OWN console, hidden: no window is
+//     ever shown, and the console it does own is not the terminal's, so closing the
 //     terminal (or Ctrl+C in it) cannot take it down — the same effect jcode users
-//     observe. CREATE_BREAKAWAY_FROM_JOB additionally escapes a job object the
-//     terminal host put us in (Windows Terminal and some CI runners kill the whole
-//     job when the window closes). A job that forbids breakaway refuses that flag
-//     with ERROR_ACCESS_DENIED, and reexecDetached then retries without it.
+//     observe. Because the hidden console is inherited, the console programs the
+//     daemon starts (git, claude.cmd, npx ...) get no window either. Do NOT switch
+//     back to DETACHED_PROCESS: a child with no console at all makes Windows open a
+//     fresh, VISIBLE console for every console program it starts (the console-window
+//     flash users saw; procattr.Background papers over it only where called).
+//     CREATE_BREAKAWAY_FROM_JOB additionally escapes a job object the terminal host
+//     put us in (Windows Terminal and some CI runners kill the whole job when the
+//     window closes). A job that forbids breakaway refuses that flag with
+//     ERROR_ACCESS_DENIED, and reexecDetached then retries without it.
 //   - liveness: OpenProcess + GetExitCodeProcess (PIDAlive). No image-name check:
 //     a reused pid is caught by the stop path, which refuses to guess (below).
 //   - stop: a NAMED EVENT, not a console control event. GenerateConsoleCtrlEvent
@@ -50,16 +56,19 @@ const stillActive = 259
 const noConsoleSession = 0xFFFFFFFF
 
 // detachFlags are on every attempt; CREATE_BREAKAWAY_FROM_JOB is added on the
-// first attempt only (see reexecDetached).
-const detachFlags = windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP
+// first attempt only (see reexecDetached). CREATE_NO_WINDOW rather than
+// DETACHED_PROCESS: the daemon keeps a hidden console (see the file comment), which
+// its children and grandchildren inherit instead of opening one of their own.
+const detachFlags = windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP
 
 func stopEventName(pid int) string   { return fmt.Sprintf("%s%d", stopEventPrefix, pid) }
 func reloadEventName(pid int) string { return fmt.Sprintf("%s%d", reloadEventPrefix, pid) }
 
-// reexecDetached starts a copy of the current binary detached from our console,
-// with stdin closed and stdout/stderr appended to the sidecar output file. The
-// EnvSentinel guard makes the child skip its own daemonization. The parent does
-// NOT Wait — the child keeps running after Spawn returns and the parent exits.
+// reexecDetached starts a copy of the current binary detached from our console
+// (own hidden console, see the file comment), with stdin closed and stdout/stderr
+// appended to the sidecar output file. The EnvSentinel guard makes the child skip
+// its own daemonization. The parent does NOT Wait — the child keeps running after
+// Spawn returns and the parent exits.
 func reexecDetached(logPath string) (*exec.Cmd, error) {
 	self, err := os.Executable()
 	if err != nil {
@@ -68,9 +77,10 @@ func reexecDetached(logPath string) (*exec.Cmd, error) {
 	return StartDetached(self, os.Args[1:], append(os.Environ(), EnvSentinel+"=1"), logPath)
 }
 
-// StartDetached starts exe detached from our console (see the file comment), with
-// stdin closed and stdout/stderr appended to logPath, in the environment env. The
-// caller owns the returned Cmd (it should Wait to reap the child if it outlives it).
+// StartDetached starts exe detached from our console (own hidden console, see the
+// file comment), with stdin closed and stdout/stderr appended to logPath, in the
+// environment env. The caller owns the returned Cmd (it should Wait to reap the
+// child if it outlives it).
 func StartDetached(exe string, args, env []string, logPath string) (*exec.Cmd, error) {
 	return startDetached(exe, args, env, logPath, false)
 }
