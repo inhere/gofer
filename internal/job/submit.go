@@ -652,14 +652,21 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 			dropDir()
 			return JobResult{}, oerr
 		}
-		wtCtx, wtCancel := context.WithTimeout(context.Background(), worktreeTimeout)
+		// Each step inside carries its own budget: the light ones worktreeTimeout, `worktree add`
+		// the project's (minutes-long) checkout budget. The outer context only has to outlive
+		// them plus their cleanup (gofer-zbhd).
+		wtCtx, wtCancel := context.WithTimeout(context.Background(), wtOpts.addTimeout()+2*worktreeTimeout)
 		if req.Ref != "" {
 			// `ref:` (design 一·3): the commit must be in THIS checkout before the temporary
 			// worktree can be created — fetch it from the default remote when this machine
 			// (typically a worker) has never seen it, and fail with the reason when the
 			// remote does not have it either (D3: only pushed commits can be checked out
-			// remotely).
-			if ferr := fetchCommit(wtCtx, s.notifyLang(req.ProjectKey), existingAncestor(workDir), req.Ref); ferr != nil {
+			// remotely). The fetch keeps the short worktreeTimeout: it is a network call, not
+			// a checkout.
+			fetchCtx, fetchCancel := context.WithTimeout(context.Background(), worktreeTimeout)
+			ferr := fetchCommit(fetchCtx, s.notifyLang(req.ProjectKey), existingAncestor(workDir), req.Ref)
+			fetchCancel()
+			if ferr != nil {
 				wtCancel()
 				dropDir()
 				return JobResult{}, ferr

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 )
 
 // Worktree 模板（WT-01 扩展，2026-10-21 design「一、worktree 的位置、分支名与依赖链接」）。
@@ -20,6 +21,13 @@ const (
 	// {name} 来自 `job run --worktree-name`（未给时等于 job id）。
 	worktreeNamePlaceholder  = "{name}"
 	worktreeJobIDPlaceholder = "{job_id}"
+	// DefaultWorktreeAddTimeoutSec 是 `git worktree add` 的默认预算：它要 checkout 整棵树，
+	// 冷缓存 / 网络盘 / 刚重启的容器上本来就要几分钟（gofer-zbhd：60s 在 61s 掐掉了 add）。
+	// 其余轻量 git 动作（prune / remove / status 等）仍走内部的 60s 短超时。
+	DefaultWorktreeAddTimeoutSec = 600
+	// MaxWorktreeAddTimeoutSec 是 worktree.add_timeout_sec 的上限（校验用）：再长的 checkout
+	// 说明仓库或磁盘有问题，应该人工看，而不是让 job 无限挂着。
+	MaxWorktreeAddTimeoutSec = 3600
 )
 
 // ProjectWorktree 是项目配置的 `worktree:` 段（WT-01 扩展）。
@@ -35,6 +43,10 @@ type ProjectWorktree struct {
 	// in the worktree finds the dependencies it does not commit (e.g. a vendored
 	// node_modules). A missing source is skipped, not fatal.
 	Links []string `yaml:"links,omitempty"`
+	// AddTimeoutSec is the budget for `git worktree add` — the ONE step that checks out
+	// the whole tree, which on a cold cache or a slow mount takes minutes. 0 = the
+	// default 600s; the light git steps around it keep their own short timeout.
+	AddTimeoutSec int `yaml:"add_timeout_sec,omitempty"`
 }
 
 // RenderDir 展开 worktree.dir 模板。name 为空时取 jobID（`--worktree-name` 未给）。
@@ -53,6 +65,16 @@ func (p *ProjectConfig) RenderWorktreeBranch(name, jobID string) string {
 		return renderWorktreeTemplate(DefaultWorktreeBranch, DefaultWorktreeBranch, name, jobID)
 	}
 	return renderWorktreeTemplate(w.Branch, DefaultWorktreeBranch, name, jobID)
+}
+
+// WorktreeAddTimeout 返回本项目的 `git worktree add` 预算：worktree.add_timeout_sec，
+// 没配时为 DefaultWorktreeAddTimeoutSec。
+func (p *ProjectConfig) WorktreeAddTimeout() time.Duration {
+	sec := DefaultWorktreeAddTimeoutSec
+	if p.Worktree != nil && p.Worktree.AddTimeoutSec > 0 {
+		sec = p.Worktree.AddTimeoutSec
+	}
+	return time.Duration(sec) * time.Second
 }
 
 // WorktreeLinks 返回本项目要在 worktree 里创建的依赖链接（项目内相对路径）；没配即为空。
@@ -116,6 +138,10 @@ func (p *ProjectConfig) validateWorktree(projectKey string) error {
 	}
 	if branch := renderWorktreeTemplate(w.Branch, DefaultWorktreeBranch, "name", "job1"); strings.HasPrefix(branch, "-") || strings.Contains(branch, "..") {
 		return fmt.Errorf("project %q: worktree.branch %q must not start with '-' or contain '..'", projectKey, branch)
+	}
+	if w.AddTimeoutSec < 0 || w.AddTimeoutSec > MaxWorktreeAddTimeoutSec {
+		return fmt.Errorf("project %q: worktree.add_timeout_sec must be between 1 and %d (0 = default %d)",
+			projectKey, MaxWorktreeAddTimeoutSec, DefaultWorktreeAddTimeoutSec)
 	}
 	for i, link := range w.Links {
 		if strings.Contains(link, worktreeNamePlaceholder) || strings.Contains(link, worktreeJobIDPlaceholder) {

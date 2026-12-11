@@ -20,6 +20,7 @@
 - **控制台 Runners「添加 worker」里系统标签与安装命令连在一起**（`Linux / macOScurl -fsSL …`）：这一块此前没有任何样式。现在是一块带边框的面板，每行「系统标签 + 命令」，标签与命令之间留出间距、命令带底色可横向滚动。
 - **迁移过来的 tracker 写命令不再同步到 server**：离线迁移（`scripts/tracker-transfer`）导入的 tracker 一直留着暂存阶段的 `auto_sync: false`，之后 `issue create` / `comment` / `close`、`memory set` 等写命令都静默只写本地，server 镜像停在迁移那一刻（Web 上新 issue 详情 404，手动 `gofer repo sync` 后才恢复）。现在只有导入暂存与校验期间关闭自动同步，发布出来的 tracker 写成 `auto_sync: true`，与 `gofer repo init` 一致。已经迁移过的仓库仍要自己把 `.gofer/tracker/config.yaml` 的 `auto_sync` 改成 `true`（或留着关闭，见下一条提示）。
 - **`auto_sync` 关闭不再无声**：`gofer repo status` 现在显示 `auto_sync` 与上次同步时间（从未同步时写「从未同步」），开关关闭时提示用哪个命令推送；`issue` / `memory` 等写命令在关闭且本机配了 server 时也会提示一行（同一进程每个 tracker 只提示一次，不阻塞命令、不影响 `--json` 输出），说明改动只在本地。此前这两处都没有任何提示，改动会悄悄停在本地。
+- **建 worktree 的超时从 60s 改成分开算，失败也不再留下半截 checkout**：`git worktree add` 要 checkout 整棵树，容器重启后的冷缓存 / 慢盘上要几分钟，以前整条链共用 60s，于是容器重启后首次跑 job 在 ~61s 被中止、报一句 `context deadline exceeded`，还留下 `lock reason=initializing` 的 `.worktrees/job-*` 与 `.git/worktrees` 登记（普通 `git worktree remove --force` 删不掉，要 `-f -f`），同名 job 下次会被拒。现在 add 单独用项目配置 `worktree.add_timeout_sec`（默认 600s，上限 3600s），其余轻量 git 动作仍走 60s；add 失败或超时后用 `git worktree remove -f -f` 删掉半截目录与登记（不行就删目录 + `git worktree prune`），错误信息写明本次超时值与调大的配置项。
 
 ## [0.232.1] - 2026-12-10
 

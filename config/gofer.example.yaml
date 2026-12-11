@@ -659,7 +659,7 @@ projects:
   #   # tracker_prime: nearest
 
   #   # worktree_default：本项目所有 job 默认在受管 git worktree 里跑，等价于每次都加 `--worktree`。
-  #   # worktree 位于 <仓库顶层>/tmp/gofer/wt/<job-id>，提交落在独立分支 gofer/<job-id> 上(默认保留，
+  #   # worktree 位于 <仓库顶层>/.worktrees/<job-id>，提交落在独立分支 gofer/<job-id> 上(默认保留，
   #   # 分支上的提交即交付物)，因此多个 agent job 并行改同一个 checkout 也不会互相争 index.lock。
   #   # 要求 cwd 是 git checkout，否则提交被拒：
   #   #   worktree requires a git checkout
@@ -667,6 +667,12 @@ projects:
   #   # (有未提交改动需 --force；分支默认保留，合并后加 --delete-branch 删除)。retention 清理 job 时，
   #   # 只有「没有未提交改动且分支已合并」的 worktree 会被一并移除，其余保留并记日志。
   #   # worktree_default: false
+  #   # worktree:                              # 单个 job 也能用 --worktree-name / --branch 覆盖
+  #   #   dir: ".worktrees/{name}"             # 相对仓库顶层；默认 .worktrees/{name}
+  #   #   branch: "gofer/{job_id}"             # 默认 gofer/{job_id}
+  #   #   links: [web/node_modules]            # 建好 worktree 后从主 checkout 链接进来的目录
+  #   #   add_timeout_sec: 600                 # `git worktree add`(要 checkout 整棵树)的超时，默认 600s；
+  #   #                                        # 冷缓存 / 慢盘上不够就调大(上限 3600)，其余 git 动作用内部的短超时
 
   #   # delivery：worktree job 结束（开了验收则 Accept 后）把分支交出去：merge 合进主 checkout、push 推分支、
   #   # pr 推分支并开 PR / MR（GitHub、GitLab、Gitea / Forgejo，按 remote 识别）。默认不交付；推送要 allow_push。
