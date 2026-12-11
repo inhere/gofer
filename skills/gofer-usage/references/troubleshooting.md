@@ -75,7 +75,7 @@
   - 慢请求：`server.http_slow`（超过 2 秒；流式、长轮询和同步提交不计）。
 - 日志里不记信件正文、prompt 和回复内容；内容看信箱或 job 记录。tunnel 的建连过程事件是 DEBUG，平时只有 `tunnel.opened` / `tunnel.closed`，查建连问题时设 `GOFER_LOG_LEVEL=debug`。
 - worker 日志按 `event` 字段筛：`worker.registered` / `worker.reconnecting` / `worker.policy_applied` / `worker.job_started|finished|rejected` / `worker.job_recovering|resumed` / `tunnel.*`。`worker.registered` 带 `attempts`、`downtime_ms`，`worker.disconnected` 带 `reason`、`close_code`。
-- Windows 上 `-d` 后台进程启动的子进程不会弹出 cmd 窗口。
+- Windows 上 `-d` 后台进程有一个隐藏的控制台，它启动的子进程（含孙子进程）都不会弹出控制台窗口。
 
 ## 隧道慢 / 不通
 

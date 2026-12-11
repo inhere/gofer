@@ -13,7 +13,7 @@ import (
 // execAllow lists the exec.Command call sites that must NOT call Background, keyed by
 // slash-relative file path (repo root = ../..), optionally "#FuncName", to a reason. Whole directories end in "/".
 var execAllow = map[string]string{
-	"internal/daemon/":      "detached daemon start: DETACHED_PROCESS is mutually exclusive with CREATE_NO_WINDOW",
+	"internal/daemon/":      "detached daemon start: daemon_windows.go sets CREATE_NO_WINDOW itself instead of going through Background",
 	"internal/pty/":         "pty session: ConPTY owns the console, never opens a window; unix has no windows",
 	"internal/testutil/":    "test tooling",
 	"internal/acp/acptest/": "test tooling",
