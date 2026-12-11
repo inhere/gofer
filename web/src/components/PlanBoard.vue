@@ -711,11 +711,13 @@ function shortId(id: string): string {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 空列（0 张卡）只留列头与计数（issue gofer-5inz）：名字收起、提示与空态文字截断，
-   两个落点也不再并排（窄列放不下两格）。手机不受影响（一次一列、列头标签另有一套）。 */
+/* 空列（0 张卡）收窄（issue gofer-5inz）：提示与空态文字截断，两个落点也不再并排
+   （窄列放不下两格）。列名照旧显示（issue gofer-x8lu：只看图标与 0 分不出是「就绪」还是
+   「待验收」）；列窄，列名折行而不是整块收起。手机不受影响（一次一列、列头标签另有一套）。 */
 @media (min-width: 761px) {
   .col--empty .col-name {
-    display: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .col--empty .col-body {
     padding: 8px 4px;
