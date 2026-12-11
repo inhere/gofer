@@ -75,7 +75,9 @@ func TestJobInjectsTrackerPrime(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := newRuleService(t, root, nil, map[string]string{"house-rules": "HOUSE-RULE"})
-	final := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "ok", Runner: "local", Cwd: ".", Prompt: "x", TimeoutSec: 30, Rules: []string{"house-rules"}})
+	// gofer-ptgi: a job is injected in full only with the rules of ITS task — the keywords
+	// its dispatcher names are what selects build-rule here.
+	final := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "ok", Runner: "local", Cwd: ".", Prompt: "x", PrimeKeywords: []string{"build-rule"}, TimeoutSec: 30, Rules: []string{"house-rules"}})
 	if final.Status != StatusDone {
 		t.Fatalf("job status=%s err=%s", final.Status, final.Error)
 	}
@@ -211,7 +213,9 @@ func TestJobTrackerPrimeScopesMemoriesByCwd(t *testing.T) {
 		t.Fatalf("job status=%s err=%s", final.Status, final.Error)
 	}
 	prompt := promptOf(t, final)
-	for _, want := range []string{"- java-rule: JAVA-RULE-TEXT", "- shared-rule: SHARED-RULE-TEXT", "- shared-note · SHARED-NOTE-SUMMARY"} {
+	// The rule scoped to this job's subtree is injected in full; one that applies everywhere
+	// but is not about the task is only named (gofer-ptgi).
+	for _, want := range []string{"- java-rule: JAVA-RULE-TEXT", "- shared-rule（规则） · SHARED-RULE-TEXT", "- shared-note · SHARED-NOTE-SUMMARY"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("tracker prime lacks %q:\n%s", want, prompt)
 		}
@@ -256,10 +260,12 @@ func TestJobTrackerPrimeScopedMemories(t *testing.T) {
 			t.Fatalf("put %s/%s: %v", scope, key, err)
 		}
 	}
-	put(jobstore.ScopedMemoryProject, "proj-rule", "PROJECT-RULE-TEXT", tracker.MemoryKindRule, "", nil)
+	put(jobstore.ScopedMemoryProject, "proj-rule", "PROJECT-RULE-TEXT", tracker.MemoryKindRule, "", []string{"java/**"})
+	put(jobstore.ScopedMemoryProject, "proj-other-rule", "PROJECT-OTHER-RULE-TEXT", tracker.MemoryKindRule, "PROJ-OTHER-SUMMARY", nil)
 	put(jobstore.ScopedMemoryProject, "java-note", "project note body", tracker.MemoryKindNote, "JAVA-NOTE-SUMMARY", []string{"java/**"})
 	put(jobstore.ScopedMemoryProject, "go-rule", "GO-PROJECT-RULE-TEXT", tracker.MemoryKindRule, "GO-RULE-SUMMARY", []string{"go/**"})
-	put(jobstore.ScopedMemoryGlobal, "global-rule", "GLOBAL-RULE-TEXT", tracker.MemoryKindRule, "", nil)
+	put(jobstore.ScopedMemoryGlobal, "global-rule", "GLOBAL-RULE-TEXT", tracker.MemoryKindRule, "", []string{"java/**"})
+	put(jobstore.ScopedMemoryGlobal, "global-other-rule", "GLOBAL-OTHER-RULE-TEXT", tracker.MemoryKindRule, "GLOBAL-OTHER-SUMMARY", nil)
 	run := func() string {
 		t.Helper()
 		final := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "ok", Runner: "local", Cwd: "java/svc", Prompt: "x", TimeoutSec: 30, Rules: []string{"house-rules"}})
@@ -275,6 +281,18 @@ func TestJobTrackerPrimeScopedMemories(t *testing.T) {
 			t.Fatalf("job prompt is missing %q:\n%s", want, prompt)
 		}
 	}
+	// gofer-ptgi: a scoped rule that is not about this task (no when.paths, no keyword hit)
+	// is only named in the index — in both scopes.
+	for _, want := range []string{"- [其他] proj-other-rule（规则） · PROJ-OTHER-SUMMARY", "- [其他] global-other-rule（规则） · GLOBAL-OTHER-SUMMARY"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("job prompt is missing the index line %q:\n%s", want, prompt)
+		}
+	}
+	for _, unwanted := range []string{"- proj-other-rule: ", "- global-other-rule: "} {
+		if strings.Contains(prompt, unwanted) {
+			t.Fatalf("an un-related scoped rule was injected in full (%q):\n%s", unwanted, prompt)
+		}
+	}
 	// A project memory scoped to another subtree is listed (with its summary), never
 	// injected in full.
 	if strings.Contains(prompt, "GO-PROJECT-RULE-TEXT") || !strings.Contains(prompt, "go-rule（规则） · GO-RULE-SUMMARY") {
@@ -288,7 +306,7 @@ func TestJobTrackerPrimeScopedMemories(t *testing.T) {
 	// A project section that cannot fit the shared budget is cut and says so; the
 	// tracker-prime body itself stays inside its limit.
 	for i := range 40 {
-		put(jobstore.ScopedMemoryProject, fmt.Sprintf("big-%02d", i), strings.Repeat("P", 400), tracker.MemoryKindRule, "", nil)
+		put(jobstore.ScopedMemoryProject, fmt.Sprintf("big-%02d", i), strings.Repeat("P", 400), tracker.MemoryKindRule, "", []string{"java/**"})
 	}
 	prompt = run()
 	if !strings.Contains(prompt, "[项目记忆已截断]") {

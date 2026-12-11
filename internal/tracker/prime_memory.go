@@ -23,6 +23,11 @@ type memoryViewOptions struct {
 	// cwd-scoped behaviour.
 	Selection PrimeSelection
 	Language  i18n.Lang
+	// JobScene selects the reading a DISPATCHED JOB gets (gofer-ptgi): only a rule the
+	// task hit, whose `when.paths` cover the job's cwd, or that is tagged for THIS agent
+	// is injected in full; every other rule stays an index line. The session prime leaves
+	// it false and keeps injecting every applicable rule in full.
+	JobScene bool
 }
 
 // memoryView renders memories as prime segments: rules in full, the rest as a
@@ -68,12 +73,24 @@ func (v *memoryView) pathMatched(m Memory) bool {
 // hit rule whose `when.paths` point elsewhere still stays an index line: the path is
 // the author's statement about where the rule applies, and injecting it into a job in
 // another subtree is how a rule becomes noise.
+//
+// A job scene (gofer-ptgi) drops the "no `when` = applies everywhere" half of that: what
+// a dispatched job gets in full is only the rule that is STRONGLY about this task — the
+// task selection hit it, its `when.paths` cover the job's cwd, or it is tagged for this
+// agent. Everything else is an index line the job can read on demand, because the
+// material of the main session (release flow, collaboration conventions…) is not the
+// job's business. A job runs one task; the session that dispatches it carries the rest.
 func (v *memoryView) wantsFull(m Memory) bool {
 	if v.opts.AgentName != "" && hasTag(m.Tags, "agent:"+v.opts.AgentName) {
 		return true
 	}
 	if m.EffectiveKind() != MemoryKindRule {
 		return false
+	}
+	if v.opts.JobScene {
+		// A hit rule whose `when.paths` point elsewhere stays an index line, exactly as in
+		// the session scene: the path is the author's statement about where it applies.
+		return v.pathMatched(m) || (v.relevant(m) && (m.When == nil || len(m.When.Paths) == 0))
 	}
 	if v.relevant(m) {
 		return m.When == nil || len(m.When.Paths) == 0 || v.pathMatched(m)
@@ -372,6 +389,9 @@ type ScopedPrimeOptions struct {
 	// memories it hits are ranked first and marked （相关）, exactly like the local ones.
 	Selection PrimeSelection
 	Language  i18n.Lang
+	// JobScene tightens the section for a DISPATCHED JOB (gofer-ptgi) exactly like
+	// memoryViewOptions.JobScene, and keeps main-session material (handoffs) out.
+	JobScene bool
 }
 
 // RenderScopedPrimeSection applies the local memory rules to scoped memories in
@@ -395,7 +415,7 @@ func RenderScopedPrimeSectionTruncated(title string, items []Memory, opts Scoped
 			visible = append(visible, m)
 		}
 	}
-	view := newMemoryView(visible, memoryViewOptions{CwdRel: opts.CwdRel, CwdKnown: opts.CwdKnown, Now: opts.Now, AgentName: opts.AgentName, Selection: opts.Selection, Language: opts.Language})
+	view := newMemoryView(visible, memoryViewOptions{CwdRel: opts.CwdRel, CwdKnown: opts.CwdKnown, Now: opts.Now, AgentName: opts.AgentName, Selection: opts.Selection, Language: opts.Language, JobScene: opts.JobScene})
 	hint := opts.LsHint
 	if hint == "" {
 		hint = "gofer memory ls"
@@ -411,7 +431,11 @@ func RenderScopedPrimeSectionTruncated(title string, items []Memory, opts Scoped
 	}
 	entries := view.indexEntries(func(m Memory) bool { return m.EffectiveKind() != MemoryKindHandoff })
 	if len(entries) > 0 {
-		seg.lines = append(seg.lines, primeText(opts.Language, "memory.scoped_index")+"\n")
+		if opts.JobScene {
+			seg.lines = append(seg.lines, primeText(opts.Language, "memory.job_index_hint")+"\n")
+		} else {
+			seg.lines = append(seg.lines, primeText(opts.Language, "memory.scoped_index")+"\n")
+		}
 	}
 	for i, m := range entries {
 		if opts.SummaryLimit >= 0 && i >= opts.SummaryLimit {
@@ -421,6 +445,11 @@ func RenderScopedPrimeSectionTruncated(title string, items []Memory, opts Scoped
 		seg.lines = append(seg.lines, view.indexLine(m, true))
 	}
 	live := view.liveHandoffs()
+	if opts.JobScene {
+		// A handoff is a note from the main session to itself; a dispatched job neither
+		// reads nor leaves one, so the section carries none (gofer-ptgi).
+		live = nil
+	}
 	for i, m := range live {
 		if i >= primeHandoffLimit {
 			seg.extra += len(live) - i

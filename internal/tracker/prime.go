@@ -226,12 +226,13 @@ func CommitPolicyTextIn(lang i18n.Lang, policy string) (string, error) {
 	return primeText(lang, key), nil
 }
 
-// PrimeRule is the tracker part of a dispatched job's mandatory rules: the
-// commit policy, the kind=rule memories that APPLY TO the job, then a one-line
-// index of the other applicable memories (so the job knows what it can
-// `gofer memory show`). Expired handoffs and archived memories are left out. The
-// whole body stays within PrimeMaxBytes-64; rules that do not fit drop to the
-// index, index lines that do not fit are counted.
+// PrimeRule renders the tracker part of a job's mandatory rules in the SESSION scene:
+// the commit policy, the kind=rule memories that APPLY TO the cwd, then a one-line index
+// of the other applicable memories (so the reader knows what it can `gofer memory show`).
+// A dispatched job asks for PrimeRuleWith (JobScene) instead, which injects only the
+// rules of its own task in full (gofer-ptgi). Expired handoffs and archived memories are
+// left out. The whole body stays within PrimeMaxBytes-64; rules that do not fit drop to
+// the index, index lines that do not fit are counted.
 //
 // cwd selects the material exactly like the session-opening prime (memoryView): a
 // rule whose `when.paths` do not cover cwd is not injected in full, and the index
@@ -240,8 +241,9 @@ func CommitPolicyTextIn(lang i18n.Lang, policy string) (string, error) {
 // is noise in its prompt — that is the whole point of the selection (gofer-krzy).
 //
 // A cwd this store cannot place inside its repository (unknown root, a path reached
-// through a different spelling) selects nothing and keeps the unscoped behaviour:
-// an unknown cwd must not silently drop rules.
+// through a different spelling) selects nothing and keeps the unscoped behaviour: an
+// unknown cwd must not silently drop rules. The job scene keeps them findable in the index
+// instead of expanding them all (see PrimeRuleOptions.JobScene).
 //
 // sel is the task the prime is FOR (gofer-11tz): the memories it hits are injected in
 // full when their paths allow it and always appear first in the index, marked （相关）.
@@ -251,6 +253,31 @@ func (s *Store) PrimeRule(cwd string, sel PrimeSelection) (string, error) {
 }
 
 func (s *Store) PrimeRuleIn(lang i18n.Lang, cwd string, sel PrimeSelection) (string, error) {
+	return s.PrimeRuleWith(PrimeRuleOptions{Language: lang, Cwd: cwd, Selection: sel})
+}
+
+// PrimeRuleOptions is what a caller of PrimeRuleWith knows about the prime it wants.
+type PrimeRuleOptions struct {
+	Language i18n.Lang
+	Cwd      string
+	// Selection is the task the prime is for (see PrimeSelection).
+	Selection PrimeSelection
+	// AgentName enables the `agent:<name>` tagged rules; empty leaves the legacy
+	// "a rule tagged for any agent is a rule for everyone" reading.
+	AgentName string
+	// JobScene selects the reading a DISPATCHED JOB gets (gofer-ptgi): only a rule the
+	// task hit, whose `when.paths` cover the job's cwd, or that is tagged for this agent
+	// is injected in full, and main-session material (handoffs) is left out. The session
+	// prime, and every other caller, leaves it false and keeps the full text of every
+	// applicable rule.
+	JobScene bool
+}
+
+// PrimeRuleWith renders the tracker part of a dispatched job's mandatory rules with the
+// scene the caller asks for (see PrimeRuleOptions). PrimeRule / PrimeRuleIn are the
+// session scene.
+func (s *Store) PrimeRuleWith(opts PrimeRuleOptions) (string, error) {
+	lang := opts.Language
 	cfg, err := s.ReadConfig()
 	if err != nil {
 		return "", err
@@ -263,8 +290,9 @@ func (s *Store) PrimeRuleIn(lang i18n.Lang, cwd string, sel PrimeSelection) (str
 	if err != nil {
 		return "", err
 	}
-	rel, inRepo := s.CwdRel(cwd)
-	return renderPrimeRuleIn(lang, policy, memories, rel, inRepo, sel, time.Now()), nil
+	rel, inRepo := s.CwdRel(opts.Cwd)
+	return renderPrimeRuleScene(primeRuleInput{lang: lang, policy: policy, memories: memories, rel: rel, inRepo: inRepo,
+		sel: opts.Selection, now: time.Now(), agentName: opts.AgentName, jobScene: opts.JobScene}), nil
 }
 
 // renderPrimeRule renders the job rule body. rel/inRepo are the job cwd relative to
@@ -274,9 +302,28 @@ func renderPrimeRule(policy string, memories []Memory, rel string, inRepo bool, 
 }
 
 func renderPrimeRuleIn(lang i18n.Lang, policy string, memories []Memory, rel string, inRepo bool, sel PrimeSelection, now time.Time) string {
-	lang = i18n.Resolve(lang)
+	return renderPrimeRuleScene(primeRuleInput{lang: lang, policy: policy, memories: memories, rel: rel, inRepo: inRepo, sel: sel, now: now})
+}
+
+// primeRuleInput is everything renderPrimeRuleScene renders from: the scene
+// (jobScene / agentName, gofer-ptgi) and the material.
+type primeRuleInput struct {
+	lang      i18n.Lang
+	policy    string
+	memories  []Memory
+	rel       string
+	inRepo    bool
+	sel       PrimeSelection
+	now       time.Time
+	agentName string
+	jobScene  bool
+}
+
+func renderPrimeRuleScene(in primeRuleInput) string {
+	lang := i18n.Resolve(in.lang)
 	const limit = PrimeMaxBytes - 64
-	view := newMemoryView(memories, memoryViewOptions{CwdRel: rel, CwdKnown: inRepo, Now: now, Selection: sel, Language: lang})
+	view := newMemoryView(in.memories, memoryViewOptions{CwdRel: in.rel, CwdKnown: in.inRepo, Now: in.now, Selection: in.sel, Language: lang,
+		AgentName: in.agentName, JobScene: in.jobScene})
 	var rules []Memory
 	// The budget below is spent in relevance order (gofer-11tz): a rule the task hit is
 	// written first, so a tight budget truncates the material for OTHER tasks.
@@ -285,15 +332,17 @@ func renderPrimeRuleIn(lang i18n.Lang, policy string, memories []Memory, rel str
 			continue
 		}
 		// A rule without `when` applies everywhere; one with `when.paths` only inside
-		// the subtree it names — outside it the rule drops to the index below.
-		if !inRepo || view.wantsFull(m) {
+		// the subtree it names — outside it the rule drops to the index below. An unknown
+		// cwd keeps that legacy reading in the session scene ONLY: a job scene knows its
+		// task, so it must not fall back to "inject everything" (gofer-ptgi).
+		if view.wantsFull(m) || (!in.jobScene && !in.inRepo) {
 			rules = append(rules, m)
 		}
 	}
 	var out strings.Builder
 	out.WriteString(primeText(lang, "layout.commit_heading"))
 	out.WriteString("：")
-	out.WriteString(policy)
+	out.WriteString(in.policy)
 	out.WriteString("\n")
 	if len(rules) > 0 {
 		out.WriteString(primeText(lang, "memory.rules_heading"))
@@ -302,6 +351,9 @@ func renderPrimeRuleIn(lang i18n.Lang, policy string, memories []Memory, rel str
 	}
 	// Reserve room for the flag hint, the index heading and its truncation note.
 	reserve := 160 + len(memoryFlagHint(lang)) + 1
+	if in.jobScene {
+		reserve += len(primeText(lang, "memory.job_index_hint")) + 1
+	}
 	for _, m := range rules {
 		key := m.Key
 		if flag := MemoryFlagPrefixIn(lang, m.MemoryMeta); flag != "" {
@@ -315,14 +367,19 @@ func renderPrimeRuleIn(lang i18n.Lang, policy string, memories []Memory, rel str
 		out.WriteString(line)
 		view.shown[m.Key] = true
 	}
-	if len(memories) > 0 {
+	if len(in.memories) > 0 {
 		out.WriteString(memoryFlagHint(lang) + "\n")
 	}
 	// The index is the shared cwd-scoped selection (memoryView.indexEntries): only
 	// memories that apply to the job's cwd, matches first. The rules that did not fit
 	// above are un-shown, so they land here marked （规则）.
 	entries := view.indexEntries(func(m Memory) bool {
-		if MemoryExpired(m.MemoryMeta, m.Tags, m.UpdatedAt, now) {
+		if MemoryExpired(m.MemoryMeta, m.Tags, m.UpdatedAt, in.now) {
+			return false
+		}
+		// A handoff is the main session's note to itself (进度交接): a dispatched job reads
+		// neither notes nor writes them, so it is not even listed (gofer-ptgi).
+		if in.jobScene && m.EffectiveKind() == MemoryKindHandoff {
 			return false
 		}
 		// The repository root is the whole repository: a job there may touch any
@@ -331,10 +388,14 @@ func renderPrimeRuleIn(lang i18n.Lang, policy string, memories []Memory, rel str
 		// keywords / commands are hook triggers and do not hide it.
 		// A memory the task SELECTION hit is listed too (gofer-11tz): the hit is what
 		// makes it worth reading, and paths only decide whether it goes in full.
-		return !inRepo || rel == "" || m.When == nil || len(m.When.Paths) == 0 || view.pathMatched(m) || view.relevant(m)
+		return !in.inRepo || in.rel == "" || m.When == nil || len(m.When.Paths) == 0 || view.pathMatched(m) || view.relevant(m)
 	})
 	if len(entries) > 0 {
 		out.WriteString(primeText(lang, "memory.index_heading") + "：\n")
+		if in.jobScene {
+			// The job scene lists rules by name only: say how to read one (gofer-ptgi).
+			out.WriteString(primeText(lang, "memory.job_index_hint") + "\n")
+		}
 	}
 	for i, m := range entries {
 		line := "- " + m.Key

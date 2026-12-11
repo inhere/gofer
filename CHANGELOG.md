@@ -28,6 +28,10 @@
 
 - **`review-range` 排除工具数据文件，并支持仓库自己的排除 glob**。`.gofer/tracker/` 下的 `*.jsonl` 是 gofer 自己写入的记录（每次操作都整份重写），审它的 diff 没有意义，现在按内置规则 `builtin:tool_data` 排除并写明原因；`.gofer/review-rules.yaml` 另接受顶层 `exclude:` 的 glob 列表（如 `docs/generated/**`，`**` 规则与 `rules[].paths` 相同），命中的文件写进清单的 `excluded`、原因写成 `exclude:<glob>`，空 glob 会让 `scope` 步报错而不是静默跳过。
 
+### 变更
+
+- **派发给 job 的 tracker-prime 只全文注入跟任务强相关的规则**：以前每个 job 都会拿到所有「没有 `when`」的 rule 全文（发版流程、协作约定这类主会话材料），job 的 prompt 被塞满跟它无关的内容，一个与发版无关的任务也要花掉几千字节。现在 job 注入给全文的只有三种：命中本次任务选材（`--prime-keywords` / 标题 / prompt 开头）、`when.paths` 命中 job 的 cwd、带 `agent:<跑这个 job 的 agent>` 标签；其余 rule 只留一行索引（key + 摘要），索引段开头写明需要时用 `gofer memory show <key>` 读全文。job 段也不再带交接（handoff）记忆，连索引行都没有。**会话开场 prime（`gofer repo prime` / SessionStart hook）输出不变**：仍是所有适用 rule 全文，交接、当前重点、进行中 issue、ready、接手提示照旧；派活时注入的「项目记忆」「全局记忆」两节同样按 job 口径收紧。
+
 ## [0.232.1] - 2026-12-10
 
 ### 变更
