@@ -21,6 +21,11 @@
 - **迁移过来的 tracker 写命令不再同步到 server**：离线迁移（`scripts/tracker-transfer`）导入的 tracker 一直留着暂存阶段的 `auto_sync: false`，之后 `issue create` / `comment` / `close`、`memory set` 等写命令都静默只写本地，server 镜像停在迁移那一刻（Web 上新 issue 详情 404，手动 `gofer repo sync` 后才恢复）。现在只有导入暂存与校验期间关闭自动同步，发布出来的 tracker 写成 `auto_sync: true`，与 `gofer repo init` 一致。已经迁移过的仓库仍要自己把 `.gofer/tracker/config.yaml` 的 `auto_sync` 改成 `true`（或留着关闭，见下一条提示）。
 - **`auto_sync` 关闭不再无声**：`gofer repo status` 现在显示 `auto_sync` 与上次同步时间（从未同步时写「从未同步」），开关关闭时提示用哪个命令推送；`issue` / `memory` 等写命令在关闭且本机配了 server 时也会提示一行（同一进程每个 tracker 只提示一次，不阻塞命令、不影响 `--json` 输出），说明改动只在本地。此前这两处都没有任何提示，改动会悄悄停在本地。
 - **建 worktree 的超时从 60s 改成分开算，失败也不再留下半截 checkout**：`git worktree add` 要 checkout 整棵树，容器重启后的冷缓存 / 慢盘上要几分钟，以前整条链共用 60s，于是容器重启后首次跑 job 在 ~61s 被中止、报一句 `context deadline exceeded`，还留下 `lock reason=initializing` 的 `.worktrees/job-*` 与 `.git/worktrees` 登记（普通 `git worktree remove --force` 删不掉，要 `-f -f`），同名 job 下次会被拒。现在 add 单独用项目配置 `worktree.add_timeout_sec`（默认 600s，上限 3600s），其余轻量 git 动作仍走 60s；add 失败或超时后用 `git worktree remove -f -f` 删掉半截目录与登记（不行就删目录 + `git worktree prune`），错误信息写明本次超时值与调大的配置项。
+- **`review-range` 的一路评审全空时会被单独标出**：B 路评审若因沙箱 / 权限在开始前就停了，会把清单里每个文件都标 `skipped`，此前 `check` 只显示 `per_reviewer.b=0/4`，`coverage_complete` 仍为 true（另一路审全了），摘要里也没有醒目提示。现在结果多一个 `empty_reviewers`（评审键、跳过 / 未提到的文件数、它的 `skipped` 说明里的原因去重），`summary_md` 顶部给出醒目一行说明这一路评审实际为空；`coverage_complete` 语义不变——仍是「每个文件至少一路审过」，不代表每一路都有效。评审步骤的提示词（中英）另加一句：因环境限制无法开始评审时要在报告正文写明卡在哪一步、报了什么错，而不是只把文件标成 skipped。
+
+### 新增
+
+- **`review-range` 排除工具数据文件，并支持仓库自己的排除 glob**。`.gofer/tracker/` 下的 `*.jsonl` 是 gofer 自己写入的记录（每次操作都整份重写），审它的 diff 没有意义，现在按内置规则 `builtin:tool_data` 排除并写明原因；`.gofer/review-rules.yaml` 另接受顶层 `exclude:` 的 glob 列表（如 `docs/generated/**`，`**` 规则与 `rules[].paths` 相同），命中的文件写进清单的 `excluded`、原因写成 `exclude:<glob>`，空 glob 会让 `scope` 步报错而不是静默跳过。
 
 ## [0.232.1] - 2026-12-10
 

@@ -73,6 +73,84 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+// TestCheckEmptyReviewer: a review path that skipped every file (gofer-xnq6) is flagged
+// even though the other path covered the manifest, and the reasons its skipped notes give
+// reach the top of the summary. CoverageComplete keeps its meaning: every file was reviewed
+// by someone.
+func TestCheckEmptyReviewer(t *testing.T) {
+	m, _, _ := coverageManifest(t)
+	reports := Reports{
+		A: "```gofer-review\n" +
+			`{"coverage": [{"path": "a.go", "status": "reviewed"}, {"path": "b.go", "status": "reviewed"}, {"path": "c.go", "status": "reviewed"}]}` +
+			"\n```\n",
+		B: "I could not start the review.\n```gofer-review\n" +
+			`{"coverage": [{"path": "a.go", "status": "skipped", "reason": "the sandbox refused the cache directory"},` +
+			` {"path": "b.go", "status": "skipped", "reason": "the sandbox refused the cache directory"},` +
+			` {"path": "c.go", "status": "skipped", "reason": "stopped before it started"}]}` + "\n```\n",
+		Summary: "```gofer-review\n" + `{"coverage": [], "findings": []}` + "\n```\n",
+	}
+	res, err := Check(context.Background(), m, reports)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if !res.CoverageComplete || len(res.Missing) != 0 {
+		t.Errorf("coverage = %v missing = %v, want complete", res.CoverageRate, res.Missing)
+	}
+	if len(res.EmptyReviewers) != 1 {
+		t.Fatalf("empty reviewers = %+v, want only b", res.EmptyReviewers)
+	}
+	e := res.EmptyReviewers[0]
+	if e.Reviewer != ReviewerB || e.Skipped != 3 || e.Missing != 0 {
+		t.Errorf("empty reviewer = %+v", e)
+	}
+	if got := strings.Join(e.Reasons, "|"); got != "the sandbox refused the cache directory|stopped before it started" {
+		t.Errorf("reasons = %q, want each distinct reason once", got)
+	}
+	alert := "> **Reviewer b reviewed no file** (3 skipped): this review path is effectively empty; its skipped notes say: `the sandbox refused the cache directory`"
+	if !strings.Contains(res.SummaryMD, alert) {
+		t.Errorf("summary_md must carry the alert %q:\n%s", alert, res.SummaryMD)
+	}
+	if strings.Index(res.SummaryMD, "Reviewer b reviewed no file") > strings.Index(res.SummaryMD, "Range:") {
+		t.Errorf("the alert must come first:\n%s", res.SummaryMD)
+	}
+}
+
+// TestCheckEmptyReviewerWithoutBlock: a reviewer whose report carries no block at all
+// reviewed nothing either, and is flagged with the files it never mentioned.
+func TestCheckEmptyReviewerWithoutBlock(t *testing.T) {
+	m, _, _ := coverageManifest(t)
+	res, err := Check(context.Background(), m, Reports{Summary: "```gofer-review\n" + `{"coverage": [], "findings": []}` + "\n```\n"})
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(res.EmptyReviewers) != 2 {
+		t.Fatalf("empty reviewers = %+v, want both", res.EmptyReviewers)
+	}
+	for _, e := range res.EmptyReviewers {
+		if e.Skipped != 0 || e.Missing != 3 || len(e.Reasons) != 0 {
+			t.Errorf("empty reviewer = %+v", e)
+		}
+	}
+	if !strings.Contains(res.SummaryMD, "> **Reviewer a reviewed no file** (no manifest file mentioned in its report)") {
+		t.Errorf("summary must say the reviewer said nothing:\n%s", res.SummaryMD)
+	}
+}
+
+// TestCheckEmptyManifest: a range without a file leaves nothing to review, so no review
+// path is reported empty.
+func TestCheckEmptyManifest(t *testing.T) {
+	res, err := Check(context.Background(), Manifest{}, Reports{})
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(res.EmptyReviewers) != 0 || res.CoverageRate != 1 || !res.CoverageComplete {
+		t.Errorf("result = %+v, want no empty reviewer and a complete empty coverage", res)
+	}
+	if strings.Contains(res.SummaryMD, "reviewed no file") {
+		t.Errorf("summary has an alert it should not have:\n%s", res.SummaryMD)
+	}
+}
+
 // TestCheckWithoutBlocks: a report without a block, with broken JSON or empty is reported
 // and never fails the check (design 决策 5).
 func TestCheckWithoutBlocks(t *testing.T) {
@@ -94,6 +172,9 @@ func TestCheckWithoutBlocks(t *testing.T) {
 	}
 	if !res.PerReviewer[ReviewerA].noData() {
 		t.Errorf("a reviewer without a block reviewed nothing: %+v", res.PerReviewer[ReviewerA])
+	}
+	if len(res.EmptyReviewers) != 2 {
+		t.Errorf("empty reviewers = %+v, want both paths", res.EmptyReviewers)
 	}
 }
 

@@ -149,3 +149,8 @@ gofer wf run --template review-range -p <project> --var range=main..feat [--var 
 ## 结论与人工计划 Gate
 
 本设计新增一个内置模板与两个内置步，不动 `review-committee`、存储与接口。待用户确认待确认事项并批准后写实施计划；实施派 suga，我审核。
+
+## 实施记录（后续修正）
+
+- gofer-l65k：内置排除多一条 `builtin:tool_data`（`.gofer/tracker/` 下的 `*.jsonl`，工具整份重写的记录）；非目标里的“可配置的排除列表”已落地——`.gofer/review-rules.yaml` 顶层 `exclude:` 为 glob 列表，命中文件写进 `excluded`、原因 `exclude:<glob>`，与 `rules[].paths` 共用同一套 `**` 匹配。
+- gofer-xnq6：`check` 结果加 `empty_reviewers`（一份文件都没审的评审，附其 `skipped` 说明里的原因去重），`summary_md` 顶部给一行醒目提示；`coverage_complete` 语义不变（每个文件至少一路审过），**不**代表每一路都有效。评审提示词另加一句：因环境限制无法开始评审时在报告正文写明原因，而不是只把文件标成 `skipped`。

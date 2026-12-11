@@ -44,30 +44,35 @@ func TestMatchGlob(t *testing.T) {
 // TestLoadRules: a missing file is no error, a usable file loads, a broken one fails.
 func TestLoadRules(t *testing.T) {
 	dir := t.TempDir()
-	if rules, err := LoadRules(filepath.Join(dir, "missing.yaml")); err != nil || len(rules) != 0 {
+	if rules, err := LoadRules(filepath.Join(dir, "missing.yaml")); err != nil || len(rules.Items) != 0 || len(rules.Exclude) != 0 {
 		t.Fatalf("missing rules file = %v, %v; want none and no error", rules, err)
 	}
 
 	good := filepath.Join(dir, "review-rules.yaml")
-	writeFile(t, dir, "review-rules.yaml", "rules:\n  - paths: [\"**/*.go\", \"**/*.proto\"]\n    doc: docs/review/go.md\n")
+	writeFile(t, dir, "review-rules.yaml", "rules:\n  - paths: [\"**/*.go\", \"**/*.proto\"]\n    doc: docs/review/go.md\nexclude:\n  - docs/generated/**\n  - \" .gofer/tracker/** \"\n")
 	rules, err := LoadRules(good)
 	if err != nil {
 		t.Fatalf("LoadRules: %v", err)
 	}
-	if len(rules) != 1 || len(rules[0].Paths) != 2 || rules[0].Doc != "docs/review/go.md" {
+	if len(rules.Items) != 1 || len(rules.Items[0].Paths) != 2 || rules.Items[0].Doc != "docs/review/go.md" {
 		t.Fatalf("rules = %+v", rules)
 	}
-	if got := matchRules(rules, "internal/a.go"); strings.Join(got, ",") != "docs/review/go.md" {
+	if got := strings.Join(rules.Exclude, ","); got != "docs/generated/**,.gofer/tracker/**" {
+		t.Errorf("exclude = %q, want the globs trimmed", got)
+	}
+	if got := matchRules(rules.Items, "internal/a.go"); strings.Join(got, ",") != "docs/review/go.md" {
 		t.Errorf("matchRules(a.go) = %v", got)
 	}
-	if got := matchRules(rules, "internal/a.md"); len(got) != 0 {
+	if got := matchRules(rules.Items, "internal/a.md"); len(got) != 0 {
 		t.Errorf("matchRules(a.md) = %v, want none", got)
 	}
 
 	for name, body := range map[string]string{
-		"no paths": "rules:\n  - doc: docs/review/go.md\n",
-		"no doc":   "rules:\n  - paths: [\"**/*.go\"]\n",
-		"bad yaml": "rules: [\n",
+		"no paths":       "rules:\n  - doc: docs/review/go.md\n",
+		"no doc":         "rules:\n  - paths: [\"**/*.go\"]\n",
+		"empty exclude":  "exclude:\n  - \"  \"\n",
+		"bad yaml":       "rules: [\n",
+		"exclude scalar": "exclude: docs/**\n",
 	} {
 		writeFile(t, dir, "bad.yaml", body)
 		if _, err := LoadRules(filepath.Join(dir, "bad.yaml")); err == nil {

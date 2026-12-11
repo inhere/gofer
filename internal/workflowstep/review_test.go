@@ -177,6 +177,9 @@ func TestReviewCheckStep(t *testing.T) {
 	if got := out.PerReviewer[review.ReviewerA]; got.Reviewed != 1 || got.Skipped != 1 {
 		t.Errorf("reviewer a = %+v", got)
 	}
+	if len(out.EmptyReviewers) != 0 {
+		t.Errorf("empty reviewers = %+v, want none: both paths reviewed a file", out.EmptyReviewers)
+	}
 	if len(out.Findings) != 1 || out.Findings[0].Unlocated || out.Findings[0].LineStart != 1 {
 		t.Errorf("findings = %+v", out.Findings)
 	}

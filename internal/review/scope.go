@@ -270,7 +270,12 @@ func BuildManifest(ctx context.Context, dir string, r Range, rulesPath, task str
 			m.Excluded = append(m.Excluded, f)
 			continue
 		}
-		f.Rules = matchRules(rules, f.Path)
+		if reason := ruleExclusion(rules.Exclude, f.Path); reason != "" {
+			f.Reason = reason
+			m.Excluded = append(m.Excluded, f)
+			continue
+		}
+		f.Rules = matchRules(rules.Items, f.Path)
 		m.Files = append(m.Files, f)
 	}
 	m.SummaryMD = manifestSummary(m)
@@ -401,8 +406,30 @@ func builtinExclusion(f File) string {
 	if pathHasDir(f.Path, "vendor") || pathHasDir(f.Path, "node_modules") || pathHasDir(f.Path, "dist") {
 		return "builtin:vendored"
 	}
+	if isToolData(f.Path) {
+		return "builtin:tool_data"
+	}
 	if f.Added+f.Deleted > tooLargeLines {
 		return "builtin:too_large"
+	}
+	return ""
+}
+
+// isToolData reports whether p is a data file a tool maintains: the tracker rewrites a
+// record file on every update, so reviewing its diff says nothing about the change.
+func isToolData(p string) bool {
+	p = normalizeSlashes(p)
+	return strings.HasPrefix(p, ".gofer/tracker/") && strings.HasSuffix(p, ".jsonl")
+}
+
+// ruleExclusion returns the reason for a file one of the repository's own `exclude:` globs
+// takes out, or "" when none matches. The pattern travels in the reason, so a person can
+// see which line of the rules file excluded the file.
+func ruleExclusion(patterns []string, path string) string {
+	for _, pattern := range patterns {
+		if MatchGlob(pattern, path) {
+			return "exclude:" + pattern
+		}
 	}
 	return ""
 }
@@ -428,7 +455,7 @@ func manifestSummary(m Manifest) string {
 	var b strings.Builder
 	b.WriteString("# Review manifest\n\n")
 	fmt.Fprintf(&b, "Range: `%s..%s` head `%s` (base %s)\n\n", short(m.Base), short(m.Head), m.Head, m.Base)
-	fmt.Fprintf(&b, "Files to review: %d; excluded by the built-in rules: %d\n", len(m.Files), len(m.Excluded))
+	fmt.Fprintf(&b, "Files to review: %d; excluded: %d\n", len(m.Files), len(m.Excluded))
 	if task := strings.TrimSpace(m.Task); task != "" {
 		b.WriteString("\n## Review focus\n\n")
 		b.WriteString(task)

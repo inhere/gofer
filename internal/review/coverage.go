@@ -50,14 +50,30 @@ type ResultFinding struct {
 // Result is what `gofer/review-check` produces. Coverage that is incomplete and reports
 // whose block is missing are reported here instead of failing the step (design 决策 5).
 type Result struct {
-	CoverageRate     float64                     `json:"coverage_rate"`
+	CoverageRate float64 `json:"coverage_rate"`
+	// CoverageComplete says every manifest file was reviewed by at least one reviewer. It
+	// does NOT say every review path worked: see EmptyReviewers.
 	CoverageComplete bool                        `json:"coverage_complete"`
 	Missing          []string                    `json:"missing"`
 	PerReviewer      map[string]ReviewerCoverage `json:"per_reviewer"`
-	Findings         []ResultFinding             `json:"findings"`
-	ParseErrors      []string                    `json:"parse_errors"`
-	Truncated        bool                        `json:"truncated"`
-	SummaryMD        string                      `json:"summary_md"`
+	// EmptyReviewers lists the review paths that reviewed nothing (gofer-xnq6): one path
+	// failing before it starts leaves the other one carrying the whole review, which the
+	// coverage numbers of a complete run would otherwise hide.
+	EmptyReviewers []EmptyReviewer `json:"empty_reviewers"`
+	Findings       []ResultFinding `json:"findings"`
+	ParseErrors    []string        `json:"parse_errors"`
+	Truncated      bool            `json:"truncated"`
+	SummaryMD      string          `json:"summary_md"`
+}
+
+// EmptyReviewer is one review path that reviewed no file: every manifest file came back
+// skipped, or the report never mentioned a file at all. Reasons are the distinct reasons
+// its coverage entries give for skipping, in manifest order.
+type EmptyReviewer struct {
+	Reviewer string   `json:"reviewer"`
+	Skipped  int      `json:"skipped"`
+	Missing  int      `json:"missing"`
+	Reasons  []string `json:"reasons,omitempty"`
 }
 
 // Reviewer keys of PerReviewer.
@@ -73,10 +89,11 @@ const (
 // nothing here fails the step.
 func Check(ctx context.Context, m Manifest, reports Reports) (Result, error) {
 	res := Result{
-		PerReviewer: make(map[string]ReviewerCoverage, 3),
-		Missing:     make([]string, 0),
-		Findings:    make([]ResultFinding, 0),
-		ParseErrors: make([]string, 0),
+		PerReviewer:    make(map[string]ReviewerCoverage, 3),
+		Missing:        make([]string, 0),
+		EmptyReviewers: make([]EmptyReviewer, 0, 2),
+		Findings:       make([]ResultFinding, 0),
+		ParseErrors:    make([]string, 0),
 	}
 	blocks := make(map[string]Block, 3)
 	for _, in := range []struct{ key, body string }{
@@ -135,6 +152,7 @@ func Check(ctx context.Context, m Manifest, reports Reports) (Result, error) {
 		}
 	}
 	res.PerReviewer[ReviewerVerifier] = verifier
+	res.EmptyReviewers = emptyReviewers(blocks, res.PerReviewer, paths)
 
 	if block, ok := blocks[ReviewerVerifier]; ok {
 		res.Findings = locateFindings(ctx, m, block.Findings)
@@ -149,12 +167,52 @@ func Check(ctx context.Context, m Manifest, reports Reports) (Result, error) {
 
 // coverageOf returns the status block claims for path, or StatusMissing.
 func coverageOf(block Block, path string) string {
-	for _, item := range block.Coverage {
-		if item.Path == path {
-			return item.Status
-		}
+	if item, ok := itemOf(block, path); ok {
+		return item.Status
 	}
 	return StatusMissing
+}
+
+// itemOf returns the coverage entry block has for path.
+func itemOf(block Block, path string) (CoverageItem, bool) {
+	for _, item := range block.Coverage {
+		if item.Path == path {
+			return item, true
+		}
+	}
+	return CoverageItem{}, false
+}
+
+// emptyReviewers lists the reviewer paths (a, b) that reviewed no manifest file, with the
+// reasons their skipped entries give. The verifier is not listed: it checks findings rather
+// than files, so an empty coverage block there says nothing about the review it did.
+func emptyReviewers(blocks map[string]Block, covs map[string]ReviewerCoverage, paths []string) []EmptyReviewer {
+	out := make([]EmptyReviewer, 0, 2)
+	if len(paths) == 0 {
+		return out
+	}
+	for _, key := range []string{ReviewerA, ReviewerB} {
+		cov := covs[key]
+		if cov.Reviewed > 0 {
+			continue
+		}
+		reasons := make([]string, 0, cov.Skipped)
+		seen := make(map[string]bool, cov.Skipped)
+		for _, path := range paths {
+			item, ok := itemOf(blocks[key], path)
+			if !ok || item.Status != StatusSkipped {
+				continue
+			}
+			reason := strings.TrimSpace(item.Reason)
+			if reason == "" || seen[reason] {
+				continue
+			}
+			seen[reason] = true
+			reasons = append(reasons, reason)
+		}
+		out = append(out, EmptyReviewer{Reviewer: key, Skipped: cov.Skipped, Missing: cov.Missing, Reasons: reasons})
+	}
+	return out
 }
 
 // coverageBy counts one reviewer's coverage over the manifest paths.
@@ -214,6 +272,10 @@ func locateFindings(ctx context.Context, m Manifest, findings []Finding) []Resul
 func resultSummary(m Manifest, res Result) string {
 	var b strings.Builder
 	b.WriteString("# Review result\n\n")
+	for _, e := range res.EmptyReviewers {
+		b.WriteString(emptyReviewerLine(e))
+		b.WriteString("\n\n")
+	}
 	fmt.Fprintf(&b, "Range: `%s..%s` head `%s`\n\n", short(m.Base), short(m.Head), m.Head)
 	fmt.Fprintf(&b, "Coverage: %.1f%%", res.CoverageRate*100)
 	if res.CoverageComplete {
@@ -271,6 +333,27 @@ func resultSummary(m Manifest, res Result) string {
 	if res.Truncated {
 		fmt.Fprintf(&b, "\n(only the first %d findings are listed)\n", maxFindings)
 	}
+	return b.String()
+}
+
+// emptyReviewerLine is the alert one review path that reviewed nothing gets at the top of
+// the summary: "every file was reviewed" must not be read as "both paths did their job".
+func emptyReviewerLine(e EmptyReviewer) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "> **Reviewer %s reviewed no file** (", e.Reviewer)
+	switch {
+	case e.Skipped > 0 && e.Missing > 0:
+		fmt.Fprintf(&b, "%d skipped, %d never mentioned", e.Skipped, e.Missing)
+	case e.Skipped > 0:
+		fmt.Fprintf(&b, "%d skipped", e.Skipped)
+	default:
+		b.WriteString("no manifest file mentioned in its report")
+	}
+	b.WriteString("): this review path is effectively empty")
+	if len(e.Reasons) > 0 {
+		fmt.Fprintf(&b, "; its skipped notes say: %s", strings.Join(codeList(e.Reasons), ", "))
+	}
+	b.WriteString(".")
 	return b.String()
 }
 
