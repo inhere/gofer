@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -343,8 +344,9 @@ func expand(tmpl, version, goos, goarch string) string {
 
 // Newer reports whether latest is a newer release than current. Versions compare as
 // X.Y.Z numbers; a development build of current ("0.152.3-2-gabc", "-dirty") counts
-// as past its base release, so an equal base is not "newer". An unparsable version
-// never reports newer.
+// as past its base release, so an equal base is not "newer". A pre-release of current
+// ("0.152.3-dev", "-rc1": a trial install from a local tag) comes before its release,
+// so the release of the same base is newer. An unparsable version never reports newer.
 func Newer(latest, current string) bool {
 	lv, ok1 := parseVersion(latest)
 	cv, ok2 := parseVersion(current)
@@ -356,8 +358,31 @@ func Newer(latest, current string) bool {
 			return lv[i] > cv[i]
 		}
 	}
-	// Equal base: a release is never newer than itself, nor than a build past it.
-	return false
+	// Equal base: a release is never newer than itself, nor than a build past it, but it
+	// is newer than a pre-release of itself.
+	return preRelease(current) && !preRelease(latest)
+}
+
+// pastBase matches the suffixes of a build made after its release tag: git describe's
+// "-<n>-g<hash>" (optionally "-dirty") or a bare "-dirty".
+var pastBase = regexp.MustCompile(`^-(?:\d+-g[0-9a-f]+(?:-dirty)?|dirty)$`)
+
+// preRelease reports whether v carries a pre-release suffix ("-dev", "-rc1", "-pre.2"):
+// any "-" suffix other than one pastBase recognises. The display form "X.Y.Z (commit)"
+// and build metadata ("+meta") do not count.
+func preRelease(v string) bool {
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	if i := strings.IndexAny(v, " ("); i >= 0 {
+		v = v[:i]
+	}
+	if i := strings.IndexByte(v, '+'); i >= 0 {
+		v = v[:i]
+	}
+	i := strings.IndexByte(v, '-')
+	if i < 0 {
+		return false
+	}
+	return !pastBase.MatchString(v[i:])
 }
 
 // ReleaseVersion turns a build version into the release version a download source names

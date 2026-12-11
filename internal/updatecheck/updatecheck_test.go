@@ -25,6 +25,14 @@ func TestNewer(t *testing.T) {
 		{"v0.153.0", "v0.152.3", true},
 		{"garbage", "0.152.3", false},
 		{"0.153.0", "dev", false},
+		// A pre-release (a trial install from a local tag) comes before its release.
+		{"0.152.3", "0.152.3-dev", true},
+		{"0.152.3", "0.152.3-dev (abc1234)", true},
+		{"0.152.3", "0.152.3-rc1", true},
+		{"0.152.3-rc2", "0.152.3-rc1", false}, // no ordering between pre-releases
+		{"0.152.2", "0.152.3-dev", false},
+		{"0.152.3", "0.152.3-2-gabc1234-dirty", false},
+		{"0.152.3", "0.152.3+build5", false},
 	} {
 		if got := Newer(tc.latest, tc.current); got != tc.want {
 			t.Errorf("Newer(%q, %q) = %v, want %v", tc.latest, tc.current, got, tc.want)
