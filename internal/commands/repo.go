@@ -217,16 +217,23 @@ func NewRepoCmd() *gcli.Command {
 					if asJSON {
 						return printTrackerJSON(c, status)
 					}
+					lastSyncAt := status.LastSyncAt
+					if strings.TrimSpace(lastSyncAt) == "" {
+						lastSyncAt = cliText("cli.repo.status.never_synced")
+					}
 					c.Printf("tracker: %s\n", status.Tracker)
 					for _, name := range []string{"open", "in_progress", "blocked", "closed"} {
 						c.Printf("issues.%s: %d\n", name, status.Issues[name])
 					}
-					c.Printf("memories: %d\ncommit_policy: %s\nmanaged_block: %v\nhooks: %s\nsync: %s\npending_sync: %d\nlast_sync_at: %s\nsync_summary: %s\n", status.Memories, status.CommitPolicy, status.ManagedBlock, status.Hooks, status.Sync, status.PendingSync, status.LastSyncAt, status.SyncSummary)
+					c.Printf("memories: %d\ncommit_policy: %s\nauto_sync: %v\nmanaged_block: %v\nhooks: %s\nsync: %s\npending_sync: %d\nlast_sync_at: %s\nsync_summary: %s\n", status.Memories, status.CommitPolicy, status.AutoSync, status.ManagedBlock, status.Hooks, status.Sync, status.PendingSync, lastSyncAt, status.SyncSummary)
 					c.Printf("prime_bytes: %d\nprime_truncated: %v\n", status.PrimeBytes, status.PrimeTruncated)
 					if strings.TrimSpace(status.ProjectKey) == "" {
 						c.Println(cliText("cli.repo.status.project_key_missing"))
 					} else {
 						c.Printf("project_key: %s\n", status.ProjectKey)
+					}
+					if !status.AutoSync {
+						c.Println(cliText("cli.repo.sync.auto_off", "config", filepath.Join(status.Tracker, "config.yaml"), "cmd", "gofer repo sync"))
 					}
 					return nil
 				},

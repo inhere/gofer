@@ -116,7 +116,10 @@ func TestTransferPublishPreservesObjectsAndIsIdempotent(t *testing.T) {
 	assert.Eq(t, "gofer", cfg.Prefix)
 	assert.Eq(t, "gofer", cfg.ProjectKey)
 	assert.Eq(t, bundle.TargetTrackerID, cfg.TrackerID)
-	assert.Eq(t, false, cfg.AutoSync)
+	// auto_sync: false only protects the staging window (checked inside ImportTransfer);
+	// the published tracker syncs like a `repo init` one, or a migrated tracker would
+	// stop reaching the server without a word (gofer-00cy).
+	assert.Eq(t, true, cfg.AutoSync)
 	assert.Eq(t, false, cfg.TrackerID == bundle.SourceTrackerID)
 	issues, err := target.ReadIssues()
 	assert.Require(t, assert.NoErr(t, err))

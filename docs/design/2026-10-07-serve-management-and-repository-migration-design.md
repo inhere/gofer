@@ -290,6 +290,9 @@ worker upgrade 已支持 --file 指定跨平台候选，缺省使用 server 自�
 5. 用现有 Store/锁/原子写能力导入临时目标目录，整体校验后发布正式 tracker。
    创建新的 tracker_id；新建 issue 前缀用 `gofer`，既有历史 ID 不改名。
    不复制源 `.local` 同步游标/锁/缓存。默认 auto_sync=false，验收通过才开启。
+   > 实施记录（gofer-00cy）：auto_sync=false 只用于暂存与校验窗口，发布出去的 tracker 写成
+   > auto_sync=true（同 `gofer repo init`）。原做法把「验收后开启」留给使用方手工做，实际没人做，
+   > 迁移后的写入一直静默只写本地；现由 `repo status` 与写命令的提示兜住手动关闭的情况。
 6. 登记独立 Gofer project（host/container 路径按实际视图核对），tracker project_key 显式设为 gofer，
    repo prime/status 与 hook 在主机/容器均确认最近 tracker 是本仓。存在父工作区规范仍正常继承。
 7. 同 ID/key 同内容导入幂等；不同内容停止并报告差异。首次同步验证独立镜像、计数、完整关系，
