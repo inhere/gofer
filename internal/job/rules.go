@@ -292,6 +292,12 @@ func renderRulesSectionHinted(lang i18n.Lang, hintKey string, scheduled bool, re
 // tracker.PrimeRule), then the memories that belong to the whole project and to the
 // machine (the project / global scopes), which used to reach sessions only (gofer-opv5).
 //
+// The body is rendered in the JOB scene (gofer-ptgi): only a rule the task hits, that
+// covers the job's cwd or that is tagged for this agent is injected in full — the rest is
+// an index line the job can read with `gofer memory show`, because the main session's own
+// material (release flow, collaboration conventions…) is not what this job was dispatched
+// to follow.
+//
 // ok=false means "this job gets no tracker-prime section": the mode is off, no
 // applicable tracker was found (the default repo mode stops at the job repository's
 // top, so a nested checkout is not fed the outer workspace's memories), or the
@@ -311,7 +317,7 @@ func (s *Service) trackerPrime(proj config.ProjectConfig, projectKey, agentName,
 	if err != nil {
 		return "", false
 	}
-	body, err := store.PrimeRuleIn(lang, cwd, sel)
+	body, err := store.PrimeRuleWith(tracker.PrimeRuleOptions{Language: lang, Cwd: cwd, Selection: sel, AgentName: agentName, JobScene: true})
 	if err != nil {
 		return "", false
 	}
@@ -335,7 +341,7 @@ func (s *Service) appendScopedPrime(store *tracker.Store, base, projectKey, agen
 	}
 	rel, inRepo := store.CwdRel(cwd)
 	opts := tracker.ScopedPrimeOptions{AgentName: agentName, CwdRel: rel, CwdKnown: inRepo, Now: time.Now(),
-		SummaryLimit: cfg.Prime.SummaryLimit(), Selection: sel, Language: lang}
+		SummaryLimit: cfg.Prime.SummaryLimit(), Selection: sel, Language: lang, JobScene: true}
 	// The project's own memories first: they are the more specific material, so a tight
 	// budget must cut the machine-wide ones instead.
 	sections := make([]tracker.ScopedPrimeSection, 0, 2)
