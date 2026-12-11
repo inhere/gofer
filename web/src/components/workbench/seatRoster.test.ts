@@ -206,6 +206,44 @@ describe('seats grouped by team', () => {
   })
 })
 
+describe('the roster header (issue gofer-x8lu)', () => {
+  it('renders the name and the count as separate elements, never as "Resident sessions0"', async () => {
+    const app = createSSRApp({
+      render: () =>
+        h(SeatRoster as never, {
+          fetchOpenPlan: async () => ({}),
+          patchSeat: async () => ({}),
+          fetchHistory: async () => ({}),
+          waitingKeys: [],
+          seats: [seat({ id: 'a', name: 'api' }), seat({ id: 'b', name: 'docs' })],
+        }),
+    })
+    app.use(
+      createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
+      }),
+    )
+    const html = await renderToString(app)
+    // 名字与计数各自一个 span：名字占满一行，计数靠右（不是连在一起的一串文字）
+    expect(html).toMatch(new RegExp(`<span class="group-name"[^>]*>${t('workbench.seat.title')}</span>`))
+    expect(html).toMatch(/<span class="group-count"[^>]*>2<\/span>/)
+  })
+
+  it('gives the header the same spacing as the ACTIVE group header', () => {
+    // 侧栏的 .group-head / .group-name / .group-count 是 WorkbenchSidebar 的 scoped 样式，
+    // 进了名册组件就没了；名册自己那份必须给名字 flex: 1（否则渲染成「Resident sessions0」）。
+    const src = rosterSource()
+    const head = src.match(/^\.seat-head \{([^}]*)\}/m)?.[1] ?? ''
+    expect(head).toContain('display: flex')
+    expect(head).toContain('gap: var(--s1)')
+    const name = src.match(/^\.seat-head \.group-name \{([^}]*)\}/m)?.[1] ?? ''
+    expect(name).toContain('flex: 1')
+    const count = src.match(/^\.seat-head \.group-count \{([^}]*)\}/m)?.[1] ?? ''
+    expect(count).toContain('font-variant-numeric: tabular-nums')
+  })
+})
+
 describe('opening a seat thread', () => {
   it('reads the session id out of a thread id', () => {
     expect(sessionIDOfThread('s:sid-1')).toBe('sid-1')

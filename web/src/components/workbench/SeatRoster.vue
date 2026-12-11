@@ -502,8 +502,32 @@ function topicOf(seat: SeatView): string {
   color: var(--ink);
   border-color: var(--accent);
 }
+/* 列头一行与侧栏会话分组头（ACTIVE 3）同一套（issue gofer-x8lu）：那套 .group-head /
+   .group-name / .group-count 是 WorkbenchSidebar 的 scoped 样式，落在本组件里没有效果，
+   于是名字与计数挤成「Resident sessions0」。这里按同一套补回来：名字占满、计数靠右。 */
 .seat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+  background: none;
+  border: 0;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
+}
+.seat-head .group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-head .group-count {
+  font-variant-numeric: tabular-nums;
 }
 .seat-head:hover {
   color: var(--ink);
