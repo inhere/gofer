@@ -48,17 +48,15 @@ gofer serve                             # Web 控制台在 http://<server>:8765/
 
 ## 各部分的角色
 
-```mermaid
-flowchart LR
-    cli["CLI · MCP · Web · 会话 hook"] -->|"HTTP · Bearer token"| server["gofer serve<br/>项目 · agent · job<br/>plan · 会话 · tracker"]
-    server --> local["server runner<br/>（本机）"]
-    server <-->|WebSocket| worker["worker<br/>（其他机器，主动连入）"]
-    local & worker --> agents["claude · codex · omp · exec …"]
-```
+<img src=".github/image/gofer-architecture-zh.svg" alt="gofer 架构：入口、server、runner、worker 与 agent" width="620">
 
 - **server**（`gofer serve`）——唯一真源：项目与准入规则、job 存储、调度、API 与 Web 控制台。一台机器一个。
 - **worker**（`gofer worker`）——远程执行机，主动连入 server，上报自己的目录和 agent，在本机执行 job；不需要开放入站端口。
 - **agent**——真正干活的程序。gofer 不内置模型，只启动和监督你已经装好的 CLI。
+
+一个 job 会经过下面这些状态，`needs_review`（待验收）是你决定通过还是打回的地方：
+
+<img src=".github/image/gofer-job-lifecycle-zh.svg" alt="gofer 任务状态流转：排队、运行中、待验收、完成，以及挂起、等待和失败状态" width="900">
 
 ![gofer-workbench](.github/image/gofer-workbench-zh.png)
 

@@ -48,17 +48,15 @@ It is built for one developer, or a small team that trusts each other. It is **n
 
 ## How the pieces fit
 
-```mermaid
-flowchart LR
-    cli["CLI · MCP · Web · session hooks"] -->|"HTTP · Bearer token"| server["gofer serve<br/>projects · agents · jobs<br/>plans · sessions · tracker"]
-    server --> local["server runner<br/>(this host)"]
-    server <-->|WebSocket| worker["worker<br/>(other machines, dials in)"]
-    local & worker --> agents["claude · codex · omp · exec …"]
-```
+<img src=".github/image/gofer-architecture-en.svg" alt="gofer architecture: entry points, server, runners, workers and agents" width="620">
 
 - **server** (`gofer serve`) — the single source of truth: projects and their admission rules, job store, scheduler, API and web console. One per machine.
 - **worker** (`gofer worker`) — a remote executor that dials into the server, reports its directories and agents, and runs jobs locally. No inbound port needed.
 - **agent** — the program that does the work. gofer embeds no model; it launches and supervises CLIs you already have.
+
+A job moves through these states; `needs_review` is where you accept or reject the work:
+
+<img src=".github/image/gofer-job-lifecycle-en.svg" alt="gofer job lifecycle: queued, running, needs review, done, with hold, waiting and failure states" width="900">
 
 ![gofer-workbench](.github/image/gofer-workbench-en.png)
 
