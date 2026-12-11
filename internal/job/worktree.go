@@ -38,9 +38,15 @@ const (
 	legacyWorktreeSubdir = "tmp/gofer/wt"
 	// worktreeBranchPrefix 是 job 的 worktree 提交所在分支前缀，完整名 gofer/<job-id>。
 	worktreeBranchPrefix = "gofer/"
-	// worktreeTimeout 包住**创建** worktree 的 git 命令链（worktree add + switch）：
-	// 比只读的 diffTimeout 长，因为 add 要 checkout 整棵树。
+	// worktreeTimeout 包住受管 worktree 周围**轻量**的 git 动作（定位仓库、prune、remove、
+	// status、switch 等）：它们只动引用与元数据，超过这个时间说明卡住了，而不是慢。
+	// `git worktree add` 要 checkout 整棵树，单独用 addTimeout（见下）。
 	worktreeTimeout = 60 * time.Second
+	// defaultWorktreeAddTimeout 是 `git worktree add` 自己的预算：checkout 整棵树在冷缓存 /
+	// 网络盘 / 刚重启的容器上本来就要几分钟。gofer-zbhd：曾经整条链共用 60s，容器重启后首次
+	// 跑 job 在 61s 把 add 掐掉，还留下 initializing 锁着的半截 worktree。项目可配
+	// worktree.add_timeout_sec 覆盖。
+	defaultWorktreeAddTimeout = 10 * time.Minute
 	// worktreeDefaultRef 是请求未给 --worktree-base 时的基线 ref：当前 HEAD。
 	worktreeDefaultRef = "HEAD"
 	// tempCheckoutAttempts / tempCheckoutRetryDelay 是 `ref:` 临时检出的删除重试：
@@ -111,21 +117,25 @@ func prepareJobWorktree(ctx context.Context, cwd, jobID, base string, opts workt
 	if opts.Branch == "" {
 		opts.Branch = config.DefaultWorktreeBranch
 	}
+	// The steps before the checkout only read refs and the ignore file, so they keep the
+	// short worktreeTimeout; only `worktree add` itself gets the checkout budget.
+	lightCtx, lightCancel := context.WithTimeout(ctx, worktreeTimeout)
+	defer lightCancel()
 	// Locate the repository from the nearest EXISTING ancestor of cwd: a cwd that only
 	// exists in the base commit (or not yet at all) makes `git -C <cwd> rev-parse` fail
 	// with "not a git repository", which used to be reported as "worktree requires a git
 	// checkout" for a project that IS one. mapCwd creates the sub-path inside the new
 	// checkout, exactly as it does for a `ref:` job's cwd.
-	top, err := gitTopLevel(ctx, existingAncestor(cwd))
+	top, err := gitTopLevel(lightCtx, existingAncestor(cwd))
 	if err != nil {
 		return nil, err
 	}
-	baseSHA, err := gitOut(ctx, top, "rev-parse", "--verify", base+"^{commit}")
+	baseSHA, err := gitOut(lightCtx, top, "rev-parse", "--verify", base+"^{commit}")
 	if err != nil {
 		return nil, fmt.Errorf("%w: worktree base %q is not a commit in %s", ErrInvalidRequest, base, top)
 	}
 	// Keep generated worktrees out of the user's index without modifying tracked config.
-	ensureWorktreeIgnored(ctx, top, opts.Dir)
+	ensureWorktreeIgnored(lightCtx, top, opts.Dir)
 	path := filepath.Join(top, filepath.FromSlash(opts.Dir))
 	branch := opts.Branch
 	// A same-named checkout or branch is REFUSED, never reused: two jobs sharing one
@@ -134,16 +144,18 @@ func prepareJobWorktree(ctx context.Context, cwd, jobID, base string, opts workt
 	if isDir(path) {
 		return nil, fmt.Errorf("%w: worktree dir %s already exists (pick another --worktree-name)", ErrInvalidRequest, path)
 	}
-	if _, err := gitOut(ctx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+	if _, err := gitOut(lightCtx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
 		return nil, fmt.Errorf("%w: branch %s already exists (pick another --branch or --worktree-name)", ErrInvalidRequest, branch)
 	}
-	if err := gitWorktreeAdd(ctx, top, "worktree", "add", "--detach", path, baseSHA); err != nil {
-		return nil, fmt.Errorf("worktree add %s: %w", path, err)
+	if err := addWorktreeCheckout(ctx, top, path, baseSHA, opts.addTimeout()); err != nil {
+		return nil, err
 	}
-	if _, err := gitOut(ctx, path, "switch", "-c", branch); err != nil {
+	if _, err := gitWorktreeSwitch(ctx, path, branch); err != nil {
 		// Roll the half-created worktree back so a failure leaves no unreferenced
 		// checkout (and no stale `git worktree list` entry) behind.
-		_, _ = gitOut(ctx, top, "worktree", "remove", "--force", path)
+		rollbackCtx, rollbackCancel := context.WithTimeout(ctx, worktreeTimeout)
+		_, _ = gitOut(rollbackCtx, top, "worktree", "remove", "--force", path)
+		rollbackCancel()
 		return nil, fmt.Errorf("worktree switch -c %s: %w", branch, err)
 	}
 	return &worktreeRef{Path: path, Branch: branch, BaseSHA: baseSHA, Top: top, Links: opts.Links}, nil
@@ -165,22 +177,26 @@ func prepareTempWorktree(ctx context.Context, cwd, jobID, sha string, opts workt
 	if opts.Dir == "" {
 		opts.Dir = config.DefaultWorktreeDir
 	}
-	top, err := gitTopLevel(ctx, cwd)
+	// The light steps keep the short budget; only the checkout below is long (same as
+	// prepareJobWorktree).
+	lightCtx, lightCancel := context.WithTimeout(ctx, worktreeTimeout)
+	defer lightCancel()
+	top, err := gitTopLevel(lightCtx, cwd)
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := gitOut(ctx, top, "rev-parse", "--verify", sha+"^{commit}")
+	resolved, err := gitOut(lightCtx, top, "rev-parse", "--verify", sha+"^{commit}")
 	if err != nil {
 		return nil, fmt.Errorf("%w: ref commit %q is not in %s", ErrInvalidRequest, sha, top)
 	}
 	sha = resolved
-	ensureWorktreeIgnored(ctx, top, opts.Dir)
+	ensureWorktreeIgnored(lightCtx, top, opts.Dir)
 	path := filepath.Join(top, filepath.FromSlash(opts.Dir))
 	if isDir(path) {
 		return nil, fmt.Errorf("%w: worktree dir %s already exists", ErrInvalidRequest, path)
 	}
-	if err := gitWorktreeAdd(ctx, top, "worktree", "add", "--detach", path, sha); err != nil {
-		return nil, fmt.Errorf("worktree add --detach %s: %w", path, err)
+	if err := addWorktreeCheckout(ctx, top, path, sha, opts.addTimeout()); err != nil {
+		return nil, err
 	}
 	return &worktreeRef{Path: path, BaseSHA: sha, Top: top, Links: opts.Links, Temp: true}, nil
 }
@@ -558,6 +574,82 @@ func retryWorktreeAdd(ctx context.Context, run func() error) error {
 		}
 	}
 	return err
+}
+
+// --- `worktree add` 的超时与失败清理（gofer-zbhd）-------------------------
+
+// gitWorktreeSwitch creates the job branch inside the fresh checkout. `git switch -c` only
+// writes refs and HEAD, so it keeps the short worktreeTimeout even though the surrounding
+// creation context is as long as the checkout budget.
+func gitWorktreeSwitch(ctx context.Context, dir, branch string) (string, error) {
+	switchCtx, cancel := context.WithTimeout(ctx, worktreeTimeout)
+	defer cancel()
+	return gitOut(switchCtx, dir, "switch", "-c", branch)
+}
+
+// worktreeAddRun is the `git worktree add` call itself. It is a variable only so tests can
+// simulate a slow checkout (a cold cache / a slow mount) without checking out a real tree
+// for minutes; production always runs real git.
+var worktreeAddRun = gitWorktreeAdd
+
+// addWorktreeCheckout runs `git worktree add --detach <path> <base>` with the CHECKOUT
+// budget (opts.addTimeout(), minutes by default) rather than the short worktreeTimeout that
+// bounds the light git calls around it, and removes whatever a failed or timed-out add left
+// behind. A timeout is reported with the budget that was in effect and the config knob that
+// raises it, so "the mount was cold" is not answered with a bare "context deadline".
+func addWorktreeCheckout(ctx context.Context, top, path, base string, budget time.Duration) error {
+	addCtx, cancel := context.WithTimeout(ctx, budget)
+	err := worktreeAddRun(addCtx, top, "worktree", "add", "--detach", path, base)
+	timedOut := errors.Is(addCtx.Err(), context.DeadlineExceeded)
+	cancel()
+	if err == nil {
+		return nil
+	}
+	// Clean up on its own budget: addCtx is already expired when the add timed out.
+	cleanupCtx, cleanupCancel := context.WithTimeout(ctx, worktreeTimeout)
+	cleanupFailedWorktreeAdd(cleanupCtx, top, path)
+	cleanupCancel()
+	if timedOut {
+		return fmt.Errorf("worktree add %s timed out after %s (a full checkout of the tree can take minutes on a cold cache "+
+			"or a slow mount; raise worktree.add_timeout_sec in the project config — default %ds — on the machine that runs the job)",
+			path, budget, config.DefaultWorktreeAddTimeoutSec)
+	}
+	return fmt.Errorf("worktree add %s: %w", path, err)
+}
+
+// cleanupFailedWorktreeAdd removes what a `git worktree add` that failed or was cut off by
+// its timeout left behind: the half-filled checkout dir AND its `.git/worktrees` entry, so
+// the deleted-dir/registration pair does not block the next job by that name and does not
+// sit in `git worktree list` forever.
+//
+// An add that never finished leaves its checkout LOCKED (`lock reason=initializing`), which
+// git only removes when --force is given twice; a single `worktree remove --force` refuses,
+// which is exactly what left these around before. When git still refuses, the directory is
+// deleted and the now-stale registration dropped with `git worktree prune` — prune only
+// drops entries whose working directory is gone, so it cannot touch another job's checkout.
+//
+// A cleanup that fails is logged and never returned: the caller reports the add's own error.
+func cleanupFailedWorktreeAdd(ctx context.Context, top, path string) {
+	if !isDir(path) && !worktreeRegistered(ctx, top, path) {
+		return // the add never created anything, or something already removed it
+	}
+	if _, rerr := gitOut(ctx, top, "worktree", "remove", "-f", "-f", path); rerr != nil {
+		slog.Warn("job.worktree_add_cleanup", "event", "job.worktree_add_cleanup", "component", "job",
+			"path", path, "stage", "git worktree remove -f -f", "err", rerr)
+	} else {
+		return
+	}
+	if err := os.RemoveAll(path); err != nil {
+		slog.Warn("job.worktree_add_cleanup", "event", "job.worktree_add_cleanup", "component", "job",
+			"path", path, "stage", "remove dir", "err", err)
+		return
+	}
+	if worktreeRegistered(ctx, top, path) {
+		if _, err := gitOut(ctx, top, "worktree", "prune"); err != nil {
+			slog.Warn("job.worktree_add_cleanup", "event", "job.worktree_add_cleanup", "component", "job",
+				"path", path, "stage", "git worktree prune", "err", err)
+		}
+	}
 }
 
 // --- ls / rm（W2）----------------------------------------------------------

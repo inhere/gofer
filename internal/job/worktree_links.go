@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/util"
@@ -28,6 +29,19 @@ type worktreeCreateOptions struct {
 	// Links are project-relative directories to link from the main checkout into the
 	// fresh worktree (see linkWorktreeDeps).
 	Links []string
+	// AddTimeout is the budget for `git worktree add` (a full checkout of the tree),
+	// resolved from the project's worktree.add_timeout_sec; 0 = defaultWorktreeAddTimeout.
+	// The light git steps around it keep worktreeTimeout.
+	AddTimeout time.Duration
+}
+
+// addTimeout is opts.AddTimeout with the package default filled in (an options value built
+// without a project config, e.g. in tests, gets the documented default).
+func (o worktreeCreateOptions) addTimeout() time.Duration {
+	if o.AddTimeout > 0 {
+		return o.AddTimeout
+	}
+	return defaultWorktreeAddTimeout
 }
 
 // worktreeOptionsFor resolves a --worktree job's create options from the project's
@@ -50,7 +64,8 @@ func worktreeOptionsFor(proj config.ProjectConfig, req *JobRequest, jobID string
 	if err := checkWorktreeBranchName(branch); err != nil {
 		return worktreeCreateOptions{}, err
 	}
-	return worktreeCreateOptions{Name: name, Dir: dir, Branch: branch, Links: proj.WorktreeLinks()}, nil
+	return worktreeCreateOptions{Name: name, Dir: dir, Branch: branch, Links: proj.WorktreeLinks(),
+		AddTimeout: proj.WorktreeAddTimeout()}, nil
 }
 
 // checkWorktreeRelDir requires a worktree dir that stays inside the repository: the

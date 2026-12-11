@@ -13,6 +13,7 @@
 
 ### 修复
 
+- **建 worktree 的超时从 60s 改成分开算，失败也不再留下半截 checkout**：`git worktree add` 要 checkout 整棵树，容器重启后的冷缓存 / 慢盘上要几分钟，以前整条链共用 60s，于是容器重启后首次跑 job 在 ~61s 被中止、报一句 `context deadline exceeded`，还留下 `lock reason=initializing` 的 `.worktrees/job-*` 与 `.git/worktrees` 登记（普通 `git worktree remove --force` 删不掉，要 `-f -f`），同名 job 下次会被拒。现在 add 单独用项目配置 `worktree.add_timeout_sec`（默认 600s，上限 3600s），其余轻量 git 动作仍走 60s；add 失败或超时后用 `git worktree remove -f -f` 删掉半截目录与登记（不行就删目录 + `git worktree prune`），错误信息写明本次超时值与调大的配置项。
 - **Windows 上 `gofer init server` 给 PowerShell 写法的环境变量提示**：以前一律提示 `export GOFER_CONFIG=…`，Windows 下改为 `$env:GOFER_CONFIG="…"`。
 - **一键更新能从预发布版本升到同号正式版**：版本比较把 `-dev`、`-rc1` 这类后缀和 git describe 的 `-2-gabc`、`-dirty` 一样当成「已超过该正式版」，于是装着 `0.232.1-dev` 的 server 认为 `0.232.1` 不是新版本、一键更新什么也不做。现在预发布后缀排在同号正式版之前；git describe 与 `-dirty` 的构建照旧视为已超过。
 - **控制台计划看板的空列只显示图标与 0，列名不见了**：没有卡片的列会被收窄（约普通列三分之一），此前连带把列名整块收起，于是「就绪」「待验收」只看图标分不出来。现在空列照旧收窄，列名与计数一起显示，窄到放不下时列名折行。

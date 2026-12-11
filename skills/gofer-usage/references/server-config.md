@@ -113,6 +113,8 @@ projects:
     #   dir: ".worktrees/{name}"              # 相对仓库顶层；默认 `.worktrees/{name}`；{name} 来自 --worktree-name（未给时 = job id）
     #   branch: "feat/{name}"                 # 默认 gofer/{job_id}；--branch 可单次覆盖
     #   links: [web/node_modules]             # 建好 worktree 后从主 checkout 同路径链接过来（Windows 目录联接 / 其它平台符号链接）；源不存在只记事件
+    #   add_timeout_sec: 600                  # `git worktree add`(要 checkout 整棵树)的超时，默认 600s，上限 3600；
+    #                                         # 冷缓存 / 慢盘 / 刚重启的容器上首次跑 job 不够就调大
     # capture_diff: auto                      # auto/on/off；auto 跳过普通 exec，cli-agent 或要验收的 job 采集
     # scope_discipline: auto                  # auto/on/off；agent job prompt 末尾追加「## 交付约定」
     # tracker_prime: nearest                  # 注入的 tracker-prime 来自哪个 tracker：nearest(默认，逐级向上找最近的)/repo(只找 cwd 所在 git 仓，不越仓顶层)/off(不注入)

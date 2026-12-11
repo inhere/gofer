@@ -65,6 +65,7 @@ func TestProjectWorktreeValidation(t *testing.T) {
 		{Dir: ".worktrees/{name}", Branch: "feat/{job_id}"},
 		{Links: []string{"web/node_modules", "vendor/x"}},
 		{Dir: "tmp/wt/{name}"},
+		{AddTimeoutSec: MaxWorktreeAddTimeoutSec},
 	}
 	for i, w := range ok {
 		p := ProjectConfig{Worktree: w}
@@ -85,6 +86,8 @@ func TestProjectWorktreeValidation(t *testing.T) {
 		{"link escapes", &ProjectWorktree{Links: []string{"../x"}}, "must not escape"},
 		{"link placeholder", &ProjectWorktree{Links: []string{"{name}/deps"}}, "placeholder"},
 		{"branch dotdot", &ProjectWorktree{Branch: "feat/../main"}, "worktree.branch"},
+		{"add timeout negative", &ProjectWorktree{AddTimeoutSec: -1}, "worktree.add_timeout_sec"},
+		{"add timeout too long", &ProjectWorktree{AddTimeoutSec: MaxWorktreeAddTimeoutSec + 1}, "worktree.add_timeout_sec"},
 	}
 	for _, c := range bad {
 		p := ProjectConfig{Worktree: c.w}

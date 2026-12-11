@@ -659,7 +659,7 @@ projects:
   #   # tracker_prime: nearest
 
   #   # worktree_default: every job of this project runs in a managed git worktree, i.e. `--worktree` on each submission.
-  #   # The worktree lives in <repository top>/tmp/gofer/wt/<job-id> and commits land on their own gofer/<job-id> branch (kept by default;
+  #   # The worktree lives in <repository top>/.worktrees/<job-id> and commits land on their own gofer/<job-id> branch (kept by default;
   #   # the commits on it are the deliverable), so parallel agent jobs editing one checkout never fight over index.lock.
   #   # The cwd must be a git checkout, otherwise the submission is refused:
   #   #   worktree requires a git checkout
@@ -667,6 +667,12 @@ projects:
   #   # (uncommitted changes need --force; the branch is kept by default, add --delete-branch to drop it after merging). When retention
   #   # removes a job, only the worktrees with no uncommitted changes and a merged branch go with it; the rest stay and are logged.
   #   # worktree_default: false
+  #   # worktree:                              # a single job can override with --worktree-name / --branch
+  #   #   dir: ".worktrees/{name}"             # relative to the repository top; default .worktrees/{name}
+  #   #   branch: "gofer/{job_id}"             # default gofer/{job_id}
+  #   #   links: [web/node_modules]            # directories linked from the main checkout into the new worktree
+  #   #   add_timeout_sec: 600                 # timeout of `git worktree add` (a full checkout of the tree), default 600s;
+  #   #                                        # raise it (max 3600) for a cold cache or a slow disk, other git calls keep a short one
 
   #   # delivery: when a worktree job ends (after Accept when acceptance is on) hand the branch over: merge folds it into the main
   #   # checkout, push pushes the branch, pr pushes it and opens a PR / MR (GitHub, GitLab, Gitea / Forgejo, recognized from the remote). Nothing is delivered by default; pushing needs allow_push.
