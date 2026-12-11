@@ -11,8 +11,13 @@
 
 ## [未发布]
 
+### 新增
+
+- **`review-range` 排除工具数据文件，并支持仓库自己的排除 glob**。`.gofer/tracker/` 下的 `*.jsonl` 是 gofer 自己写入的记录（每次操作都整份重写），审它的 diff 没有意义，现在按内置规则 `builtin:tool_data` 排除并写明原因；`.gofer/review-rules.yaml` 另接受顶层 `exclude:` 的 glob 列表（如 `docs/generated/**`，`**` 规则与 `rules[].paths` 相同），命中的文件写进清单的 `excluded`、原因写成 `exclude:<glob>`，空 glob 会让 `scope` 步报错而不是静默跳过。
+
 ### 修复
 
+- **`review-range` 的一路评审全空时会被单独标出**：B 路评审若因沙箱 / 权限在开始前就停了，会把清单里每个文件都标 `skipped`，此前 `check` 只显示 `per_reviewer.b=0/4`，`coverage_complete` 仍为 true（另一路审全了），摘要里也没有醒目提示。现在结果多一个 `empty_reviewers`（评审键、跳过 / 未提到的文件数、它的 `skipped` 说明里的原因去重），`summary_md` 顶部给出醒目一行说明这一路评审实际为空；`coverage_complete` 语义不变——仍是「每个文件至少一路审过」，不代表每一路都有效。评审步骤的提示词（中英）另加一句：因环境限制无法开始评审时要在报告正文写明卡在哪一步、报了什么错，而不是只把文件标成 skipped。
 - **Windows 上 `gofer init server` 给 PowerShell 写法的环境变量提示**：以前一律提示 `export GOFER_CONFIG=…`，Windows 下改为 `$env:GOFER_CONFIG="…"`。
 - **一键更新能从预发布版本升到同号正式版**：版本比较把 `-dev`、`-rc1` 这类后缀和 git describe 的 `-2-gabc`、`-dirty` 一样当成「已超过该正式版」，于是装着 `0.232.1-dev` 的 server 认为 `0.232.1` 不是新版本、一键更新什么也不做。现在预发布后缀排在同号正式版之前；git describe 与 `-dirty` 的构建照旧视为已超过。
 - **控制台计划看板的空列只显示图标与 0，列名不见了**：没有卡片的列会被收窄（约普通列三分之一），此前连带把列名整块收起，于是「就绪」「待验收」只看图标分不出来。现在空列照旧收窄，列名与计数一起显示，窄到放不下时列名折行。
