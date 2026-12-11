@@ -16,6 +16,16 @@ describe('Runners layout', () => {
     expect(source).toContain('.add-actions')
   })
 
+  it('separates the install label from the command (issue gofer-x8lu)', () => {
+    // 「Linux / macOS」与命令之间不会自己出空隙：一行是 flex，标签与 code 之间要有 gap，
+    // 否则渲染成「Linux / macOScurl -fsSL …」。
+    const line = source.match(/\.install-line \{([^}]*)\}/)?.[1] ?? ''
+    expect(line).toContain('display: flex')
+    expect(line).toContain('gap:')
+    expect(source).toContain('.install-os')
+    expect(source).toContain('.install-line code')
+  })
+
   it('shows every runner state through the status family glyphs, not ad-hoc dots', () => {
     // 设计稿 §5：状态字形 + 颜色一起编码；页面不再自己画圆点
     expect(source).toContain('<StatusGlyph')

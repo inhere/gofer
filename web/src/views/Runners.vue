@@ -914,6 +914,56 @@ function beatLabel(r: Runner): string {
   margin-left: auto;
 }
 
+/* 一行安装（设计 2026-11-14 §3）：与下面的 add-form 同一套面板；每行是「系统标签 + 命令」，
+   两者之间留出间距（否则渲染成「Linux / macOScurl -fsSL …」，issue gofer-x8lu）。 */
+.install {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  margin: 0 0 var(--s2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+.install-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.install-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  min-width: 0;
+}
+.install-os {
+  flex: none;
+  min-width: 7.5em;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+}
+.install-line code {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  background: var(--sunken);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.install-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
 .add-form {
   display: flex;
   flex-wrap: wrap;
