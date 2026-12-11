@@ -625,8 +625,9 @@ func addWorktreeCheckout(ctx context.Context, top, path, base string, budget tim
 // An add that never finished leaves its checkout LOCKED (`lock reason=initializing`), which
 // git only removes when --force is given twice; a single `worktree remove --force` refuses,
 // which is exactly what left these around before. When git still refuses, the directory is
-// deleted and the now-stale registration dropped with `git worktree prune` — prune only
-// drops entries whose working directory is gone, so it cannot touch another job's checkout.
+// deleted and the now-stale registration of THIS checkout dropped (pruneWorktreeRegistration)
+// — never with `git worktree prune`, which also drops the registrations of checkouts that are
+// missing from this filesystem only (a container worker sees every host checkout as missing).
 //
 // A cleanup that fails is logged and never returned: the caller reports the add's own error.
 func cleanupFailedWorktreeAdd(ctx context.Context, top, path string) {
@@ -645,9 +646,9 @@ func cleanupFailedWorktreeAdd(ctx context.Context, top, path string) {
 		return
 	}
 	if worktreeRegistered(ctx, top, path) {
-		if _, err := gitOut(ctx, top, "worktree", "prune"); err != nil {
+		if err := pruneWorktreeRegistration(ctx, top, path); err != nil {
 			slog.Warn("job.worktree_add_cleanup", "event", "job.worktree_add_cleanup", "component", "job",
-				"path", path, "stage", "git worktree prune", "err", err)
+				"path", path, "stage", "drop worktree registration", "err", err)
 		}
 	}
 }
@@ -1103,9 +1104,10 @@ func finishCheckoutRemoval(ctx context.Context, main string, wt *worktreeRef, fo
 		}
 	}
 	if worktreeRegistered(ctx, main, wt.Path) {
-		// A registered entry whose directory is gone is exactly what prune drops; run it so
-		// the repository stops advertising the checkout.
-		if _, err := gitOut(ctx, main, "worktree", "prune"); err != nil {
+		// A registered entry whose directory is gone is what has to be dropped here; do it for
+		// THIS entry only (pruneWorktreeRegistration), not with `git worktree prune`, which
+		// would also unregister checkouts that are merely missing from this filesystem.
+		if err := pruneWorktreeRegistration(ctx, main, wt.Path); err != nil {
 			return nil, fmt.Errorf("%w: %s: %v", ErrWorktreeBusy, wt.Path, err)
 		}
 		if worktreeRegistered(ctx, main, wt.Path) {
@@ -1325,7 +1327,7 @@ func removeTempCheckout(ctx context.Context, wt *worktreeRef) error {
 			sweepWorktreeLinks(wt.Path, wt.Links)
 			if rerr := os.RemoveAll(wt.Path); rerr == nil && !isDir(wt.Path) {
 				if wt.Top != "" {
-					_, _ = gitOut(ctx, wt.Top, "worktree", "prune")
+					_ = pruneWorktreeRegistration(ctx, wt.Top, wt.Path)
 				}
 				return nil
 			} else if rerr != nil {

@@ -338,7 +338,7 @@ gofer job run -p <project> -a <agent> --worktree --worktree-name <名> --branch 
 #     add_timeout_sec: 600         # `git worktree add` 的超时（默认 600s，上限 3600）
 ```
 
-- `worktree add` 单独算超时：它要 checkout 整棵树，冷缓存 / 慢盘上要几分钟，所以默认 600s，项目可用 `worktree.add_timeout_sec` 调大；定位仓库、prune、remove 等其它 git 动作仍是内部的短超时。超时报错会写明本次预算是多少、靠哪个配置项调大。add 失败或超时后会自己收拾：用 `git worktree remove -f -f`（被打断的 checkout 带 initializing 锁，单个 `--force` 拒删）删掉半截目录与 `.git/worktrees` 登记，删不掉就兜底删目录再 `git worktree prune`，不会把半截 worktree 留给下一个 job 撞名。
+- `worktree add` 单独算超时：它要 checkout 整棵树，冷缓存 / 慢盘上要几分钟，所以默认 600s，项目可用 `worktree.add_timeout_sec` 调大；定位仓库、删登记、remove 等其它 git 动作仍是内部的短超时。超时报错会写明本次预算是多少、靠哪个配置项调大。add 失败或超时后会自己收拾：用 `git worktree remove -f -f`（被打断的 checkout 带 initializing 锁，单个 `--force` 拒删）删掉半截目录与 `.git/worktrees` 登记，删不掉就兜底删目录再删掉这一条登记（只删目标自己的 `.git/worktrees/<名字>`，不用 `git worktree prune`：它删的是本文件系统里目录不存在的全部登记，容器里的 worker 会把主机建的 worktree 登记一并删掉），不会把半截 worktree 留给下一个 job 撞名。
 - `--worktree-name` 只允许字母、数字、`.`、`_`、`-`；没给时 `{name}` = job id，所以默认布局不变。
 - 同名 worktree 目录或同名分支已存在时**提交失败**（不复用：两个 job 共用一个 worktree 就会抢同一个 index）。
 - `--branch` 覆盖项目的 `worktree.branch` 模板。
