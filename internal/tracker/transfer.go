@@ -505,6 +505,8 @@ func ImportTransfer(sourceDir, targetRoot string, bundle TransferBundle) (publis
 		return false, errors.New("unsafe transfer stage path")
 	}
 	defer os.RemoveAll(stage)
+	// The staging copy is written with auto_sync off, so nothing can reach the server
+	// while it is still being verified; publishing turns it back on (see below).
 	cfg := Config{Prefix: bundle.TargetPrefix, TrackerID: bundle.TargetTrackerID, ProjectKey: bundle.ProjectKey, CommitPolicy: "local-commit", AutoSync: false}
 	configData, err := yaml.Marshal(cfg)
 	if err != nil {
@@ -538,6 +540,18 @@ func ImportTransfer(sourceDir, targetRoot string, bundle TransferBundle) (publis
 	stagedCfg, err := stageStore.ReadConfig()
 	if err != nil || stagedCfg.TrackerID != bundle.TargetTrackerID || stagedCfg.AutoSync {
 		return false, fmt.Errorf("staged config verification failed: %v", err)
+	}
+	// Only the staging window runs with auto_sync off: nothing may reach the server
+	// while the copy is still being checked. The published tracker gets automatic
+	// sync back, exactly like `gofer repo init` does — keeping the staging value left
+	// every migrated tracker silently local after each write (gofer-00cy). The receipt
+	// below hashes the published config, so a repeat import stays idempotent.
+	cfg.AutoSync = true
+	if configData, err = yaml.Marshal(cfg); err != nil {
+		return false, err
+	}
+	if err := atomicWrite(filepath.Join(stage, "config.yaml"), configData); err != nil {
+		return false, err
 	}
 	hashes, err := sourceFileHashes(stage)
 	if err != nil {

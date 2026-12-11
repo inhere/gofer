@@ -22,8 +22,8 @@ go run ./scripts/tracker-transfer import \
 - `inspect` 仅按 tag / query 给出候选，不能代替 `export` 的精确 `--issue-id` / `--memory-key` 白名单。
 - 导出包含完整对象、源 tracker ID、三个源文件的 SHA-256、选择清单、引用边界和新 tracker ID。父子、依赖及未选记录指向选中记录的反向引用一律列为边界；有边界时导出仍留下可审查包，但报错，导入也拒绝。把确实属于目标的记录补进白名单并重新导出；无法封闭的引用需先解决，工具不会自动扩选或丢弃关系。
 - 导入前重新核对源哈希及包内容；源变化后须重新导出。目标须是已存在的 Git 仓库根。目标 `.gofer/tracker` 不存在时，工具在同目录暂存并校验整个 tracker，再发布；已存在时只接受同一包且文件未变的重复导入，否则拒绝覆盖。
-- 新 tracker 使用包内新 `tracker_id`、`--prefix` / `--project-key` 指定的值和 `auto_sync: false`；历史 issue ID、所有已知与未知 JSON 字段均原样保留。
-- 导入后从目标仓库目录运行 `gofer repo prime`、`gofer repo status`，核对最近 tracker 及源 / 目标记录，再由使用方另行决定同步和正式接入。
+- 新 tracker 使用包内新 `tracker_id`、`--prefix` / `--project-key` 指定的值和 `auto_sync: true`；历史 issue ID、所有已知与未知 JSON 字段均原样保留。`auto_sync: false` 只写在同目录暂存副本里（发布前不推 server，暂存校验也要求它是 false），发布出去的 tracker 与 `gofer repo init` 一样自动同步。
+- 导入后从目标仓库目录运行 `gofer repo prime`、`gofer repo status`，核对最近 tracker 及源 / 目标记录，再由使用方另行决定首次同步与正式接入（`repo status` 会显示 `auto_sync` 与上次同步时间；要暂停自动同步就把该 tracker 的 `auto_sync` 改回 false，写命令会提示改动只在本地）。
 
 ## 提交前核对 tracker 变化
 
