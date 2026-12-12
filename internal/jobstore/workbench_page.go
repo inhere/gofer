@@ -1,9 +1,7 @@
 package jobstore
 
 import (
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -88,10 +86,6 @@ func workbenchThreadCTE(includeInternal bool) string {
 `
 }
 
-// workbenchCursorSQL is the keyset condition "strictly after the cursor" (?4 at, ?5 id,
-// ?6 has-cursor flag) over (activity desc, id desc).
-const workbenchCursorSQL = `(?6=0 OR act<?4 OR (act=?4 AND tid<?5))`
-
 // LoadWorkbenchPage loads one keyset page of threads and the projection inputs for exactly
 // those threads. The window (Since) and the cursor are applied in SQL; only the shared,
 // window-independent parts (pending interactions, decisions, plans, prefs) are loaded whole.
@@ -99,46 +93,15 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 	if q.Since < 0 || q.Limit <= 0 {
 		return WorkbenchPage{}, fmt.Errorf("jobstore: workbench page: invalid since/limit")
 	}
-	pinned, err := json.Marshal(append([]string{}, q.PinnedIDs...))
-	if err != nil {
-		return WorkbenchPage{}, fmt.Errorf("jobstore: workbench page: %w", err)
-	}
-	hasCursor := 0
-	if q.CursorAt > 0 || q.CursorID != "" {
-		hasCursor = 1
-	}
 	start := time.Now()
-	cte := workbenchThreadCTE(q.IncludeInternal)
-	var page WorkbenchPage
-	if hasCursor == 0 {
-		keys, err := s.queryWorkbenchKeys(cte+`SELECT tid, act, exc FROM t WHERE exc=1 ORDER BY act DESC, tid DESC`,
-			string(pinned), q.Project)
-		if err != nil {
-			return WorkbenchPage{}, err
-		}
-		page.Keys = keys
-	}
-	ordinary, err := s.queryWorkbenchKeys(cte+`SELECT tid, act, exc FROM t
-  WHERE exc=0 AND act>=?3 AND `+workbenchCursorSQL+` ORDER BY act DESC, tid DESC LIMIT ?7`,
-		string(pinned), q.Project, q.Since, q.CursorAt, q.CursorID, hasCursor, q.Limit+1)
+	// One scan of the thread CTE per request: the key list (a few hundred rows) is sliced
+	// here instead of running the GROUP BY over the whole jobs table once for the
+	// exceptions, once for the page and once for the below-floor probe of every page.
+	all, err := s.workbenchThreadKeys(q)
 	if err != nil {
 		return WorkbenchPage{}, err
 	}
-	if len(ordinary) > q.Limit {
-		ordinary, page.HasMore = ordinary[:q.Limit], true
-	}
-	page.Keys = append(page.Keys, ordinary...)
-	if !page.HasMore && q.Since > 0 {
-		var one int
-		err := s.db.QueryRow(cte+`SELECT 1 FROM t WHERE exc=0 AND act<?3 AND `+workbenchCursorSQL+` LIMIT 1`,
-			string(pinned), q.Project, q.Since, q.CursorAt, q.CursorID, hasCursor).Scan(&one)
-		switch {
-		case err == nil:
-			page.BelowFloor = true
-		case !errors.Is(err, sql.ErrNoRows):
-			return WorkbenchPage{}, fmt.Errorf("jobstore: workbench page below floor: %w", err)
-		}
-	}
+	page := sliceWorkbenchKeys(all, q)
 	keysAt := time.Now()
 	var snap WorkbenchSnapshot
 	if q.Shared != nil {
@@ -146,6 +109,7 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 	} else if snap, err = s.loadWorkbenchShared(callerID); err != nil {
 		return WorkbenchPage{}, err
 	}
+	snap.threadKeys = all
 	sharedAt := time.Now()
 	var sessionIDs, jobIDs, relayIDs []string
 	for _, k := range page.Keys {
@@ -263,4 +227,67 @@ func (s *Store) listWorkbenchSessionsByID(ids []string) ([]AgentSession, error) 
 		return nil, fmt.Errorf("jobstore: list workbench page session rows: %w", err)
 	}
 	return out, nil
+}
+
+// workbenchThreadKeys is every thread key of the request's scope (project, pins,
+// internal rows), newest activity first: the reused list of an earlier page of the same
+// request (WorkbenchPageQuery.Shared), or one scan of the thread CTE.
+func (s *Store) workbenchThreadKeys(q WorkbenchPageQuery) ([]WorkbenchThreadKey, error) {
+	if q.Shared != nil && q.Shared.threadKeys != nil {
+		return q.Shared.threadKeys, nil
+	}
+	pinned, err := json.Marshal(append([]string{}, q.PinnedIDs...))
+	if err != nil {
+		return nil, fmt.Errorf("jobstore: workbench page: %w", err)
+	}
+	keys, err := s.queryWorkbenchKeys(workbenchThreadCTE(q.IncludeInternal)+`SELECT tid, act, exc FROM t ORDER BY act DESC, tid DESC`,
+		string(pinned), q.Project)
+	if err != nil {
+		return nil, err
+	}
+	if keys == nil {
+		keys = []WorkbenchThreadKey{}
+	}
+	return keys, nil
+}
+
+// sliceWorkbenchKeys cuts one page out of the request's key list (newest first, the
+// order of the old per-page queries: activity desc, id desc): the exceptions on the
+// first page whatever their age, then the ordinary threads inside the window strictly
+// after the cursor, Limit of them plus HasMore, and BelowFloor when the window is used up
+// but older ordinary threads exist.
+func sliceWorkbenchKeys(all []WorkbenchThreadKey, q WorkbenchPageQuery) WorkbenchPage {
+	hasCursor := q.CursorAt > 0 || q.CursorID != ""
+	after := func(k WorkbenchThreadKey) bool {
+		return !hasCursor || k.Activity < q.CursorAt || (k.Activity == q.CursorAt && k.ID < q.CursorID)
+	}
+	var page WorkbenchPage
+	if !hasCursor {
+		for _, k := range all {
+			if k.Exception {
+				page.Keys = append(page.Keys, k)
+			}
+		}
+	}
+	var ordinary []WorkbenchThreadKey
+	for _, k := range all {
+		if k.Exception || k.Activity < q.Since || !after(k) {
+			continue
+		}
+		if len(ordinary) == q.Limit {
+			page.HasMore = true
+			break
+		}
+		ordinary = append(ordinary, k)
+	}
+	page.Keys = append(page.Keys, ordinary...)
+	if !page.HasMore && q.Since > 0 {
+		for _, k := range all {
+			if !k.Exception && k.Activity < q.Since && after(k) {
+				page.BelowFloor = true
+				break
+			}
+		}
+	}
+	return page
 }

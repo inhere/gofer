@@ -122,6 +122,10 @@ type WorkbenchSnapshot struct {
 	// AwaitingTurns holds, per managed session job in awaiting_input whose ended turn
 	// carries the needs-reply marker, that turn (see ListMarkedAwaitingTurns).
 	AwaitingTurns map[string]AwaitingTurn
+	// threadKeys is the request's whole thread key list (see LoadWorkbenchPage): carried
+	// with the shared parts so later pages of the same request slice it instead of
+	// scanning the jobs table again.
+	threadKeys []WorkbenchThreadKey
 }
 
 // UpsertWorkbenchThreadPref replaces one caller/thread preference row.

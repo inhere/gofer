@@ -288,8 +288,20 @@ func TestLoadWorkbenchPageReusesSharedParts(t *testing.T) {
 	assert.Len(t, next.Snapshot.Jobs, 1)
 	assert.Eq(t, "a", next.Snapshot.Jobs[0].SessionID)
 
+	// The thread key list is reused too (one scan of the jobs table per request): a thread
+	// that appeared after the first page is not part of this request's pages.
+	late := sampleJob("job-late", "alpha", 500)
+	late.Status, late.SessionID, late.UpdatedAt, late.Interactive = "done", "late", 500, true
+	assert.NoErr(t, s.UpsertJob(late))
+	again, err := s.LoadWorkbenchPage("alice", WorkbenchPageQuery{Limit: 10, CursorAt: last.Activity, CursorID: last.ID, Shared: &first.Snapshot})
+	assert.NoErr(t, err)
+	assert.Len(t, again.Keys, 1)
+	assert.Eq(t, "s:a", again.Keys[0].ID)
+
 	// Without Shared the page loads them, and sees the change.
 	fresh, err := s.LoadWorkbenchPage("alice", WorkbenchPageQuery{Limit: 1, CursorAt: last.Activity, CursorID: last.ID})
 	assert.NoErr(t, err)
 	assert.Len(t, fresh.Snapshot.Prefs, 2)
+	assert.Len(t, fresh.Keys, 1) // limit 1: s:a, then has more (s:late)
+	assert.True(t, fresh.HasMore)
 }
