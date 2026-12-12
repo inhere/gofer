@@ -782,7 +782,9 @@ onUnmounted(() => {
    此前是贴着底边、只有 20px 高的拉手，手机上反复点不中；现在点击区域 34px 见方。 */
 .tabs-handle {
   position: fixed;
-  right: 16px;
+  /* 居中：收起的是整条底栏，展开按钮放在它原来的中线上（右下角会压住输入框的发送按钮一侧）。 */
+  left: 50%;
+  transform: translateX(-50%);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
   z-index: 40;
   display: grid;

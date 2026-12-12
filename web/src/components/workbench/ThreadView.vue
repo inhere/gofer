@@ -110,6 +110,10 @@ const live = computed(() => ['queued', 'running', 'awaiting_input', 'waiting_dir
 const finished = computed(() => ['done', 'failed', 'cancelled', 'timeout', 'rejected'].includes(rawStatus.value))
 // 「停止」= 取消 job，口径同 job 详情页的取消按钮（gofer-83fe）：排队中、待批等非终态都能停。
 const canStop = computed(() => canCancelJob(rawStatus.value))
+// 终端会话（relay）：本机 agent 会话的中继，不是 gofer 派的 job。
+const isRelay = computed(() => thread.value?.kind === 'relay')
+// 手机菜单里显示的会话 ID：中继会话给 agent 自己的会话 ID，其余给线程 ID。
+const sessionIdText = computed(() => thread.value?.relay?.session_id || thread.value?.id || '—')
 const canTurn = computed(() => thread.value?.kind === 'agent' && thread.value.resumable &&
   (finished.value || (!!latestJob.value?.session && rawStatus.value === 'awaiting_input')) && !sending.value)
 // 「接着聊」（R14）：已结束的 ACP 会话一键续接（新开持续会话、session/load 后停在等待输入）。
@@ -477,7 +481,7 @@ onUnmounted(() => {
         >{{ t('workbench.view.changes') }}</button>
       </nav>
       <StageBadge v-if="thread" :thread-id="thread.id" />
-      <button class="btn sm desk-only" type="button" :disabled="!latestJobID" @click="openDetails">
+      <button v-if="!isRelay" class="btn sm desk-only" type="button" :disabled="!latestJobID" @click="openDetails">
         {{ t('workbench.head.detail') }}
       </button>
       <button
@@ -502,6 +506,7 @@ onUnmounted(() => {
         <span class="pin-text">{{ thread.pinned ? t('workbench.head.unpin') : t('workbench.head.pin') }}</span>
       </button>
       <button
+        v-if="!isRelay"
         class="icon-btn stop"
         type="button"
         :title="t('workbench.head.stop')"
@@ -512,13 +517,17 @@ onUnmounted(() => {
       <button class="icon-btn mobile-menu" type="button" :aria-label="t('workbench.head.more')" @click="menuOpen = !menuOpen"><Icon :icon="Ellipsis" size="md" /></button>
       <div class="head-actions" :class="{ 'head-actions--open': menuOpen }">
         <button type="button" @click="togglePin">{{ thread.pinned ? t('workbench.head.unpin') : t('workbench.head.pin') }}</button>
-        <button type="button" :disabled="!canStop || stopping" @click="stopCurrent">{{ stopping ? t('workbench.head.stopping') : t('workbench.head.stop') }}</button>
-        <button type="button" :disabled="!latestJobID" @click="openDetails">{{ t('workbench.head.detail') }}</button>
+        <!-- 终端会话（relay）是本机的 agent 会话，不是 job：没有可停止的执行，也没有 job 详情。 -->
+        <template v-if="!isRelay">
+          <button type="button" data-test="menu-stop" :disabled="!canStop || stopping" @click="stopCurrent">{{ stopping ? t('workbench.head.stopping') : t('workbench.head.stop') }}</button>
+          <button type="button" data-test="menu-detail" :disabled="!latestJobID" @click="openDetails">{{ t('workbench.head.detail') }}</button>
+        </template>
         <template v-if="thread.kind === 'relay'">
           <button type="button" @click="refreshEmbeddedSession">{{ t('workbench.relay.refresh') }}</button>
           <button v-for="mode in embeddedRelayModes" :key="mode" type="button" @click="setEmbeddedRelay(mode)">{{ t(`workbench.relay.${mode}`) }}</button>
           <button type="button" @click="removeEmbeddedSession">{{ t('workbench.relay.remove') }}</button>
         </template>
+        <div class="mobile-id mono" data-test="menu-session-id">{{ t('workbench.head.sessionId') }}: <span class="mobile-id-value">{{ sessionIdText }}</span></div>
         <div class="mobile-meta">
           {{ thread.agent || thread.kind }} · {{ thread.project_key || t('workbench.list.unassigned') }} · {{ thread.cwd || '—' }} · {{ t('workbench.row.turns', { n: thread.turns }) }} · {{ usageText() }}
         </div>
@@ -1008,6 +1017,16 @@ onUnmounted(() => {
   }
   .head-actions button:hover {
     background: var(--sunken);
+  }
+  .mobile-id {
+    padding: var(--s1) var(--s2) 0;
+    color: var(--ink-3);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+  }
+  .mobile-id-value {
+    color: var(--ink-2);
+    user-select: all;
   }
   .mobile-meta {
     padding: var(--s1) var(--s2);
