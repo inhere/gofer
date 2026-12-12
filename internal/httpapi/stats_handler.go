@@ -10,6 +10,7 @@ import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/runner"
+	"github.com/inhere/gofer/internal/util"
 )
 
 type statsResp struct {
@@ -283,7 +284,11 @@ func (s *Server) scopedProjectKeys(scope func(project string) bool) []string {
 // buildStatsGlobal is the unrestricted /v1/stats payload: every caller without a ceiling, and the
 // shared `stats` snapshot frame.
 func (s *Server) buildStatsGlobal() (statsResp, *statsErr) {
+	// stats.slow: one WARN with the time of each store call when the whole build is slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("stats.slow")
 	byStatus, err := s.jobs.Meta().CountJobsByStatus()
+	timer.Mark("count_jobs")
 	if err != nil {
 		return statsResp{}, &statsErr{"count jobs failed", err.Error()}
 	}
@@ -299,6 +304,7 @@ func (s *Server) buildStatsGlobal() (statsResp, *statsErr) {
 	}
 
 	schedules, err := s.jobs.Meta().ListSchedules("", false)
+	timer.Mark("schedules")
 	if err != nil {
 		return statsResp{}, &statsErr{"list schedules failed", err.Error()}
 	}
@@ -310,6 +316,7 @@ func (s *Server) buildStatsGlobal() (statsResp, *statsErr) {
 	}
 
 	pending, err := s.jobs.ListPendingInteractions()
+	timer.Mark("pending")
 	if err != nil {
 		return statsResp{}, &statsErr{"list pending interactions failed", err.Error()}
 	}
@@ -321,19 +328,23 @@ func (s *Server) buildStatsGlobal() (statsResp, *statsErr) {
 	}
 
 	dbStats, err := s.jobs.Meta().DBStats(statsDBBudget)
+	timer.Mark("db")
 	if err != nil {
 		return statsResp{}, &statsErr{"read db stats failed", err.Error()}
 	}
 	sessStats, err := s.jobs.Meta().SessionStats(time.UnixMilli(nowMillis()).Unix())
+	timer.Mark("sessions")
 	if err != nil {
 		return statsResp{}, &statsErr{"read session stats failed", err.Error()}
 	}
 	usageStats, err := s.jobs.Meta().UsageStats(time.UnixMilli(nowMillis()).Unix(), statsUsageWindows, statsUsageBudget)
+	timer.Mark("usage")
 	if err != nil {
 		return statsResp{}, &statsErr{"read usage stats failed", err.Error()}
 	}
 
 	sessUsage, err := s.jobs.Meta().SessionUsageStats(time.UnixMilli(nowMillis()).Unix(), statsUsageWindows)
+	timer.Mark("session_usage")
 	if err != nil {
 		return statsResp{}, &statsErr{"read session usage stats failed", err.Error()}
 	}

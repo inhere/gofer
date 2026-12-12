@@ -195,6 +195,14 @@ func (s *Store) FinishWorkSummary(id int64, state, jobID, errText string) error 
 // FailStaleWorkSummaries settles runs left `running` before cutoff (the process died
 // under them).
 func (s *Store) FailStaleWorkSummaries(cutoff int64) error {
+	// Probe without the write lock; nothing is usually stale.
+	var one int
+	switch err := s.db.QueryRow(`SELECT 1 FROM work_summaries WHERE state = 'running' AND at < ? LIMIT 1`, cutoff).Scan(&one); {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	_, err := s.db.Exec(`UPDATE work_summaries SET state = 'failed', error = 'interrupted' WHERE state = 'running' AND at < ?`, cutoff)

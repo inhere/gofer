@@ -331,14 +331,11 @@ func (s *Store) bumpEnrollCounter(id, col string) (int, error) {
 // DeleteEndedWorkerEnrollmentsBefore removes rows in an ended state (everything but
 // pending / accepting / accepted) created before cutoff and returns how many.
 func (s *Store) DeleteEndedWorkerEnrollmentsBefore(cutoff int64) (int, error) {
-	s.writeMu.Lock()
-	res, err := s.db.Exec(`DELETE FROM worker_enrollments WHERE state NOT IN (?,?,?) AND created_at<?`,
+	n, err := s.deleteInBatches(`worker_enrollments`, `state NOT IN (?,?,?) AND created_at<?`,
 		EnrollPending, EnrollAccepting, EnrollAccepted, cutoff)
-	s.writeMu.Unlock()
 	if err != nil {
 		return 0, fmt.Errorf("jobstore: prune worker enrollments: %w", err)
 	}
-	n, _ := res.RowsAffected()
 	if n > 0 {
 		s.emit(Change{Kind: ChangeWorkerEnrollment})
 	}

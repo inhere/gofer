@@ -20,6 +20,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/notify"
 	"github.com/inhere/gofer/internal/runner"
+	"github.com/inhere/gofer/internal/util"
 )
 
 // Notifier is the outbound seam (job.Service implements it): the service knows WHEN a
@@ -1091,7 +1092,11 @@ func (s *Service) BuildDigestScopedIn(lang i18n.Lang, now time.Time, allow func(
 	if lang == "" {
 		lang = s.lang("")
 	}
+	// work.digest_slow: one WARN splitting the build into the item read and the rest.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("work.digest_slow")
 	items, err := s.store.ListWorkItems(jobstore.WorkListOpts{IncludeClosed: true, Limit: 2000})
+	timer.Mark("list_items")
 	if err != nil {
 		return Digest{}, err
 	}
@@ -1167,6 +1172,7 @@ func (s *Service) BuildDigestScopedIn(lang i18n.Lang, now time.Time, allow func(
 		b.WriteString("\n\n" + i18n.T(lang, "work.digest.empty"))
 	}
 	d.Text = b.String()
+	timer.Mark("render")
 	return d, nil
 }
 

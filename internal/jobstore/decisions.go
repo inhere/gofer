@@ -446,6 +446,16 @@ func (s *Store) expireDueDecisions() error {
 }
 
 func (s *Store) expireDueLocked() (int64, error) {
+	// Read-only probe first: this runs on every read path, and taking writeMu just to find
+	// nothing due made every reader queue behind the writers.
+	var one int
+	switch err := s.db.QueryRow(`SELECT 1 FROM plan_decisions WHERE state='OPEN' AND asked_at + timeout_sec <= ? LIMIT 1`,
+		s.unixNow()).Scan(&one); {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, nil
+	case err != nil:
+		return 0, fmt.Errorf("jobstore: probe due decisions: %w", err)
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	// released_at is the deadline, not the scan time: expiry is lazy, so the scan

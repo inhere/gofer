@@ -6,6 +6,7 @@ import (
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/util"
 	"github.com/inhere/gofer/internal/work"
 )
 
@@ -58,6 +59,9 @@ func (s *Service) digest(lang i18n.Lang, now time.Time, q Query) (Digest, error)
 	if since <= 0 {
 		since = startOfDay(now).Unix()
 	}
+	// today.digest_slow: one WARN naming which part of the digest was slow.
+	timer := util.NewPhaseTimer()
+	defer timer.Report("today.digest_slow")
 	var counts jobstore.JobOutcomeCounts
 	var err error
 	if q.Projects != nil {
@@ -65,6 +69,7 @@ func (s *Service) digest(lang i18n.Lang, now time.Time, q Query) (Digest, error)
 	} else {
 		counts, err = s.d.Store.JobOutcomesSince(since)
 	}
+	timer.Mark("job_outcomes")
 	if err != nil {
 		return Digest{}, err
 	}
@@ -72,6 +77,7 @@ func (s *Service) digest(lang i18n.Lang, now time.Time, q Query) (Digest, error)
 	if s.d.Work != nil {
 		// BuildDigestScoped(nil) is BuildDigest: an unrestricted caller reads exactly what it did.
 		wd, err := s.d.Work.BuildDigestScopedIn(lang, now, q.ProjectAllowed)
+		timer.Mark("work_digest")
 		if err != nil {
 			return Digest{}, err
 		}

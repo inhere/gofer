@@ -1407,13 +1407,20 @@ func (s *Store) ReleaseSessionHandedOff(sid string) (bool, error) {
 // relay turn sends no heartbeat while it waits, so its silence is measured from the
 // turn's deadline instead of its last beat.
 func (s *Store) MarkStaleSessionsOffline(cutoff int64) (int64, error) {
-	s.writeMu.Lock()
-	res, err := s.db.Exec(`UPDATE agent_sessions SET state='offline'
-  WHERE state NOT IN ('ended','offline','handed_off')
+	const staleWhere = ` WHERE state NOT IN ('ended','offline','handed_off')
     AND COALESCE(last_seen_at,0) < ?
     AND NOT EXISTS (SELECT 1 FROM plan_decisions d
-      WHERE d.session_id = agent_sessions.session_id AND d.state='OPEN' AND d.asked_at + d.timeout_sec > ?)`,
-		cutoff, cutoff)
+      WHERE d.session_id = agent_sessions.session_id AND d.state='OPEN' AND d.asked_at + d.timeout_sec > ?)`
+	// Probe without the write lock: the sweep runs on a timer and usually finds nothing.
+	var one int
+	switch perr := s.db.QueryRow(`SELECT 1 FROM agent_sessions`+staleWhere+` LIMIT 1`, cutoff, cutoff).Scan(&one); {
+	case errors.Is(perr, sql.ErrNoRows):
+		return 0, nil
+	case perr != nil:
+		return 0, fmt.Errorf("jobstore: probe stale sessions: %w", perr)
+	}
+	s.writeMu.Lock()
+	res, err := s.db.Exec(`UPDATE agent_sessions SET state='offline'`+staleWhere, cutoff, cutoff)
 	s.writeMu.Unlock()
 	if err != nil {
 		return 0, fmt.Errorf("jobstore: mark stale sessions offline: %w", err)

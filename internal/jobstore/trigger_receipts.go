@@ -176,13 +176,10 @@ func (s *Store) ListTriggerReceipts(triggerName string, limit int) ([]TriggerRec
 // as a new one; a claimed receipt that expired is deleted too (the reconciler normally
 // settles it long before).
 func (s *Store) PruneTriggerReceipts(now int64) (int, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	res, err := s.db.Exec(`DELETE FROM trigger_receipts WHERE expires_at<=?`, now)
+	n, err := s.deleteInBatches(`trigger_receipts`, `expires_at<=?`, now)
 	if err != nil {
 		return 0, fmt.Errorf("jobstore: prune trigger receipts: %w", err)
 	}
-	n, _ := res.RowsAffected()
 	return int(n), nil
 }
 
