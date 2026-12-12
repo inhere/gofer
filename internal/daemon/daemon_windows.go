@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -120,10 +121,12 @@ func startDetached(exe string, args, env []string, logPath string, strict bool) 
 			return nil, err
 		}
 		// A caller job that forbids breakaway forces the child to remain in that
-		// job. Keep the compatibility retry, but make the lifecycle risk visible:
-		// the caller can take the background process down when its job ends.
-		slog.Warn("daemon.breakaway_denied", "error", err,
-			"warning", "后台进程仍在调用方的 job 内，调用方结束时会被一起结束")
+		// job. Keep the compatibility retry, and say what that means: only a job
+		// with KILL_ON_JOB_CLOSE takes the background process down when it closes.
+		// A job without it (e.g. the one a service host keeps gofer serve in, which
+		// a `job run --allow-detach` command inherits) leaves the process running,
+		// so warning there sends the operator after a problem that does not exist.
+		logBreakawayDenied(err, callerJobKillsOnClose())
 		if err := start(detachFlags); err != nil {
 			_ = lf.Close()
 			return nil, err
@@ -279,3 +282,29 @@ func SessionInfo() Session {
 // group to signal here (the child broke away from our job object on purpose), so only
 // the process itself is ended.
 func KillDetached(p *os.Process) error { return p.Kill() }
+
+// callerJobKillsOnClose reports whether the job object this process is in ends its
+// processes when it closes (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE). A nil job handle
+// queries the calling process's own job. When the answer cannot be read it reports
+// true: the warning is the safe side of an unknown.
+func callerJobKillsOnClose() bool {
+	var info windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	err := windows.QueryInformationJobObject(0, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), nil)
+	if err != nil {
+		return true
+	}
+	return info.BasicLimitInformation.LimitFlags&windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE != 0
+}
+
+// logBreakawayDenied records that the daemon stayed in its caller's job object, as a
+// warning only when that job will end it on close.
+func logBreakawayDenied(err error, killsOnClose bool) {
+	if killsOnClose {
+		slog.Warn("daemon.breakaway_denied", "error", err,
+			"warning", "后台进程仍在调用方的 job 内，调用方结束时会被一起结束")
+		return
+	}
+	slog.Info("daemon.breakaway_denied", "error", err, "kill_on_close", false,
+		"note", "后台进程仍在调用方的 job 内；该 job 未设置关闭即结束，调用方结束后它继续运行")
+}

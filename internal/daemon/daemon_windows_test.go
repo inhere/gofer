@@ -178,3 +178,85 @@ func TestTerminateMissingTargetReportsHint(t *testing.T) {
 		t.Fatalf("error must carry the manual-stop hint (KillHint), got: %v", err)
 	}
 }
+
+// TestCallerJobKillsOnClose puts a helper into a Job Object with and without
+// KILL_ON_JOB_CLOSE and has it report what callerJobKillsOnClose sees: the
+// breakaway warning is only true for the first kind (gofer-f13f).
+func TestCallerJobKillsOnClose(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		flags uint32
+		want  string
+	}{
+		{"kill-on-close", windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, "true"},
+		{"no-kill-on-close", 0, "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			self, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			gate := filepath.Join(dir, "gate")
+			result := filepath.Join(dir, "result")
+			cmd := exec.Command(self, "-test.run=^TestCallerJobKillsOnCloseHelper$")
+			cmd.Env = append(os.Environ(), "GOFER_KOC_HELPER=1", "GOFER_KOC_GATE="+gate, "GOFER_KOC_RESULT="+result)
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+			job, err := windows.CreateJobObject(nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer windows.CloseHandle(job)
+			info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{
+				LimitFlags: tc.flags,
+			}}
+			if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+				uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
+				t.Fatal(err)
+			}
+			proc, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(cmd.Process.Pid))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer windows.CloseHandle(proc)
+			if err := windows.AssignProcessToJobObject(job, proc); err != nil {
+				t.Skipf("host prevents nested test Job Object: %v", err)
+			}
+			if err := os.WriteFile(gate, []byte("go"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(data); got != tc.want {
+				t.Fatalf("callerJobKillsOnClose() in a job with flags %#x = %s, want %s", tc.flags, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCallerJobKillsOnCloseHelper(t *testing.T) {
+	if os.Getenv("GOFER_KOC_HELPER") != "1" {
+		return
+	}
+	gate := os.Getenv("GOFER_KOC_GATE")
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		if _, err := os.Stat(gate); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for Job Object assignment")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := os.WriteFile(os.Getenv("GOFER_KOC_RESULT"), []byte(fmt.Sprint(callerJobKillsOnClose())), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

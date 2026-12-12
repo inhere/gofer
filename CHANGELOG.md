@@ -12,6 +12,7 @@
 ## [未发布]
 
 ### 修复
+- **Windows 后台启动不再误报「会被一起结束」**：`gofer serve -d` / `gofer worker -d` 脱离调用方 job object 被拒时，先查这个 job object 是否设置了关闭即结束；没设（例如在 `gofer job run --allow-detach` 里启动）就只记一条说明，不再告警。设了的仍照旧告警。
 - **Web 工作台（终端会话与手机布局）**：终端会话（本机 agent 会话的中继）不是 job，PC 和手机上都不再显示「停止」与「打开 job 详情」；手机对话页的菜单里显示会话 ID；底栏收起后的展开按钮改在底部居中（以前贴在右下角）。
 
 - **Windows：后台运行的 serve / worker 及其子进程不再弹出控制台窗口**：`-d` 后台进程以前用 `DETACHED_PROCESS` 启动（完全没有控制台），于是它每起一个控制台程序（git、claude.cmd 等）Windows 都要新开一个可见的控制台窗口。现在改用 `CREATE_NO_WINDOW`：后台进程有一个隐藏的控制台，子孙进程继承它，不再弹窗；停止仍走命名事件，不受影响。
