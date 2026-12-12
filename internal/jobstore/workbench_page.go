@@ -308,6 +308,8 @@ func (s *Store) workbenchThreadKeys(q WorkbenchPageQuery) ([]WorkbenchThreadKey,
 //     there one" is answered by that key alone.
 func (s *Store) windowedWorkbenchKeys(q WorkbenchPageQuery, floor int64, pinned string) ([]WorkbenchThreadKey, error) {
 	rowSQL := workbenchThreadRowSQL(q.IncludeInternal)
+	timer := newStepTimer()
+	defer timer.logIfSlow("jobstore.workbench_keys_slow", workbenchPageSlow)
 	rows, err := s.db.Query(workbenchSpecialSQL(rowSQL), pinned, q.Project)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: workbench special threads: %w", err)
@@ -332,6 +334,7 @@ func (s *Store) windowedWorkbenchKeys(q WorkbenchPageQuery, floor int64, pinned 
 		return nil, fmt.Errorf("jobstore: workbench special threads rows: %w", err)
 	}
 	_ = rows.Close()
+	timer.mark("special")
 	sessions, _ := json.Marshal(append([]string{}, sessionIDs...))
 	lone, _ := json.Marshal(append([]string{}, jobIDs...))
 	special, _ := json.Marshal(append([]string{}, specials...))
@@ -341,6 +344,7 @@ func (s *Store) windowedWorkbenchKeys(q WorkbenchPageQuery, floor int64, pinned 
 	if err != nil {
 		return nil, err
 	}
+	timer.mark("window")
 	known := make([]string, 0, len(keys))
 	for _, k := range keys {
 		known = append(known, k.ID)
@@ -351,6 +355,7 @@ func (s *Store) windowedWorkbenchKeys(q WorkbenchPageQuery, floor int64, pinned 
 	if err != nil {
 		return nil, err
 	}
+	timer.mark("probe")
 	keys = append(keys, probe...)
 	sort.Slice(keys, func(i, j int) bool {
 		if keys[i].Activity != keys[j].Activity {
