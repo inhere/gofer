@@ -5,12 +5,31 @@ import type { WorkbenchSourceCounts, WorkbenchStatus } from '../api/types'
 // 来源页签的值；'' = 全部（接口不带 source）。
 export type HistorySource = '' | 'acp' | 'pty' | 'relay'
 
+// 时间范围：只看这段时间内有活动的会话（进行中 / 置顶的不受限）。默认只看最近的，
+// 打开页面不必把全部历史都扫一遍；'all' = 全部历史。
+export type HistoryRange = '1d' | '3d' | '7d' | '30d' | 'all'
+export const HISTORY_RANGES: readonly HistoryRange[] = ['1d', '3d', '7d', '30d', 'all']
+export const DEFAULT_HISTORY_RANGE: HistoryRange = '7d'
+const RANGE_SECONDS: Record<Exclude<HistoryRange, 'all'>, number> = {
+  '1d': 86400,
+  '3d': 3 * 86400,
+  '7d': 7 * 86400,
+  '30d': 30 * 86400,
+}
+
+// rangeSeconds 是时间范围对应的秒数；'all' 返回 0（不限）。
+export function rangeSeconds(range: HistoryRange | undefined): number {
+  const r = range ?? DEFAULT_HISTORY_RANGE
+  return r === 'all' ? 0 : RANGE_SECONDS[r]
+}
+
 export interface HistoryFilters {
   project?: string
   agent?: string
   runner?: string
   status?: WorkbenchStatus | ''
   q?: string
+  range?: HistoryRange
 }
 
 export interface HistoryPage {
@@ -33,8 +52,9 @@ export function historyQuery(filters: HistoryFilters, source: HistorySource, pag
     counts: page.counts || undefined,
     limit: page.limit,
     cursor: page.cursor || undefined,
-    // since=1 = 全部历史（默许；不传就是接口的默认时间窗）。
-    since: 1,
+    // 'all' 用 since=1（全部历史）；其余用 active_within（最近 N 秒内有活动）。
+    since: rangeSeconds(filters.range) > 0 ? undefined : 1,
+    active_within: rangeSeconds(filters.range) || undefined,
   }
 }
 

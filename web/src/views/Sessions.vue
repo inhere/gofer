@@ -36,8 +36,11 @@ import { acpThreadIsEnded, acpThreadJobLink, acpThreadLink } from '../utils/acpT
 import { canContinueThread, continueThread } from '../utils/sessionContinue'
 import {
   countFor,
+  DEFAULT_HISTORY_RANGE,
+  HISTORY_RANGES,
   historyQuery,
   historyTabs,
+  type HistoryRange,
   type HistorySource,
 } from '../utils/sessionHistory'
 import { findQuery, findRowTarget } from '../utils/sessionFind'
@@ -79,6 +82,12 @@ const statusFilter = ref<WorkbenchStatus | ''>('')
 const searchInput = ref('')
 const activeQuery = ref('')
 const onlyLive = ref(false)
+// 时间范围默认只看最近活跃的（见 utils/sessionHistory.ts）。
+const range = ref<HistoryRange>(DEFAULT_HISTORY_RANGE)
+// 窗口内已经翻到底：服务端仍会给「更早还有」的游标（指向窗口下沿之外），再翻只会拿到空页。
+const windowExhausted = ref(false)
+// 条数单独一个请求、晚于列表返回：序号防止慢的旧请求覆盖新筛选的结果。
+let countsSeq = 0
 const meta = ref<MetaResp>({ projects: [], agents: [], runners: [], workers: [] })
 
 const tabItems = computed(() =>
@@ -187,6 +196,7 @@ function currentFilters() {
     runner: runnerFilter.value || undefined,
     status: statusFilter.value,
     q: activeQuery.value,
+    range: range.value,
   }
 }
 
@@ -203,9 +213,6 @@ async function loadHistory(reset = true): Promise<void> {
         ...historyQuery(currentFilters(), sourceOf(activeTab.value), {
           limit: PAGE_SIZE,
           cursor: reset ? undefined : cursor.value,
-          // counts 与 source / 分页无关：第一页（含切页签、改筛选）都带上，条数才不会掉成 0；
-          // 追加更早的一页时不必重算。
-          counts: reset,
         }),
         live: onlyLive.value || undefined,
       },
@@ -214,9 +221,13 @@ async function loadHistory(reset = true): Promise<void> {
     threads.value = reset
       ? rows
       : [...threads.value, ...rows.filter((row) => !threads.value.some((old) => old.id === row.id))]
-    counts.value = resp.counts ?? counts.value
     cursor.value = resp.next_cursor ?? ''
-    hasMore.value = !!resp.has_more && !!resp.next_cursor
+    // 窗口模式下追加的一页是空的：窗口已翻到底，不再显示「加载更多」，改提示放宽时间范围。
+    windowExhausted.value = !reset && rows.length === 0 && range.value !== 'all'
+    hasMore.value = !!resp.has_more && !!resp.next_cursor && !windowExhausted.value
+    // counts 要把整个时间窗过一遍，比列表慢得多：列表先显示，条数随后单独取。
+    // 与 source / 分页无关，追加更早的一页时不必重算。
+    if (reset) void loadCounts()
     expanded.value = new Set([...expanded.value].filter((id) => threads.value.some((row) => row.id === id)))
     error.value = ''
   } catch (e) {
@@ -224,6 +235,19 @@ async function loadHistory(reset = true): Promise<void> {
   } finally {
     loading.value = false
     loadingMore.value = false
+  }
+}
+
+async function loadCounts(): Promise<void> {
+  const seq = ++countsSeq
+  try {
+    const resp = await listWorkbenchThreads({
+      ...historyQuery(currentFilters(), '', { limit: 1, counts: true }),
+      live: onlyLive.value || undefined,
+    })
+    if (seq === countsSeq) counts.value = resp.counts ?? counts.value
+  } catch {
+    // 条数只是页签上的附加信息：取不到就保留原来的。
   }
 }
 
@@ -293,7 +317,7 @@ function openFound(row: AgentSession): void {
   openDrawer(target.sid)
 }
 
-watch([project, agentFilter, runnerFilter, statusFilter, onlyLive], () => { void reload() })
+watch([project, agentFilter, runnerFilter, statusFilter, onlyLive, range], () => { void reload() })
 watch(activeTab, () => { void loadHistory() })
 // 开关切换：打开时若已经有输入就立即按查找跑一轮，关掉时回到历史列表（列表可能已过期）。
 watch(findMode, (on) => {
@@ -477,6 +501,12 @@ onUnmounted(() => {
                 <option v-for="item in statusOptions" :key="item.value || 'all'" :value="item.value">{{ item.label }}</option>
               </select>
             </label>
+            <label class="filter-field">
+              <span>{{ t('sessions.history.range') }}</span>
+              <select v-model="range" data-test="history-range">
+                <option v-for="item in HISTORY_RANGES" :key="item" :value="item">{{ t(`sessions.history.range.${item}`) }}</option>
+              </select>
+            </label>
             <label class="check">
               <input v-model="onlyLive" type="checkbox" data-test="history-live" />
               {{ t('sessions.history.onlyLive') }}
@@ -646,7 +676,8 @@ onUnmounted(() => {
           <button v-if="!findMode && hasMore" class="act" type="button" :disabled="loadingMore" data-test="history-load-more" @click="loadHistory(false)">
             {{ loadingMore ? t('sessions.acp.loadingMore') : t('sessions.acp.loadMore') }}
           </button>
-          <div v-else-if="!findMode && !loading && !error && threads.length === 0" class="empty">{{ t('sessions.history.empty') }}</div>
+          <div v-else-if="!findMode && windowExhausted" class="empty" data-test="history-window-end">{{ t('sessions.history.windowEnd') }}</div>
+          <div v-else-if="!findMode && !loading && !error && threads.length === 0" class="empty">{{ t(range === 'all' ? 'sessions.history.empty' : 'sessions.history.emptyInRange') }}</div>
         </section>
       </template>
     </Tabs>

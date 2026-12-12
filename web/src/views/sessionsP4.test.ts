@@ -21,7 +21,8 @@ describe('sessions page P4', () => {
     expect(page).toContain("relay: t('sessions.tab.relay')")
     // 条数来自接口 counts（与列表同一过滤、不受 source 与分页影响）。
     expect(page).toContain("'': t('sessions.history.all')")
-    expect(page).toContain('counts: reset')
+    // 条数在列表之后单独取（见 sessionsRangeCounts.test.ts），过滤条件与列表相同。
+    expect(page).toContain("historyQuery(currentFilters(), '', { limit: 1, counts: true })")
   })
 
   it('filters by project through the URL and by agent / runner / status', () => {

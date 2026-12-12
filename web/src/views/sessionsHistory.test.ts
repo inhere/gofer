@@ -136,8 +136,15 @@ describe('session history page', () => {
       source: 'acp',
       counts: true,
       limit: 50,
-      since: 1,
+      // 默认只看最近 7 天有活动的（不再一打开就扫全部历史）。
+      active_within: 7 * 86400,
     })
+    expect(query.since).toBeUndefined()
+    // 「全部」才走 since=1。
+    const all = historyQuery({ range: 'all' }, '', {})
+    expect(all.since).toBe(1)
+    expect(all.active_within).toBeUndefined()
+    expect(historyQuery({ range: '1d' }, '', {}).active_within).toBe(86400)
     // 没有筛选时不发空串（空串会被当成有效过滤值）。
     const empty = historyQuery({}, '', {})
     expect(empty.project).toBeUndefined()

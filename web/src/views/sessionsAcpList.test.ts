@@ -16,9 +16,10 @@ describe('ACP sessions in the history list', () => {
   })
 
   it('includes finished sessions by default and keeps paging', () => {
-    // since: 1 = 整个历史（含已结束，由 utils/sessionHistory 统一给）；分页用 cursor 追加更早的一页。
+    // 已结束的也在列表里：时间范围只按活动时间筛（默认最近 7 天，选「全部」时 since=1），
+    // 不按状态；分页用 cursor 追加更早的一页。
     const helper = Object.values(import.meta.glob('../utils/sessionHistory.ts', { eager: true, query: '?raw', import: 'default' }))[0] as string
-    expect(helper).toContain('since: 1')
+    expect(helper).toContain('since: rangeSeconds(filters.range) > 0 ? undefined : 1')
     expect(source).toContain('historyQuery(')
     expect(source).toContain("cursor: reset ? undefined : cursor.value")
     expect(source).toContain('data-test="history-load-more"')
