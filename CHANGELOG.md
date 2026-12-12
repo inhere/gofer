@@ -12,6 +12,7 @@
 ## [未发布]
 
 ### 修复
+- **会话页（/sessions）打开更快**：列表带各页签条数时，与分页无关的共享数据（待答交互、决策、计划、偏好等）以前每扫一页都重新加载一次，现在同一请求只加载一次。单页加载超过 300ms 时，server 日志记录分段耗时（`jobstore.workbench_page_slow` / `jobstore.workbench_shared_slow`）。
 - **Windows 后台启动不再误报「会被一起结束」**：`gofer serve -d` / `gofer worker -d` 脱离调用方 job object 被拒时，先查这个 job object 是否设置了关闭即结束；没设（例如在 `gofer job run --allow-detach` 里启动）就只记一条说明，不再告警。设了的仍照旧告警。
 - **Web 工作台（终端会话与手机布局）**：终端会话（本机 agent 会话的中继）不是 job，PC 和手机上都不再显示「停止」与「打开 job 详情」；手机对话页的菜单里显示会话 ID；底栏收起后的展开按钮改在底部居中（以前贴在右下角）。
 

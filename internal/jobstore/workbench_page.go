@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"time"
 )
 
 // WorkbenchPageQuery selects one keyset page of workbench threads, newest activity first.
@@ -29,6 +31,12 @@ type WorkbenchPageQuery struct {
 	// PinnedIDs are the caller's pinned thread ids.
 	PinnedIDs       []string
 	IncludeInternal bool
+	// Shared, when set, is a snapshot of an earlier page of the SAME request: its
+	// window-independent parts (pending interactions, decisions, plans, prefs, awaiting
+	// turns, stalled ids) are reused instead of loaded again. Those parts do not depend on
+	// the page, and loading them is most of a page's fixed cost, so a request that walks
+	// several pages (a filtered listing, the per-source counts) loads them once.
+	Shared *WorkbenchSnapshot
 }
 
 // WorkbenchThreadKey is one thread's position in the activity order.
@@ -99,6 +107,7 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 	if q.CursorAt > 0 || q.CursorID != "" {
 		hasCursor = 1
 	}
+	start := time.Now()
 	cte := workbenchThreadCTE(q.IncludeInternal)
 	var page WorkbenchPage
 	if hasCursor == 0 {
@@ -130,10 +139,14 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 			return WorkbenchPage{}, fmt.Errorf("jobstore: workbench page below floor: %w", err)
 		}
 	}
-	snap, err := s.loadWorkbenchShared(callerID)
-	if err != nil {
+	keysAt := time.Now()
+	var snap WorkbenchSnapshot
+	if q.Shared != nil {
+		snap = q.Shared.sharedPart()
+	} else if snap, err = s.loadWorkbenchShared(callerID); err != nil {
 		return WorkbenchPage{}, err
 	}
+	sharedAt := time.Now()
 	var sessionIDs, jobIDs, relayIDs []string
 	for _, k := range page.Keys {
 		switch {
@@ -152,7 +165,24 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 		return WorkbenchPage{}, err
 	}
 	page.Snapshot = snap
+	if total := time.Since(start); total >= workbenchPageSlow {
+		slog.Info("jobstore.workbench_page_slow", "total_ms", total.Milliseconds(),
+			"keys_ms", keysAt.Sub(start).Milliseconds(), "shared_ms", sharedAt.Sub(keysAt).Milliseconds(),
+			"shared_reused", q.Shared != nil, "rows_ms", time.Since(sharedAt).Milliseconds(), "threads", len(page.Keys))
+	}
 	return page, nil
+}
+
+// workbenchPageSlow is the page load time from which LoadWorkbenchPage logs where the
+// time went (thread keys, the shared parts, the page's rows).
+const workbenchPageSlow = 300 * time.Millisecond
+
+// sharedPart is the snapshot without its page rows (jobs and relay sessions): the parts
+// LoadWorkbenchPage can carry from one page of a request to the next.
+func (snap *WorkbenchSnapshot) sharedPart() WorkbenchSnapshot {
+	out := *snap
+	out.Jobs, out.Sessions = nil, nil
+	return out
 }
 
 func (s *Store) queryWorkbenchKeys(query string, args ...any) ([]WorkbenchThreadKey, error) {

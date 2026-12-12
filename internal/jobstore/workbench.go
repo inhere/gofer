@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"time"
 )
 
 const workbenchCallerSeenBaselineThreadID = "__caller_seen_baseline__"
@@ -296,43 +298,54 @@ func (s *Store) LoadWorkbenchSnapshot(callerID string, since int64, includeInter
 // pending interactions, stalled jobs, open decisions, blocked plans and the caller's prefs.
 // Jobs and Sessions are left for the caller to fill.
 func (s *Store) loadWorkbenchShared(callerID string) (WorkbenchSnapshot, error) {
+	lap := newStepTimer()
+	defer lap.logIfSlow("jobstore.workbench_shared_slow", workbenchPageSlow)
 	pending, err := s.ListPendingInteractions()
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("pending")
 	stalled, err := s.listWorkbenchStalledJobs()
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("stalled")
 	// Keep the decision channel's existing lazy-expiry contract before selecting
 	// OPEN relay/project decisions for the attention projection.
 	if err := s.expireDueDecisions(); err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("expire")
 	relayDecisions, err := s.listWorkbenchDecisions(true)
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("relay_decisions")
 	blockedPlans, err := s.listWorkbenchBlockedPlans()
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("blocked_plans")
 	openPlanDecisions, err := s.listWorkbenchDecisions(false)
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("plan_decisions")
 	decisionPlans, err := s.listWorkbenchDecisionPlans()
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("decision_plans")
 	prefs, err := s.ListWorkbenchThreadPrefs(callerID)
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("prefs")
 	awaiting, err := s.ListMarkedAwaitingTurns()
 	if err != nil {
 		return WorkbenchSnapshot{}, err
 	}
+	lap.mark("awaiting")
 	return WorkbenchSnapshot{
 		AwaitingTurns:       awaiting,
 		PendingInteractions: pending,
@@ -512,4 +525,32 @@ func (s *Store) listWorkbenchDecisionPlans() ([]Plan, error) {
 		return nil, fmt.Errorf("jobstore: list workbench decision plan rows: %w", err)
 	}
 	return out, nil
+}
+
+// stepTimer records how long each named step of a multi-query load took, for a slow-load
+// log line that says which query to look at.
+type stepTimer struct {
+	start, last time.Time
+	steps       []any
+}
+
+func newStepTimer() *stepTimer {
+	now := time.Now()
+	return &stepTimer{start: now, last: now}
+}
+
+// mark closes the step that ran since the previous mark (or the start) under name.
+func (t *stepTimer) mark(name string) {
+	now := time.Now()
+	t.steps = append(t.steps, name+"_ms", now.Sub(t.last).Milliseconds())
+	t.last = now
+}
+
+// logIfSlow logs every step's time once the whole load took at least threshold.
+func (t *stepTimer) logIfSlow(msg string, threshold time.Duration) {
+	total := time.Since(t.start)
+	if total < threshold {
+		return
+	}
+	slog.Info(msg, append([]any{"total_ms", total.Milliseconds()}, t.steps...)...)
 }

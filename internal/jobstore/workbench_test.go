@@ -259,3 +259,37 @@ func TestLoadWorkbenchPageOfflineSessionStaysInItsWindow(t *testing.T) {
 	assert.Eq(t, []string{"r:relay-idle"}, got)
 	assert.True(t, first.BelowFloor)
 }
+
+// TestLoadWorkbenchPageReusesSharedParts: a later page of the same request carries the
+// window-independent parts of the first one instead of loading them again (they were most
+// of a page's fixed cost, paid once per page by the per-source counts), while the page's
+// own rows are still loaded for that page.
+func TestLoadWorkbenchPageReusesSharedParts(t *testing.T) {
+	s := openTest(t)
+	for i, id := range []string{"a", "b"} {
+		rec := sampleJob("job-"+id, "alpha", int64(1000+i))
+		rec.Status, rec.SessionID, rec.UpdatedAt, rec.Interactive = "done", id, int64(1000+i), true
+		assert.NoErr(t, s.UpsertJob(rec))
+	}
+	assert.NoErr(t, s.UpsertWorkbenchThreadPref(WorkbenchThreadPref{CallerID: "alice", ThreadID: "s:a", Title: "before"}))
+	first, err := s.LoadWorkbenchPage("alice", WorkbenchPageQuery{Limit: 1})
+	assert.NoErr(t, err)
+	assert.Len(t, first.Snapshot.Prefs, 1)
+
+	// Changed after the first page: a page that reuses the shared parts must not see it,
+	// which proves it did not load them again.
+	assert.NoErr(t, s.UpsertWorkbenchThreadPref(WorkbenchThreadPref{CallerID: "alice", ThreadID: "s:b", Title: "after"}))
+	last := first.Keys[len(first.Keys)-1]
+	next, err := s.LoadWorkbenchPage("alice", WorkbenchPageQuery{Limit: 1, CursorAt: last.Activity, CursorID: last.ID, Shared: &first.Snapshot})
+	assert.NoErr(t, err)
+	assert.Len(t, next.Snapshot.Prefs, 1)
+	assert.Eq(t, "before", next.Snapshot.Prefs[0].Title)
+	// The page's own rows are its own, not the first page's.
+	assert.Len(t, next.Snapshot.Jobs, 1)
+	assert.Eq(t, "a", next.Snapshot.Jobs[0].SessionID)
+
+	// Without Shared the page loads them, and sees the change.
+	fresh, err := s.LoadWorkbenchPage("alice", WorkbenchPageQuery{Limit: 1, CursorAt: last.Activity, CursorID: last.ID})
+	assert.NoErr(t, err)
+	assert.Len(t, fresh.Snapshot.Prefs, 2)
+}

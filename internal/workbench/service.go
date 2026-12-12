@@ -229,6 +229,7 @@ func (s *Service) listPage(callerID string, query Query) (Response, error) {
 		page, err := s.store.LoadWorkbenchPage(callerID, jobstore.WorkbenchPageQuery{
 			Since: since, CursorAt: curAt, CursorID: curID, Limit: max(limit, pageScanBatch),
 			Project: query.Project, PinnedIDs: pinned, IncludeInternal: query.IncludeInternal,
+			Shared: sharedOf(&first, firstSet),
 		})
 		if err != nil {
 			return Response{}, err
@@ -289,7 +290,7 @@ func (s *Service) listPage(callerID string, query Query) (Response, error) {
 	// never change a number.
 	var counts *ThreadSourceCounts
 	if query.Counts {
-		tally, err := s.countSources(callerID, query, since, seenBaseline, pinned)
+		tally, err := s.countSources(callerID, query, since, seenBaseline, pinned, sharedOf(&first, firstSet))
 		if err != nil {
 			return Response{}, err
 		}
@@ -308,7 +309,7 @@ func (s *Service) listPage(callerID string, query Query) (Response, error) {
 // threadPassesFilters), so each tab's number equals the rows that tab returns over all
 // pages. It walks the window with the same storage calls a page walk would make and keeps
 // no threads.
-func (s *Service) countSources(callerID string, query Query, since, seenBaseline int64, pinned []string) (ThreadSourceCounts, error) {
+func (s *Service) countSources(callerID string, query Query, since, seenBaseline int64, pinned []string, shared *jobstore.WorkbenchSnapshot) (ThreadSourceCounts, error) {
 	var counts ThreadSourceCounts
 	needle := strings.ToLower(strings.TrimSpace(query.Q))
 	var curAt int64
@@ -317,9 +318,13 @@ func (s *Service) countSources(callerID string, query Query, since, seenBaseline
 		page, err := s.store.LoadWorkbenchPage(callerID, jobstore.WorkbenchPageQuery{
 			Since: since, CursorAt: curAt, CursorID: curID, Limit: pageScanBatch,
 			Project: query.Project, PinnedIDs: pinned, IncludeInternal: query.IncludeInternal,
+			Shared: shared,
 		})
 		if err != nil {
 			return counts, err
+		}
+		if shared == nil {
+			shared = &page.Snapshot
 		}
 		for _, p := range projectThreads(page.Snapshot, seenBaseline, s.relaySupervision(), s.now().Unix()) {
 			if !threadPassesFilters(p.thread, query, needle) {
@@ -1191,4 +1196,13 @@ func decodeCursor(cursor string) (int64, string, error) {
 		return 0, "", ErrInvalidCursor
 	}
 	return at, id, nil
+}
+
+// sharedOf is the snapshot a later page of the same request reuses the window-independent
+// parts of (see jobstore.WorkbenchPageQuery.Shared), or nil before the first page loaded.
+func sharedOf(first *jobstore.WorkbenchSnapshot, loaded bool) *jobstore.WorkbenchSnapshot {
+	if !loaded {
+		return nil
+	}
+	return first
 }
