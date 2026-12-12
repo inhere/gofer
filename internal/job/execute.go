@@ -227,11 +227,30 @@ func (s *Service) execute(entry *jobEntry, run runner.Runner, gates execGates, r
 		// local queue. Start the deadline only after its started frame arrives.
 		var cancelCause context.CancelCauseFunc
 		runCtx, cancelCause = context.WithCancelCause(ctx)
-		var remoteTimer *time.Timer
+		// remoteTimer is armed by markStarted, which runs on the worker connection's
+		// goroutine (the started frame), while the defer below runs on this one: both go
+		// through timerMu. timerDone keeps a started frame that arrives after execute has
+		// returned from arming a timer nobody would stop.
+		var (
+			timerMu     sync.Mutex
+			remoteTimer *time.Timer
+			timerDone   bool
+		)
+		armRemoteTimer := func(d time.Duration) {
+			timerMu.Lock()
+			defer timerMu.Unlock()
+			if timerDone {
+				return
+			}
+			remoteTimer = time.AfterFunc(d, func() { cancelCause(context.DeadlineExceeded) })
+		}
 		defer func() {
+			timerMu.Lock()
+			timerDone = true
 			if remoteTimer != nil {
 				remoteTimer.Stop()
 			}
+			timerMu.Unlock()
 			cancelCause(context.Canceled)
 		}()
 		var startedOnce sync.Once
@@ -252,12 +271,12 @@ func (s *Service) execute(entry *jobEntry, run runner.Runner, gates execGates, r
 				s.recordEvent(req.JobID, EventJobRunning, map[string]any{"remote": true})
 				if req.Forward == nil || !req.Forward.Session {
 					if timeout > 0 {
-						remoteTimer = time.AfterFunc(timeout, func() { cancelCause(context.DeadlineExceeded) })
+						armRemoteTimer(timeout)
 					}
 				} else if req.Forward.MaxSessionSec > 0 {
 					// A remote session is bounded by its worker-owned max-session limit;
 					// the ordinary submit timeout is not a whole-job deadline.
-					remoteTimer = time.AfterFunc(time.Duration(req.Forward.MaxSessionSec+60)*time.Second, func() { cancelCause(context.DeadlineExceeded) })
+					armRemoteTimer(time.Duration(req.Forward.MaxSessionSec+60) * time.Second)
 				}
 			})
 		}
