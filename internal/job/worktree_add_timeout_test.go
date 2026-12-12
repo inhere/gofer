@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/util"
 )
 
 // `git worktree add` 的超时与失败清理（gofer-zbhd）：add 要 checkout 整棵树，冷缓存 / 慢盘
@@ -46,9 +47,12 @@ func slowWorktreeAdd(t *testing.T) {
 func worktreeRegisteredAt(t *testing.T, repo, path string) bool {
 	t.Helper()
 	list := gitOutIn(t, repo, "worktree", "list", "--porcelain")
-	want := filepath.ToSlash(filepath.Clean(path))
+	// git prints the resolved spelling (long names on Windows, /private/var on macOS) while
+	// a test holds t.TempDir()'s (RUNNER~1, /var): compare resolved paths, the way
+	// pruneWorktreeRegistration does. RealPath resolves a missing path through its parent.
+	want := util.RealPath(path)
 	for _, line := range strings.Split(list, "\n") {
-		if entry, ok := strings.CutPrefix(line, "worktree "); ok && filepath.ToSlash(filepath.Clean(entry)) == want {
+		if entry, ok := strings.CutPrefix(line, "worktree "); ok && samePath(util.RealPath(filepath.FromSlash(entry)), want) {
 			return true
 		}
 	}

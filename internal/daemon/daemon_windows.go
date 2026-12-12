@@ -306,5 +306,5 @@ func logBreakawayDenied(err error, killsOnClose bool) {
 		return
 	}
 	slog.Info("daemon.breakaway_denied", "error", err, "kill_on_close", false,
-		"note", "后台进程仍在调用方的 job 内；该 job 未设置关闭即结束，调用方结束后它继续运行")
+		"note", "the daemon stays in the caller's job object, which has no KILL_ON_JOB_CLOSE: it keeps running after the caller ends")
 }
