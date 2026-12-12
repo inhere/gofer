@@ -70,9 +70,13 @@ func workbenchThreadRowSQL(includeInternal bool) string {
 	if includeInternal {
 		visible = `1=1`
 	}
-	return visible + ` AND (COALESCE(interactive,0)<>0 OR COALESCE(session_state_json,'')<>'')
+	return visible + ` AND ` + workbenchThreadJobSQL + `
     AND (?2='' OR project_key=?2)`
 }
+
+// workbenchThreadJobSQL keeps the jobs that make a thread (interactive or resident-session
+// ones); it is also idx_jobs_thread_updated's predicate, so keep the spelling identical.
+const workbenchThreadJobSQL = `(COALESCE(interactive,0)<>0 OR COALESCE(session_state_json,'')<>'')`
 
 // workbenchTidSQL is a job row's thread id.
 const workbenchTidSQL = `CASE WHEN COALESCE(session_id,'')<>'' THEN 's:' || session_id ELSE 'j:' || id END`
@@ -295,7 +299,7 @@ func (s *Store) workbenchThreadKeys(q WorkbenchPageQuery) ([]WorkbenchThreadKey,
 // jobs table. sliceWorkbenchKeys only ever looks at (a) the exceptions, (b) the ordinary
 // threads with activity >= floor and (c) whether an ordinary thread below the floor
 // exists after the cursor, so the list holds:
-//   - every candidate thread: one with a row updated since the floor (idx_jobs_updated),
+//   - every candidate thread: one with a row updated since the floor (idx_jobs_thread_updated),
 //     a live row (idx_jobs_live) or a pin. A live or pinned one gets its activity / live /
 //     pin flags over ALL its rows through the session_id index and the primary key; a
 //     merely recent one over its rows since the floor (its newest row is among them).

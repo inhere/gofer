@@ -220,11 +220,11 @@ func TestWorkbenchPageQueryPlansAvoidTableScan(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		"rows":      {listWorkbenchJobsByThreadSQL(workbenchVisibleSQL), []any{`["a"]`, `["b"]`}},
-		"rows-int":  {listWorkbenchJobsByThreadSQL(`1=1`), []any{`["a"]`, `["b"]`}},
-		"special":   {workbenchSpecialSQL(rowSQL), []any{`["j:a"]`, ""}},
-		"window":    {workbenchWindowKeysSQL(rowSQL), []any{`["j:a"]`, "", `["a"]`, `["b"]`, int64(5000), `["s:a"]`}},
-		"probe":     {workbenchProbeSQL(rowSQL), []any{`["j:a"]`, "", int64(5000), `["s:a"]`}},
+		"rows":     {listWorkbenchJobsByThreadSQL(workbenchVisibleSQL), []any{`["a"]`, `["b"]`}},
+		"rows-int": {listWorkbenchJobsByThreadSQL(`1=1`), []any{`["a"]`, `["b"]`}},
+		"special":  {workbenchSpecialSQL(rowSQL), []any{`["j:a"]`, ""}},
+		"window":   {workbenchWindowKeysSQL(rowSQL), []any{`["j:a"]`, "", `["a"]`, `["b"]`, int64(5000), `["s:a"]`}},
+		"probe":    {workbenchProbeSQL(rowSQL), []any{`["j:a"]`, "", int64(5000), `["s:a"]`}},
 	} {
 		rows, err := s.db.Query(`EXPLAIN QUERY PLAN `+c.sql, c.args...)
 		assert.NoErr(t, err)
@@ -237,6 +237,13 @@ func TestWorkbenchPageQueryPlansAvoidTableScan(t *testing.T) {
 		}
 		assert.NoErr(t, rows.Err())
 		_ = rows.Close()
+		// The window rows and the probe must come from the thread-only partial index: a
+		// plain updated_at index still visits every batch job of the window.
+		if name == "window" || name == "probe" {
+			if !strings.Contains(strings.Join(plan, "\n"), "idx_jobs_thread_updated") {
+				t.Errorf("%s: idx_jobs_thread_updated not used:\n%s", name, strings.Join(plan, "\n"))
+			}
+		}
 		for _, d := range plan {
 			// A scan of the partial live index reads only the non-terminal rows.
 			if strings.HasPrefix(d, "SCAN jobs") && !strings.Contains(d, "idx_jobs_live") {

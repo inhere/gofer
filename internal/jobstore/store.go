@@ -170,11 +170,15 @@ var schemaStmts = []string{
 	// (jobs of one agent inside a time window) — the read behind `gofer agent status`,
 	// the web badge and the pre-dispatch decision.
 	`CREATE INDEX IF NOT EXISTS idx_jobs_agent_started ON jobs(agent, started_at)`,
-	// idx_jobs_updated and idx_jobs_live serve the windowed workbench thread keys (the
-	// jobs touched since the floor; the non-terminal ones whatever their age) so a page of
-	// recent threads does not scan the whole table. The live index's predicate is
-	// workbenchNonTerminalSQL, spelled the same so the planner can match it.
-	`CREATE INDEX IF NOT EXISTS idx_jobs_updated ON jobs(updated_at)`,
+	// idx_jobs_thread_updated and idx_jobs_live serve the windowed workbench thread keys
+	// (the thread jobs touched since the floor; the non-terminal ones whatever their age)
+	// so a page of recent threads does not scan the whole table. The thread index holds
+	// only interactive / resident-session jobs: a plain updated_at index still visited
+	// every batch job of the window and read its wide row to reject it. Both predicates
+	// are spelled exactly as the queries spell them (workbenchThreadJobSQL,
+	// workbenchNonTerminalSQL) so the planner can match them.
+	`DROP INDEX IF EXISTS idx_jobs_updated`,
+	`CREATE INDEX IF NOT EXISTS idx_jobs_thread_updated ON jobs(updated_at) WHERE ` + workbenchThreadJobSQL,
 	`CREATE INDEX IF NOT EXISTS idx_jobs_live ON jobs(updated_at) WHERE status NOT IN ('done','failed','cancelled','timeout','rejected')`,
 	// P1 daily memory synthesis run metadata. Candidates deliberately do not have a
 	// table yet; the result JSON is the only persisted output in this phase.
