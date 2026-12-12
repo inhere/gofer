@@ -126,6 +126,8 @@ type WorkbenchSnapshot struct {
 	// with the shared parts so later pages of the same request slice it instead of
 	// scanning the jobs table again.
 	threadKeys []WorkbenchThreadKey
+	// threadKeysFloor is the window floor the list was built for (0 = every thread).
+	threadKeysFloor int64
 }
 
 // UpsertWorkbenchThreadPref replaces one caller/thread preference row.

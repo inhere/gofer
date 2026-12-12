@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 )
@@ -56,6 +57,26 @@ type WorkbenchPage struct {
 	BelowFloor bool
 }
 
+// workbenchRelayKeySQL is the relay-session branch of the thread keys (tid, act, live,
+// legacy_pin). Parameter: ?2 project.
+const workbenchRelayKeySQL = `SELECT 'r:' || session_id, last_seen_at, CASE WHEN state NOT IN ('` + SessionEnded + `','` + SessionOffline + `') THEN 1 ELSE 0 END, 0
+  FROM agent_sessions
+  WHERE ` + internalSessionSQL + ` AND (?2='' OR project_key=?2)`
+
+// workbenchThreadRowSQL is the row filter of a thread key: the jobs projectThreads keeps
+// (interactive or resident-session ones), visible, inside the project (?2, "" = all).
+func workbenchThreadRowSQL(includeInternal bool) string {
+	visible := workbenchVisibleSQL
+	if includeInternal {
+		visible = `1=1`
+	}
+	return visible + ` AND (COALESCE(interactive,0)<>0 OR COALESCE(session_state_json,'')<>'')
+    AND (?2='' OR project_key=?2)`
+}
+
+// workbenchTidSQL is a job row's thread id.
+const workbenchTidSQL = `CASE WHEN COALESCE(session_id,'')<>'' THEN 's:' || session_id ELSE 'j:' || id END`
+
 // workbenchThreadCTE lists every workbench thread with its activity and exception flag.
 // Parameters: ?1 pinned ids (JSON array), ?2 project ("" = all). Jobs are filtered the way
 // projectThreads keeps them (interactive or resident-session jobs) so a batch job never
@@ -75,9 +96,7 @@ func workbenchThreadCTE(includeInternal bool) string {
     AND (?2='' OR project_key=?2)
   GROUP BY tid
   UNION ALL
-  SELECT 'r:' || session_id, last_seen_at, CASE WHEN state NOT IN ('` + SessionEnded + `','` + SessionOffline + `') THEN 1 ELSE 0 END, 0
-  FROM agent_sessions
-  WHERE ` + internalSessionSQL + ` AND (?2='' OR project_key=?2)
+  ` + workbenchRelayKeySQL + `
 ), t AS (
   SELECT tid, act,
     CASE WHEN live=1 OR legacy_pin=1 OR tid IN (SELECT value FROM json_each(?1)) THEN 1 ELSE 0 END AS exc
@@ -97,7 +116,7 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 	// One scan of the thread CTE per request: the key list (a few hundred rows) is sliced
 	// here instead of running the GROUP BY over the whole jobs table once for the
 	// exceptions, once for the page and once for the below-floor probe of every page.
-	all, err := s.workbenchThreadKeys(q)
+	all, keysFloor, err := s.workbenchThreadKeys(q)
 	if err != nil {
 		return WorkbenchPage{}, err
 	}
@@ -109,7 +128,7 @@ func (s *Store) LoadWorkbenchPage(callerID string, q WorkbenchPageQuery) (Workbe
 	} else if snap, err = s.loadWorkbenchShared(callerID); err != nil {
 		return WorkbenchPage{}, err
 	}
-	snap.threadKeys = all
+	snap.threadKeys, snap.threadKeysFloor = all, keysFloor
 	sharedAt := time.Now()
 	var sessionIDs, jobIDs, relayIDs []string
 	for _, k := range page.Keys {
@@ -171,6 +190,15 @@ func (s *Store) queryWorkbenchKeys(query string, args ...any) ([]WorkbenchThread
 	return out, nil
 }
 
+// listWorkbenchJobsByThreadSQL is the rows query: two index-friendly branches (the session
+// chains through the partial session_id index, which needs `session_id <> ”` spelled out,
+// and the lone jobs through the primary key) instead of one OR over both that scans jobs.
+func listWorkbenchJobsByThreadSQL(visible string) string {
+	return selectCols + ` WHERE ` + visible + ` AND session_id <> '' AND session_id IN (SELECT value FROM json_each(?1))
+  UNION ALL ` + selectCols + ` WHERE ` + visible + ` AND COALESCE(session_id,'')='' AND id IN (SELECT value FROM json_each(?2))
+  ORDER BY started_at ASC, id ASC`
+}
+
 // listWorkbenchJobsByThread loads the job rows of the given session chains and lone jobs.
 func (s *Store) listWorkbenchJobsByThread(sessionIDs, jobIDs []string, includeInternal bool) ([]JobRecord, error) {
 	if len(sessionIDs) == 0 && len(jobIDs) == 0 {
@@ -182,10 +210,7 @@ func (s *Store) listWorkbenchJobsByThread(sessionIDs, jobIDs []string, includeIn
 	}
 	sessions, _ := json.Marshal(append([]string{}, sessionIDs...))
 	jobs, _ := json.Marshal(append([]string{}, jobIDs...))
-	rows, err := s.db.Query(selectCols+` WHERE `+visible+` AND (
-	(COALESCE(session_id,'')<>'' AND session_id IN (SELECT value FROM json_each(?1)))
-	OR (COALESCE(session_id,'')='' AND id IN (SELECT value FROM json_each(?2))))
-  ORDER BY started_at ASC, id ASC`, string(sessions), string(jobs))
+	rows, err := s.db.Query(listWorkbenchJobsByThreadSQL(visible), string(sessions), string(jobs))
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list workbench page jobs: %w", err)
 	}
@@ -229,26 +254,154 @@ func (s *Store) listWorkbenchSessionsByID(ids []string) ([]AgentSession, error) 
 	return out, nil
 }
 
-// workbenchThreadKeys is every thread key of the request's scope (project, pins,
+// workbenchThreadKeys is the thread key list of the request's scope (project, pins,
 // internal rows), newest activity first: the reused list of an earlier page of the same
-// request (WorkbenchPageQuery.Shared), or one scan of the thread CTE.
-func (s *Store) workbenchThreadKeys(q WorkbenchPageQuery) ([]WorkbenchThreadKey, error) {
-	if q.Shared != nil && q.Shared.threadKeys != nil {
-		return q.Shared.threadKeys, nil
+// request (WorkbenchPageQuery.Shared), or one query. With a real window floor (Since > 1)
+// the list holds the threads that can matter to the slicing (see windowedWorkbenchKeys),
+// otherwise every thread (one scan of the thread CTE). It returns the floor the list was
+// built for (0 = every thread).
+func (s *Store) workbenchThreadKeys(q WorkbenchPageQuery) ([]WorkbenchThreadKey, int64, error) {
+	// The probe key answers BelowFloor for a cursor at or above the floor (every thread
+	// below the floor is then after the cursor); a cursor below it needs the full list.
+	floor := int64(0)
+	if q.Since > 1 && (q.CursorAt == 0 && q.CursorID == "" || q.CursorAt >= q.Since) {
+		floor = q.Since
+	}
+	if q.Shared != nil && q.Shared.threadKeys != nil &&
+		(q.Shared.threadKeysFloor == 0 || q.Shared.threadKeysFloor == floor) {
+		return q.Shared.threadKeys, q.Shared.threadKeysFloor, nil
 	}
 	pinned, err := json.Marshal(append([]string{}, q.PinnedIDs...))
 	if err != nil {
-		return nil, fmt.Errorf("jobstore: workbench page: %w", err)
+		return nil, 0, fmt.Errorf("jobstore: workbench page: %w", err)
 	}
-	keys, err := s.queryWorkbenchKeys(workbenchThreadCTE(q.IncludeInternal)+`SELECT tid, act, exc FROM t ORDER BY act DESC, tid DESC`,
-		string(pinned), q.Project)
+	var keys []WorkbenchThreadKey
+	if floor > 0 {
+		keys, err = s.windowedWorkbenchKeys(q, floor, string(pinned))
+	} else {
+		keys, err = s.queryWorkbenchKeys(workbenchThreadCTE(q.IncludeInternal)+`SELECT tid, act, exc FROM t ORDER BY act DESC, tid DESC`,
+			string(pinned), q.Project)
+	}
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if keys == nil {
 		keys = []WorkbenchThreadKey{}
 	}
+	return keys, floor, nil
+}
+
+// windowedWorkbenchKeys builds the key list for a window floor without grouping the whole
+// jobs table. sliceWorkbenchKeys only ever looks at (a) the exceptions, (b) the ordinary
+// threads with activity >= floor and (c) whether an ordinary thread below the floor
+// exists after the cursor, so the list holds:
+//   - every candidate thread: one with a row updated since the floor (idx_jobs_updated),
+//     a live row (idx_jobs_live) or a pin. A live or pinned one gets its activity / live /
+//     pin flags over ALL its rows through the session_id index and the primary key; a
+//     merely recent one over its rows since the floor (its newest row is among them).
+//     Both equal the full CTE's values. A thread outside the candidates has every row
+//     below the floor, none live and no pin: an ordinary thread below the floor;
+//   - the relay sessions (a small table);
+//   - one probe key: the newest ordinary job thread below the floor (the greatest in
+//     (activity desc, id desc) order). For a cursor at or above the floor (the only case
+//     this list is built for) every thread below the floor is after the cursor, so "is
+//     there one" is answered by that key alone.
+func (s *Store) windowedWorkbenchKeys(q WorkbenchPageQuery, floor int64, pinned string) ([]WorkbenchThreadKey, error) {
+	rowSQL := workbenchThreadRowSQL(q.IncludeInternal)
+	rows, err := s.db.Query(workbenchSpecialSQL(rowSQL), pinned, q.Project)
+	if err != nil {
+		return nil, fmt.Errorf("jobstore: workbench special threads: %w", err)
+	}
+	var specials, sessionIDs, jobIDs []string
+	for rows.Next() {
+		var tid string
+		if err := rows.Scan(&tid); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("jobstore: scan workbench special thread: %w", err)
+		}
+		specials = append(specials, tid)
+		switch {
+		case strings.HasPrefix(tid, "s:"):
+			sessionIDs = append(sessionIDs, tid[2:])
+		case strings.HasPrefix(tid, "j:"):
+			jobIDs = append(jobIDs, tid[2:])
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("jobstore: workbench special threads rows: %w", err)
+	}
+	_ = rows.Close()
+	sessions, _ := json.Marshal(append([]string{}, sessionIDs...))
+	lone, _ := json.Marshal(append([]string{}, jobIDs...))
+	special, _ := json.Marshal(append([]string{}, specials...))
+
+	keys, err := s.queryWorkbenchKeys(workbenchWindowKeysSQL(rowSQL),
+		pinned, q.Project, string(sessions), string(lone), floor, string(special))
+	if err != nil {
+		return nil, err
+	}
+	known := make([]string, 0, len(keys))
+	for _, k := range keys {
+		known = append(known, k.ID)
+	}
+	candidates, _ := json.Marshal(known)
+	probe, err := s.queryWorkbenchKeys(workbenchProbeSQL(rowSQL),
+		pinned, q.Project, floor, string(candidates))
+	if err != nil {
+		return nil, err
+	}
+	keys = append(keys, probe...)
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].Activity != keys[j].Activity {
+			return keys[i].Activity > keys[j].Activity
+		}
+		return keys[i].ID > keys[j].ID
+	})
 	return keys, nil
+}
+
+// workbenchSpecialSQL lists the thread ids that are live (have a non-terminal row, found
+// through idx_jobs_live) or pinned (?1 pinned, ?2 project), whatever their age.
+func workbenchSpecialSQL(rowSQL string) string {
+	return `SELECT ` + workbenchTidSQL + ` FROM jobs WHERE ` + rowSQL + ` AND ` + workbenchNonTerminalSQL + `
+  UNION
+  SELECT ` + workbenchTidSQL + ` FROM jobs WHERE ` + rowSQL + ` AND id IN (SELECT substr(value,3) FROM json_each(?1) WHERE substr(value,1,2)='j:')
+  UNION
+  SELECT value FROM json_each(?1) WHERE substr(value,1,2) IN ('s:','j:')`
+}
+
+// workbenchWindowKeysSQL computes the keys of a window (?5 floor): the special threads
+// (?3 their session ids, ?4 their lone job ids, ?6 their thread ids as JSON arrays) over
+// ALL their rows, the other threads touched since the floor over the rows since the
+// floor (their newest row is among them and they have no live row and no pin, so the
+// activity is exact), plus the relay sessions.
+func workbenchWindowKeysSQL(rowSQL string) string {
+	liveCol := `CASE WHEN ` + workbenchNonTerminalSQL + ` THEN 1 ELSE 0 END`
+	pinCol := `CASE WHEN 'j:' || id IN (SELECT value FROM json_each(?1)) THEN 1 ELSE 0 END`
+	return `WITH th AS (
+  SELECT ` + workbenchTidSQL + ` AS tid, updated_at AS act, ` + liveCol + ` AS live, ` + pinCol + ` AS legacy_pin
+  FROM jobs WHERE ` + rowSQL + ` AND session_id <> '' AND session_id IN (SELECT value FROM json_each(?3))
+  UNION ALL
+  SELECT ` + workbenchTidSQL + `, updated_at, ` + liveCol + `, ` + pinCol + `
+  FROM jobs WHERE ` + rowSQL + ` AND COALESCE(session_id,'')='' AND id IN (SELECT value FROM json_each(?4))
+  UNION ALL
+  SELECT ` + workbenchTidSQL + `, updated_at, 0, 0
+  FROM jobs WHERE ` + rowSQL + ` AND updated_at >= ?5 AND ` + workbenchTidSQL + ` NOT IN (SELECT value FROM json_each(?6))
+), g AS (
+  SELECT tid, MAX(act) AS act, MAX(live) AS live, MAX(legacy_pin) AS legacy_pin FROM th GROUP BY tid
+  UNION ALL
+  ` + workbenchRelayKeySQL + `
+)
+SELECT tid, act, CASE WHEN live=1 OR legacy_pin=1 OR tid IN (SELECT value FROM json_each(?1)) THEN 1 ELSE 0 END FROM g`
+}
+
+// workbenchProbeSQL finds the newest ordinary job thread below the floor (?3), leaving
+// out the candidates (?4 the thread ids of the window's keys as a JSON array).
+func workbenchProbeSQL(rowSQL string) string {
+	return `SELECT tid, act, 0 FROM (SELECT ` + workbenchTidSQL + ` AS tid, updated_at AS act
+  FROM jobs WHERE ` + rowSQL + ` AND updated_at < ?3)
+  WHERE tid NOT IN (SELECT value FROM json_each(?4)) ORDER BY act DESC, tid DESC LIMIT 1`
 }
 
 // sliceWorkbenchKeys cuts one page out of the request's key list (newest first, the
