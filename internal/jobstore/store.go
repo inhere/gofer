@@ -170,16 +170,6 @@ var schemaStmts = []string{
 	// (jobs of one agent inside a time window) — the read behind `gofer agent status`,
 	// the web badge and the pre-dispatch decision.
 	`CREATE INDEX IF NOT EXISTS idx_jobs_agent_started ON jobs(agent, started_at)`,
-	// idx_jobs_thread_updated and idx_jobs_live serve the windowed workbench thread keys
-	// (the thread jobs touched since the floor; the non-terminal ones whatever their age)
-	// so a page of recent threads does not scan the whole table. The thread index holds
-	// only interactive / resident-session jobs: a plain updated_at index still visited
-	// every batch job of the window and read its wide row to reject it. Both predicates
-	// are spelled exactly as the queries spell them (workbenchThreadJobSQL,
-	// workbenchNonTerminalSQL) so the planner can match them.
-	`DROP INDEX IF EXISTS idx_jobs_updated`,
-	`CREATE INDEX IF NOT EXISTS idx_jobs_thread_updated ON jobs(updated_at) WHERE ` + workbenchThreadJobSQL,
-	`CREATE INDEX IF NOT EXISTS idx_jobs_live ON jobs(updated_at) WHERE status NOT IN ('done','failed','cancelled','timeout','rejected')`,
 	// P1 daily memory synthesis run metadata. Candidates deliberately do not have a
 	// table yet; the result JSON is the only persisted output in this phase.
 	`CREATE TABLE IF NOT EXISTS memory_synthesis_runs (
@@ -2175,6 +2165,23 @@ func (s *Store) migrate() error {
 		`CREATE INDEX IF NOT EXISTS idx_jobs_status_started ON jobs(status, started_at DESC, id DESC)`,
 	); err != nil {
 		return fmt.Errorf("jobstore: migrate status index: %w", err)
+	}
+	// idx_jobs_thread_updated and idx_jobs_live serve the windowed workbench thread keys
+	// (the thread jobs touched since the floor; the non-terminal ones whatever their age)
+	// so a page of recent threads does not scan the whole table. The thread index holds
+	// only interactive / resident-session jobs: a plain updated_at index still visited
+	// every batch job of the window and read its wide row to reject it. Both predicates
+	// are spelled exactly as the queries spell them (workbenchThreadJobSQL,
+	// workbenchNonTerminalSQL) so the planner can match them. They live here, not in the
+	// base schema: interactive and session_state_json are migration-added columns (G057).
+	for _, stmt := range []string{
+		`DROP INDEX IF EXISTS idx_jobs_updated`,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_thread_updated ON jobs(updated_at) WHERE ` + workbenchThreadJobSQL,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_live ON jobs(updated_at) WHERE ` + workbenchNonTerminalSQL,
+	} {
+		if _, err := s.db.Exec(stmt); err != nil {
+			return fmt.Errorf("jobstore: migrate workbench indexes: %w", err)
+		}
 	}
 	return nil
 }
