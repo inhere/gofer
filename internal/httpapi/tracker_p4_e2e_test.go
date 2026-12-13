@@ -326,11 +326,15 @@ func TestJobIssueLinkAppendsNotes(t *testing.T) {
 		decode(t, r, &jr)
 		return jr.Status == job.StatusDone || jr.Status == job.StatusFailed, jr.Status
 	})
-	syncTracker(t, e)
-	got, err := e.local.Issue(issue.ID)
-	if err != nil || len(got.Notes) == 0 {
-		t.Fatalf("linked notes missing: err=%v issue=%+v", err, got)
-	}
+	// The terminal status comes before the job's wrap-up writes the issue note (G051), so
+	// sync until the note arrives instead of syncing once right after the status flips.
+	var got tracker.Issue
+	wait.For(t, 30*time.Second, "linked issue note", func() (bool, any) {
+		syncTracker(t, e)
+		var err error
+		got, err = e.local.Issue(issue.ID)
+		return err == nil && len(got.Notes) > 0, got.Notes
+	})
 	if got.Status != "in_progress" {
 		t.Fatalf("linked status=%q", got.Status)
 	}
