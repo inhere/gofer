@@ -237,7 +237,7 @@ func openEventWriter(resultDir string, appendExisting bool) (*eventWriter, error
 }
 
 func (w *eventWriter) write(event map[string]any) {
-	if w == nil || w.f == nil {
+	if w == nil || !w.open() {
 		return
 	}
 	if w.mask != nil {
@@ -258,16 +258,33 @@ func (w *eventWriter) write(event map[string]any) {
 	b = append(b, '\n')
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// Re-check under the lock: a permission request handled on the ACP client's read
+	// goroutine can still write while Run's deferred Close runs on the job's goroutine.
+	if w.f == nil {
+		return
+	}
 	if _, err := w.f.Write(b); err != nil {
 		slog.Debug("acp runner: write event", "err", err)
 	}
 }
 
+// open reports whether the writer still has a file (it is nil before open and after Close).
+func (w *eventWriter) open() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.f != nil
+}
+
 func (w *eventWriter) Close() error {
-	if w == nil || w.f == nil {
+	if w == nil {
 		return nil
 	}
+	w.mu.Lock()
 	f := w.f
 	w.f = nil
+	w.mu.Unlock()
+	if f == nil {
+		return nil
+	}
 	return f.Close()
 }
