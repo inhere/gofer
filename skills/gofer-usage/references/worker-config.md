@@ -14,7 +14,7 @@ gofer worker add <worker-id> --ssh <user@host> --project <project>
 gofer worker add <worker-id> --wsl <distro> --project <project>
 ```
 
-命令默认把 worker 安装到用户可写目录：Linux/macOS 为 `~/.local/bin/gofer`，Windows 为 `%LOCALAPPDATA%\gofer\bin\gofer.exe`。自升级需要在运行中可执行文件所在目录创建临时文件并原子替换；系统目录（如 `/usr/local/bin`）通常由 root 拥有，普通 worker 无法写入。
+命令默认把 worker 安装到用户可写目录：Linux/macOS 为 `~/.local/bin/gofer`，Windows 为 `%LOCALAPPDATA%\gofer\bin\gofer.exe`。自升级需要在运行中可执行文件所在目录创建临时文件并原子替换；系统目录（如 `/usr/local/bin`）通常由 root 拥有，普通 worker 无法写入。worker 必须有自己的程序文件副本：若它与受管 server 共用同一个 `gofer` 可执行文件，自升级会被拒绝（`worker init` / `worker -d` 会给出警告），请单独放一份再从该副本重启 worker。
 
 ## 一行接入（server 自带安装脚本）
 

@@ -442,6 +442,9 @@ func runServeManagedStatus(c *gcli.Command, _ []string) error {
 		out.PortOwned, out.Health, out.RegisteredVersion, out.RunningVersion)
 	if out.IdentityError != "" {
 		c.Printf("identity: %s\n", out.IdentityError)
+		for _, line := range identityMismatchHintLines(out) {
+			c.Printf("%s\n", line)
+		}
 	}
 	if len(out.HealthFailing) > 0 {
 		c.Printf("health_failing: %s\n", strings.Join(out.HealthFailing, ", "))

@@ -14,6 +14,21 @@ import (
 // ErrUpgradeDirNotWritable means the running binary cannot be replaced by this user.
 var ErrUpgradeDirNotWritable = errors.New("upgrade directory is not writable")
 
+// ErrUpgradeSharedBinary means the worker runs from the managed server's registered
+// program file; replacing it would move the file the server process is running from.
+var ErrUpgradeSharedBinary = errors.New("worker shares its program file with the managed server")
+
+// SharedBinaryError is the refusal (and the warning text) for a worker whose
+// executable is the managed server's registered binary.
+func SharedBinaryError(exe string) error {
+	return &sharedBinaryError{msg: i18n.T(i18n.Default, "cli.worker.upgrade.shared_binary", map[string]any{"exe": exe})}
+}
+
+type sharedBinaryError struct{ msg string }
+
+func (e *sharedBinaryError) Error() string        { return e.msg }
+func (e *sharedBinaryError) Is(target error) bool { return target == ErrUpgradeSharedBinary }
+
 // UpgradeCapability reports whether this worker can replace its running binary.
 type UpgradeCapability struct {
 	Capable bool

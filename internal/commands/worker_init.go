@@ -212,6 +212,7 @@ func runWorkerInit(c *gcli.Command, info buildinfo.Info) error {
 		c.Printf("%s\n", cliText("cli.worker.init.token_env_failed", "name", workerTokenEnv, "err", err))
 	}
 	c.Printf("%s\n", cliText("cli.worker.init.written", "worker", workerPath, "env", envPath))
+	warnSharedServerBinary(c)
 	c.Printf("%s\n", inlineWorkspaceHint(wsDir))
 
 	rep := buildWorkerDoctorReport(workerPath, timeout, info, workerInitDetector, true)

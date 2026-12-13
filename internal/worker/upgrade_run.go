@@ -46,6 +46,9 @@ type UpgradeDeps struct {
 	// os.Environ()). Upgrade flags already present in Args are stripped.
 	Args    []string
 	Environ []string
+	// SharedWithServer reports whether exe is the managed server's registered binary
+	// (nil: no check). The upgrade is refused before anything is downloaded.
+	SharedWithServer func(exe string) bool
 	// ReadyPath names the readiness marker file for an upgrade id.
 	ReadyPath func(upgradeID string) string
 	// LogPath receives the new process's stdout/stderr.
@@ -129,6 +132,9 @@ func (u *upgradeRun) run(ctx context.Context, req wsproto.Upgrade, accepted func
 	}
 	if exe == "" {
 		return errors.New("upgrade: cannot locate the running executable")
+	}
+	if u.deps.SharedWithServer != nil && u.deps.SharedWithServer(exe) {
+		return SharedBinaryError(exe)
 	}
 	cap := CheckUpgradeCapability(exe)
 	if !cap.Capable {

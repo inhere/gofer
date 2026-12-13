@@ -451,3 +451,52 @@ func TestHandleUpgradeReplies(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+// A worker whose executable is the managed server's registered binary must not
+// replace it: the server process would then run from the parked file. The refusal
+// comes before anything is downloaded, and its reason reaches the hub.
+func TestWorkerUpgradeRefusesServerSharedBinary(t *testing.T) {
+	h := newHarness(t)
+	h.run.deps.SharedWithServer = func(exe string) bool { return exe == h.exe }
+	fetched := false
+	h.run.deps.Fetch = func(context.Context, string, string, int64) error { fetched = true; return nil }
+	err := h.do(context.Background())
+	if !errors.Is(err, ErrUpgradeSharedBinary) {
+		t.Fatalf("err = %v, want ErrUpgradeSharedBinary", err)
+	}
+	if !strings.Contains(err.Error(), h.exe) {
+		t.Fatalf("reason missing from %q", err)
+	}
+	if fetched || len(h.accepted) != 0 || len(h.spawned) != 0 || h.exeContent() != "old-binary" {
+		t.Fatalf("a shared binary must stay untouched: fetched=%v accepted=%v spawned=%d exe=%q", fetched, h.accepted, len(h.spawned), h.exeContent())
+	}
+}
+
+// A worker with its own copy upgrades exactly as before.
+func TestWorkerUpgradeSeparateBinaryProceeds(t *testing.T) {
+	h := newHarness(t)
+	h.writeMarkerOnSpawn()
+	h.run.deps.SharedWithServer = func(string) bool { return false }
+	if err := h.do(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if h.exeContent() != "new-binary" || h.exits != 1 {
+		t.Fatalf("exe=%q exits=%d", h.exeContent(), h.exits)
+	}
+}
+
+// The refusal travels as the failed frame's error (what `worker upgrade` prints).
+func TestHandleUpgradeReportsSharedBinaryReason(t *testing.T) {
+	cl, frames, _ := dialLiveClient(t, &stubJobs{})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cl.upgradeFn = func(context.Context, wsproto.Upgrade, func(string)) error { return SharedBinaryError("/x/gofer") }
+	cl.handleUpgrade(ctx, wsproto.Upgrade{RequestID: "r1"})
+	r, err := wsproto.As[wsproto.UpgradeResult](waitFrame(t, frames, wsproto.TypeUpgradeResult))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.OK || r.Phase != wsproto.UpgradePhaseFailed || !strings.Contains(r.Error, "/x/gofer") {
+		t.Fatalf("frame = %+v", r)
+	}
+}

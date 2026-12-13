@@ -332,6 +332,15 @@ func versionAuthHintLines(m *versionAuthMismatch) []string {
 	}
 }
 
+// identityMismatchHintLines is the recovery advice printed under an identity
+// mismatch: the refusal to stop or upgrade such a process leaves only a manual stop.
+func identityMismatchHintLines(st serveStatusOutput) []string {
+	if !strings.Contains(st.IdentityError, servicemgr.ErrIdentityMismatch.Error()) {
+		return nil
+	}
+	return []string{cliText("cli.daemon.serve.identity_mismatch_hint")}
+}
+
 // statusFileLines reports which config files and which dotenv files this run
 // loaded, so "the service reads another file" is visible without -v.
 func statusFileLines(st *serveStatusOutput) []string {

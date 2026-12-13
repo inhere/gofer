@@ -26,6 +26,7 @@ import (
 	"github.com/inhere/gofer/internal/logx"
 	"github.com/inhere/gofer/internal/project"
 	ptyrunner "github.com/inhere/gofer/internal/runner/pty"
+	"github.com/inhere/gofer/internal/servicemgr"
 	"github.com/inhere/gofer/internal/updatecheck"
 	"github.com/inhere/gofer/internal/worker"
 	"github.com/inhere/gofer/internal/workerprovision"
@@ -836,6 +837,7 @@ func runWorker(c *gcli.Command, _ []string, info buildinfo.Info) error {
 	// (multiple workers per host) and claimed by the real process, foreground or
 	// child (c44/SVC-01).
 	if workerOpts.daemon && !daemon.Daemonized() {
+		warnSharedServerBinary(c)
 		pid, err := daemon.Spawn(daemon.Options{
 			Name:    "worker-" + wc.WorkerID,
 			PIDPath: workerPIDFile(wc.WorkerID),
@@ -950,6 +952,10 @@ func runWorker(c *gcli.Command, _ []string, info buildinfo.Info) error {
 		UpgradeDeps: &worker.UpgradeDeps{
 			ReadyPath: func(string) string { return config.RuntimeFilePath("run", "worker-"+wc.WorkerID+".upgrade-ready") },
 			LogPath:   workerOutFile(wc.WorkerID),
+			SharedWithServer: func(exe string) bool {
+				_, shared := servicemgr.FindServerUsingExe(exe)
+				return shared
+			},
 		},
 		Handover:      handover,
 		PolicyMode:    mode == modePolicy,
@@ -1554,4 +1560,17 @@ func workerProjectDirs(cfg *config.Config) map[string]string {
 		projects[key] = cfg.ExecPath(proj)
 	}
 	return projects
+}
+
+// warnSharedServerBinary prints a warning (never an error) when this process runs
+// from the managed server's registered program file: a later worker self-upgrade
+// would replace the file the server is running from, so it is refused.
+func warnSharedServerBinary(c *gcli.Command) {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	if _, shared := servicemgr.FindServerUsingExe(exe); shared {
+		c.Printf("%s\n", cliText("cli.worker.upgrade.shared_binary_warn", "exe", exe))
+	}
 }
