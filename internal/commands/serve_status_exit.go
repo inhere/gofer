@@ -2,6 +2,7 @@ package commands
 
 import (
 	"net"
+	"strings"
 	"time"
 
 	"github.com/gookit/goutil/errorx"
@@ -74,10 +75,20 @@ func classifyServeStatus(out serveStatusOutput) (state string, code int) {
 	if len(out.HealthFailing) > 0 {
 		return serveStatusStateDegraded, serveStatusExitDegraded
 	}
-	if out.RegisteredVersion != "" && out.RunningVersion != "" && out.RegisteredVersion != out.RunningVersion {
+	if out.RegisteredVersion != "" && out.RunningVersion != "" && versionNumber(out.RegisteredVersion) != versionNumber(out.RunningVersion) {
 		return serveStatusStateDegraded, serveStatusExitDegraded
 	}
 	return serveStatusStateOK, serveStatusExitOK
+}
+
+// versionNumber is the version part of a version string: the running server reports
+// "0.233.0 (abc1234)" while the registration holds "0.233.0", so the commit in brackets
+// must not make the same build look like a mismatch.
+func versionNumber(v string) string {
+	if i := strings.IndexByte(v, ' '); i >= 0 {
+		v = v[:i]
+	}
+	return strings.TrimPrefix(strings.TrimSpace(v), "v")
 }
 
 // serveStatusExitError carries a non-zero verdict as a coded error: gcli turns an

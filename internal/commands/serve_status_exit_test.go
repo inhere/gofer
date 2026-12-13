@@ -47,6 +47,8 @@ func TestClassifyServeStatusExitCodes(t *testing.T) {
 		{"health unverified", mut(func(s *serveStatusOutput) { s.Health = "unverified" }), "degraded", 4},
 		{"stats auth mismatch", mut(func(s *serveStatusOutput) { s.VersionAuthMismatch = &versionAuthMismatch{} }), "degraded", 4},
 		{"version drift", mut(func(s *serveStatusOutput) { s.RunningVersion = "v0.9.0" }), "degraded", 4},
+		{"running version carries its commit", mut(func(s *serveStatusOutput) { s.RunningVersion = "1.0.0 (abc1234)" }), "running", 0},
+		{"version drift with commit", mut(func(s *serveStatusOutput) { s.RunningVersion = "0.9.0 (abc1234)" }), "degraded", 4},
 		// A failing server self-check item is the part-level verdict (design 2026-11-14 §5):
 		// the service runs, one of its parts does not.
 		{"health check failing", mut(func(s *serveStatusOutput) { s.HealthFailing = []string{"disk"} }), "degraded", 4},
