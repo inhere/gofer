@@ -886,6 +886,9 @@ export interface ConfigView {
   entry_sources?: Record<string, string>
   // 库里的值与运行值不同、重启后才生效的条目路径（需重启类字段写入后）；没有时省略。
   pending_restart?: string[]
+  // 写入会被暂存（进程启动时读取）的条目路径，存储模式才有：控制台据此在**写入前**把
+  // 该条目的编辑控件标成「改后需重启」。文件模式下没有这个字段（那里这类条目本来就不能写）。
+  restart_entries?: string[]
   // 顶层 leader 段（plan leader 回合）；配置里没有时不返回。
   leader?: LeaderView
   schedule: ConfigScheduleView
@@ -1403,6 +1406,35 @@ export interface ConfigWriteResp {
   restart_required: string[]
   // 已退役配置段被忽略的提醒（supervisor: / presence:）；没有时不返回。
   warnings?: string[]
+}
+
+// 高危配置（配置入库 P3 T12）：GET /v1/config/exec 的一条值。见 internal/config/exec_write.go
+// 的 ExecItem：path 是 PUT / DELETE /v1/config/exec/{path} 的地址；value 已脱敏（秘密是
+// `***`，原样发回 = 保留库里的值）。
+export interface ConfigExecItem {
+  path: string
+  kind: 'entry' | 'field'
+  entry: string
+  // 生效值来自哪里：file / db / shadowed（未存储模式时没有）。
+  source?: 'file' | 'db' | 'shadowed'
+  // writable=false：文件声明或未入库的条目，只能改配置文件。
+  writable: boolean
+  // restart=true：进程启动时读取，写入会被暂存到下次重启。
+  restart?: boolean
+  // pending_restart=true：库里已改、重启后才生效。
+  pending_restart?: boolean
+  value: unknown
+}
+
+export interface ConfigExecView {
+  items: ConfigExecItem[]
+}
+
+// 高危配置的写入 / 删除响应：restart_required 为真 = 存下了，下一次重启生效。
+export interface ConfigExecWriteResp {
+  status: string
+  path: string
+  restart_required: boolean
 }
 
 export interface ConfigReloadResp {

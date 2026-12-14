@@ -18,6 +18,8 @@ import type {
   AgentsResp,
   ArtifactsResp,
   ConfigAgentDeleteResp,
+  ConfigExecView,
+  ConfigExecWriteResp,
   ConfigReloadResp,
   ServerRestartState,
   ServerRestartView,
@@ -349,6 +351,26 @@ export function putConfigServer(body: Record<string, unknown>): Promise<ConfigWr
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+// 配置入库 P3 T12：高危配置（事件 / 决策 hook、triggers、update、MCP、代理、peer-http
+// runner 与条目内的执行类字段）。读是脱敏视图（秘密为 `***`），写要 config.exec.write。
+// 值里的 `***` 原样发回 = 保留库里的值，所以控制台只需把编辑框里的文本解析出来。
+// 存储模式才有写：文件模式 409、文件声明的条目 400（错误体见 configWriteErrorBody）。
+export function getConfigExec(): Promise<ConfigExecView> {
+  return request<ConfigExecView>('/v1/config/exec')
+}
+
+export function putConfigExec(path: string, value: unknown): Promise<ConfigExecWriteResp> {
+  return request<ConfigExecWriteResp>(`/v1/config/exec/${path}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value }),
+  })
+}
+
+export function deleteConfigExec(path: string): Promise<ConfigExecWriteResp> {
+  return request<ConfigExecWriteResp>(`/v1/config/exec/${path}`, { method: 'DELETE' })
 }
 
 // validateConfig 干跑一次写入：不落盘、不重载，返回影响面与候选 YAML 预览（预览由服务端

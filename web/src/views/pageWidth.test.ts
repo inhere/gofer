@@ -80,6 +80,8 @@ const NESTED_OR_NARROW = [
   './settings/Rules.vue',
   './settings/Tunnels.vue',
   './settings/WorkSettings.vue',
+  // 配置入库 P3 T12：高危配置页
+  './settings/ConfigExec.vue',
 ]
 
 /** 取出 <template> 后的第一个开标签（页面根元素），多行属性也算。 */
