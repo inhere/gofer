@@ -1067,6 +1067,17 @@ server:
 - 文件里声明的这类条目仍然只能改文件（写接口返回 400）；`messenger_command` 仍按高危字段被拒（经 `config.exec.write` 写，同样先存库、重启后生效）。
 - `server.governance` 以前在存储模式下 reload 即生效，现在和上面一样：改库里的值，重启 server 后才生效；文件模式不变（reload 仍读文件里的值并在回执的 `restart_required` 里标出）。
 
+### worker token 在库里只存哈希（存储模式）
+
+库里的 `server.workers.<id>` 条目只存 token 的 sha256（字段 `token_hash`），**从不存明文**，与 job token、入库用户一样：
+
+- 认证时对出示的 token 做 sha256，与 `token_hash` 常量时间比对；文件里写明文 `token` 或 `token_env` 的 worker 条目照旧可用，两种可以同时存在。
+- `gofer worker add` / worker 自助注册（`gofer worker join`）新登记的 worker，token **只在登记那一次给你**：之后 server 端只有哈希，`gofer config export`、web 配置页、审计都看不到明文（`--include-secrets` 导出时显示的是哈希，不是 token）。token 丢了就删掉该 worker 重新登记。
+- 自助注册时 server 在内存里暂存刚发出的 token，直到 worker 确认收下；确认前 server 重启会丢掉这份内存，worker 的轮询得到 409，重新发起注册即可。
+- 升级前 P2 存进库的明文 worker 条目，server 启动时自动改写成哈希（幂等，写一条打码审计）；`gofer config migrate` 把文件里的 worker 移进库时也只存哈希。
+- **回退**：回退到不认识 `token_hash` 的旧版本前，库里的 worker 条目没有 token，旧版本认不出这些 worker；回退后需重新登记（或回退前恢复迁移前备份）。
+- 文件里声明的 worker 也可以写 `token_hash: <sha256 十六进制>` 代替明文 `token`。
+
 ### 存储模式下的命令行
 
 条目只在库里，只读文件的命令会读到不全的表，所以以下命令改为经 server 取数，**server 没运行时明确报错**，不回落到文件：

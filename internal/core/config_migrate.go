@@ -653,6 +653,12 @@ func callerDiff(b, a config.CallerConfig, moved bool, wantHash string) []string 
 // effectiveTree renders a configuration as a plain tree without its callers (compared by
 // identity, see compare).
 func effectiveTree(cfg *config.Config) (map[string]any, error) {
+	// A worker token is compared by its hash: the file holds the literal, the store only
+	// the hash, and both are the same credential.
+	cfg = cfg.Clone()
+	for id, w := range cfg.Server.Workers {
+		cfg.Server.Workers[id] = w.HashedForStore()
+	}
 	raw, err := yaml.Marshal(cfg)
 	if err != nil {
 		return nil, err

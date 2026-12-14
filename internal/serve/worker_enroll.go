@@ -84,8 +84,18 @@ func (c enrollConfig) WorkerToken(id string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	// Enrollment only ever writes literal tokens; a token_env entry has none here.
+	// A token_env entry or an entry stored as a hash has no plaintext here.
 	return w.Token, w.Token != ""
+}
+
+// WorkerTokenFingerprint is the token fingerprint of the registered worker: from the
+// literal token or, for an entry stored in the database, from its token hash.
+func (c enrollConfig) WorkerTokenFingerprint(id string) (string, bool) {
+	w, ok := c.current().Server.Workers[id]
+	if !ok {
+		return "", false
+	}
+	return config.WorkerFingerprintOf(w)
 }
 
 // enrollment bundles what serve starts and stops for the feature.

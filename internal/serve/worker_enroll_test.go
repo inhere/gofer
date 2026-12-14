@@ -222,3 +222,24 @@ func TestPresenceFanOutReachesEnrollmentAndLivePush(t *testing.T) {
 	})
 	expectFrame(t, browser, "inval", "runners") // livepush's behaviour is unchanged
 }
+
+// A worker stored as a hash has no plaintext in the snapshot, but its fingerprint is still
+// the one enrollment compares (the same value the literal token gives).
+func TestEnrollConfigSourceFingerprintOfHashOnlyEntry(t *testing.T) {
+	tok, _ := config.NewWorkerToken()
+	cfg := enrollCfg(true)
+	cfg.Server.Workers = map[string]config.WorkerAuthConfig{
+		"wh": {TokenHash: config.WorkerTokenFingerprint(tok)},
+		"wp": {Token: tok},
+	}
+	src := enrollConfig{current: (&fakeCore{cfg: cfg}).Config}
+	if _, ok := src.WorkerToken("wh"); ok {
+		t.Fatal("a hash-only entry has no plaintext")
+	}
+	for _, id := range []string{"wh", "wp"} {
+		fp, ok := src.WorkerTokenFingerprint(id)
+		if !ok || fp != config.WorkerTokenFingerprint(tok) {
+			t.Fatalf("%s: fingerprint = %q ok=%v", id, fp, ok)
+		}
+	}
+}

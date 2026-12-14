@@ -567,11 +567,13 @@ func validateWith(cfg *Config, refs bool) error {
 	workersByToken := map[string]string{}
 	for _, workerID := range slices.Sorted(maps.Keys(cfg.Server.Workers)) {
 		worker := cfg.Server.Workers[workerID]
-		token := worker.Token
-		if token == "" && worker.TokenEnv != "" {
-			token = os.Getenv(worker.TokenEnv)
+		if h := strings.TrimSpace(worker.TokenHash); h != "" && !isHexSHA256(h) {
+			return fmt.Errorf("server.workers.%s.token_hash must be 64 hex digits (the sha256 of the token)", workerID)
 		}
-		if token == "" {
+		// Compared by credential hash, so a literal token, a token_env value and a
+		// stored hash of the same secret are all recognised as one token.
+		token, ok := worker.CredentialHash(nil)
+		if !ok {
 			continue
 		}
 		if other, exists := workersByToken[token]; exists {

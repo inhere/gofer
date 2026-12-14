@@ -447,6 +447,13 @@ func DescribeServerTokens(sc *ServerConfig, flagToken string, view EnvView) []To
 	slices.Sort(workerIDs) // map order is random; status output must not be
 	for _, id := range workerIDs {
 		wc := sc.Workers[id]
+		if wc.Token == "" && wc.TokenEnv == "" && strings.TrimSpace(wc.TokenHash) != "" {
+			// Stored as a hash only: configured (it authenticates), but there is no secret
+			// here to mask or measure.
+			out = append(out, TokenSource{Role: "worker:" + id, Kind: TokenSourceConfig,
+				Field: "server.workers." + id + ".token_hash", Set: true, Masked: "(sha256 hash)"})
+			continue
+		}
 		out = append(out, credentialTokenSource("worker:"+id, "server.workers."+id+".token",
 			wc.Token, wc.TokenEnv, view))
 	}

@@ -53,6 +53,16 @@ func (e *enrollEnv) WorkerToken(id string) (string, bool) {
 	return tok, ok
 }
 
+func (e *enrollEnv) WorkerTokenFingerprint(id string) (string, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	tok, ok := e.tokens[id]
+	if !ok {
+		return "", false
+	}
+	return config.WorkerTokenFingerprint(tok), true
+}
+
 func (e *enrollEnv) Register(id string, _, _ []string, token string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()

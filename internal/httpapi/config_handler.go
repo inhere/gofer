@@ -723,7 +723,7 @@ func buildWorkerViews(in map[string]config.WorkerAuthConfig) []workerConfigView 
 		wc := in[k]
 		out = append(out, workerConfigView{
 			ID:       k,
-			TokenSet: wc.Token != "" || wc.TokenEnv != "",
+			TokenSet: wc.Token != "" || wc.TokenEnv != "" || wc.TokenHash != "",
 			Labels:   nonNil(wc.Labels),
 		})
 	}

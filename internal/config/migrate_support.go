@@ -138,7 +138,8 @@ func WeakTokenReason(tok string) string {
 }
 
 // ExportYAML renders the merged configuration (file entries, database entries and users;
-// never a token hash) as one YAML document. Without includeSecrets every value the
+// never a user's token hash) as one YAML document. A worker stored in the database
+// exports its token hash (masked unless includeSecrets), never a token. Without includeSecrets every value the
 // placement table marks secret reads as MaskedValue — the same table MaskEntryValue masks
 // the audit rows with.
 func ExportYAML(cfg *Config, includeSecrets bool) ([]byte, error) {

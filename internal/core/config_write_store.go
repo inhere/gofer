@@ -190,6 +190,7 @@ func (c *Core) updateStoreLockedMode(actor string, cur, next *config.Config, exe
 	restore := append(slices.Clone(oldPending), staged...)
 	next.RestoreEntries(cur, restore)
 	next.NoteEntryChanges(hot)
+	next.HashStoredWorkerTokens()
 	next.SetPendingRestart(pendingAfterStage(cur, oldPending, stored, staged))
 	c.reloadLocked(next)
 	return nil

@@ -143,7 +143,7 @@ var fieldPlacements = buildPlacements([]placementGroup{
 		"server.hold", "server.attachments", "server.workers",
 	}},
 	{owner: OwnerDBHot, timing: TimingHot, secret: true, paths: []string{
-		"server.workers.*.token",
+		"server.workers.*.token", "server.workers.*.token_hash",
 		"server.notification.webhooks.*.url", // a webhook url often carries its own credential
 	}},
 	// `interval_seconds` is fixed when the probe loop starts and read only from the file.

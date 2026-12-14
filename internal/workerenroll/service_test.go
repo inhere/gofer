@@ -46,6 +46,7 @@ type fakeEnv struct {
 	disc     []string
 	blocked  map[string]time.Duration
 	limitErr error
+	hashOnly bool // WorkerToken reports no plaintext (an entry stored as a hash)
 }
 
 func (f *fakeEnv) Register(id string, labels, projects []string, token string) error {
@@ -93,8 +94,21 @@ func (f *fakeEnv) Enrollment() Settings { return f.settings }
 func (f *fakeEnv) WorkerToken(id string) (string, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.hashOnly {
+		return "", false // the registered entry holds only the token hash
+	}
 	t, ok := f.tokens[id]
 	return t, ok
+}
+
+func (f *fakeEnv) WorkerTokenFingerprint(id string) (string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.tokens[id]
+	if !ok {
+		return "", false
+	}
+	return config.WorkerTokenFingerprint(t), true
 }
 
 func (f *fakeEnv) Allow(string, time.Time) error { return f.limitErr }
@@ -560,4 +574,52 @@ func TestListAdminHidesNothingButCallerMustStrip(t *testing.T) {
 func TestNewRequiresDependencies(t *testing.T) {
 	_, err := New(Options{})
 	assert.Err(t, err)
+}
+
+// The registered entry may hold only the token hash (store mode): the applicant still gets
+// the token it was issued, repeatably until it confirms; the configuration never has it.
+func TestHashOnlyEntryStillHandsOutIssuedToken(t *testing.T) {
+	h := newHarness(t)
+	h.env.hashOnly = true
+	id, code, secret := h.request(t, "s", "a")
+	_, err := h.svc.Accept(bg, id, AcceptInput{PairingCode: code, WorkerID: "w1", Actor: "admin"})
+	assert.NoErr(t, err)
+	_, plain := h.env.WorkerToken("w1")
+	assert.False(t, plain, "the config exposes no plaintext")
+
+	var first string
+	for i := 0; i < 2; i++ {
+		p, err := h.svc.Poll(bg, id, secret)
+		assert.NoErr(t, err)
+		assert.True(t, strings.HasPrefix(p.Token, "gw_"))
+		if first == "" {
+			first = p.Token
+		}
+		assert.Eq(t, first, p.Token)
+	}
+	e, _ := h.svc.Get(id)
+	assert.Eq(t, config.WorkerTokenFingerprint(first), e.TokenFP)
+	assert.NoErr(t, h.svc.Confirm(bg, id, secret))
+	p, err := h.svc.Poll(bg, id, secret)
+	assert.NoErr(t, err)
+	assert.Eq(t, "", p.Token, "shown once: nothing is handed out after confirm")
+}
+
+// The issued token lives in memory only: a service that did not issue it (a restart) cannot
+// hand it out for a hash-only entry, so the applicant is told to enroll again.
+func TestHashOnlyEntryAfterRestartHasNoTokenToHandOut(t *testing.T) {
+	h := newHarness(t)
+	h.env.hashOnly = true
+	id, code, secret := h.request(t, "s", "a")
+	_, err := h.svc.Accept(bg, id, AcceptInput{PairingCode: code, WorkerID: "w1", Actor: "admin"})
+	assert.NoErr(t, err)
+	restarted, err := New(Options{Store: h.store, Registrar: h.env, Audit: h.env, Config: h.env, Limiter: h.env, Blocker: h.env, Clock: h.clk.Now})
+	assert.NoErr(t, err)
+	p, err := restarted.Poll(bg, id, secret)
+	assert.Eq(t, ErrTokenMismatch, err)
+	assert.Eq(t, "", p.Token)
+	// the first-connect seam only needs the fingerprint, so it still collects.
+	won, err := restarted.MarkCollectedByWorker("w1")
+	assert.NoErr(t, err)
+	assert.True(t, won)
 }

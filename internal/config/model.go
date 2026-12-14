@@ -2198,10 +2198,16 @@ func (p RunnerProbeConfig) ProbeTimeout() time.Duration {
 // it from the named environment variable instead (so the secret stays out of the
 // config file). The worker_id (the map key) is used as the caller id for jobs it
 // runs. Labels are display/scheduling hints only (WP4 auto-scheduling).
+//
+// TokenHash is the hex sha256 of the token, the only form an entry stored in the
+// database holds (never the plaintext, same scheme as job tokens and stored users). A
+// file entry may keep a literal Token or TokenEnv exactly as before; when Token is set it
+// wins over TokenHash.
 type WorkerAuthConfig struct {
-	Token    string   `yaml:"token,omitempty"`
-	TokenEnv string   `yaml:"token_env,omitempty"`
-	Labels   []string `yaml:"labels,omitempty"`
+	Token     string   `yaml:"token,omitempty"`
+	TokenEnv  string   `yaml:"token_env,omitempty"`
+	TokenHash string   `yaml:"token_hash,omitempty"`
+	Labels    []string `yaml:"labels,omitempty"`
 }
 
 // CallerConfig identifies one authenticated submitter (C2). Token is the literal

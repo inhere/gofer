@@ -131,6 +131,20 @@ func (c *Config) NoteEntryChanges(changes []EntryChange) {
 	}
 }
 
+// HashStoredWorkerTokens drops the plaintext token of every worker entry that lives in the
+// database, keeping its hash: the database holds only the hash, so the configuration a
+// write publishes must not keep a plaintext the next reload would not have either.
+func (c *Config) HashStoredWorkerTokens() {
+	if c == nil {
+		return
+	}
+	for id, w := range c.Server.Workers {
+		if w.Token != "" && c.EntrySource("server.workers."+id) == EntrySourceDB {
+			c.Server.Workers[id] = w.HashedForStore()
+		}
+	}
+}
+
 // StoreMerged reports whether the configuration was loaded with the database entries merged
 // over a marked file (store mode).
 func (c *Config) StoreMerged() bool { return c != nil && c.storeMerged }

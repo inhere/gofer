@@ -353,6 +353,13 @@ func (c *Config) applyEntry(e Entry) error {
 	if err := c.setEntryFromPart(ref, part); err != nil {
 		return err
 	}
+	// A stored worker entry written before token hashing still holds a plaintext token:
+	// keep only its hash in memory (the persistent rewrite is core's startup migration).
+	if ref.isMap && ref.normalized() == "server.workers.*" {
+		if w, ok := c.Server.Workers[ref.key]; ok {
+			c.Server.Workers[ref.key] = w.HashedForStore()
+		}
+	}
 	c.entrySources[ref.path] = EntrySourceDB
 	return nil
 }
@@ -567,6 +574,10 @@ func entriesOfRoot(root reflect.Value) []Entry {
 			if f, ok := entryField(cp, child); ok {
 				f.Set(reflect.Zero(f.Type()))
 			}
+		}
+		// A worker entry never reaches the database (or an export) with its plaintext token.
+		if w, ok := cp.Interface().(WorkerAuthConfig); ok {
+			cp.Set(reflect.ValueOf(w.HashedForStore()))
 		}
 		if cp.IsZero() {
 			return

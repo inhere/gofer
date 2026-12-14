@@ -58,8 +58,10 @@ func newConfigExportCmd() *gcli.Command {
 		Name: "export",
 		Desc: cliText("cli.config.export.desc"),
 		Help: `Prints the configuration the server runs with: file entries, database entries and users
-(never a token hash) as one YAML document. Secret fields are masked; --include-secrets shows
-them and needs the root administrator. -o writes the document to a file with mode 0600.
+as one YAML document (a user's token hash is never shown). Secret fields are masked;
+--include-secrets shows them and needs the root administrator. A worker stored in the database
+has only its token hash (never the token), shown with --include-secrets; a worker still in the
+file keeps the literal token the file holds. -o writes the document to a file with mode 0600.
 
 --offline reads the files and the database of a stopped server directly (it takes the database
 lock, so it refuses while a server is running); there --include-secrets needs no permission,

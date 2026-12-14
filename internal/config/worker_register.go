@@ -1,13 +1,18 @@
 package config
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
+	"strings"
+
+	yaml "github.com/goccy/go-yaml"
 )
 
 var workerIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -34,6 +39,60 @@ func NewWorkerToken() (string, error) {
 func WorkerTokenFingerprint(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
+}
+
+// HashedForStore returns w as the database holds it: a literal Token becomes its sha256
+// TokenHash and the plaintext is dropped (a stored worker entry never carries the secret).
+// An entry with only a TokenHash (or a TokenEnv) is returned as is, so the call is
+// idempotent. The hash is stored lowercase.
+func (w WorkerAuthConfig) HashedForStore() WorkerAuthConfig {
+	if w.Token != "" {
+		w.TokenHash = WorkerTokenFingerprint(w.Token)
+		w.Token = ""
+	} else if w.TokenHash != "" {
+		w.TokenHash = strings.ToLower(strings.TrimSpace(w.TokenHash))
+	}
+	return w
+}
+
+// CredentialHash is the hex sha256 of the worker's credential and whether the entry has
+// one: the literal Token, the value of TokenEnv, or the stored TokenHash, in that order.
+// getenv resolves TokenEnv (nil means os.Getenv). It is what duplicate detection and the
+// liveness fingerprint compare; it never returns the plaintext.
+func (w WorkerAuthConfig) CredentialHash(getenv func(string) string) (string, bool) {
+	tok := w.Token
+	if tok == "" && w.TokenEnv != "" {
+		if getenv == nil {
+			getenv = os.Getenv
+		}
+		tok = getenv(w.TokenEnv)
+	}
+	if tok != "" {
+		return WorkerTokenFingerprint(tok), true
+	}
+	if h := strings.ToLower(strings.TrimSpace(w.TokenHash)); h != "" {
+		return h, true
+	}
+	return "", false
+}
+
+// HashWorkerEntryText rewrites the YAML text of one stored `server.workers.<id>` entry so
+// it holds the token hash instead of a plaintext token. changed is false when the text
+// has no plaintext token (nothing to convert), which makes the stored-entry migration
+// idempotent.
+func HashWorkerEntryText(valueYAML string) (out string, changed bool, err error) {
+	var w WorkerAuthConfig
+	if err := yaml.Unmarshal([]byte(valueYAML), &w); err != nil {
+		return valueYAML, false, err
+	}
+	if w.Token == "" {
+		return valueYAML, false, nil
+	}
+	text, err := yaml.Marshal(w.HashedForStore())
+	if err != nil {
+		return valueYAML, false, err
+	}
+	return string(bytes.TrimRight(text, "\n")), true, nil
 }
 
 // RegisterWorkerInto registers worker id in cfg: server.workers, runners and the
@@ -95,7 +154,7 @@ func RemoveWorkerFrom(cfg *Config, id, expectFingerprint string) (removed bool, 
 		return false, ErrWorkerNotFound
 	}
 	if expectFingerprint != "" &&
-		subtle.ConstantTimeCompare([]byte(WorkerTokenFingerprint(w.Token)), []byte(expectFingerprint)) != 1 {
+		subtle.ConstantTimeCompare([]byte(workerFingerprint(w)), []byte(expectFingerprint)) != 1 {
 		return false, ErrWorkerFingerprintMismatch
 	}
 	delete(cfg.Server.Workers, id)
@@ -119,6 +178,17 @@ func RemoveWorkerFrom(cfg *Config, id, expectFingerprint string) (removed bool, 
 	}
 	return true, nil
 }
+
+// workerFingerprint is the token fingerprint of a registered worker whatever form its
+// credential is stored in (literal token or stored hash).
+func workerFingerprint(w WorkerAuthConfig) string {
+	h, _ := w.CredentialHash(nil)
+	return h
+}
+
+// WorkerFingerprintOf is the token fingerprint (hex sha256) of the worker's credential
+// and whether it has one: the same value for a literal token and for a stored hash.
+func WorkerFingerprintOf(w WorkerAuthConfig) (string, bool) { return w.CredentialHash(nil) }
 
 func containsString(list []string, want string) bool {
 	for _, item := range list {

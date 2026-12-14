@@ -5,7 +5,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
 )
 
@@ -76,7 +75,7 @@ func (s *Service) Reconcile() (SweepResult, error) { return s.Sweep(true) }
 // request finishes as accepted with a fresh collect deadline; otherwise it goes back to
 // pending while its decision window is open, or to expired.
 func (s *Service) reconcileAccepting(e jobstore.WorkerEnrollment) (bool, error) {
-	if token, ok := s.cfg.WorkerToken(e.WorkerID); ok && e.TokenFP != "" && fpEqual(config.WorkerTokenFingerprint(token), e.TokenFP) {
+	if fp, ok := s.cfg.WorkerTokenFingerprint(e.WorkerID); ok && e.TokenFP != "" && fpEqual(fp, e.TokenFP) {
 		won, err := s.st.FinishWorkerEnrollmentAccept(e.ID, s.now()+s.cfg.Enrollment().collect())
 		if err == nil && won {
 			s.audit.Record(AuditAccept, e.ID, systemActor)

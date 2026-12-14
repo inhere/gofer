@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/inhere/gofer/internal/config"
@@ -93,8 +94,13 @@ func (s Settings) maxPending() int {
 type ConfigSource interface {
 	// Enrollment returns the enrollment settings.
 	Enrollment() Settings
-	// WorkerToken returns the token configured for worker id in server.workers.
+	// WorkerToken returns the PLAINTEXT token configured for worker id in server.workers.
+	// ok is false when the entry has none: an entry stored in the database holds only the
+	// token hash, so the plaintext is never recoverable from the configuration.
 	WorkerToken(id string) (token string, ok bool)
+	// WorkerTokenFingerprint returns the token fingerprint (hex sha256) of worker id,
+	// whether the entry holds the plaintext or only the stored hash.
+	WorkerTokenFingerprint(id string) (fp string, ok bool)
 }
 
 // Registrar writes and revokes worker registrations; serve implements it with
@@ -142,6 +148,35 @@ type Service struct {
 	limiter Limiter
 	blocker SourceBlocker
 	clock   func() time.Time
+
+	// issued holds the plaintext token of an accepted, not yet collected enrollment (keyed
+	// by enrollment id). The registered entry keeps only the hash, so this is the one
+	// place the applicant's token lives until it is collected; it is memory only and a
+	// restart loses it (the uncollected registration is then revoked by the sweep and the
+	// applicant enrolls again).
+	issuedMu sync.Mutex
+	issued   map[string]string
+}
+
+func (s *Service) holdIssued(id, token string) {
+	s.issuedMu.Lock()
+	defer s.issuedMu.Unlock()
+	if s.issued == nil {
+		s.issued = map[string]string{}
+	}
+	s.issued[id] = token
+}
+
+func (s *Service) issuedToken(id string) string {
+	s.issuedMu.Lock()
+	defer s.issuedMu.Unlock()
+	return s.issued[id]
+}
+
+func (s *Service) forgetIssued(id string) {
+	s.issuedMu.Lock()
+	defer s.issuedMu.Unlock()
+	delete(s.issued, id)
 }
 
 // New validates opts and returns a Service.
@@ -257,8 +292,17 @@ func (s *Service) Poll(_ context.Context, id, secret string) (PollResult, error)
 			}
 			return PollResult{State: jobstore.EnrollExpired}, nil
 		}
-		token, ok := s.cfg.WorkerToken(e.WorkerID)
-		if !ok || !fpEqual(config.WorkerTokenFingerprint(token), e.TokenFP) {
+		fp, ok := s.cfg.WorkerTokenFingerprint(e.WorkerID)
+		if !ok || !fpEqual(fp, e.TokenFP) {
+			return PollResult{State: jobstore.EnrollAccepted, WorkerID: e.WorkerID, CollectUntil: e.CollectUntil}, ErrTokenMismatch
+		}
+		// The registered entry may hold only the hash: hand out the token this service
+		// issued, else the literal one the config still has.
+		token := s.issuedToken(e.ID)
+		if token == "" {
+			token, _ = s.cfg.WorkerToken(e.WorkerID)
+		}
+		if token == "" || !fpEqual(config.WorkerTokenFingerprint(token), e.TokenFP) {
 			return PollResult{State: jobstore.EnrollAccepted, WorkerID: e.WorkerID, CollectUntil: e.CollectUntil}, ErrTokenMismatch
 		}
 		return PollResult{State: jobstore.EnrollAccepted, WorkerID: e.WorkerID, Token: token, CollectUntil: e.CollectUntil}, nil
@@ -288,6 +332,7 @@ func (s *Service) Confirm(_ context.Context, id, secret string) error {
 		if !ok {
 			return ErrWrongState
 		}
+		s.forgetIssued(id)
 		s.audit.Record(AuditCollect, id, e.Source)
 		return nil
 	default:
@@ -389,9 +434,11 @@ func (s *Service) Accept(_ context.Context, id string, in AcceptInput) (AcceptRe
 		}
 		return AcceptResult{}, err
 	}
+	s.holdIssued(id, token)
 	collectUntil := s.now() + s.cfg.Enrollment().collect()
 	ok, err = s.st.FinishWorkerEnrollmentAccept(id, collectUntil)
 	if err != nil || !ok {
+		s.forgetIssued(id)
 		// Registered but the row moved under us (reconcile); do not leave a worker nobody holds.
 		if removed, _ := s.reg.Remove(in.WorkerID, fp); removed {
 			s.reg.Disconnect(in.WorkerID)
@@ -484,12 +531,13 @@ func (s *Service) MarkCollectedByWorker(workerID string) (bool, error) {
 		}
 		return false, err
 	}
-	token, ok := s.cfg.WorkerToken(workerID)
-	if !ok || !fpEqual(config.WorkerTokenFingerprint(token), e.TokenFP) {
+	fp, ok := s.cfg.WorkerTokenFingerprint(workerID)
+	if !ok || !fpEqual(fp, e.TokenFP) {
 		return false, nil
 	}
 	won, err := s.st.TransitionWorkerEnrollment(e.ID, []string{jobstore.EnrollAccepted}, jobstore.EnrollCollected, s.now(), "", "")
 	if err == nil && won {
+		s.forgetIssued(e.ID)
 		s.audit.Record(AuditCollect, e.ID, e.Source)
 	}
 	return won, err
@@ -539,6 +587,7 @@ func (s *Service) revokeAndExpire(e jobstore.WorkerEnrollment, reason string) (b
 	if err != nil || !ok {
 		return false, err
 	}
+	s.forgetIssued(e.ID)
 	removed, rerr := s.reg.Remove(e.WorkerID, e.TokenFP)
 	if removed {
 		s.reg.Disconnect(e.WorkerID)

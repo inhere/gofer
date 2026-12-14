@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -114,6 +115,10 @@ func PrepareServerStore(cfg *config.Config, cfgPath string) (*config.Config, *jo
 	store, err := jobstore.Open(dbPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open metadata store: %w", err)
+	}
+	if err := HashStoredWorkerTokens(store); err != nil {
+		_ = store.Close()
+		return nil, nil, err
 	}
 	merged, err := mergeStoreInto(cfgPath, store, markerID, dbPath, nil)
 	if err != nil {
@@ -279,4 +284,56 @@ func (c *Core) mergeStoredEntries(path string, fileCfg *config.Config) (*config.
 		return nil, err
 	}
 	return mergeStoreInto(path, c.Store, markerID, c.Store.DBPath(), c.startupRestart)
+}
+
+// storedWorkerEntryPrefix is the path prefix of the stored worker entries.
+const storedWorkerEntryPrefix = "server.workers."
+
+// HashStoredWorkerTokens converts the stored worker entries written before token hashing
+// (a plaintext `token:` in the entry text) to the hash-only form, in one transaction.
+// It is idempotent: an entry that already holds only its hash is left untouched, so the
+// call is a no-op on every start after the first. The audit lines record the masked values
+// only. An entry that cannot be read is an error (the process must not run on a
+// half-converted store).
+func HashStoredWorkerTokens(store *jobstore.Store) error {
+	rows, err := store.ListConfigEntries()
+	if err != nil {
+		return fmt.Errorf("read configuration entries: %w", err)
+	}
+	type rewrite struct{ path, text string }
+	var todo []rewrite
+	for _, r := range rows {
+		if !strings.HasPrefix(r.Path, storedWorkerEntryPrefix) {
+			continue
+		}
+		text, changed, err := config.HashWorkerEntryText(r.ValueYAML)
+		if err != nil {
+			return fmt.Errorf("stored worker entry %q: %w", r.Path, err)
+		}
+		if changed {
+			todo = append(todo, rewrite{r.Path, text})
+		}
+	}
+	if len(todo) == 0 {
+		return nil
+	}
+	return store.WithConfigTx(func(tx jobstore.ConfigTx) error {
+		for _, w := range todo {
+			prev, _, err := tx.GetConfigEntry(w.path)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.UpsertConfigEntry(w.path, w.text, "system"); err != nil {
+				return err
+			}
+			if err := tx.InsertConfigAudit(jobstore.ConfigAuditEntry{
+				Actor: "system", Path: w.path,
+				BeforeMasked: config.MaskEntryValue(w.path, prev.ValueYAML),
+				AfterMasked:  config.MaskEntryValue(w.path, w.text),
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

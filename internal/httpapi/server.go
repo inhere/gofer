@@ -1302,6 +1302,14 @@ func buildCallers(serverCfg *config.ServerConfig, token string) []callerEntry {
 				tok = os.Getenv(wc.TokenEnv)
 			}
 			if tok == "" {
+				// A worker stored as a hash (store mode): compare on the sha256 of the
+				// presented token, and fingerprint from the hash so a connected worker is
+				// recognised across the switch (same value the plaintext would give).
+				hash := strings.ToLower(strings.TrimSpace(wc.TokenHash))
+				if hash == "" {
+					continue
+				}
+				out = append(out, callerEntry{id: workerID, tokenHash: hash, fingerprint: tokenFingerprintOfHash(hash), kind: callerKindWorker})
 				continue
 			}
 			out = append(out, callerEntry{id: workerID, token: tok, fingerprint: tokenFingerprint(tok), kind: callerKindWorker})
