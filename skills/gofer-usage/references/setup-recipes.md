@@ -174,6 +174,6 @@ gofer project list                # POLICY: 当前生效 project + 映射路径
 
 - **project 不在 worker**：POLICY → ① server 侧该 project `allowed_runners` 含这台的 runner？② worker `roots` 覆盖其 `host_path`？（不覆盖 = `path_outside_roots`）③ 重连窗口内会短暂 `policy_pending`。LEGACY → worker.yaml 里定义了吗？
 - **`unknown agent`**：该 agent 本机没装 / 没定义 → 换已装的或装上后重载。
-- **`path_outside_roots`**：加一条覆盖该 `host_path` 的 root（配方 3）。
+- **`path_outside_roots`**：加一条覆盖该 `host_path` 的 root（配方 3）。`default` 不需要：它在每个节点各自的工作区执行，不经 roots。
 
 更多现象见 [troubleshooting.md](troubleshooting.md)。

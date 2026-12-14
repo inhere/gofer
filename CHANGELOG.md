@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **`default` 项目按节点独立（gofer-b6ow）**：`default` 是每个节点自己的项目——派到哪个节点，就在**该节点的工作区**（`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`）执行，不再拿 server 的 `host_path`（那是 server 本机的路径）去走 worker 的 `roots` 映射。此前配了 `roots` 的 worker 会把这个 `default` 判为 `path_outside_roots` 拒收，`worker show` / `worker projects` 里同时看到两份 `default`，派过去的 job 落到同名的内置 project 上报「agent 不是 allowed」；现在一个节点上只有一份 `default`：server 下发的那份的准入规则（`allowed_agents` / `allow_exec` / `allow_interactive` / `approval` / 并发与超时上限 / 未提交改动处理）照旧由 server 决定、本机 `guards` 只收紧，路径换成本机的；server 没让 `default` 到达这台时仍用本机内置的那份（server 也不会往这台派 `default` 的 job）。其他项目的映射与拒收行为不变；旧 worker 维持现状（仍拒收 server 的 `default`），不做兼容层。`gofer worker projects` 与 Web 运行节点页的「工作目录」把 `default` 标成「本节点工作区」并显示 worker 上报的实际路径。
+
 ## [0.234.0] - 2026-12-14
 
 ### 新增

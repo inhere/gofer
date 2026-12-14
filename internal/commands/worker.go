@@ -408,8 +408,9 @@ func runWorkerProjects(c *gcli.Command, _ []string) error {
 	if w.Worker != nil {
 		rejected = w.Worker.PolicyRejected
 		effective, _ := workerEffectiveProjects(w.Worker.Projects, rejected)
+		paths := workerProjectPaths(w.Worker)
 		for _, p := range effective {
-			c.Printf("- %s\n", p)
+			c.Printf("%s\n", workerProjectLine(p, paths))
 		}
 	}
 	// A rejected project is NOT listed above on purpose: the worker cannot run it, so
@@ -425,13 +426,44 @@ func runWorkerProjects(c *gcli.Command, _ []string) error {
 	return nil
 }
 
+// workerProjectPaths maps project key -> its resolved path on that node, as the worker
+// reported it in its last heartbeat. A worker that never reported directories yields an
+// empty map (the display then shows the key alone, exactly as before).
+func workerProjectPaths(w *client.RunnerWorkerDetail) map[string]string {
+	if w == nil || w.Dirs == nil || len(w.Dirs.Projects) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(w.Dirs.Projects))
+	for _, p := range w.Dirs.Projects {
+		if p.Path != "" {
+			out[p.Key] = p.Path
+		}
+	}
+	return out
+}
+
+// workerProjectLine renders one effective project row. The node-local `default` project
+// (design 2026-12-14) additionally names WHERE it resolves: it is every node's own
+// workspace, never the server's host_path, so the line says so instead of leaving the
+// reader to assume the server path was adopted. Every other project keeps the bare
+// `- <key>` row.
+func workerProjectLine(key string, paths map[string]string) string {
+	if key != config.DefaultProjectKey {
+		return "- " + key
+	}
+	if path := strings.TrimSpace(paths[key]); path != "" {
+		return "- " + key + " (" + cliText("cli.worker.projects.node_workspace_path", "path", path) + ")"
+	}
+	return "- " + key + " (" + cliText("cli.worker.projects.node_workspace") + ")"
+}
+
 // workerEffectiveProjects splits a worker's advertised project list into the projects it
 // can actually run and a compact summary of the ones its policy push REJECTED
-// (gofer-l1kn). A rejected project stays in the advertised list — a POLICY worker
-// injects its built-in `default` over a rejected `default` key, so the set says "served"
-// while the real project lives elsewhere — so a display that joins the list verbatim
-// names a project every dispatch to it fails on. The summary is "key(reason),…" and
-// empty when nothing was rejected, which keeps the existing output byte-identical.
+// (gofer-l1kn). A rejected project stays in the advertised list — a POLICY worker still
+// advertises its built-in `default` when the pushed one was not applied — so a display
+// that joins the list verbatim names a project every dispatch to it fails on. The
+// summary is "key(reason),…" and empty when nothing was rejected, which keeps the
+// existing output byte-identical.
 func workerEffectiveProjects(projects []string, rejected []client.WorkerPolicyRejection) ([]string, string) {
 	if len(rejected) == 0 {
 		return projects, ""

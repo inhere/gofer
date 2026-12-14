@@ -58,6 +58,7 @@
 
 - **LEGACY**（worker.yaml 有 `projects:`、没有 `roots:`）：该 project 要在 worker.yaml 里也定义（`allowed_runners: [local]`）。
 - **POLICY**（有 `roots:`）：project 来自 server，检查 ① server 侧该 project 的 `allowed_runners` 是否含这台 worker 的 runner 名；② worker 的 `roots` 是否覆盖该 project 的 `host_path`（不覆盖 → `path_outside_roots` 被拒）；③ worker 是否已应用策略（重连窗口内会短暂 `policy_pending`）。
+- **`default` 是例外**：它每个节点各自一份，始终在该节点的工作区（`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`）执行，不经 `roots` 映射，也不会因 server 的 `host_path` 不在本机 roots 内被拒；`worker projects` 把它标成「本节点工作区」并列出实际路径。只在 server 侧 `allowed_runners` 里没有能到这台的 runner 时才不下发（那时用本机内置的 `default`，server 也不会往这台派 `default` 的 job）。
 - 自检：worker 机器上 `gofer config validate worker` + `gofer project list`（列映射后的本机路径）；`gofer worker doctor` 还查连通性、agent 是否真装了、注册握手。
 - 提交直接报 `project <key> is rejected on worker ...` / `项目 <key> 在 worker ... 上被拒收`：这不是 agent 白名单问题。worker 已上报该项目被拒（原因常见 `path_outside_roots`，信息里带 server 侧该 project 的 `host_path`），按上面 POLICY 的 ② 修 roots 后重投，或换一个该 worker 收的 project。server 未在提交时拦下的 dispatch，worker 侧也会报同一条（写 `on this worker`，不带 `host_path`），看 `worker show <id>` 的 `rejected:` 即可。
 - worker 连不上 / Web 看不到：`worker_id` 三处没对齐（见 [worker-config.md](worker-config.md)「worker_id 三处对齐」）。

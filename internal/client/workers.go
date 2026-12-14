@@ -74,6 +74,14 @@ type RunnerWorkerDetail struct {
 			Path   string `json:"path"`
 			Exists bool   `json:"exists"`
 		} `json:"workspace,omitempty"`
+		// Projects is where each served project resolves on THIS node (the worker
+		// reports it per heartbeat). The node-local `default` therefore carries the
+		// worker's own workspace path here, not the server's host_path.
+		Projects []struct {
+			Key    string `json:"key"`
+			Path   string `json:"path"`
+			Exists bool   `json:"exists"`
+		} `json:"projects,omitempty"`
 	} `json:"dirs,omitempty"`
 	PolicyPending  bool                    `json:"policy_pending,omitempty"`
 	PolicyRev      int64                   `json:"policy_rev,omitempty"`

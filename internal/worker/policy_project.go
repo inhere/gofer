@@ -11,7 +11,11 @@ import (
 // exactly the policy's projects (a shorter/empty policy revokes the missing ones —
 // never a merge). A project whose host_path maps to no local root is REJECTED (never
 // admitted with an empty HostPath, which filepath.Abs would resolve to the process
-// CWD — verification 8). Everything else is a straight structure map:
+// CWD — verification 8). The `default` project is the exception: it is NODE-LOCAL
+// (design 2026-12-14-default-project-node-local-design.md), so its local path is this
+// node's own workspace and the pushed host_path is ignored (never mapped through
+// roots — a server's workspace is not this machine's). Everything else is a straight
+// structure map:
 //
 //   - AllowedRunners is ALWAYS ["local"] (a worker executes dispatches locally);
 //   - AllowExec is the policy's AND the worker's exec guard (guards only tighten);
@@ -33,9 +37,9 @@ func ProjectPolicy(wc *config.WorkerConfig, p wsproto.Policy) (*config.Config, [
 	projects := make(map[string]config.ProjectConfig, len(p.Projects))
 	var rejected []wsproto.AppliedRejection
 	for _, pp := range p.Projects {
-		host, ok := wc.MapRoot(pp.HostPath)
-		if !ok {
-			rejected = append(rejected, wsproto.AppliedRejection{Key: pp.Key, Reason: "path_outside_roots"})
+		host, reason := projectHostPath(wc, pp)
+		if reason != "" {
+			rejected = append(rejected, wsproto.AppliedRejection{Key: pp.Key, Reason: reason})
 			continue // never admit an empty HostPath (verification 8)
 		}
 		projects[pp.Key] = config.ProjectConfig{
@@ -64,6 +68,34 @@ func ProjectPolicy(wc *config.WorkerConfig, p wsproto.Policy) (*config.Config, [
 	}
 	cfg.Projects = projects // COMPLETE snapshot replace (E-B1); empty policy ⇒ empty set
 	return cfg, rejected
+}
+
+// projectHostPath resolves the LOCAL directory a policy project runs in on this node,
+// or the reason it has none ("" = resolved).
+//
+//   - `default` is NODE-LOCAL (config.DefaultProjectKey): the executing node's own
+//     workspace (config.WorkspaceDir(""), the directory the worker ensures at startup),
+//     whatever host_path the server pushed. The server's host_path names a directory on
+//     the SERVER's machine, so mapping it through this worker's roots could only ever
+//     reject it — and it did, leaving a worker with two `default`s (2026-12-14 design).
+//   - every other project is mapped through the worker's roots, unchanged.
+//
+// The returned path is this machine's own spelling (the same value the built-in
+// injected `default` gets from config.WorkspaceDir), so a pushed `default` and an
+// injected one name the project identically.
+func projectHostPath(wc *config.WorkerConfig, pp wsproto.PolicyProject) (host, reason string) {
+	if pp.Key == config.DefaultProjectKey {
+		dir, err := config.WorkspaceDir("")
+		if err != nil {
+			return "", "workspace_unresolved" // no resolvable home: refuse rather than admit ""
+		}
+		return dir, ""
+	}
+	host, ok := wc.MapRoot(pp.HostPath)
+	if !ok {
+		return "", "path_outside_roots"
+	}
+	return host, ""
 }
 
 // approvalFromPolicy maps the pushed approval gate onto the worker's local project

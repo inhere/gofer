@@ -175,3 +175,71 @@ func keysOf(m map[string]config.ProjectConfig) []string {
 	return out
 }
 
+// TestWorkerDefaultProjectIsNodeLocal pins the node-local `default` (design
+// 2026-12-14-default-project-node-local-design.md) on the two sides that decide it:
+//
+//   - the projection ACCEPTS a pushed `default` whose host_path is outside every local
+//     root, and points it at THIS node's workspace (before the change it was rejected
+//     with path_outside_roots and the worker fell back to its injected `default`);
+//   - after core.ReloadWith the worker has exactly ONE `default` — the pushed one, not
+//     the injected one; a policy WITHOUT `default` leaves the injected local project in
+//     place, unchanged.
+func TestWorkerDefaultProjectIsNodeLocal(t *testing.T) {
+	t.Setenv(config.EnvConfigDir, t.TempDir())
+	ws := t.TempDir()
+	t.Setenv(config.EnvWorkspace, ws) // this node's workspace (WorkspaceDir(""))
+	want := filepath.Clean(ws)
+
+	wc := policyWC("/host", config.WorkerGuards{})
+	// The server's default host_path is a path on the SERVER: no root covers it.
+	pushed := wsproto.Policy{Rev: 1, Projects: []wsproto.PolicyProject{
+		{Key: config.DefaultProjectKey, HostPath: "/home/server/.gofer/workspace", AllowedAgents: []string{"claude"}},
+	}}
+	cfg, rejected := worker.ProjectPolicy(wc, pushed)
+	if len(rejected) != 0 {
+		t.Fatalf("the node-local default must not be rejected: %v", rejected)
+	}
+	if got := cfg.Projects[config.DefaultProjectKey].HostPath; got != want {
+		t.Fatalf("projected default host_path = %q, want this node's workspace %q", got, want)
+	}
+	if got := cfg.Projects[config.DefaultProjectKey].AllowedAgents; !slices.Equal(got, []string{"claude"}) {
+		t.Fatalf("default allowed_agents = %v, want the pushed list (admission stays the server's)", got)
+	}
+
+	cr, err := core.Build(cfg, core.WithAgentDetector(agent.NoopDetector{}), core.WithBuiltinDefaultProject())
+	if err != nil {
+		t.Fatalf("core.Build: %v", err)
+	}
+	defer func() { _ = cr.Close() }()
+	active := cr.Config()
+	if len(active.Projects) != 1 {
+		t.Fatalf("applied projects = %v, want only the pushed default", keysOf(active.Projects))
+	}
+	if active.IsInjectedProject(config.DefaultProjectKey) {
+		t.Fatal("the applied default must be the PUSHED project, not the machine's injected one")
+	}
+	if got := active.Projects[config.DefaultProjectKey].HostPath; got != want {
+		t.Fatalf("applied default host_path = %q, want %q", got, want)
+	}
+
+	// No default in the policy (the server does not push it here): the machine's own
+	// injected default stays, marked as injected.
+	cfg2, _ := worker.ProjectPolicy(wc, wsproto.Policy{Rev: 2, Projects: []wsproto.PolicyProject{{
+		Key: "svc", HostPath: "/srv/svc",
+	}}})
+	cr2, err := core.Build(cfg2, core.WithAgentDetector(agent.NoopDetector{}), core.WithBuiltinDefaultProject())
+	if err != nil {
+		t.Fatalf("core.Build (no default pushed): %v", err)
+	}
+	defer func() { _ = cr2.Close() }()
+	active2 := cr2.Config()
+	if _, ok := active2.Projects["svc"]; !ok {
+		t.Fatalf("applied projects = %v, want the projected svc", keysOf(active2.Projects))
+	}
+	if !active2.IsInjectedProject(config.DefaultProjectKey) {
+		t.Fatalf("without a pushed default the machine's injected one must stay: %v", keysOf(active2.Projects))
+	}
+	if got := active2.Projects[config.DefaultProjectKey].HostPath; got != want {
+		t.Fatalf("injected default host_path = %q, want %q", got, want)
+	}
+}
