@@ -21,7 +21,9 @@ function bothLanguages(key: string): void {
 
 describe('高危配置页（config-into-db P3 T12）', () => {
   it('设置菜单与路由都能到达', () => {
-    expect(layout).toContain("{ to: '/settings/config-exec', key: 'settings.nav.configExec' }")
+    // 入口只给根管理员（config.exec.write 只有根管理员持有），两侧的可见性见 settingsLayout /
+    // configExecNavRoot 两个测试。
+    expect(layout).toContain("{ to: '/settings/config-exec', key: 'settings.nav.configExec', rootOnly: true }")
     expect(router).toContain("path: 'config-exec'")
     expect(router).toContain("import('./views/settings/ConfigExec.vue')")
     bothLanguages('settings.nav.configExec')
