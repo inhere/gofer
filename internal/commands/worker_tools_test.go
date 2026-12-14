@@ -11,6 +11,7 @@ import (
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/worker"
 	"github.com/inhere/gofer/internal/wsproto"
 )
 
@@ -26,7 +27,7 @@ func TestWorkerCapsReportsDeclaredTools(t *testing.T) {
 		{Name: "sim", Bin: "/opt/sim"},
 	}}
 	t.Setenv(config.EnvConfigDir, t.TempDir())
-	if cfg := workerConfigToConfig(wc); len(cfg.Tools) != 2 || cfg.Tools[1].Bin != "/opt/sim" {
+	if cfg := worker.WorkerConfigToConfig(wc); len(cfg.Tools) != 2 || cfg.Tools[1].Bin != "/opt/sim" {
 		t.Fatalf("workerConfigToConfig tools = %+v", cfg.Tools)
 	}
 	caps := capsFor(t, wc, &fakeDetector{res: map[string]agent.DetectResult{}})

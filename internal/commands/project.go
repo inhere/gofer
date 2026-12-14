@@ -259,7 +259,7 @@ func workerPolicyProjects(wc *config.WorkerConfig) (map[string]config.ProjectCon
 	if p == nil {
 		return nil, cliText("cli.project.source.policy_cache_missing"), nil
 	}
-	cfg, _ := projectPolicy(wc, *p) // rejected (path_outside_roots) drop out — not effective
+	cfg, _ := worker.ProjectPolicy(wc, *p) // rejected (path_outside_roots) drop out — not effective
 	return cfg.Projects, cliText("cli.project.source.policy_cache"), nil
 }
 

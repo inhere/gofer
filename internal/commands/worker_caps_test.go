@@ -11,6 +11,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
+	"github.com/inhere/gofer/internal/worker"
 	"github.com/inhere/gofer/internal/wsproto"
 )
 
@@ -19,7 +20,7 @@ import (
 func workerCfg(t *testing.T, agents map[string]config.AgentConfig) *config.Config {
 	t.Helper()
 	t.Setenv(config.EnvConfigDir, t.TempDir()) // hermetic db-path resolution
-	return workerConfigToConfig(&config.WorkerConfig{WorkerID: "w1", Agents: agents})
+	return worker.WorkerConfigToConfig(&config.WorkerConfig{WorkerID: "w1", Agents: agents})
 }
 
 // briefFor returns the reported brief for key (zero value when absent).
@@ -132,7 +133,7 @@ func TestShippedWorkerExampleReportsExec(t *testing.T) {
 		t.Fatalf("fixture drift: worker.example.yaml now declares agents %v — this test "+
 			"guards the commented-out (no agents) case", wc.Agents)
 	}
-	cfg := workerConfigToConfig(wc)
+	cfg := worker.WorkerConfigToConfig(wc)
 	t.Logf("shipped exec-only worker reports: agents=%v agent_caps=%+v",
 		agentKeys(cfg), agentBriefs(cfg, nil))
 
@@ -175,7 +176,7 @@ func capsFor(t *testing.T, wc *config.WorkerConfig, inner agent.Detector) wsprot
 	t.Helper()
 	t.Setenv(config.EnvConfigDir, t.TempDir())
 	det := &availabilityRecorder{inner: inner}
-	cfg := workerConfigToConfig(wc)
+	cfg := worker.WorkerConfigToConfig(wc)
 	cr, err := core.Build(cfg, core.WithAgentDetector(det))
 	if err != nil {
 		t.Fatalf("core.Build: %v", err)
@@ -306,7 +307,7 @@ func TestWorkerCapsDetectsOncePerSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadWorkerConfig: %v", err)
 	}
-	cfg := workerConfigToConfig(wc)
+	cfg := worker.WorkerConfigToConfig(wc)
 	cr, err := core.Build(cfg, core.WithAgentDetector(det))
 	if err != nil {
 		t.Fatalf("core.Build: %v", err)

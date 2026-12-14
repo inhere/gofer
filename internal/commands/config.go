@@ -1475,7 +1475,7 @@ func validateWorkerConfig(c *gcli.Command) error {
 		line(docStatusOK, "tools", fmt.Sprintf("%d declared", len(wc.Tools)))
 	}
 	// Agent availability is advisory: this command may inspect a worker config for another host.
-	printAgentInstallWarnings(c, workerConfigToConfig(wc))
+	printAgentInstallWarnings(c, worker.WorkerConfigToConfig(wc))
 
 	switch workerModeOf(wc) {
 	case modePolicy:
@@ -1519,7 +1519,7 @@ func toolsBinWarning(tools []config.Tool) string {
 // view is the one the worker will actually run with. Read-only (never Add/save).
 // Returns whether every project passed.
 func validateWorkerLocalProjects(c *gcli.Command, wc *config.WorkerConfig, chk func(string, bool, string)) bool {
-	wdcfg, _ := agent.Resolve(workerConfigToConfig(wc), agent.DefaultDetector())
+	wdcfg, _ := agent.Resolve(worker.WorkerConfigToConfig(wc), agent.DefaultDetector())
 	reg := project.NewRegistry(wdcfg, config.InputCfgFile)
 	keys := reg.List()
 	if len(keys) == 0 {
@@ -1624,7 +1624,7 @@ func effectivePolicyProjectCount(wc *config.WorkerConfig) (int, string) {
 	if p == nil {
 		return 0, cliText("cli.config.validate.policy_no_cache")
 	}
-	cfg, _ := projectPolicy(wc, *p)
+	cfg, _ := worker.ProjectPolicy(wc, *p)
 	return len(cfg.Projects), ""
 }
 

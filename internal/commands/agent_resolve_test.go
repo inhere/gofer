@@ -10,6 +10,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
+	"github.com/inhere/gofer/internal/worker"
 )
 
 // cmdCountingDetector reports the keys in avail as available and counts its calls.
@@ -47,7 +48,7 @@ func TestWorkerStartupMergesExactlyOnce(t *testing.T) {
 	d := &cmdCountingDetector{avail: map[string]bool{"claude": true}}
 
 	// Step 1: structure mapping only — it must NOT detect and must NOT merge.
-	wcfg := workerConfigToConfig(wc)
+	wcfg := worker.WorkerConfigToConfig(wc)
 	if d.calls != 0 {
 		t.Fatalf("workerConfigToConfig ran detect (%d calls); it must be a pure structure mapping", d.calls)
 	}
@@ -79,7 +80,7 @@ func TestWorkerStartupMergesExactlyOnce(t *testing.T) {
 	}
 
 	// A reload is one more snapshot => exactly one more probe (never two).
-	next := workerConfigToConfig(wc)
+	next := worker.WorkerConfigToConfig(wc)
 	if err := cr.ReloadWith(next); err != nil {
 		t.Fatalf("ReloadWith: %v", err)
 	}
