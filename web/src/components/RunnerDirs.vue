@@ -8,6 +8,11 @@ import { t } from '../i18n'
 
 const props = defineProps<{ runner: Runner }>()
 
+// NODE_LOCAL_PROJECT is the key of the project every node owns for itself (the machine's
+// own workspace). A worker resolves it locally instead of through roots, so its reported
+// path is this node's workspace and the row says so.
+const NODE_LOCAL_PROJECT = 'default'
+
 const dirs = computed(() => props.runner.dirs)
 const rejected = computed(() => props.runner.worker?.policy_rejected ?? [])
 const reported = computed(() => !!dirs.value)
@@ -47,6 +52,7 @@ const missingCount = computed(() => {
         <div class="rdirs-k mono">{{ t('runners.dirs.projects') }}</div>
         <div v-for="p in dirs?.projects ?? []" :key="p.key" class="rdirs-line mono">
           <span class="rdirs-key">{{ p.key }}</span>
+          <span v-if="p.key === NODE_LOCAL_PROJECT" class="rdirs-dim" data-test="dirs-node-local">{{ t('runners.dirs.nodeWorkspace') }}</span>
           <code :class="{ 'rdirs-missing': !p.exists }">{{ p.path }}</code>
           <span v-if="!p.exists" class="rdirs-bad">{{ t('runners.dirs.missing') }}</span>
         </div>

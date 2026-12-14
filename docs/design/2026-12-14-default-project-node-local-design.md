@@ -61,11 +61,23 @@ POLICY 模式下（worker 配了 `roots`），server 把可达该 worker 的项�
 - 端到端（容器 worker，POLICY 模式）：server 的 default 加上 worker runner，提交 `-p default --runner <worker>` 的 exec job，cwd 落在 worker 的工作区。
 
 ## 5. 不做
-
 - 不让 default 以外的项目按节点独立（其他项目照旧经 `roots` 映射）。
 - 不新增「节点内置项目」的通用配置机制；以后若有第二个这类项目再抽象。
 
 ## 6. 决定（已批）
-
 1. 准入策略仍由 server 下发，worker guards 只收紧。
 2. 把 `projectPolicy` 从 commands 移到 worker 编排层（G021；纯搬迁零行为变化，单独一个提交，先于功能改动）。
+
+## 7. 实施记录
+
+两个提交，顺序按 §6.2：
+
+1. `refactor(worker): move the policy projection into the worker layer`——`projectPolicy` / `approvalFromPolicy` / `policyAllowInteractive` / `policyAllowsInteractive` / `diagnosePolicy` / `workerAgentAvailable` 迁到 `internal/worker/policy_project.go`（导出为 `ProjectPolicy` / `DiagnosePolicy`），函数体逐字。为了让投影自洽，`workerConfigToConfig` 一并迁为 `worker.WorkerConfigToConfig`（它是同一段 worker 侧装配的输入，留在 commands 会形成「迁了投影、没迁它反依赖的那半边」），commands 只剩调用；投影相关测试跟着迁到 `internal/worker/policy_project_test.go`，commands 侧保留 `workerCaps` / 模式与 reload 的测试。
+2. `feat(worker): default project runs in the executing node's workspace`——实现 §3.1–3.3：
+
+- `projectHostPath`：`pp.Key == config.DefaultProjectKey` 时不经 `MapRoot`，`HostPath = config.WorkspaceDir("")`（解析不出 home 时按 `workspace_unresolved` 拒收，不落空路径）；其余项目照旧映射或 `path_outside_roots` 拒收。路径用本机原生写法，与内置注入的那份 `default` 一致。
+- 测试：`internal/worker` 侧钉住「default 的 host_path 在 roots 之外也被接受、HostPath = 本机工作区、准入字段照搬」；`internal/commands` 侧 `TestWorkerDefaultProjectIsNodeLocal` 走 `core.Build` 两条路径——下发时最终配置只有一个 `default` 且不是 injected，未下发时保留本机注入的那份。修改前该测试报 `{default path_outside_roots}`（已实测）。
+- server 侧逐处核对（结论：无需改动）：`job/submit.go` 的 `remote := IsRemoteRunner(...)` 让 cwd / scope lock / lock path / dir-lock 的 `ExecPath` 解析对 worker job 整段跳过；`job/config.go` 的项目查找只用 server 的准入字段（准入本就该 server 定，能力视图来自 worker 上报）；结果目录与 `.gofer/.gitignore` 仍用 server 侧项目根（既有设计：宿主为代理 job 也保留本地结果目录，失败只告警）；`resolveRules` 的项目 `.gofer/RULES.md` 与 tracker prime 是尽力而为的读取（文件不存在即跳过），对任何派往 worker 的项目都一样，不构成拒绝；`httpapi/session_inject.go` 对 worker 会话本就优先用 worker 上报的项目目录（心跳 `dirs.projects`），本改动让 `default` 的那条自动变成该节点的工作区。
+- 显示：wire 未加字段——协议 v16 的心跳 `dirs.projects` 已经带每个项目在该节点上的解析路径，本改动让 `default` 那条从此正确。`gofer worker projects` 对 `default` 打「本节点工作区，<路径>」（无上报则只写「本节点工作区」，其他项目行逐字不变）；Web 运行节点页的「工作目录」在 `default` 行加同一标注（`RunnerDirs.vue` + `runners.dirs.nodeWorkspace`），补 vitest。
+- 文档：`skills/gofer-usage/references/worker-config.md`（映射规则第 7 条）、`troubleshooting.md`、`setup-recipes.md`、`docs/capabilities.md` 的 roots 行、`CHANGELOG.md`「未发布」。
+- 端到端（§4 最后一条）未在本机执行：需要一台 POLICY 模式且 `roots` 不覆盖 server 工作区的 worker。改动本身的判定点（投影 + 最终配置 + 路径来源）已由上面的单元测试覆盖。

@@ -227,6 +227,7 @@ export const runners: PageDict = {
     'runners.dirs.projects': '项目解析路径',
     'runners.dirs.otherProjects': '另有 {n} 个项目仅在其他 worker 运行（路径不在本机，不检查）',
     'runners.dirs.unresolved': '无法解析：{reason}',
+    'runners.dirs.nodeWorkspace': '本节点工作区',
   },
   en: {
     'runners.sub': 'Server and every worker: health, version and projects',
@@ -451,5 +452,6 @@ export const runners: PageDict = {
     'runners.dirs.otherProjects':
       'Another {n} projects only run on other workers (their paths are not on this host, so they are not checked)',
     'runners.dirs.unresolved': 'Cannot resolve: {reason}',
+    'runners.dirs.nodeWorkspace': 'this node\'s workspace',
   },
 }

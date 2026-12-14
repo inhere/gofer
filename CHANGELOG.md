@@ -14,6 +14,7 @@
 ### 变更
 
 - **「今天」汇总、收件箱 / 「等我」在大库上明显变快（gofer-9bhs）**：「自上次打开」的完成 / 失败 / 提交计数原先把 `ended_at` 包在函数里，用不上索引，每次都整表扫描 jobs 的宽行；现在改为走 `ended_at` 索引（结果不变）。收件箱的「子任务回执送不达」卡读 `job.child_wake_failed` 事件时原先扫整张事件表，现在新增索引 `idx_job_events_type`（升级时启动自动建，库大时首次启动多花几秒）。接口与返回内容不变。
+- **`default` 项目按节点独立（gofer-b6ow）**：`default` 是每个节点自己的项目——派到哪个节点，就在**该节点的工作区**（`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`）执行，不再拿 server 的 `host_path`（那是 server 本机的路径）去走 worker 的 `roots` 映射。此前配了 `roots` 的 worker 会把这个 `default` 判为 `path_outside_roots` 拒收，`worker show` / `worker projects` 里同时看到两份 `default`，派过去的 job 落到同名的内置 project 上报「agent 不是 allowed」；现在一个节点上只有一份 `default`：server 下发的那份的准入规则（`allowed_agents` / `allow_exec` / `allow_interactive` / `approval` / 并发与超时上限 / 未提交改动处理）照旧由 server 决定、本机 `guards` 只收紧，路径换成本机的；server 没让 `default` 到达这台时仍用本机内置的那份（server 也不会往这台派 `default` 的 job）。其他项目的映射与拒收行为不变；旧 worker 维持现状（仍拒收 server 的 `default`），不做兼容层。`gofer worker projects` 与 Web 运行节点页的「工作目录」把 `default` 标成「本节点工作区」并显示 worker 上报的实际路径。
 
 ### 修复
 

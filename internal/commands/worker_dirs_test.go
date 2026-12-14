@@ -12,6 +12,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
+	"github.com/inhere/gofer/internal/worker"
 )
 
 // The heartbeat directory report reads the live config's execution paths and the
@@ -33,7 +34,7 @@ func TestWorkerDirsFnReportsRootsAndProjectPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	det := &availabilityRecorder{inner: &fakeDetector{res: map[string]agent.DetectResult{}}}
-	cr, err := core.Build(workerConfigToConfig(wc), core.WithAgentDetector(det))
+	cr, err := core.Build(worker.WorkerConfigToConfig(wc), core.WithAgentDetector(det))
 	if err != nil {
 		t.Fatal(err)
 	}

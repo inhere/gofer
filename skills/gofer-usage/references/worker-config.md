@@ -150,6 +150,7 @@ roots:
 4. **不许逃出**：`..` / symlink 逃出 `to` 一律拒。
 5. **映射不到 = 拒**：该 project 被拒（`path_outside_roots`），不进配置（绝不落到进程当前目录）。被拒的 project 上报给 server，`gofer worker show` / `worker projects` 的 `rejected:` 段可查；派往它的 job 在提交时就被拒并说明原因（见 [troubleshooting.md](troubleshooting.md)「project 不在 worker 上」）。
 6. **`to` 必须是本机存在的目录**：`gofer worker doctor` / `gofer config validate worker` 都会验，`gofer worker init` 向导里改路径时当场重问（不存在最多重输 3 次，之后报错让你改用 `--roots from=to`）。
+7. **`default` 不走 roots**：`default` 是**每个节点自己的项目**——派到哪个节点就在**该节点的工作区**（`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`，启动时自动建）执行，server 下发的 `host_path`（那是 server 本机的路径）被忽略，因此也不会因「不在 roots 内」被拒。准入（`allowed_agents`、`allow_exec`、`allow_interactive`、`approval`、并发 / 超时上限、未提交改动处理）仍由 server 下发，本机 `guards` 只能收紧。一个节点上永远只有一个 `default`（server 下发了就用下发的，没下发才用本机内置的那个）。`gofer worker projects` 会把它标成「本节点工作区」并列出实际路径。
 
 ### roots 是「能力」、只在本机配
 

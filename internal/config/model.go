@@ -86,7 +86,7 @@ type Config struct {
 	// Tools are the external tools installed on THIS machine (CFG-16), declared for
 	// the server-local runner only: an agent job this server runs locally gets them
 	// listed in its prompt, and /v1/runners shows them on the local row. A worker
-	// declares its own in worker.yaml (workerConfigToConfig maps them here, so the job
+	// declares its own in worker.yaml (worker.WorkerConfigToConfig maps them here, so the job
 	// service reads cfg.Tools the same way on both). Applied on reload; not part of
 	// the project overlay.
 	Tools []Tool `yaml:"tools,omitempty"`

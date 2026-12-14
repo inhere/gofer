@@ -30,6 +30,22 @@ func TestWorkerEffectiveProjectsSplitsRejected(t *testing.T) {
 	}
 }
 
+// TestWorkerProjectsMarksNodeLocalDefault pins the node-local `default` row (design
+// 2026-12-14): the project keeps its key, and the line names the workspace it resolves to
+// on THAT node when the worker reported one (else just "this node's workspace"). Ordinary
+// projects keep the bare `- <key>` row, byte for byte.
+func TestWorkerProjectsMarksNodeLocalDefault(t *testing.T) {
+	if got := workerProjectLine("svc", map[string]string{"svc": "/srv/svc"}); got != "- svc" {
+		t.Fatalf("an ordinary project row = %q, want it unchanged", got)
+	}
+	if got := workerProjectLine("default", map[string]string{"default": "/home/w/.gofer/workspace"}); !strings.Contains(got, "/home/w/.gofer/workspace") || !strings.HasPrefix(got, "- default (") {
+		t.Fatalf("the node-local default row must name its reported path, got %q", got)
+	}
+	if got := workerProjectLine("default", nil); strings.Contains(got, "/") || !strings.HasPrefix(got, "- default (") {
+		t.Fatalf("without a reported path the row must still say it is the node's workspace, got %q", got)
+	}
+}
+
 // TestWorkerProjectsSeparatesRejectedFromEffective pins `gofer worker projects <id>`: the
 // projects section lists only what the worker can run, and a rejected section names the
 // rest with the worker's reason.
@@ -95,5 +111,30 @@ func TestWorkerListMarksRejectedProjects(t *testing.T) {
 	}
 	if !strings.Contains(w2, "projects=demo ") || strings.Contains(w2, "rejected=") {
 		t.Fatalf("a worker without rejections must keep the old line, got %q", w2)
+	}
+}
+
+// TestWorkerProjectsShowsNodeLocalDefaultPath runs the command end to end: the worker's
+// heartbeat-reported directory for `default` reaches the printed row.
+func TestWorkerProjectsShowsNodeLocalDefaultPath(t *testing.T) {
+	stubAuthServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/workers/w1/projects" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"worker_id":"w1","connected":true,"projects":["default"],
+			"worker":{"projects":["default"],"agents":["exec"],
+			"dirs":{"workspace":{"path":"/home/w/.gofer/workspace","exists":true},
+			"projects":[{"key":"default","path":"/home/w/.gofer/workspace","exists":true}]}}}`))
+	}))
+	out := captureOutput(t, func() {
+		c := bindCmd(NewWorkerProjectsCmd())
+		c.Arg("id").WithValue("w1")
+		if err := runWorkerProjects(c, nil); err != nil {
+			t.Fatalf("worker projects: %v", err)
+		}
+	})
+	if !strings.Contains(out, "- default (") || !strings.Contains(out, "/home/w/.gofer/workspace") {
+		t.Fatalf("the default row must carry the worker's own workspace path:\n%s", out)
 	}
 }

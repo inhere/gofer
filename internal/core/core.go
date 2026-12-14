@@ -284,7 +284,7 @@ func Build(cfg *config.Config, opts ...BuildOption) (*Core, error) {
 	// process detects the host's agent CLIs and materializes the built-in templates.
 	// Every registry below is then wired from this one resolved snapshot, so the job
 	// service, the caps report and `gofer agent list` cannot drift apart. Callers must
-	// NOT pre-merge (see commands.workerConfigToConfig): a second merge would read the
+	// NOT pre-merge (see worker.WorkerConfigToConfig): a second merge would read the
 	// already-injected keys as operator declarations and silently promote them to
 	// un-gated escape hatches. Resolve is in-place, so a caller that derives its
 	// capability report from the very cfg it passed here observes exactly what was applied.
