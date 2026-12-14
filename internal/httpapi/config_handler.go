@@ -28,6 +28,10 @@ type configView struct {
 	// process runs with and takes effect at the next restart (store mode; omitted when
 	// there are none): the console shows them as "applies after restart".
 	PendingRestart []string `json:"pending_restart,omitempty"`
+	// RestartEntries lists the entries a write STAGES — read at process start (store mode;
+	// omitted in file mode, where such an entry is not writable). The console marks their
+	// edit controls as "takes effect after a restart" before anything is written.
+	RestartEntries []string `json:"restart_entries,omitempty"`
 	// Leader is the top-level leader-round block, absent when the config has none.
 	Leader   *leaderView        `json:"leader,omitempty"`
 	Schedule scheduleConfigView `json:"schedule"`
@@ -549,33 +553,34 @@ func buildConfigView(cfg *config.Config) configView {
 	}
 	sp, ap := policies()
 	return configView{
-		Server:       buildServerConfigView(cfg.Server),
-		Storage:      buildStorageConfigView(cfg.Storage),
-		Projects:     buildProjectViews(cfg),
-		Agents:       buildAgentViews(cfg.Agents, cfg.InjectedAgents()),
-		Runners:      buildRunnerViews(cfg.Runners),
-		Roles:        buildRoleViews(cfg.Roles),
-		Store:        buildStoreView(cfg),
-		EntrySources: buildEntrySources(cfg),
-		Leader:       buildLeaderView(cfg.Leader),
-		Warnings:     cfg.LoadWarnings(),
-		ServerPolicy: sp,
-		AgentPolicy:  ap,
-		Sources:      cfg.SectionSources(),
-		Include:      nonNil(cfg.Include),
-		Log:          buildLogConfigView(cfg.Log),
-		Wakeup:       buildWakeupConfigView(cfg.Wakeup),
-		Session:      buildSessionConfigView(cfg.Session),
-		Work:         buildWorkConfigView(cfg.Work),
-		Steward:      buildStewardConfigView(cfg.Steward),
-		Pty:          ptyConfigView{TranscriptMaxBytes: cfg.Pty.TranscriptMaxBytes},
-		Mail:         buildMailConfigView(cfg.Mail),
-		Tools:        buildToolViews(cfg.Tools),
-		MCPServers:   buildMCPServerConfigViews(cfg.MCPServers),
-		Memory:       buildMemoryConfigView(cfg.Memory),
-		Secrets:      buildSecretConfigViews(cfg.Secrets),
-		Pricing:      buildModelPriceViews(cfg.Pricing),
-		HTTPProxy:    buildHTTPProxyConfigView(cfg.HTTPProxy),
+		Server:         buildServerConfigView(cfg.Server),
+		Storage:        buildStorageConfigView(cfg.Storage),
+		Projects:       buildProjectViews(cfg),
+		Agents:         buildAgentViews(cfg.Agents, cfg.InjectedAgents()),
+		Runners:        buildRunnerViews(cfg.Runners),
+		Roles:          buildRoleViews(cfg.Roles),
+		Store:          buildStoreView(cfg),
+		EntrySources:   buildEntrySources(cfg),
+		RestartEntries: buildRestartEntries(cfg),
+		Leader:         buildLeaderView(cfg.Leader),
+		Warnings:       cfg.LoadWarnings(),
+		ServerPolicy:   sp,
+		AgentPolicy:    ap,
+		Sources:        cfg.SectionSources(),
+		Include:        nonNil(cfg.Include),
+		Log:            buildLogConfigView(cfg.Log),
+		Wakeup:         buildWakeupConfigView(cfg.Wakeup),
+		Session:        buildSessionConfigView(cfg.Session),
+		Work:           buildWorkConfigView(cfg.Work),
+		Steward:        buildStewardConfigView(cfg.Steward),
+		Pty:            ptyConfigView{TranscriptMaxBytes: cfg.Pty.TranscriptMaxBytes},
+		Mail:           buildMailConfigView(cfg.Mail),
+		Tools:          buildToolViews(cfg.Tools),
+		MCPServers:     buildMCPServerConfigViews(cfg.MCPServers),
+		Memory:         buildMemoryConfigView(cfg.Memory),
+		Secrets:        buildSecretConfigViews(cfg.Secrets),
+		Pricing:        buildModelPriceViews(cfg.Pricing),
+		HTTPProxy:      buildHTTPProxyConfigView(cfg.HTTPProxy),
 		Schedule: scheduleConfigView{
 			SweepIntervalSec: cfg.Schedule.SweepIntervalSec,
 			MissGraceSec:     cfg.Schedule.MissGraceSec,

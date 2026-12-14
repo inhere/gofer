@@ -18,6 +18,9 @@ interface SettingsSection {
 
 const sections: SettingsSection[] = [
   { to: '/settings/config', key: 'settings.nav.config' },
+  // 配置入库 P3 T12：高危配置（hook / triggers / update / MCP / 代理 / peer-http runner），
+  // 要 config.exec.write，藏在「配置管理」后面。
+  { to: '/settings/config-exec', key: 'settings.nav.configExec' },
   // JOB-06①：强制规则库（与「配置管理」同属「资产」，放在它后面）。
   { to: '/settings/rules', key: 'settings.nav.rules' },
   // MCP-06：MCP 注册表，与 Rules / Skills 同属 agent 的「资产」。

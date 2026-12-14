@@ -102,6 +102,52 @@ function sourceLabel(source: EntrySource | ''): string {
   return ''
 }
 
+// ------------------------------------------------------- 需重启标记（配置入库 P3 T11/T12）
+//
+// 两个字段都由服务端给（存储模式才有，文件模式下"重启才生效"是文件本身的常识、无需再标）：
+// - restart_entries：写入会被暂存到下次重启的条目（进程启动时读取的类），写入之前就能告诉
+//   操作人「改后需重启」；
+// - pending_restart：库里已改、运行中的进程仍用启动值的条目——「重启后生效」。
+const restartEntries = computed<string[]>(() => config.value?.restart_entries ?? [])
+
+// restartNote 返回一个条目该摆的标记：pending（已改等重启）优先于 restart（改后要重启）。
+function restartNote(path: string): 'pending' | 'restart' | '' {
+  if (!storeMode.value || path === '') {
+    return ''
+  }
+  if (isPendingRestart(path)) {
+    return 'pending'
+  }
+  if (restartEntries.value.includes(path)) {
+    return 'restart'
+  }
+  return ''
+}
+
+// serverFieldNote 是 server 块里一个可编辑字段的标记（路径是 server.<字段名>）。
+function serverFieldNote(name: string): string {
+  return restartNote('server.' + name)
+}
+
+// sectionEntryPath 把只读分组映射到它的条目路径：顶层段的路径就是段名（http_proxy 用 yaml 名），
+// serverExtra 的每一行是 server 的一个成员（嵌套块取第一段，因为归属是按整块定的）。
+const sectionEntry: Record<string, string> = {
+  log: 'log',
+  wakeup: 'wakeup',
+  session: 'session',
+  work: 'work',
+  steward: 'steward',
+  pty: 'pty',
+  mail: 'mail',
+  httpProxy: 'http_proxy',
+}
+function rowNote(sectionKey: string, label: string): string {
+  if (sectionKey === 'serverExtra') {
+    return restartNote('server.' + label.split('.')[0])
+  }
+  return restartNote(sectionEntry[sectionKey] ?? '')
+}
+
 // rowSource 是某一个条目路径的来源（文件模式下恒为空 = 不渲染徽标）。
 function rowSource(path: string): EntrySource | '' {
   if (!storeMode.value) {
@@ -1480,7 +1526,17 @@ onUnmounted(() => {
           </summary>
           <dl v-if="sec.rows.length > 0" class="kv mono">
             <template v-for="row in sec.rows" :key="row.label">
-              <dt>{{ row.label }}</dt>
+              <dt>
+                {{ row.label }}
+                <!-- 需重启标记下沉到行（配置入库 P3）：这类条目写进库后要重启才生效。 -->
+                <span
+                  v-if="rowNote(sec.key, row.label)"
+                  class="tag tag--warn"
+                  :data-test="`cfg-row-restart-${sec.key}-${row.label}`"
+                  :title="t('settings.config.restartTagTitle')"
+                  >{{ rowNote(sec.key, row.label) === 'pending' ? t('settings.config.src.pendingRestart') : t('settings.config.restartClass') }}</span
+                >
+              </dt>
               <dd>
                 <span v-if="row.set !== undefined" class="flag" :class="row.set ? 'flag--yes' : 'flag--no'">{{ row.value }}</span>
                 <span v-else>{{ row.value }}</span>
@@ -1822,11 +1878,29 @@ onUnmounted(() => {
 
             <template v-else>
               <label class="field">
-                <span class="field-name">{{ t('settings.config.f.maxJobTimeout') }}</span>
+                <span class="field-name">
+                  {{ t('settings.config.f.maxJobTimeout') }}
+                  <span
+                    v-if="serverFieldNote('max_job_timeout_sec')"
+                    class="tag tag--warn"
+                    data-test="cfg-field-restart-max_job_timeout_sec"
+                    :title="t('settings.config.restartTagTitle')"
+                    >{{ serverFieldNote('max_job_timeout_sec') === 'pending' ? t('settings.config.src.pendingRestart') : t('settings.config.restartClass') }}</span
+                  >
+                </span>
                 <input v-model="serverForm.maxJobTimeoutSec" class="input" :class="{ 'input--bad': fieldBad('max_job_timeout_sec') }" @change="refreshPreview()" />
               </label>
               <label class="field">
-                <span class="field-name">{{ t('settings.config.f.stallServer') }}</span>
+                <span class="field-name">
+                  {{ t('settings.config.f.stallServer') }}
+                  <span
+                    v-if="serverFieldNote('stall_timeout_sec')"
+                    class="tag tag--warn"
+                    data-test="cfg-field-restart-stall_timeout_sec"
+                    :title="t('settings.config.restartTagTitle')"
+                    >{{ serverFieldNote('stall_timeout_sec') === 'pending' ? t('settings.config.src.pendingRestart') : t('settings.config.restartClass') }}</span
+                  >
+                </span>
                 <input v-model="serverForm.stallTimeoutSec" class="input" :class="{ 'input--bad': fieldBad('stall_timeout_sec') }" @change="refreshPreview()" />
               </label>
               <label class="field">

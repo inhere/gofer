@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"slices"
+
 	"github.com/inhere/gofer/internal/config"
 )
 
@@ -34,6 +36,25 @@ func buildStoreView(cfg *config.Config) storeView {
 	}
 	id, _ := cfg.StoreMarkerID()
 	return storeView{Mode: "store", ID: id}
+}
+
+// buildRestartEntries lists the entries a write STAGES (their placement says "read at
+// process start"), or nil in file mode: the console marks an editable field of such an
+// entry as "takes effect after a restart" before the value is written, and after a write
+// `pending_restart` says which ones actually wait. File mode has no such field — a
+// restart-class entry is not writable there at all.
+func buildRestartEntries(cfg *config.Config) []string {
+	if cfg == nil || !cfg.StoreMerged() {
+		return nil
+	}
+	var out []string
+	for _, e := range config.SplitForStore(cfg) {
+		if cfg.IsRestartEntry(e.Path) {
+			out = append(out, e.Path)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // buildEntrySources renders the entry → source map, or nil in file mode (the key is

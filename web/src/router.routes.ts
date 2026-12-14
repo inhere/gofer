@@ -133,6 +133,13 @@ export const routes: RouteRecordRaw[] = [
         name: 'settings-config',
         component: () => import('./views/Config.vue'),
       },
+      // 配置入库 P3 T12：高危配置（hook / triggers / update / MCP / 代理 / peer-http runner），
+      // 读写都要 config.exec.write。
+      {
+        path: 'config-exec',
+        name: 'settings-config-exec',
+        component: () => import('./views/settings/ConfigExec.vue'),
+      },
       // JOB-06①：强制规则库（列表 / 编辑预览 / 绑定反查）。
       {
         path: 'rules',

@@ -26,6 +26,9 @@ export const ACTION_PERMISSIONS = {
   'update.apply': { perms: ['update.apply'], get label() { return t('util.perm.gate.updateApply') } },
   // 配置：写配置 / 校验 / 重载；项目增删改。
   'config.write': { perms: ['config.write'], get label() { return t('util.perm.gate.configWrite') } },
+  // 设置 → 高危配置（配置入库 P3 T12）：能执行命令 / 带凭据的条目（hook、triggers、
+  // update、MCP、代理、peer-http runner），危险级、默认只给根管理员。
+  'config.exec.write': { perms: ['config.exec.write'], get label() { return t('util.perm.gate.configExecWrite') } },
   // 设置 → 扩展设置：数据库里的阈值 / 名单 / 提示词（settings.write，中风险，默认不种）。
   'settings.write': { perms: ['settings.write'], get label() { return t('util.perm.gate.settingsWrite') } },
   'project.write': { perms: ['project.write'], get label() { return t('util.perm.gate.projectWrite') } },
