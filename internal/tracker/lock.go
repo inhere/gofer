@@ -8,11 +8,23 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"time"
 )
 
-const lockTTL = 30 * time.Second
+// lockTTL is how long a lock may go without a refresh before a contender may reclaim
+// it. A var so tests can shorten it (and with it lockRenewInterval).
+var lockTTL = 30 * time.Second
+
+// lockRenewInterval is how often a holder refreshes its lock: a third of the TTL, so a
+// live holder is never more than a third of the way to looking expired.
+func lockRenewInterval() time.Duration {
+	if interval := lockTTL / 3; interval > 0 {
+		return interval
+	}
+	return time.Millisecond
+}
 
 // lockWait is how long AcquireLock waits on a busy lock; a var so tests can shorten it.
 var lockWait = 10 * time.Second
@@ -56,6 +68,10 @@ var lockSeq atomic.Uint64
 type Lock struct {
 	path string
 	body []byte
+	stop chan struct{}
+	done chan struct{}
+	// once makes Release idempotent: a second call must not close stop twice.
+	once sync.Once
 }
 
 var errLockChanged = errors.New("tracker lock ownership changed")
@@ -94,7 +110,9 @@ func (s *Store) AcquireLock() (*Lock, error) {
 				os.Remove(path)
 				return nil, err
 			}
-			return &Lock{path: path, body: body}, nil
+			l := &Lock{path: path, body: body, stop: make(chan struct{}), done: make(chan struct{})}
+			go l.renew()
+			return l, nil
 		}
 		contended, readable := lockContended(err)
 		if !contended {
@@ -126,25 +144,63 @@ func (s *Store) AcquireLock() (*Lock, error) {
 	}
 }
 
+// staleLock reports whether the lock at path may be reclaimed, with its content.
+//
+// A lock expires only when nothing about it was refreshed for lockTTL: both the
+// acquisition time in the body and the file's own mtime — which the holder's renewer
+// keeps moving — must be older. Taking the newer of the two can only make a lock look
+// younger than its content claims, so a clock that runs ahead (another machine sharing
+// the tracker) delays a reclaim instead of stealing a live lock.
 func staleLock(path string) (bool, []byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return false, nil, err
 	}
-	var body lockBody
-	if json.Unmarshal(data, &body) == nil {
-		if at, err := time.Parse(time.RFC3339Nano, body.At); err == nil {
-			return time.Since(at) > lockTTL, data, nil
-		}
-	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return false, data, err
 	}
-	return time.Since(info.ModTime()) > lockTTL, data, nil
+	last := info.ModTime()
+	var body lockBody
+	if json.Unmarshal(data, &body) == nil {
+		if at, err := time.Parse(time.RFC3339Nano, body.At); err == nil && at.After(last) {
+			last = at
+		}
+	}
+	return time.Since(last) > lockTTL, data, nil
+}
+
+// renew refreshes the lock file for as long as the lock is held.
+//
+// The holder's own goroutine may sit in a slow write or be off the CPU for longer than
+// lockTTL — on a loaded Windows runner a 100-iteration contention test once took 89s —
+// and a contender then reclaimed the lock as expired while its owner was still inside
+// the critical section. The owner's Release failed with errLockChanged, and two writers
+// could interleave (gofer-8jw3).
+//
+// Only the file's mtime is touched, never its content: a refresh cannot be mistaken for
+// a new owner, and one that lands on a lock another process has taken in the meantime
+// only makes that live lock look younger. A crashed or stopped holder stops refreshing,
+// so its lock still expires lockTTL after its last refresh.
+func (l *Lock) renew() {
+	defer close(l.done)
+	ticker := time.NewTicker(lockRenewInterval())
+	defer ticker.Stop()
+	for {
+		select {
+		case <-l.stop:
+			return
+		case <-ticker.C:
+			now := time.Now()
+			// Best effort: a refresh that fails only costs the holder grace time.
+			_ = os.Chtimes(l.path, now, now)
+		}
+	}
 }
 
 func (l *Lock) Release() error {
+	l.once.Do(func() { close(l.stop) })
+	<-l.done
 	return removeMatchingLock(l.path, l.body)
 }
 
