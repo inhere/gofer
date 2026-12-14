@@ -107,6 +107,14 @@ const (
 	// .../stage/back {reason}. Not a queue card: advice cannot be written for it. It goes away
 	// by itself when the fact does (approved, sent back, verify passed).
 	KindStage = "stage"
+	// KindWorkMirrorMissing is the single merged card of the work items whose flow finished but
+	// which cannot close by themselves because a linked issue is absent from the tracker mirror
+	// (inbox.WorkMirrorCards builds it outside this package from the work_items and work_stages
+	// rows). Several items share the one card; its action opens the work page, and the way out is
+	// a `gofer repo sync` in the repository those issue ids belong to, after which the items
+	// close by themselves. It enters the 「等我」 list under the attention class and is not a
+	// queue card: advice cannot be written for it.
+	KindWorkMirrorMissing = "work.mirror_missing"
 	// KindTeam is the card of a team that needs a person (inbox.TeamCards builds it outside this
 	// package from team rows): Subtype missing_eval — the leader ended its last three turns
 	// without recording a gofer team eval; relay_handed — the loop guard handed a relay to the

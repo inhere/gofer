@@ -792,6 +792,41 @@ type DetailView struct {
 	// Notes are the parts of an update that were deliberately not applied (a steward update
 	// that asked for a status a person's own status outranks); empty on every other read.
 	Notes []string `json:"notes,omitempty"`
+	// IssueMirror is the tracker-mirror state of every issue the item links (closed | open |
+	// missing) and IssueMirrorHint the sentence that says what to do about a missing one: an
+	// issue the mirror does not hold cannot be judged closed, so the item never closes by
+	// itself until its repository syncs. The hint is empty when the mirror has them all.
+	IssueMirror     []jobstore.LinkedIssueState `json:"issue_mirror,omitempty"`
+	IssueMirrorHint string                      `json:"issue_mirror_hint,omitempty"`
+}
+
+// MirrorMissing returns the items whose flow reached done but which cannot close by themselves
+// because a linked issue is absent from the tracker mirror (the 「等我」 hint card reads this).
+func (s *Service) MirrorMissing() ([]jobstore.MirrorMissingItem, error) {
+	return s.store.MirrorMissingItems(0)
+}
+
+// mirrorHint names the issues the mirror lacks and the repositories that have to sync, in lang.
+func mirrorHint(lang i18n.Lang, states []jobstore.LinkedIssueState) string {
+	var issues, repos []string
+	seen := map[string]bool{}
+	for _, st := range states {
+		if st.State != jobstore.IssueMirrorMissing {
+			continue
+		}
+		issues = append(issues, st.IssueID)
+		if st.TrackerID != "" && !seen[st.TrackerID] {
+			seen[st.TrackerID] = true
+			repos = append(repos, st.TrackerID)
+		}
+	}
+	if len(issues) == 0 {
+		return ""
+	}
+	if len(repos) == 0 {
+		return i18n.T(lang, "work.issue_mirror.unknown_repo", "issues", strings.Join(issues, ", "))
+	}
+	return i18n.T(lang, "work.issue_mirror.hint", "issues", strings.Join(issues, ", "), "repos", strings.Join(repos, ", "))
 }
 
 func brief(a jobstore.AgentSession, role string) SessionBrief {
@@ -936,7 +971,11 @@ func (s *Service) DetailIn(lang i18n.Lang, id string, journalLimit int) (DetailV
 	if err != nil {
 		return DetailView{}, err
 	}
-	return DetailView{ItemView: v, Journal: j}, nil
+	mirror, err := s.store.LinkedIssueStates(id)
+	if err != nil {
+		return DetailView{}, err
+	}
+	return DetailView{ItemView: v, Journal: j, IssueMirror: mirror, IssueMirrorHint: mirrorHint(lang, mirror)}, nil
 }
 
 // Summary counts for the page header and the badge.

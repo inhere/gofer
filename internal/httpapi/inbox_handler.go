@@ -129,6 +129,10 @@ func (s *Server) waitingFor(c *rux.Context, queue []today.Card) (waiting, fyi []
 		if svc := s.teams(); svc != nil {
 			in.Team = svc
 		}
+		// A finished flow that cannot close because its issue is not in the tracker mirror.
+		if s.work != nil {
+			in.Mirror = s.work
+		}
 		if s.ceilingActive(c) {
 			in.Allow = s.scopeFilter(c)
 		}

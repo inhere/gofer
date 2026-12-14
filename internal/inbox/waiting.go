@@ -182,6 +182,11 @@ func signalsOf(c today.Card) (subject string, s Signals, ok bool) {
 		// A server self-check item that stayed broken is no job of the person's: it files
 		// under 「需要你处理」, with the item itself (its stable check name) as the subject.
 		return c.Key, Signals{Attention: true}, true
+	case KindWorkMirrorMissing:
+		// The merged card of finished work items held open by an issue the tracker mirror never
+		// got: it files under 「需要你处理」, with the card itself as the subject (one card for
+		// every such item).
+		return c.Key, Signals{Attention: true}, true
 	}
 	return "", Signals{}, false
 }

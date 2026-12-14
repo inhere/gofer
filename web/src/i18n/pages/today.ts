@@ -68,6 +68,8 @@ export const today: PageDict = {
     'today.kind.stage': '流程要你处理',
     // 团队卡（计划 2026-11-26 §2.6）：kind=team，按 subtype 分三种
     'today.kind.team': '团队需要你',
+    // 流程已结束却关不掉的工作项：关联的 issue 不在 tracker 镜像里（仓库没开 auto_sync 之类）
+    'today.kind.work.mirror_missing': '工作项关不掉',
     // 外部线程达每日派送上限（internal/inbox/thread_limited.go）：事件保留待处理
     'today.kind.thread.limited': '外部线程达每日上限',
     'today.kind.thread.dropped': '外部线程事件被放弃',
@@ -319,6 +321,8 @@ export const today: PageDict = {
     'today.kind.server.health': 'Server self-check failing',
     'today.kind.stage': 'Flow needs you',
     'today.kind.team': 'Team needs you',
+    // A finished work item that cannot close: its issue is not in the tracker mirror.
+    'today.kind.work.mirror_missing': 'Work item stuck open',
     'today.kind.thread.limited': 'External thread at its daily limit',
     'today.kind.thread.dropped': 'External thread events given up',
     'today.team.missing_eval': 'Team leader missed its evaluation',

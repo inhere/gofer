@@ -12,8 +12,12 @@
 ## [未发布]
 
 ### 新增
+
 - **存储模式下「需重启」字段写入后不再立即生效，重启后才生效**：`schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging`、`server.metrics`、`peer-http` runner 等只在启动时读取的条目，经 `PUT /v1/config/server` 写入时只保存到库（并记审计），运行中的配置保持启动时的值；之后的其他写入和 `gofer serve reload` 既不会提前应用它，也不会把它改回去。`GET /v1/config` 新增可选字段 `pending_restart`，配置页的条目来源表显示「重启后生效」。文件里声明的条目仍只能改文件；文件模式（没有 `config_store` 标记）行为不变。
 - **`server.governance` 的生效时机统一为重启后**：此前存储模式下库里的值在下一次 reload 就生效，现在固定用启动时的值，改库里的值后需重启 server。
+- **工作项会告诉你它的 issue 不在 tracker 镜像里（gofer-geyl）**：工作项自动关闭看的是 server 的 tracker 镜像，而镜像里**没有**的 issue 一律按未关闭处理、以前不留任何痕迹。于是 `auto_sync: false` 的仓库把镜像停了几天后，关联它新 issue 的工作项在 stage done、issue 也已关闭之后仍长期挂着（还随所在长期会话的回合在「等我」/ 进行中之间来回切），只能逐个手动关。现在：
+  - 工作项详情（web 详情页 / `gofer work show`）多两个可选字段 `issue_mirror`（每个关联 issue 的镜像状态 `closed` / `open` / `missing`，`missing` 时带前缀对应仓库的 `tracker_id` 与 `last_sync_at`）与 `issue_mirror_hint`（镜像里缺 issue 时的提示语，说明去哪个仓库 `gofer repo sync`）；CLI 打印一行 `mirror: ! …`，web 详情页显示同一句；镜像齐全时都不出现。判定是只读的，`missing` 仍按未关闭处理，自动关闭语义不变。
+  - 「等我」里出一条合并提示卡（`kind=work.mirror_missing`，归「需要你处理」）：流程已 done、只因关联 issue 不在镜像里而没能自动关闭的工作项，多个工作项合并成一条，列出工作项与 issue 并指出要同步的仓库；在该仓库 `gofer repo sync` 后卡片自动消失，工作项随即自动收尾。
 
 ## [0.233.0] - 2026-12-13
 

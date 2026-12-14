@@ -44,7 +44,7 @@ SessionStart prime 里也有这行提示。
 - 会话自动映射：运行中 → `active`；会话等回复 / 关联 job 有待应答交互 / 关联 plan 有待回答的决策 → `needs_me`；关联 job 待验收 → `review`。会话离线 / 结束只在卡片标「会话已离线」，不改状态。
 - **人手动设置的状态优先**（`work set --status` / web 标状态），之后会话怎么跑都不覆盖，直到 `work set --auto` 交还，或会话汇报 `--status active`（阻塞解除）。`done` / `dropped` 永远不从汇报采纳（完成由人确认）。人把状态设为 `done` / `dropped` 时，该工作项进行中的流程（见 [stage.md](stage.md)）一起结束 / 放弃。
 - 完成回写只建议：关联的 todo / issue 全部完成时，不改卡的状态，而是留一条「待验收 / 完成」建议，人在卡上「采纳」才生效。
-- **工作项跟目标走，不跟会话走**：关联的 issue 全部关闭后，会话 / job 的活动不再把状态派生为 `active` / `needs_me`——状态停在当前值，日志记一条「关联 issue 均已关闭，不再随会话活动变化，等待收尾」。之后流程走完，工作项照旧由 gofer 自己收尾（`done`）；issue 已关而流程停在中间时，「等我」里有流程卡让人结束流程或放弃。issue 被别人重新打开（或又关联了一个没关的）即恢复按会话派生。
+- **工作项跟目标走，不跟会话走**：关联的 issue 全部关闭后，会话 / job 的活动不再把状态派生为 `active` / `needs_me`——状态停在当前值，日志记一条「关联 issue 均已关闭，不再随会话活动变化，等待收尾」。之后流程走完，工作项照旧由 gofer 自己收尾（`done`）；issue 已关而流程停在中间时，「等我」里有流程卡让人结束流程或放弃。issue 被别人重新打开（或又关联了一个没关的）即恢复按会话派生。**镜像里没有某条关联 issue**（所在仓库关了自动同步）时，工作项详情会标 `mirror: ! …` 并指出要去哪个仓库 `gofer repo sync`；这种工作项如果流程已走完却又关不掉，「等我」里有一条合并提示卡（`kind=work.mirror_missing`），同步后自动消失。
 - **结束即解绑会话**：工作项进入 `done` / `dropped`（人设的状态、流程走完的自动收尾都算）时，它的「当前」会话移到历史（日志记「取消关联会话」），之后这些会话的活动不再写到它上面（状态派生、日志、整理都不挂上去）。该会话下一轮会读到一个提醒「当前没有工作项；开始新工作先执行 `gofer stage start <issue>`」，只说一次；不会为它自动建工作项（见 [stage.md](stage.md)）。
 - 日志只追加：汇报、备注、状态 / 字段变更、关联、合并、整理记录；每条标明发言者（人 / 会话 / 整理器 / 管家）与级别（里程碑 / 流水）。改字段带版本号，过期会被拒（409）。
 
@@ -59,7 +59,7 @@ gofer work capture "<内容>" [--kind idea|issue|request|note] [--project p]   #
 gofer work dispatch <id> --to session|job|todo|issue|archive|drop [--session sid] [--job jid] [--plan pid] [--tracker tid] [--title t]   # 分派收集箱条目（只对 captured）：session 给对方发一封信（出处同 `session mail send`，条目记信件 id；信件送达 / 被回复时把「已送达」与回复摘要写进条目日志，送不出去时条目留在收集箱）、job 关联已提交的 job（结束时终态写进日志）、todo 同 to-todo、issue 在 --tracker 仓库的 server 镜像里新建 issue（--title 缺省用条目标题）、archive 结案(done)、drop 丢弃；成功后条目按去向结束：todo / issue 为 `done`，archive 为 `done`，drop 为 `dropped`；session / job 仍为 `active` 以便继续处理，条目与 issue / todo / plan / 信件 的关联照旧保留；他人的会话/job/plan 需 session.reply.others / job.read.others / plan.manage.others
 
 > 转仓库 issue（`--to issue --tracker <id>`，web 收集箱的「转 issue」同此）：在该仓库的 server 镜像里新建 issue（kind 为 issue 记 bug，其余记 task）、关联条目并结案（`done`，日志「已转为 issue <id>」，条目与 issue 的关联保留，web 上仍能点到）；issue 带「待同步」标记，下次 `gofer repo sync` 才进仓库。仓库还没同步过（没有 id 前缀）时 409。**描述总是带收集原文**：`--title` 改短了标题也不会丢——完整收集原文、与原文不同的 goal、文本里的附图 / 附件引用都进描述，外加一行来源（谁收集、何时、来自哪个会话 / job / 收集箱 / 信箱、项目）和末行 `captured as work item <id>`；所以标题改写只影响标题，原文始终可在 issue 里查。
-gofer work show <id>                       # 字段（含来源）+ 会话 + 关联 + 日志 + 建议 + 请求；id 可用唯一前缀
+gofer work show <id>                       # 字段（含来源）+ 会话 + 关联 + 日志 + 建议 + 请求；有关联 issue 不在 tracker 镜像里时多一行 `mirror: ! …`；id 可用唯一前缀
 gofer work new "标题" [--goal ..] [--project ..] [--session <sid>]...
 gofer work set <id> [--title|--goal|--status|--blocker|--blocker-kind|--next|--summary|--project|--workspace|--priority N] [--auto] [--sorted] [--rev N]   # 值给 - 清空
 gofer work note <id> "备注"

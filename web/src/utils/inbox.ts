@@ -125,6 +125,8 @@ export const INBOX_KINDS: readonly string[] = [
   'stage',
   // 团队（internal/inbox/team_cards.go）：leader 缺评估 / 转发改送 leader / 成员全部离线
   'team',
+  // 流程已结束却关不掉的工作项（internal/inbox/work_mirror.go）：关联的 issue 不在 tracker 镜像里
+  'work.mirror_missing',
   // 外部线程达每日派送上限、事件保留待处理（internal/inbox/thread_limited.go）
   'thread.limited',
   // 外部线程一批事件派送连续失败被放弃（internal/inbox/thread_dropped.go）

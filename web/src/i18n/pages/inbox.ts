@@ -63,6 +63,8 @@ export const inbox: PageDict = {
     'inbox.kind.caller.token_expiring': '调用方 token 到期',
     'inbox.kind.server.health': 'server 自检故障',
     'inbox.kind.stage': '工作项流程',
+    // 流程已结束却关不掉的工作项（镜像里没有它的 issue）
+    'inbox.kind.work.mirror_missing': '工作项关不掉',
     // 团队卡（计划 2026-11-26 §2.6）：kind=team，subtype 细分在 today.team.*
     'inbox.kind.team': '团队需要你',
     // 外部线程达每日派送上限（internal/inbox/thread_limited.go）：事件保留待处理
@@ -140,6 +142,7 @@ export const inbox: PageDict = {
     'inbox.kind.caller.token_expiring': 'Caller token expiring',
     'inbox.kind.server.health': 'Server self-check failing',
     'inbox.kind.stage': 'Work item flow',
+    'inbox.kind.work.mirror_missing': 'Work item stuck open',
     'inbox.kind.team': 'Team needs you',
     'inbox.kind.thread.limited': 'External thread at its daily limit',
     'inbox.kind.thread.dropped': 'External thread events given up',
