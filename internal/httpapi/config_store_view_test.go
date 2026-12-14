@@ -184,3 +184,23 @@ func TestConfigValidateRefusesRestartFieldInFileMode(t *testing.T) {
 		t.Fatalf("res=%+v, want the field-not-editable refusal", res)
 	}
 }
+
+// TestConfigValidateRefusesExecFieldInStoreMode: session_messaging is a restart-class entry
+// the dry run stages, but its messenger_command is a high-risk field only the exec write
+// path may change. The save refuses it, so the dry run must not report OK for it.
+func TestConfigValidateRefusesExecFieldInStoreMode(t *testing.T) {
+	t.Parallel()
+	s, _, _ := storeModeFixture(t, nil)
+	resp := do(t, s, http.MethodPost, "/v1/config/validate", adminToken, map[string]any{
+		"section": "server",
+		"value":   map[string]any{"session_messaging": map[string]any{"messenger_command": "run-messenger"}},
+	})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status=%d, want 400: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var res configValidateResult
+	decode(t, resp, &res)
+	if res.OK || !strings.Contains(res.Detail, "config.exec.write") {
+		t.Fatalf("res=%+v, want the exec-field refusal", res)
+	}
+}

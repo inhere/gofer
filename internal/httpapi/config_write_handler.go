@@ -1672,6 +1672,26 @@ func (s *Server) handleValidateConfig(c *rux.Context) {
 		s.writeValidateFailure(c, aerr)
 		return
 	}
+	// In store mode the save refuses a plain write that touches a file-only field or a
+	// high-risk (config.exec.write) field or entry — e.g. a messenger_command inside the
+	// restart-class session_messaging block. The dry run applies the same check so it
+	// never reports OK for a body the save would refuse.
+	if staged {
+		if rerr := config.CheckStoreWrite(base, next); rerr != nil {
+			var refusal *config.WriteRefusal
+			fields := []string{}
+			if errors.As(rerr, &refusal) {
+				fields = []string{refusal.Path}
+			}
+			s.writeValidateFailure(c, &configWriteError{
+				status: http.StatusBadRequest,
+				msg:    "field not writable here",
+				detail: rerr.Error(),
+				fields: fields,
+			})
+			return
+		}
+	}
 	if verr := validateCandidate(next); verr != nil {
 		fields2 := serverErrorFields(applied, verr.Error())
 		if section == "agents" {
