@@ -49,6 +49,9 @@ type WaitingInput struct {
 	Stage StageSource
 	// Team, when non-nil, adds the teams whose leader stopped evaluating its turns.
 	Team TeamSource
+	// Mirror, when non-nil, adds the merged card of finished work items that cannot close because
+	// an issue they link is absent from the tracker mirror.
+	Mirror WorkMirrorSource
 }
 
 // WaitingSubjects is the one 「等我」 judgement: the structured-fact cards of the today queue
@@ -57,7 +60,7 @@ type WaitingInput struct {
 // finished jobs (the inbox's second column). Every input is a store fact, so the answer
 // does not change when the server restarts.
 func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fyi []today.Card, err error) {
-	var failed, stranded, paused, noReceipt, seatSched, limited, watchDue, flows, teams []today.Card
+	var failed, stranded, paused, noReceipt, seatSched, limited, watchDue, flows, teams, mirror []today.Card
 	// inbox.sources_slow names the source that took the time (one WARN, only when slow).
 	timer := util.NewPhaseTimer()
 	defer timer.Report("inbox.sources_slow")
@@ -127,13 +130,22 @@ func WaitingSubjects(in WaitingInput, queue []today.Card) (waiting []Subject, fy
 			return nil, nil, err
 		}
 	}
-	cards := make([]today.Card, 0, util.CapSum(len(queue), len(failed), len(stranded), len(paused), len(noReceipt), len(seatSched), len(limited), len(watchDue), len(flows), len(teams), len(in.Extra)))
+	if in.Mirror != nil {
+		// Finished flows held open by an issue the tracker mirror never got: one merged card.
+		mirror, err = WorkMirrorCards(in.Mirror, in.Lang, in.Allow)
+		timer.Mark("work_mirror")
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	cards := make([]today.Card, 0, util.CapSum(len(queue), len(failed), len(stranded), len(paused), len(noReceipt), len(seatSched), len(limited), len(watchDue), len(flows), len(teams), len(mirror), len(in.Extra)))
 	cards = append(append(append(append(append(cards, queue...), failed...), stranded...), paused...), seatSched...)
 	cards = append(cards, noReceipt...)
 	cards = append(cards, limited...)
 	cards = append(cards, watchDue...)
 	cards = append(cards, flows...)
 	cards = append(cards, teams...)
+	cards = append(cards, mirror...)
 	cards = append(cards, in.Extra...)
 	return SubjectsOf(in.Lang, cards), fyi, nil
 }

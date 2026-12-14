@@ -826,6 +826,9 @@ func DefaultInboxRules() []InboxRule {
 			// stage: a stage flow waits for a person (review approval, a gate nobody can judge,
 			// a failed verify run).
 			"stage",
+			// work.mirror_missing: a finished work item cannot close because an issue it links is
+			// not in the tracker mirror; the repository has to sync its tracker.
+			"work.mirror_missing",
 			// team: a team's leader missed its per-turn evaluation three turns in a row.
 			"team",
 			// thread.limited: an external thread reached its daily dispatch cap with events
