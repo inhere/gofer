@@ -824,7 +824,7 @@ server:
 ```
 
 - 整段可热加载（`gofer serve reload`），每次请求读当前配置：切换 `enabled` 立即生效。关闭时新申请被拒绝，但已有的申请仍会按期过期；已接受而未领取的登记在领取窗口结束后自动撤销。
-- `trusted_proxies` 只能在配置文件里改，控制台不可编辑。来源地址默认取连接地址；只有连接来自列表里的代理时才采信转发头。server 前面没有反向代理就留空。
+- `trusted_proxies` 控制台不可编辑（存储模式下经 `config.exec.write` 改）。来源地址默认取连接地址；只有连接来自列表里的代理时才采信转发头。server 前面没有反向代理就留空。
 - 其余字段可在控制台修改。取值越界或 CIDR 写错，`gofer config validate` 与加载都会报错。
 - 申请记录的保留期为 30 天，过期后自动清理；申请与决定都会写入审计事件。
 
@@ -1038,17 +1038,25 @@ server:
 - **文件优先**：一个条目文件和库里都声明时，生效值是文件里的；库里那份存着但不生效，标「被文件遮蔽」。每个条目三态：`file`（文件声明）、`db`（库里来的）、`shadowed`（被文件遮蔽）。
 - **清理遮蔽**：被遮蔽的条目可以在 web 配置页一键「清理库里的值」，或 `DELETE /v1/config/entries/<条目路径>`（没被遮蔽的条目返回 409）。只删库里那份不生效的副本，行为不变。
 - **写入按条目分流**：文件里声明（或被文件遮蔽）的条目写回文件；库里的条目与新建的条目写进数据库，并在同一事务记一条打码审计（谁、条目路径、改前改后值，秘密字段显示为 `***`）。只改库条目时配置文件一个字节都不动；文件写入走临时文件加 rename，符号链接的配置文件写到链接目标。
-- **一直在文件里的项**：启动前就要读的值（`server.addr`、token、`storage`、`log`、`include`）、这台机器的 `tools`、根管理员身份，以及只从文件读的字段（`server.metrics.token`、`server.runner_probe.interval_seconds`、`server.worker_enrollment.trusted_proxies`、项目的 `secrets`）——后四个即使条目在库里也取文件值。
+- **一直在文件里的项**：启动前就要读的值（`server.addr`、token、`storage`、`log`、`include`）、这台机器的 `tools`、根管理员身份，以及只从文件读的字段（`server.metrics.token`、`server.runner_probe.interval_seconds`、项目的 `secrets`）——后三个即使条目在库里也取文件值。
 
-### 存储模式下哪些字段只能改文件
+### 存储模式下的高危配置（`config.exec.write`）
 
-写进数据库的条目（库里的与新建的）不能经普通配置写入改动这些会执行命令（或决定怎么执行）的字段——请求返回 400 并指出字段与原因，请直接改配置文件：
+写进数据库的条目（库里的与新建的）不能经普通配置写入改动这些会执行命令（或决定怎么执行）的字段——请求返回 400 并指出字段与原因，要走下面的 `config.exec.write` 通道：
 
-- `session.inject_commands`、`server.session_messaging.messenger_command`；
+- `session.inject_commands`、`server.session_messaging.messenger_command`、`server.worker_enrollment.trusted_proxies`；
 - 项目的 `verify` / `delivery` / `allow_exec` / `job_env_allow`；
 - agent 的 `detect` / `allow_raw_cmd` / `no_raw_cmd`。
 
-上面那几个只从文件读的字段在库条目上同样被拒。文件里声明的条目照旧可写，这些字段也一样。会执行命令的条目（事件钩子、决策 hook、触发器、MCP 注册表、`http_proxy`、`server.update`）与只在重启时生效的条目，迁移时留在文件里、`--dry-run` 逐条标出。
+整条高危条目（事件钩子、决策 hook、触发器、`server.update`、`http_proxy`、`mcp_servers.<名>`、`peer-http` runner）同样被普通写入拒绝，包括把 runner 改成 `peer-http`。
+
+**专用通道**：权限 `config.exec.write`（危险级；默认只有根管理员，只能按全名授予，`*` 之类通配符匹配不到，不能授给会话；只认人的凭据）。
+
+- `GET /v1/config/exec` 看打码后的高危值（env 只见键，值显示 `***`）；`PUT /v1/config/exec/<路径>`，body `{"value": <JSON>}`，路径是条目（`server.event_hooks`、`mcp_servers.<名>`、`runners.<名>` 等）或字段（`projects.<项目>.verify`、`session.inject_commands` 等）；`DELETE` 删条目 / 清字段。值里的 `***` 表示保留库里原值，所以读到的视图可以原样改后写回。
+- 写进库并在同一事务记打码审计（谁、何时、哪一项、打码前后值）；`peer-http` runner 与 `server.session_messaging` 这类启动时才读的条目先存库、重启后生效（回执 `restart_required: true`）。
+- 文件里声明的高危条目仍然只能改文件（返回 400）；文件模式没有这条通道（409）。
+
+上面那几个只从文件读的字段在库条目上同样被拒。文件里声明的条目照旧可写，这些字段也一样。整条高危条目（事件钩子、决策 hook、触发器、MCP 注册表、`http_proxy`、`server.update`）与只在重启时生效的条目，迁移时留在文件里、`--dry-run` 逐条标出；只是带了高危字段的条目（如带 `verify` 的项目）随条目一起移入库，这些字段之后经 `config.exec.write` 改。
 
 ### 需重启的条目（存储模式）
 
@@ -1056,7 +1064,7 @@ server:
 
 - `GET /v1/config` 的 `pending_restart` 列出库里值与运行值不同的条目，web 配置页的来源表给它们标「重启后生效」。
 - 之后的其他写入、`gofer serve reload` 都不会提前应用它，也不会把它改回去；重启后才生效。把运行值再写回去等于取消。
-- 文件里声明的这类条目仍然只能改文件（写接口返回 400）；`messenger_command` 仍按高危字段被拒。
+- 文件里声明的这类条目仍然只能改文件（写接口返回 400）；`messenger_command` 仍按高危字段被拒（经 `config.exec.write` 写，同样先存库、重启后生效）。
 - `server.governance` 以前在存储模式下 reload 即生效，现在和上面一样：改库里的值，重启 server 后才生效；文件模式不变（reload 仍读文件里的值并在回执的 `restart_required` 里标出）。
 
 ### 存储模式下的命令行
@@ -1113,7 +1121,7 @@ gofer config migrate --root-admin ops   # 还没有任何 caller 带 can_admin �
 步骤与规则：
 
 1. **前置检查**（不满足就拒绝，dry-run 把它们列在「blockers」）：部署还不是存储模式；有根管理员（没有就必须 `--root-admin`）；移走的用户不能与别的身份共用 token（移走会改变请求匹配到谁）。
-2. **条目**：改了立即生效的条目移入数据库；重启才生效的条目、会执行命令的条目（hooks、triggers、MCP servers、项目的 `verify` 等高危字段）这一阶段仍留在文件，dry-run 里单独标出。根管理员、`server.token`、`storage` / `server.addr` 等启动前要读的项一直在文件。
+2. **条目**：改了立即生效的条目移入数据库（含带 `verify` 等条目内高危字段的条目，这些字段之后经 `config.exec.write` 改）；重启才生效的条目、整条高危条目（hooks、triggers、MCP servers 等）这一阶段仍留在文件，dry-run 里单独标出。根管理员、`server.token`、`storage` / `server.addr` 等启动前要读的项一直在文件。
 3. **用户**：文件里不是根管理员的 `server.callers` 移入用户表，token 在 server 进程里算哈希；`token_env` 在 server 进程的环境里取值，取不到就留在文件并列出。迁移后改环境变量不再能轮换这些用户的 token，改用 `gofer auth caller rotate`。
 4. **备份**：每个被替换的文件先复制成同目录的 `<文件名>.pre-migrate-<时间>.bak`（权限 0600，**含明文 token**）：确认迁移无误后保管或销毁。
 5. **核对**：从新文件和数据库读回的配置必须与迁移前一致（排除 token；身份集合、能力位、上限单独核对），不一致就整体不改并报告差异。

@@ -71,6 +71,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `audit.read` | 读管理操作审计（`GET /v1/audit`、`gofer auth audit`）：谁在何时调用了哪条写路由、作用于哪个资源，含状态码与客户端 IP；不含请求体与查询值 | 中 | 否 | 否 | 仅根 |
 | `guest.manage` | 管理访客组（向组外 agent 开放对话通道）：建组、续期、改绑、重置邀请、关闭、删除、踢出，以及读取与回复访客往来（`/v1/guest-groups*`）；组归建组人，非建组人只有根可见可管；job 凭据一律不可用 | 高 | 否 | 是 | 仅根 |
 | `config.write` | 写配置（含 steward / work）、校验、重载 | 危险 | 否 | 否 | 授权 |
+| `config.exec.write` | 写高危配置（`/v1/config/exec/*`）：事件 hook、决策 hook、触发器、更新源、MCP 服务、代理、peer-http runner 以及条目内会执行命令的字段，并读它们的打码视图。持有者能在 server 上执行命令：默认只有根管理员，必须按名授予，通配符不匹配，不能授给会话 | 危险 | 否 | 否 | 仅根 |
 | `project.write` | 项目增删改 | 危险 | 否 | 否 | 授权 |
 | `rules.write` | 规则库写入 | 危险 | 否 | 否 | 授权 |
 | `skills.write` | skills 导入、更新、删除 | 危险 | 否 | 否 | 授权 |
@@ -162,6 +163,9 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `DELETE` | `/v1/config/agents/{key}` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `PUT` | `/v1/config/agents/{key}` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `DELETE` | `/v1/config/entries/{path}` | `Require` | `config.write` | — | `NoProject` | 写 |
+| `GET` | `/v1/config/exec` | `Require` | `config.exec.write` | — | `NoProject` | 读 |
+| `DELETE` | `/v1/config/exec/{path}` | `Require` | `config.exec.write` | — | `NoProject` | 写 |
+| `PUT` | `/v1/config/exec/{path}` | `Require` | `config.exec.write` | — | `NoProject` | 写 |
 | `GET` | `/v1/config/export` | `Require` | `config.read` | — | `NoProject` | 读 |
 | `POST` | `/v1/config/migrate` | `Require` | `auth.manage` | — | `NoProject` | 写 |
 | `POST` | `/v1/config/reload` | `Require` | `config.write` | — | `NoProject` | 写 |

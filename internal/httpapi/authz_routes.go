@@ -853,6 +853,13 @@ var routeDecls = map[string]routeDecl{
 	// A stored entry the configuration file shadows (both declare it) is dormant; removing it is
 	// a config write. A live entry answers 409: it is changed through the ordinary routes.
 	"DELETE /v1/config/entries/{path}": {user: Require(authz.PermConfigWrite), scope: NoProject()},
+	// The high-risk configuration (hooks, triggers, update source, MCP servers, proxy, peer-http
+	// runners, in-entry command fields) has a permission of its own: config.exec.write is
+	// dangerous (a wildcard never matches it), root-only until granted by name and never a
+	// session's. The plain config.write routes refuse all of it. The masked read view needs it too.
+	"GET /v1/config/exec":           {user: Require(authz.PermConfigExecWrite), scope: NoProject()},
+	"PUT /v1/config/exec/{path}":    {user: Require(authz.PermConfigExecWrite), scope: NoProject()},
+	"DELETE /v1/config/exec/{path}": {user: Require(authz.PermConfigExecWrite), scope: NoProject()},
 	// Moving a file-mode deployment into the database moves its users too: root only
 	// (auth.manage, the permission the user routes need). The merged export is a config.read;
 	// include_secrets=1 is refused in the handler unless the caller holds auth.manage.

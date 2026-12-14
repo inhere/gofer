@@ -46,6 +46,7 @@ thread.read	Read the external threads that triggers queue (`GET /v1/threads`, a 
 audit.read	Read the admin audit trail (`GET /v1/audit`, `gofer auth audit`): who called which write route on which resource and when, with status and client IP; it holds no request body or query value
 guest.manage	Manage guest groups (open a channel to outside agents): create, renew, rebind, reset the invite, close, delete, kick, and read or reply to a group's conversations (`/v1/guest-groups*`); the group belongs to its creator, only root sees others'; job credentials never reach it
 config.write	Write the config (incl. steward / work), validate, reload
+config.exec.write	Write the high-risk configuration (`/v1/config/exec/*`): event hooks, decision hooks, triggers, the update source, MCP servers, the proxy, peer-http runners and the command-running fields inside an entry; read its masked view. Holding it means running commands on the server: root only until granted by name, wildcards never match it, never granted to a session
 project.write	Add, edit and delete projects
 rules.write	Write the rules library
 skills.write	Import, update and delete skills

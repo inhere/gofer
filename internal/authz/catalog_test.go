@@ -90,6 +90,8 @@ var addedRows = []struct {
 	{PermSessionReplyOthers, designRow{PermMailSendOthers, RiskMedium, false, ScopeNo, SourceRoot, NotSeeded}},
 	// schedule.precheck (design 2026-11-12 §2): high risk, root-only until granted, never a session's.
 	{PermScheduleManageOthers, designRow{PermSchedulePrecheck, RiskHigh, false, ScopeNo, SourceRoot, NotSeeded}},
+	// config.exec.write (config-into-db P3): the high-risk configuration; dangerous, root-only until granted by name, never a session's.
+	{PermConfigWrite, designRow{PermConfigExecWrite, RiskDangerous, false, ScopeNo, SourceRoot, NotSeeded}},
 }
 
 // expectedCatalog returns the design table with addedRows spliced in where the catalog puts
@@ -167,7 +169,7 @@ func TestPermissionConstantsMatchCatalog(t *testing.T) {
 		PermXferWrite, PermXferManageOthers, PermSecretScanAll,
 		PermUpdateCheck, PermUpdateApply, PermWorkerUpgrade, PermWorkerUpgradeUpload,
 		PermWorkerManage, PermConfigRead, PermMcpTest, PermSettingsRead, PermSettingsWrite, PermTriggerRead, PermThreadRead, PermAuditRead, PermGuestManage,
-		PermConfigWrite, PermProjectWrite,
+		PermConfigWrite, PermConfigExecWrite, PermProjectWrite,
 		PermRulesWrite, PermSkillsWrite, PermAuthManage,
 	}
 	if len(constNames) != len(expectedCatalog()) {
@@ -306,4 +308,34 @@ func dangerousNames() []string {
 // sessionGrantableNames returns the session-grantable permissions, in design order.
 func sessionGrantableNames() []string {
 	return catalogNames(func(p Permission) bool { return p.SessionGrantable })
+}
+
+// config.exec.write is reachable only by its literal name, never by a wildcard, and never
+// by a session subject.
+func TestConfigExecWriteGrantRules(t *testing.T) {
+	has := func(e Expansion) bool {
+		for _, p := range e.Permissions {
+			if p.Name == PermConfigExecWrite {
+				return true
+			}
+		}
+		return false
+	}
+	for _, pat := range []string{"*", "config.*", "config.exec.*"} {
+		e, err := Expand(pat, SubjectCaller)
+		if err == nil && has(e) {
+			t.Errorf("wildcard %q grants %s", pat, PermConfigExecWrite)
+		}
+	}
+	e, err := Expand(PermConfigExecWrite, SubjectCaller)
+	if err != nil || !has(e) {
+		t.Fatalf("the literal name must grant it to a caller: %v", err)
+	}
+	if _, err := Expand(PermConfigExecWrite, SubjectSession); err == nil {
+		t.Error("a session may not be granted config.exec.write")
+	}
+	p, _ := Lookup(PermConfigExecWrite)
+	if p.Risk != RiskDangerous || p.SessionGrantable || p.Source != SourceRoot || p.SeedVersion != NotSeeded {
+		t.Errorf("catalog row = %+v", p)
+	}
 }

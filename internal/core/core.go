@@ -651,6 +651,26 @@ func (c *Core) updateLocked(mut func(*config.Config) error) error {
 	return c.updateLockedBy("", mut)
 }
 
+// UpdateExecBy is UpdateBy for the exec write path (config.exec.write, 配置入库 P3 T12): the
+// high-risk entries and the command-running fields inside an entry. It exists only in store
+// mode (a deployment whose configuration lives in the file edits the file) and writes only
+// entries that live in the database; the plain Update refuses exactly what this accepts.
+func (c *Core) UpdateExecBy(actor string, mut func(*config.Config) error) error {
+	err := c.updateExecLockedBy(actor, mut)
+	c.flushPush()
+	return err
+}
+
+func (c *Core) updateExecLockedBy(actor string, mut func(*config.Config) error) error {
+	c.updateMu.Lock()
+	defer c.updateMu.Unlock()
+	cur := c.snap.Load().Cfg
+	if !cur.HasStoreMarker() {
+		return ErrExecWriteNeedsStore
+	}
+	return c.updateStoreLockedMode(actor, cur, cur.Clone(), true, mut)
+}
+
 func (c *Core) updateLockedBy(actor string, mut func(*config.Config) error) error {
 	c.updateMu.Lock()
 	defer c.updateMu.Unlock()

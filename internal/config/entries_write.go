@@ -150,7 +150,8 @@ func (e *WriteRefusal) Error() string { return "config write refused: " + e.Path
 
 const (
 	refusalFileOnly  = "this field is read from the configuration file only; edit the configuration file"
-	refusalEntryExec = "this field runs or grants commands and may not be changed through a plain config write while the entries live in the database; edit the configuration file"
+	refusalEntryExec = "this field runs or grants commands and may not be changed through a plain config write while the entries live in the database; it is written through the exec write path (config.exec.write)"
+	refusalExecEntry = "this entry runs commands, fetches from a configured source or carries credentials: it may not be changed through a plain config write while the entries live in the database; it is written through the exec write path (config.exec.write)"
 )
 
 // CheckStoreWrite refuses a store-mode write that changes a file-only field (the file is
@@ -160,6 +161,17 @@ const (
 // ever: its fields keep today's writability. It compares the configuration before and after the mutation and
 // reports the first changed field by path order.
 func CheckStoreWrite(before, after *Config) error {
+	return checkStoreWrite(before, after, false)
+}
+
+// CheckStoreExecWrite is CheckStoreWrite for the exec write path (config.exec.write): the
+// entry-exec fields and the high-risk entries are exactly what it writes, so only the
+// file-only fields are refused.
+func CheckStoreExecWrite(before, after *Config) error {
+	return checkStoreWrite(before, after, true)
+}
+
+func checkStoreWrite(before, after *Config, exec bool) error {
 	if before == nil || after == nil {
 		return nil
 	}
@@ -172,7 +184,9 @@ func CheckStoreWrite(before, after *Config) error {
 		case ExceptionFileOnly:
 			rows = append(rows, row{p, refusalFileOnly})
 		case ExceptionEntryExec:
-			rows = append(rows, row{p, refusalEntryExec})
+			if !exec {
+				rows = append(rows, row{p, refusalEntryExec})
+			}
 		}
 	}
 	slices.SortFunc(rows, func(a, b row) int { return strings.Compare(a.path, b.path) })
@@ -203,6 +217,16 @@ func CheckStoreWrite(before, after *Config) error {
 				}
 				refused = append(refused, p)
 				reasons[p] = r.reason
+			}
+		}
+	}
+	if !exec {
+		// A high-risk entry the write would store (changed, created or removed) is the exec
+		// write path's alone.
+		for _, ch := range DiffEntries(before, after) {
+			if ch.ToDB() && (before.IsExecEntry(ch.Path) || after.IsExecEntry(ch.Path)) {
+				refused = append(refused, ch.Path)
+				reasons[ch.Path] = refusalExecEntry
 			}
 		}
 	}

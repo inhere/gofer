@@ -167,12 +167,13 @@ var fieldPlacements = buildPlacements([]placementGroup{
 		"server.event_hooks.*.env", "server.decision_hooks.*.env",
 		"mcp_servers.*.env", "mcp_servers.*.url", "mcp_servers.*.secret_headers", "http_proxy.proxy_url",
 	}},
-	// trusted_proxies decides whose forwarded-for header is believed: db-exec by design,
-	// but the P2 stage keeps it file-only (the plain write refuses it already).
-	{owner: OwnerDBExec, timing: TimingHot, exception: ExceptionFileOnly, paths: []string{"server.worker_enrollment.trusted_proxies"}},
+	// trusted_proxies decides whose forwarded-for header is believed: high risk, so it is an
+	// in-entry exec field of server.worker_enrollment (stored with the entry, changed only
+	// through config.exec.write).
+	{owner: OwnerDBHot, timing: TimingHot, exception: ExceptionEntryExec, paths: []string{"server.worker_enrollment.trusted_proxies"}},
 	// A peer-http runner carries a URL and a token reference and takes effect on restart.
-	// `type` stays db-hot because a worker-type runner is plain; T12 must also refuse a
-	// plain write that turns an entry INTO peer-http (a per-value rule, not a per-field one).
+	// `type` stays db-hot because a worker-type runner is plain; a plain write that turns an
+	// entry INTO peer-http is refused by value (Config.IsExecEntry), not by this table.
 	{owner: OwnerDBExec, timing: TimingRestart, paths: []string{"runners.*.base_url", "runners.*.token_env"}},
 
 	// --- exceptions inside an entry that is otherwise db-hot / db-restart ---------------

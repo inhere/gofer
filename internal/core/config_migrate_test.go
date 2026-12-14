@@ -182,16 +182,15 @@ func TestMigrateDryRunChangesNothing(t *testing.T) {
 	assert.True(t, ok)
 	assert.Eq(t, "db", e.Dest)
 	e, _ = entryDest(res, "projects.risky")
-	assert.Eq(t, "file", e.Dest)
-	assert.True(t, e.HighRisk)
-	assert.Contains(t, e.Reason, "a later release moves it")
+	assert.Eq(t, "db", e.Dest) // in-entry high-risk fields move with the entry (changed only via config.exec.write)
+	assert.Contains(t, e.Reason, "config.exec.write")
 	e, _ = entryDest(res, "server.event_hooks")
 	assert.Eq(t, "file", e.Dest)
 	assert.True(t, e.HighRisk)
 	e, _ = entryDest(res, "server.governance")
 	assert.Eq(t, "file", e.Dest) // db-restart
 	assert.Contains(t, res.HighRisk, "server.event_hooks")
-	assert.Contains(t, res.HighRisk, "projects.risky")
+	assert.NotContains(t, res.HighRisk, "projects.risky")
 
 	u, _ := userDest(res, "ci")
 	assert.Eq(t, "db", u.Dest)
@@ -349,7 +348,7 @@ func TestMigrateMovesEntriesAndUsers(t *testing.T) {
 	assert.Contains(t, text, "# operator note kept")
 	assert.Contains(t, text, "event_hooks")        // db-exec stays
 	assert.Contains(t, text, "default_rate_limit") // db-restart stays
-	assert.Contains(t, text, "risky")              // entry-exec field: stays
+	assert.NotContains(t, text, "risky")           // entry-exec field: moved with its entry
 	assert.NotContains(t, text, "allowed_agents")  // fp moved
 	assert.NotContains(t, text, "language: en")
 	assert.NotContains(t, text, "id: ci")
@@ -371,8 +370,7 @@ func TestMigrateMovesEntriesAndUsers(t *testing.T) {
 	rows := storedEntries(t, st)
 	assert.Contains(t, rows["projects.fp"], "host_path: /srv/fp")
 	assert.Contains(t, rows["server.language"], "en")
-	_, riskyStored := rows["projects.risky"]
-	assert.False(t, riskyStored)
+	assert.Contains(t, rows["projects.risky"], "verify")
 	callers, err := st.ListStoredCallers()
 	assert.NoErr(t, err)
 	assert.Len(t, callers, 1)
@@ -387,7 +385,7 @@ func TestMigrateMovesEntriesAndUsers(t *testing.T) {
 	after := cr.Config()
 	assert.True(t, after.HasStoreMarker())
 	assert.Eq(t, config.EntrySourceDB, after.EntrySource("projects.fp"))
-	assert.Eq(t, config.EntrySourceFile, after.EntrySource("projects.risky"))
+	assert.Eq(t, config.EntrySourceDB, after.EntrySource("projects.risky"))
 	assert.Eq(t, before.Projects["fp"].HostPath, after.Projects["fp"].HostPath)
 	assert.Eq(t, before.Server.Language, after.Server.Language)
 	assertSameEffective(t, before, after)

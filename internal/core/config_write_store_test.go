@@ -200,9 +200,6 @@ func TestStoreUpdateRefusesFileOnlyFields(t *testing.T) {
 		"server.runner_probe.interval_seconds": func(next *config.Config) {
 			next.Server.RunnerProbe.IntervalSeconds = 99
 		},
-		"server.worker_enrollment.trusted_proxies": func(next *config.Config) {
-			next.Server.WorkerEnrollment.TrustedProxies = []string{"10.0.0.1"}
-		},
 		"projects.sp.secrets": func(next *config.Config) {
 			p := next.Projects["sp"]
 			p.Secrets = []string{"S"}
@@ -278,6 +275,12 @@ func TestStoreUpdateRefusesEntryExecFields(t *testing.T) {
 	var refusal *config.WriteRefusal
 	assert.True(t, errors.As(err, &refusal))
 	assert.Eq(t, "session.inject_commands", refusal.Path)
+	err = cr.Update(func(next *config.Config) error {
+		next.Server.WorkerEnrollment.TrustedProxies = []string{"10.0.0.1"}
+		return nil
+	})
+	assert.True(t, errors.As(err, &refusal))
+	assert.Eq(t, "server.worker_enrollment.trusted_proxies", refusal.Path)
 	assert.NotContains(t, storedEntries(t, st)["projects.sp"], "allow_exec")
 }
 

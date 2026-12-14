@@ -299,9 +299,12 @@ const (
 	PermAuditRead     = "audit.read"
 	PermGuestManage   = "guest.manage"
 	PermConfigWrite   = "config.write"
-	PermProjectWrite  = "project.write"
-	PermRulesWrite    = "rules.write"
-	PermSkillsWrite   = "skills.write"
+	// PermConfigExecWrite writes the high-risk configuration (hooks, triggers, update source,
+	// MCP servers, proxy, peer runners, in-entry command fields): see config-into-db design.
+	PermConfigExecWrite = "config.exec.write"
+	PermProjectWrite    = "project.write"
+	PermRulesWrite      = "rules.write"
+	PermSkillsWrite     = "skills.write"
 
 	// grants themselves.
 	PermAuthManage = "auth.manage"
@@ -518,6 +521,14 @@ var catalog = []Permission{
 	{
 		Name: PermConfigWrite, Risk: RiskDangerous, SessionGrantable: false,
 		Scope: ScopeNo, Source: SourceGrant,
+	},
+	{
+		// The high-risk half of the configuration (hooks, triggers, the update source, MCP
+		// servers, the proxy, peer-http runners and the command-running fields inside an
+		// entry): holding it means running commands on the server. Dangerous, so a wildcard
+		// never matches it; root-only until granted by name; never a session's; not seeded.
+		Name: PermConfigExecWrite, Risk: RiskDangerous, SessionGrantable: false,
+		Scope: ScopeNo, Source: SourceRoot,
 	},
 	{
 		Name: PermProjectWrite, Risk: RiskDangerous, SessionGrantable: false,

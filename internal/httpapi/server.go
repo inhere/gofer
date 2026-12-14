@@ -1463,6 +1463,10 @@ func (s *Server) buildRouter() *rux.Router {
 		r.PUT("/config/roles/{key}", s.handlePutConfigRole)
 		r.DELETE("/config/roles/{key}", s.handleDeleteConfigRole)
 		r.DELETE("/config/entries/*path", s.handleDeleteConfigEntry)
+		// The high-risk configuration (config.exec.write): masked view, one value per path.
+		r.GET("/config/exec", s.handleGetConfigExec)
+		r.PUT("/config/exec/*path", s.handlePutConfigExec)
+		r.DELETE("/config/exec/*path", s.handleDeleteConfigExec)
 		// Configuration into the database (P2): the migration of a file-mode deployment and
 		// the merged, masked export.
 		r.POST("/config/migrate", s.handleConfigMigrate)

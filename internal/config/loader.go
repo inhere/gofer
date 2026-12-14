@@ -758,7 +758,10 @@ func validateWith(cfg *Config, refs bool) error {
 		}
 	}
 	for key, p := range cfg.Projects {
-		if p.HostPath == "" {
+		// A partial load (a marked file read without its stored entries, refs=false) may hold
+		// only the file-only fields of a project that lives in the database (a stub, e.g.
+		// `secrets`); the merged load checks the whole project.
+		if p.HostPath == "" && refs {
 			return fmt.Errorf("project %q: host_path is required", key)
 		}
 		// bd h-aii-s9ck: a negative job-timeout ceiling has no meaning (0 = inherit

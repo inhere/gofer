@@ -353,11 +353,12 @@ func planEntries(fileCfg *config.Config, p *migrationPlan) {
 		me := config.MigrateEntry{Path: e.Path, Dest: "file"}
 		switch owner := config.EntryOwnerOf(e.Path); owner {
 		case config.OwnerDBHot:
+			// An entry with in-entry high-risk fields moves with them: the migration is a
+			// root-only action and the stored value is then changed only through
+			// config.exec.write (the plain write refuses a change to those fields).
+			me.Dest, me.Reason = "db", "applies on reload"
 			if keys := config.EntryExecKeys(e.Path, e.ValueYAML); len(keys) > 0 {
-				me.Reason = "stays in the file (a later release moves it to the database): sets high-risk field(s) " + strings.Join(keys, ", ")
-				me.HighRisk = true
-			} else {
-				me.Dest, me.Reason = "db", "applies on reload"
+				me.Reason = "applies on reload; high-risk field(s) " + strings.Join(keys, ", ") + " are changed through config.exec.write"
 			}
 		case config.OwnerDBRestart:
 			me.Reason = "stays in the file (a later release moves it to the database): read at process start"

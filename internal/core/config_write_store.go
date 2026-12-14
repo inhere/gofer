@@ -75,6 +75,19 @@ const refusalRestartFile = "this entry is read when the process starts and is de
 // mutation sees the stored values of the entries that are pending, so a write that does not
 // name them leaves them alone and a write that names them changes the stored value.
 func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut func(*config.Config) error) error {
+	return c.updateStoreLockedMode(actor, cur, next, false, mut)
+}
+
+// ErrExecWriteNeedsStore is the answer to an exec write on a deployment whose configuration
+// lives in the file: the high-risk entries are edited in the file there.
+var ErrExecWriteNeedsStore = config.ErrExecNeedsStore
+
+// refusalExecFile is the answer to an exec write that targets an entry the file declares.
+const refusalExecFile = "this entry is declared in the configuration file; edit the configuration file"
+
+// updateStoreLockedMode is updateStoreLocked with the write path chosen: exec=true is the
+// config.exec.write path (high-risk values; entries of the file are refused, never written).
+func (c *Core) updateStoreLockedMode(actor string, cur, next *config.Config, exec bool, mut func(*config.Config) error) error {
 	if c.Store == nil {
 		return errNoConfigStore
 	}
@@ -93,7 +106,11 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 	if err := mut(next); err != nil {
 		return err // old generation untouched: nothing staged, nothing published
 	}
-	if err := config.CheckStoreWrite(base, next); err != nil {
+	check := config.CheckStoreWrite
+	if exec {
+		check = config.CheckStoreExecWrite
+	}
+	if err := check(base, next); err != nil {
 		return err
 	}
 	changes := config.DiffEntries(base, next)
@@ -101,6 +118,9 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 	var hot []config.EntryChange
 	var staged []string
 	for _, ch := range changes {
+		if exec && (!ch.ToDB() || ch.DropsShadowed()) {
+			return &config.WriteRefusal{Path: ch.Path, Reason: refusalExecFile}
+		}
 		restart := base.IsRestartEntry(ch.Path) || next.IsRestartEntry(ch.Path)
 		if restart && !ch.ToDB() {
 			return &config.WriteRefusal{Path: ch.Path, Reason: refusalRestartFile}
