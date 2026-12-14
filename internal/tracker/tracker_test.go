@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func testStore(t *testing.T) *Store {
@@ -100,6 +101,12 @@ func TestTrackerLockContention(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(lock, []byte(stale), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A holder that died left the file untouched as well: a lock expires only when both
+	// its body and its mtime are older than lockTTL (a live holder keeps refreshing it).
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(lock, old, old); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.UpdateIssues(func(items []Issue) ([]Issue, error) { return items, nil }); err != nil {
