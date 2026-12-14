@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/inhere/gofer/internal/config"
@@ -62,20 +63,48 @@ func (c *Core) resolveCfgPath() (string, error) {
 	return c.cfgPath, nil
 }
 
+// refusalRestartFile is the answer to a write that changes a restart-class entry the
+// configuration file declares: such an entry is edited in the file.
+const refusalRestartFile = "this entry is read when the process starts and is declared in the configuration file; edit the configuration file and restart"
+
 // updateStoreLocked is updateLockedBy for a configuration in store mode. Called under updateMu.
+//
+// Restart-class entries (config.Config.IsRestartEntry) are STAGED instead of published: the
+// database row (and its audit line) is written in the same transaction as every other
+// change, but the running configuration keeps the value the process started with. The
+// mutation sees the stored values of the entries that are pending, so a write that does not
+// name them leaves them alone and a write that names them changes the stored value.
 func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut func(*config.Config) error) error {
 	if c.Store == nil {
 		return errNoConfigStore
 	}
+	base := cur
+	oldPending := cur.PendingRestart()
+	if len(oldPending) > 0 {
+		rows, err := c.Store.ListConfigEntries()
+		if err != nil {
+			return fmt.Errorf("read configuration entries: %w", err)
+		}
+		if base, err = cur.WithPendingEntries(entryInputs(rows), oldPending); err != nil {
+			return err
+		}
+		next = base.Clone()
+	}
 	if err := mut(next); err != nil {
 		return err // old generation untouched: nothing staged, nothing published
 	}
-	if err := config.CheckStoreWrite(cur, next); err != nil {
+	if err := config.CheckStoreWrite(base, next); err != nil {
 		return err
 	}
-	changes := config.DiffEntries(cur, next)
+	changes := config.DiffEntries(base, next)
 	var stored []config.EntryChange
+	var hot []config.EntryChange
+	var staged []string
 	for _, ch := range changes {
+		restart := base.IsRestartEntry(ch.Path) || next.IsRestartEntry(ch.Path)
+		if restart && !ch.ToDB() {
+			return &config.WriteRefusal{Path: ch.Path, Reason: refusalRestartFile}
+		}
 		if !ch.ToDB() && !ch.DropsShadowed() {
 			continue
 		}
@@ -85,22 +114,27 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 			}
 		}
 		stored = append(stored, ch)
+		if restart {
+			staged = append(staged, ch.Path)
+		} else {
+			hot = append(hot, ch)
+		}
 	}
 	path, err := c.resolveCfgPath()
 	if err != nil {
 		return err
 	}
-	writes, err := prepareFileWrites(path, cur, next)
+	writes, err := prepareFileWrites(path, base, next)
 	if err != nil {
 		return err
 	}
-	staged, err := config.StageWrites(writes)
+	staged2, err := config.StageWrites(writes)
 	if err != nil {
 		return err
 	}
 	if configWriteHooks.afterStage != nil {
 		if err := configWriteHooks.afterStage(); err != nil {
-			staged.Discard()
+			staged2.Discard()
 			return err
 		}
 	}
@@ -113,7 +147,7 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 				return err
 			}
 		}
-		if err := staged.Commit(configWriteHooks.beforeRename); err != nil {
+		if err := staged2.Commit(configWriteHooks.beforeRename); err != nil {
 			return err
 		}
 		if configWriteHooks.beforeCommit != nil {
@@ -124,16 +158,42 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 	if err != nil {
 		// The files were renamed but the transaction did not commit (or a rename failed
 		// half way, which Commit already undid): the old bytes go back.
-		rerr := staged.Restore()
-		staged.Discard()
+		rerr := staged2.Restore()
+		staged2.Discard()
 		if rerr != nil {
 			return errors.Join(err, rerr)
 		}
 		return err
 	}
-	next.NoteEntryChanges(changes)
+	// Publish the running values of every restart entry (the staged ones and the ones that
+	// were already pending), and remember which of them now wait for a restart.
+	restore := append(slices.Clone(oldPending), staged...)
+	next.RestoreEntries(cur, restore)
+	next.NoteEntryChanges(hot)
+	next.SetPendingRestart(pendingAfterStage(cur, oldPending, stored, staged))
 	c.reloadLocked(next)
 	return nil
+}
+
+// pendingAfterStage is the pending set once the staged changes are stored: a path that was
+// pending and is not written stays pending; a written path is pending when its new stored
+// text differs from what the process runs with.
+func pendingAfterStage(running *config.Config, old []string, stored []config.EntryChange, staged []string) []string {
+	if len(staged) == 0 {
+		return old
+	}
+	var out []string
+	for _, p := range old {
+		if !slices.Contains(staged, p) {
+			out = append(out, p)
+		}
+	}
+	for _, ch := range stored {
+		if slices.Contains(staged, ch.Path) && ch.After != running.StagedRestartText(ch.Path) {
+			out = append(out, ch.Path)
+		}
+	}
+	return out
 }
 
 // writeStoredEntry applies one entry change inside the transaction and appends its audit

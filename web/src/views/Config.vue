@@ -83,6 +83,11 @@ const decisionHooks = computed(() => config.value?.server.decision_hooks ?? [])
 const storeMode = computed(() => config.value?.store?.mode === 'store')
 const storeShortID = computed(() => shortStoreID(config.value?.store?.id))
 const entrySources = computed<Record<string, string>>(() => config.value?.entry_sources ?? {})
+// 库里已改、重启后才生效的条目（需重启类字段）：来源表里加「重启后生效」徽标。
+const pendingRestart = computed<string[]>(() => config.value?.pending_restart ?? [])
+function isPendingRestart(path: string): boolean {
+  return pendingRestart.value.includes(path)
+}
 // sourceRows 把条目来源表按路径排序展示（服务端已按存储模式的条目给齐）。
 const sourceRows = computed(() =>
   Object.entries(entrySources.value)
@@ -1360,6 +1365,13 @@ onUnmounted(() => {
                       :class="row.source === 'db' ? 'tag--store' : row.source === 'shadowed' ? 'tag--warn' : 'tag--builtin'"
                       :title="row.source === 'shadowed' ? t('settings.config.src.shadowedTitle') : sourceLabel(row.source)"
                       >{{ sourceLabel(row.source) }}</span
+                    >
+                    <span
+                      v-if="isPendingRestart(row.path)"
+                      class="tag tag--warn"
+                      data-test="cfg-pending-restart"
+                      :title="t('settings.config.src.pendingRestartTitle')"
+                      >{{ t('settings.config.src.pendingRestart') }}</span
                     >
                   </td>
                   <td>

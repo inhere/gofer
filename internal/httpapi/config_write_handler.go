@@ -61,6 +61,9 @@ type configWriteResp struct {
 	Reloaded        bool     `json:"reloaded"`
 	Fields          []string `json:"fields"`
 	RestartRequired []string `json:"restart_required"`
+	// PendingRestart lists the stored entries that wait for a restart (store mode): a
+	// write of a restart-class field is saved but not applied to the running process.
+	PendingRestart []string `json:"pending_restart,omitempty"`
 	// Warnings are load-time notices about retired config sections that are ignored
 	// (config.Config.LoadWarnings); absent when there are none.
 	Warnings []string `json:"warnings,omitempty"`
@@ -177,6 +180,14 @@ func (s *Server) configLiveConfig(c *rux.Context) (*config.Config, bool) {
 	return cfg, true
 }
 
+// liveConfigOrNil returns the running configuration, or nil when none is wired.
+func (s *Server) liveConfigOrNil() *config.Config {
+	if s.projects == nil {
+		return nil
+	}
+	return s.projects.Config()
+}
+
 // readConfigBody reads a write body, bounded.
 func readConfigBody(c *rux.Context) ([]byte, error) {
 	if c.Req == nil || c.Req.Body == nil {
@@ -212,6 +223,13 @@ func configPath(section, key, name string) string {
 // classified before anything is applied — a rejected field cannot leave a half-applied
 // body behind.
 func parseConfigBody(raw []byte, section, key string) ([]configBodyField, error) {
+	return parseConfigBodyStaged(raw, section, key, false)
+}
+
+// parseConfigBodyStaged is parseConfigBody for a configuration in store mode (staged): a
+// server field the placement table classes "db-restart" is then accepted although the
+// policy table does not call it editable — the write is staged, see Core.Update.
+func parseConfigBodyStaged(raw []byte, section, key string, staged bool) ([]configBodyField, error) {
 	body := map[string]json.RawMessage{}
 	if len(bytes.TrimSpace(raw)) > 0 {
 		if err := json.Unmarshal(raw, &body); err != nil {
@@ -238,7 +256,7 @@ func parseConfigBody(raw []byte, section, key string) ([]configBodyField, error)
 		if !known {
 			return nil, &configWriteError{status: http.StatusBadRequest, msg: "unknown field", detail: "unknown field: " + path}
 		}
-		if !fp.Editable {
+		if !fp.Editable && !(staged && section == "server" && config.RestartEntryPath(path)) {
 			return nil, &configWriteError{status: http.StatusBadRequest, msg: "field not editable", detail: "field not editable: " + path}
 		}
 		out = append(out, configBodyField{name: name, path: path, raw: body[name]})
@@ -1040,7 +1058,11 @@ func (s *Server) handlePutConfigServer(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	fields, err := parseConfigBody(raw, "server", "")
+	staged := false
+	if live := s.liveConfigOrNil(); live != nil {
+		staged = live.StoreMerged()
+	}
+	fields, err := parseConfigBodyStaged(raw, "server", "", staged)
 	if err != nil {
 		s.writeConfigError(c, err)
 		return
@@ -1054,7 +1076,16 @@ func (s *Server) handlePutConfigServer(c *rux.Context) {
 	err = s.updateConfig(cw, caller, func(next *config.Config) error {
 		warnings = next.LoadWarnings()
 		for _, f := range fields {
-			if aerr := applyServerField(&next.Server, f); aerr != nil {
+			if p := "server." + f.name; staged && config.RestartEntryPath(p) {
+				if serr := next.SetEntryText(p, string(f.raw)); serr != nil {
+					return &configWriteError{
+						status: http.StatusBadRequest,
+						msg:    "invalid field value",
+						detail: fmt.Sprintf("invalid value for %s: %v", p, serr),
+						fields: []string{p},
+					}
+				}
+			} else if aerr := applyServerField(&next.Server, f); aerr != nil {
 				return aerr
 			}
 			applied = append(applied, f.name)
@@ -1075,12 +1106,17 @@ func (s *Server) handlePutConfigServer(c *rux.Context) {
 	}
 
 	s.recordConfigUpdate(caller, "server", "", applied)
+	var pending []string
+	if live := s.liveConfigOrNil(); live != nil {
+		pending = live.PendingRestart()
+	}
 	c.JSON(http.StatusOK, configWriteResp{
 		Status:          "ok",
 		Section:         "server",
 		Reloaded:        true,
 		Fields:          applied,
 		RestartRequired: restartOnlyPaths("server"),
+		PendingRestart:  pending,
 		Warnings:        warnings,
 	})
 }

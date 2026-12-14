@@ -157,6 +157,9 @@ type Config struct {
 	// marked file (LoadMerged): saving it then writes only the entries the FILE owns
 	// (fileProjection). Runtime-only; Clone copies it with the struct.
 	storeMerged bool
+	// pendingRestart lists the restart-class entries whose stored value differs from the
+	// running one (restart_entries.go). Runtime-only; Clone copies it.
+	pendingRestart []string
 }
 
 type serveRuntimeOverride struct {
@@ -357,6 +360,7 @@ func (c *Config) Clone() *Config {
 		clone.callerBlockedOwners = m
 	}
 	clone.storedCallerWarnings = slices.Clone(c.storedCallerWarnings)
+	clone.pendingRestart = slices.Clone(c.pendingRestart)
 	if c.entrySources != nil {
 		m := make(map[string]EntrySource, len(c.entrySources))
 		for k, v := range c.entrySources {

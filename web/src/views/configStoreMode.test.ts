@@ -52,6 +52,16 @@ describe('配置页：存储模式与条目来源（config-into-db T8）', () =>
     }
   })
 
+  it('需重启字段：库里已改、重启后才生效的条目显示「重启后生效」', () => {
+    expect(typesSrc).toMatch(/pending_restart\?: string\[\]/)
+    expect(configSrc).toMatch(/config\.value\?\.pending_restart/)
+    expect(configSrc).toMatch(/data-test="cfg-pending-restart"/)
+    expect(configSrc).toMatch(/v-if="isPendingRestart\(row\.path\)"/)
+    bothLanguages('settings.config.src.pendingRestart')
+    bothLanguages('settings.config.src.pendingRestartTitle')
+    expect(zh['settings.config.src.pendingRestart']).toBe('重启后生效')
+  })
+
   it('文件模式下不渲染来源徽标', () => {
     // rowSource 在非存储模式恒为空串 → 徽标 v-if 为假，页面与今天一致。
     expect(configSrc).toMatch(/if \(!storeMode\.value\) \{\s*return ''/)

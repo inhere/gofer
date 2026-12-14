@@ -55,6 +55,10 @@ type Core struct {
 	// configs at the same Rev (B2). Network I/O (the policy broadcast) is
 	// deliberately kept OUT of it — see flushPush (D-HIGH-5).
 	updateMu sync.Mutex
+	// startupRestart is the value each restart-class entry had when the process started
+	// (restart_entries.go). Written once in Build, read under updateMu: a reload pins
+	// those entries to it, so a stored value takes effect only after a restart.
+	startupRestart map[string]config.StartupEntry
 	// cfgPath is the file config.Save writes to inside the write transaction
 	// (empty ⇒ resolved lazily to the user-level path, like the old registry).
 	cfgPath string
@@ -458,6 +462,7 @@ func Build(cfg *config.Config, opts ...BuildOption) (*Core, error) {
 	// Seed generation 1 (verification 5: Build=Rev 1, every write +1). This is the
 	// only snap.Store outside reloadLocked; it never re-resolves (the registries above
 	// were already built from this resolved cfg).
+	c.startupRestart = cfg.StartupRestartEntries()
 	c.snap.Store(&ConfigSnapshot{Cfg: cfg, Rev: 1})
 	// Wire the per-worker Policy computation seam (T3). Until now (T1) it was nil, so
 	// PushPolicyAll was a no-op; from here the hub pushes whatever corePolicySource

@@ -60,3 +60,51 @@ func TestConfigViewStoreSourcesInFileMode(t *testing.T) {
 		t.Fatalf("entry_sources=%v, want none in file mode", view.EntrySources)
 	}
 }
+
+// Store mode: a PUT of a restart-class server field is saved but not applied; GET /v1/config
+// and the write answer list it as pending, and a field the placement table keeps hot or the
+// file mode never accepts it.
+func TestConfigWriteStagesRestartField(t *testing.T) {
+	t.Parallel()
+	s, _, _ := storeModeFixture(t, map[string]string{
+		"server.web_base_url": "https://old.example\n",
+	})
+	resp := do(t, s, http.MethodPut, "/v1/config/server", adminToken,
+		map[string]any{"web_base_url": "https://new.example"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var put struct {
+		PendingRestart []string `json:"pending_restart"`
+	}
+	decode(t, resp, &put)
+	if len(put.PendingRestart) != 1 || put.PendingRestart[0] != "server.web_base_url" {
+		t.Fatalf("pending_restart=%v", put.PendingRestart)
+	}
+	resp = do(t, s, http.MethodGet, "/v1/config", adminToken, nil)
+	var view struct {
+		PendingRestart []string `json:"pending_restart"`
+		Server         struct {
+			WebBaseURL string `json:"web_base_url"`
+		} `json:"server"`
+	}
+	decode(t, resp, &view)
+	if len(view.PendingRestart) != 1 || view.PendingRestart[0] != "server.web_base_url" {
+		t.Fatalf("view pending_restart=%v", view.PendingRestart)
+	}
+	if view.Server.WebBaseURL != "https://old.example" {
+		t.Fatalf("running web_base_url=%q, want the startup value", view.Server.WebBaseURL)
+	}
+}
+
+// File mode still refuses the same write.
+func TestConfigWriteRestartFieldRefusedInFileMode(t *testing.T) {
+	t.Parallel()
+	yamlText, _, _ := configWriteFixture(t)
+	s, _, _ := newConfigWriteTestServer(t, yamlText, agent.NoopDetector{})
+	resp := do(t, s, http.MethodPut, "/v1/config/server", adminToken,
+		map[string]any{"web_base_url": "https://new.example"})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status=%d, want 400: %s", resp.StatusCode, bodyText(t, resp))
+	}
+}

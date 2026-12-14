@@ -24,6 +24,10 @@ type configView struct {
 	// ("file" / "db" / "shadowed"). Omitted in file mode, where the file owns
 	// everything.
 	EntrySources map[string]string `json:"entry_sources,omitempty"`
+	// PendingRestart lists the entries whose stored value differs from the value the
+	// process runs with and takes effect at the next restart (store mode; omitted when
+	// there are none): the console shows them as "applies after restart".
+	PendingRestart []string `json:"pending_restart,omitempty"`
 	// Leader is the top-level leader-round block, absent when the config has none.
 	Leader   *leaderView        `json:"leader,omitempty"`
 	Schedule scheduleConfigView `json:"schedule"`
@@ -518,7 +522,9 @@ func (s *Server) handleGetConfig(c *rux.Context) {
 	if s.projects != nil {
 		cfg = s.projects.Config()
 	}
-	c.JSON(http.StatusOK, buildConfigView(cfg))
+	view := buildConfigView(cfg)
+	view.PendingRestart = cfg.PendingRestart()
+	c.JSON(http.StatusOK, view)
 }
 
 func buildConfigView(cfg *config.Config) configView {

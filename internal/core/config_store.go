@@ -115,7 +115,7 @@ func PrepareServerStore(cfg *config.Config, cfgPath string) (*config.Config, *jo
 	if err != nil {
 		return nil, nil, fmt.Errorf("open metadata store: %w", err)
 	}
-	merged, err := mergeStoreInto(cfgPath, store, markerID, dbPath)
+	merged, err := mergeStoreInto(cfgPath, store, markerID, dbPath, nil)
 	if err != nil {
 		_ = store.Close()
 		return nil, nil, err
@@ -128,8 +128,11 @@ func PrepareServerStore(cfg *config.Config, cfgPath string) (*config.Config, *jo
 }
 
 // mergeStoreInto re-checks the store id through the open store, reads every entry and
-// merges them into the configuration file at path.
-func mergeStoreInto(path string, store *jobstore.Store, markerID, dbPath string) (*config.Config, error) {
+// merges them into the configuration file at path. startup is nil when the process is
+// starting (the stored values are what it runs with); on a reload it holds the values the
+// process started with, and the restart-class entries are pinned to them (see
+// config.PinRestartEntries): a stored value of those is applied by the next restart only.
+func mergeStoreInto(path string, store *jobstore.Store, markerID, dbPath string, startup map[string]config.StartupEntry) (*config.Config, error) {
 	dbID, _, err := store.ConfigStoreID()
 	if err != nil {
 		return nil, err
@@ -141,7 +144,20 @@ func mergeStoreInto(path string, store *jobstore.Store, markerID, dbPath string)
 	if err != nil {
 		return nil, fmt.Errorf("read configuration entries: %w", err)
 	}
-	return loadStoreMerged(path, entryInputs(rows))
+	inputs := entryInputs(rows)
+	if startup == nil {
+		return loadStoreMerged(path, inputs)
+	}
+	pinned, pending, err := config.PinRestartEntries(inputs, startup)
+	if err != nil {
+		return nil, fmt.Errorf("stored configuration: %w", err)
+	}
+	merged, err := loadStoreMerged(path, pinned)
+	if err != nil {
+		return nil, err
+	}
+	merged.SetPendingRestart(pending)
+	return merged, nil
 }
 
 // entryInputs projects the store rows onto the config layer's input type.
@@ -262,5 +278,5 @@ func (c *Core) mergeStoredEntries(path string, fileCfg *config.Config) (*config.
 	if err != nil {
 		return nil, err
 	}
-	return mergeStoreInto(path, c.Store, markerID, c.Store.DBPath())
+	return mergeStoreInto(path, c.Store, markerID, c.Store.DBPath(), c.startupRestart)
 }

@@ -884,6 +884,8 @@ export interface ConfigView {
   store?: ConfigStoreView
   // 条目路径 → 来源（file / db / shadowed）。存储模式才有；文件模式下省略。
   entry_sources?: Record<string, string>
+  // 库里的值与运行值不同、重启后才生效的条目路径（需重启类字段写入后）；没有时省略。
+  pending_restart?: string[]
   // 顶层 leader 段（plan leader 回合）；配置里没有时不返回。
   leader?: LeaderView
   schedule: ConfigScheduleView

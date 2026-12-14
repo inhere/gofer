@@ -1050,6 +1050,15 @@ server:
 
 上面那几个只从文件读的字段在库条目上同样被拒。文件里声明的条目照旧可写，这些字段也一样。会执行命令的条目（事件钩子、决策 hook、触发器、MCP 注册表、`http_proxy`、`server.update`）与只在重启时生效的条目，迁移时留在文件里、`--dry-run` 逐条标出。
 
+### 需重启的条目（存储模式）
+
+`schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging` 等「只在启动时读」的条目，在存储模式下经 `PUT /v1/config/server` 写入时**只写进库（并记审计），不改运行中的配置**：
+
+- `GET /v1/config` 的 `pending_restart` 列出库里值与运行值不同的条目，web 配置页的来源表给它们标「重启后生效」。
+- 之后的其他写入、`gofer serve reload` 都不会提前应用它，也不会把它改回去；重启后才生效。把运行值再写回去等于取消。
+- 文件里声明的这类条目仍然只能改文件（写接口返回 400）；`messenger_command` 仍按高危字段被拒。
+- `server.governance` 以前在存储模式下 reload 即生效，现在和上面一样：改库里的值，重启 server 后才生效；文件模式不变（reload 仍读文件里的值并在回执的 `restart_required` 里标出）。
+
 ### 存储模式下的命令行
 
 条目只在库里，只读文件的命令会读到不全的表，所以以下命令改为经 server 取数，**server 没运行时明确报错**，不回落到文件：

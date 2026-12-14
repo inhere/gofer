@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+- **存储模式下「需重启」字段写入后不再立即生效，重启后才生效**：`schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging`、`server.metrics`、`peer-http` runner 等只在启动时读取的条目，经 `PUT /v1/config/server` 写入时只保存到库（并记审计），运行中的配置保持启动时的值；之后的其他写入和 `gofer serve reload` 既不会提前应用它，也不会把它改回去。`GET /v1/config` 新增可选字段 `pending_restart`，配置页的条目来源表显示「重启后生效」。文件里声明的条目仍只能改文件；文件模式（没有 `config_store` 标记）行为不变。
+- **`server.governance` 的生效时机统一为重启后**：此前存储模式下库里的值在下一次 reload 就生效，现在固定用启动时的值，改库里的值后需重启 server。
+
 ## [0.233.0] - 2026-12-13
 
 ### 修复
