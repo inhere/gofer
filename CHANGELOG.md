@@ -11,17 +11,6 @@
 
 ## [未发布]
 
-### 变更
-
-- **「今天」汇总、收件箱 / 「等我」在大库上明显变快（gofer-9bhs）**：「自上次打开」的完成 / 失败 / 提交计数原先把 `ended_at` 包在函数里，用不上索引，每次都整表扫描 jobs 的宽行；现在改为走 `ended_at` 索引（结果不变）。收件箱的「子任务回执送不达」卡读 `job.child_wake_failed` 事件时原先扫整张事件表，现在新增索引 `idx_job_events_type`（升级时启动自动建，库大时首次启动多花几秒）。接口与返回内容不变。
-- **`default` 项目按节点独立（gofer-b6ow）**：`default` 是每个节点自己的项目——派到哪个节点，就在**该节点的工作区**（`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`）执行，不再拿 server 的 `host_path`（那是 server 本机的路径）去走 worker 的 `roots` 映射。此前配了 `roots` 的 worker 会把这个 `default` 判为 `path_outside_roots` 拒收，`worker show` / `worker projects` 里同时看到两份 `default`，派过去的 job 落到同名的内置 project 上报「agent 不是 allowed」；现在一个节点上只有一份 `default`：server 下发的那份的准入规则（`allowed_agents` / `allow_exec` / `allow_interactive` / `approval` / 并发与超时上限 / 未提交改动处理）照旧由 server 决定、本机 `guards` 只收紧，路径换成本机的；server 没让 `default` 到达这台时仍用本机内置的那份（server 也不会往这台派 `default` 的 job）。其他项目的映射与拒收行为不变；旧 worker 维持现状（仍拒收 server 的 `default`），不做兼容层。`gofer worker projects` 与 Web 运行节点页的「工作目录」把 `default` 标成「本节点工作区」并显示 worker 上报的实际路径。
-
-### 修复
-
-- **未设置过的需重启字段也有「改后需重启」提示**：存储模式下 `GET /v1/config` 的 `restart_entries` 以前只列当前已存在的条目，于是从未设置过的需重启字段（例如一直没配的 `server.web_base_url`）在配置页上没有任何提示，要等保存一次、出现「重启后生效」才知道要重启。现在 `server.*` 里属这一类的固定字段无论有没有设置都列在 `restart_entries` 里（`runners.<名>` 这类按键的条目仍只列已存在的，peer-http runner 的判定不变）；文件模式仍不给这个字段。
-- **「设置 → 高危配置」入口只给根管理员看**：这一页要 `config.exec.write`（只有根管理员持有），此前导航对所有人可见，点进去吃 403。现在导航与手机下拉框里都不给非根管理员显示这个入口；直接输入地址进来仍是那一页的说明。
-- **tracker 写操作在慢盘 / 满载时不再被并发方误判为过期锁（gofer-8jw3）**：`.gofer/tracker/.local/lock` 的过期判定只看锁文件里记录的获取时间，而持锁方在持锁期间没有任何续期。于是持锁的那次写只要在临界区里停留超过 30 秒（Windows 上被扫描的磁盘、满载时的一次 `fsync` 或一次调度延迟），另一个 `gofer issue` / `memory` / `repo` 进程就会把**仍活着**的锁当过期回收，两边同时写 `issues.jsonl` / `memories.jsonl`（丢更新），先前的持锁方收尾时还报 `tracker lock ownership changed`。现在持锁期间每 10 秒刷新一次锁文件的 mtime（只动时间、不改内容，所以刷新本身永远不会被当成换了主人），过期判定要求锁内容里的时间与文件 mtime **都**超过 TTL；持锁进程崩溃或停止后不再刷新，锁照旧在 TTL 后回收。
-
 ## [0.234.0] - 2026-12-14
 
 ### 新增
@@ -39,11 +28,16 @@
 - **存储模式下「需重启」字段写入后不再立即生效，重启后才生效**：`schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging`、`server.metrics`、`peer-http` runner 等只在启动时读取的条目，经 `PUT /v1/config/server` 写入时只保存到库（并记审计），运行中的配置保持启动时的值；之后的其他写入和 `gofer serve reload` 既不会提前应用它，也不会把它改回去。`GET /v1/config` 新增可选字段 `pending_restart`，配置页的条目来源表显示「重启后生效」。文件里声明的条目仍只能改文件；文件模式（没有 `config_store` 标记）行为不变。
 - **`server.governance` 的生效时机统一为重启后**：此前存储模式下库里的值在下一次 reload 就生效，现在固定用启动时的值，改库里的值后需重启 server。
 - **`config migrate` 现在会把带条目内高危字段的条目（如带 `verify` 的项目）一并移入数据库**：此前它们留在文件；整条高危条目与需重启的条目这一阶段仍留在文件。`server.worker_enrollment.trusted_proxies` 不再是「只从文件读」，改为条目内高危字段，随 `server.worker_enrollment` 存库、经 `config.exec.write` 改。
+- **「今天」汇总、收件箱 / 「等我」在大库上明显变快（gofer-9bhs）**：「自上次打开」的完成 / 失败 / 提交计数原先把 `ended_at` 包在函数里，用不上索引，每次都整表扫描 jobs 的宽行；现在改为走 `ended_at` 索引（结果不变）。收件箱的「子任务回执送不达」卡读 `job.child_wake_failed` 事件时原先扫整张事件表，现在新增索引 `idx_job_events_type`（升级时启动自动建，库大时首次启动多花几秒）。接口与返回内容不变。
+- **`default` 项目按节点独立（gofer-b6ow）**：`default` 是每个节点自己的项目——派到哪个节点，就在**该节点的工作区**（`GOFER_WORKSPACE`，缺省 `~/.gofer/workspace`）执行，不再拿 server 的 `host_path`（那是 server 本机的路径）去走 worker 的 `roots` 映射。此前配了 `roots` 的 worker 会把这个 `default` 判为 `path_outside_roots` 拒收，`worker show` / `worker projects` 里同时看到两份 `default`，派过去的 job 落到同名的内置 project 上报「agent 不是 allowed」；现在一个节点上只有一份 `default`：server 下发的那份的准入规则（`allowed_agents` / `allow_exec` / `allow_interactive` / `approval` / 并发与超时上限 / 未提交改动处理）照旧由 server 决定、本机 `guards` 只收紧，路径换成本机的；server 没让 `default` 到达这台时仍用本机内置的那份（server 也不会往这台派 `default` 的 job）。其他项目的映射与拒收行为不变；旧 worker 维持现状（仍拒收 server 的 `default`），不做兼容层。`gofer worker projects` 与 Web 运行节点页的「工作目录」把 `default` 标成「本节点工作区」并显示 worker 上报的实际路径。
 
 ### 修复
 
 - **`POST /v1/config/validate` 与保存对需重启字段的口径一致**：存储模式下干跑一个 db-restart 的 `server.*` 字段（如 `web_base_url`）以前答「字段不可编辑」，与 `PUT /v1/config/server` 的「接受并暂存」矛盾；现在干跑按同样的判定（存储模式接受、文件模式拒绝），预览里的值也是暂存值；同样地，保存会拒绝的只读文件字段与高危字段（如 `session_messaging` 里的 `messenger_command`），干跑也不再答「通过」。
 - **存储模式下只带 `secrets` 残段的项目不再让整份配置读不进去**：库里有项目、文件里只留它的 `secrets` 时，单独读文件的那一步不再报 `host_path is required`。
+- **未设置过的需重启字段也有「改后需重启」提示**：存储模式下 `GET /v1/config` 的 `restart_entries` 以前只列当前已存在的条目，于是从未设置过的需重启字段（例如一直没配的 `server.web_base_url`）在配置页上没有任何提示，要等保存一次、出现「重启后生效」才知道要重启。现在 `server.*` 里属这一类的固定字段无论有没有设置都列在 `restart_entries` 里（`runners.<名>` 这类按键的条目仍只列已存在的，peer-http runner 的判定不变）；文件模式仍不给这个字段。
+- **「设置 → 高危配置」入口只给根管理员看**：这一页要 `config.exec.write`（只有根管理员持有），此前导航对所有人可见，点进去吃 403。现在导航与手机下拉框里都不给非根管理员显示这个入口；直接输入地址进来仍是那一页的说明。
+- **tracker 写操作在慢盘 / 满载时不再被并发方误判为过期锁（gofer-8jw3）**：`.gofer/tracker/.local/lock` 的过期判定只看锁文件里记录的获取时间，而持锁方在持锁期间没有任何续期。于是持锁的那次写只要在临界区里停留超过 30 秒（Windows 上被扫描的磁盘、满载时的一次 `fsync` 或一次调度延迟），另一个 `gofer issue` / `memory` / `repo` 进程就会把**仍活着**的锁当过期回收，两边同时写 `issues.jsonl` / `memories.jsonl`（丢更新），先前的持锁方收尾时还报 `tracker lock ownership changed`。现在持锁期间每 10 秒刷新一次锁文件的 mtime（只动时间、不改内容，所以刷新本身永远不会被当成换了主人），过期判定要求锁内容里的时间与文件 mtime **都**超过 TTL；持锁进程崩溃或停止后不再刷新，锁照旧在 TTL 后回收。
 
 ## [0.233.0] - 2026-12-13
 
