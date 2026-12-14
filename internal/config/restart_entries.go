@@ -65,6 +65,29 @@ func (c *Config) IsRestartEntry(path string) bool {
 	return false
 }
 
+// FixedRestartEntryPaths returns the restart-class entries whose path is a FIXED key: a
+// whole `server.<field>` entry, which is the granularity a store-mode `PUT
+// /v1/config/server` names (config_write_handler's staged write; a top-level section such
+// as `pty` is not in the console's write vocabulary, so it is not listed). The result does
+// not depend on the configuration, which is the point: the console marks a field "takes
+// effect after a restart" BEFORE it is written, so a field no one has set yet must already
+// be in the list. A map entry (`runners.<key>`) is restart-class by VALUE (type peer-http)
+// and stays in Config.IsRestartEntry — which keys exist is only known from the
+// configuration.
+func FixedRestartEntryPaths() []string {
+	var out []string
+	for _, path := range entryWholePaths {
+		if !strings.HasPrefix(path, "server.") {
+			continue
+		}
+		if RestartEntryPath(path) {
+			out = append(out, path)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // normalizedEntryText decodes text as the entry at path and renders it the way the
 // authored model is rendered, so two spellings of one value compare equal.
 func normalizedEntryText(path, text string) (string, error) {

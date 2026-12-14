@@ -1063,7 +1063,7 @@ server:
 `schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging` 等「只在启动时读」的条目，在存储模式下经 `PUT /v1/config/server` 写入时**只写进库（并记审计），不改运行中的配置**：
 
 - `GET /v1/config` 的 `pending_restart` 列出库里值与运行值不同的条目，web 配置页的来源表给它们标「重启后生效」。
-- `GET /v1/config` 的 `restart_entries` 列出**写入会被暂存**的条目（这类只读分组 / 字段旁标「改后需重启」，写入之前就知道要重启）；`pending_restart` 才是有待生效值的那些。web 设置区的「高危配置」页（见上）也带这两个标记。
+- `GET /v1/config` 的 `restart_entries` 列出**写入会被暂存**的条目（这类只读分组 / 字段旁标「改后需重启」，写入之前就知道要重启）；`pending_restart` 才是有待生效值的那些。`server.*` 里的固定键无论当前有没有设置都在表里（没设过的 `server.web_base_url` 也有提示），`runners.<名>` 这类按键的条目只列已存在的。web 设置区的「高危配置」页（见上）也带这两个标记。
 - 之后的其他写入、`gofer serve reload` 都不会提前应用它，也不会把它改回去；重启后才生效。把运行值再写回去等于取消。
 - 文件里声明的这类条目仍然只能改文件（写接口返回 400）；`messenger_command` 仍按高危字段被拒（经 `config.exec.write` 写，同样先存库、重启后生效）。
 - `server.governance` 以前在存储模式下 reload 即生效，现在和上面一样：改库里的值，重启 server 后才生效；文件模式不变（reload 仍读文件里的值并在回执的 `restart_required` 里标出）。
