@@ -64,6 +64,9 @@ export const TODAY_CARD_KINDS = [
   // 团队的卡（internal/inbox/team_cards.go）：leader 连续缺评估 / 转发被回环防护改送 leader /
   // 成员全部离线而还有信待送；动作为 open（跳 /team?id=），subtype 是三种之一。
   'team',
+  // 流程已结束却关不掉的工作项（internal/inbox/work_mirror.go）：关联的 issue 不在 server
+  // tracker 镜像里（仓库可能没开 auto_sync），多个工作项合并成一条，动作 open 跳 /work。
+  'work.mirror_missing',
   // 外部线程（触发 thread:）达到每日派送上限、事件保留待处理（internal/inbox/thread_limited.go）：
   // 打开线程对应的工作项；归「需要你处理」类。
   'thread.limited',

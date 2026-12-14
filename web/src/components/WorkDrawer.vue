@@ -964,6 +964,7 @@ onUnmounted(() => live.stop())
             </li>
           </ul>
           <p v-else class="hint">{{ t('work.d.noLinks') }}</p>
+          <p v-if="detail.issue_mirror_hint" class="hint mirror-hint" data-test="issue-mirror-hint">{{ detail.issue_mirror_hint }}</p>
           <div class="row3" data-test="to-todo-row">
             <Button v-if="!todoInfo" size="sm" :disabled="busy" data-test="to-todo" @click="openTodoDlg">{{ t('work.d.toTodo') }}</Button>
             <template v-else>

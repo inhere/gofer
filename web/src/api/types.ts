@@ -3980,6 +3980,20 @@ export type WorkHealth = 'ok' | 'at_risk' | 'stalled' | 'blocked'
 
 export interface WorkDetail extends WorkItem {
   journal: WorkJournalEntry[]
+  // 关联 issue 在 server tracker 镜像里的状态（closed / open / missing）。missing = 镜像里没有这条
+  // issue（仓库可能 auto_sync 关了），工作项因此关不掉；issue_mirror_hint 是服务端按请求语言写好的
+  // 提示语（去哪个仓库 gofer repo sync），前端直接显示。
+  issue_mirror?: IssueMirrorEntry[]
+  issue_mirror_hint?: string
+}
+
+export type IssueMirrorState = 'closed' | 'open' | 'missing'
+
+export interface IssueMirrorEntry {
+  issue_id: string
+  state: IssueMirrorState
+  tracker_id?: string
+  last_sync_at?: number
 }
 
 // 流程推进（stage，docs/reference/http-api.md「流程推进（stage）」）：一个工作项最多一个进行中的
