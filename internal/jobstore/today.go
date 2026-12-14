@@ -100,14 +100,19 @@ type JobOutcomeCounts struct {
 	Commits int
 }
 
-// JobOutcomesSince counts the jobs that ended at or after since.
-func (s *Store) JobOutcomesSince(since int64) (JobOutcomeCounts, error) {
-	var out JobOutcomeCounts
-	err := s.db.QueryRow(`SELECT
+// outcomesSinceSQL is the count of jobs that ended at or after ?1. ended_at is compared bare
+// (NULL and 0 both fail "> 0", as the COALESCE spelling did): a function around the column
+// kept idx_jobs_ended out of play and scanned every wide job row.
+const outcomesSinceSQL = `SELECT
   COALESCE(SUM(CASE WHEN status='done' THEN 1 ELSE 0 END),0),
   COALESCE(SUM(CASE WHEN status IN ('failed','timeout') THEN 1 ELSE 0 END),0),
   COALESCE(SUM(CASE WHEN json_valid(commits_json) AND json_type(commits_json)='array' THEN json_array_length(commits_json) ELSE 0 END),0)
-  FROM jobs WHERE COALESCE(ended_at,0) >= ? AND COALESCE(ended_at,0) > 0`, since).Scan(&out.Done, &out.Failed, &out.Commits)
+  FROM jobs WHERE ended_at >= ? AND ended_at > 0`
+
+// JobOutcomesSince counts the jobs that ended at or after since.
+func (s *Store) JobOutcomesSince(since int64) (JobOutcomeCounts, error) {
+	var out JobOutcomeCounts
+	err := s.db.QueryRow(outcomesSinceSQL, since).Scan(&out.Done, &out.Failed, &out.Commits)
 	if err != nil {
 		return JobOutcomeCounts{}, fmt.Errorf("jobstore: job outcomes since: %w", err)
 	}
@@ -128,11 +133,7 @@ func (s *Store) JobOutcomesSinceProjects(since int64, projects []string) (JobOut
 	for _, p := range projects {
 		args = append(args, p)
 	}
-	err := s.db.QueryRow(`SELECT
-  COALESCE(SUM(CASE WHEN status='done' THEN 1 ELSE 0 END),0),
-  COALESCE(SUM(CASE WHEN status IN ('failed','timeout') THEN 1 ELSE 0 END),0),
-  COALESCE(SUM(CASE WHEN json_valid(commits_json) AND json_type(commits_json)='array' THEN json_array_length(commits_json) ELSE 0 END),0)
-  FROM jobs WHERE COALESCE(ended_at,0) >= ? AND COALESCE(ended_at,0) > 0 AND project_key IN (`+placeholders+`)`,
+	err := s.db.QueryRow(outcomesSinceSQL+` AND project_key IN (`+placeholders+`)`,
 		args...).Scan(&out.Done, &out.Failed, &out.Commits)
 	if err != nil {
 		return JobOutcomeCounts{}, fmt.Errorf("jobstore: job outcomes since in projects: %w", err)

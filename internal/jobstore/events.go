@@ -117,6 +117,16 @@ func (s *Store) ListJobEventsDesc(scope string, before int64, limit int) ([]JobE
 	return out, nil
 }
 
+// listJobEventsByTypeSQL is the by-type query; withSince adds the "at >= ?" bound. It is
+// served by idx_job_events_type (type, at).
+func listJobEventsByTypeSQL(withSince bool) string {
+	q := selectEventCols + " WHERE type = ?"
+	if withSince {
+		q += " AND at >= ?"
+	}
+	return q + " ORDER BY seq DESC"
+}
+
 // ListJobEventsByType returns every event of ONE type recorded at or after sinceAt
 // (sinceAt <= 0 = no time bound), NEWEST first. It serves the cross-job readers that
 // ask about an event type rather than about a job — the inbox card of
@@ -124,13 +134,11 @@ func (s *Store) ListJobEventsDesc(scope string, before int64, limit int) ([]JobE
 // source rows are the alerts). Ordered by seq DESC so a card builder that keeps only
 // the newest per job reads them in one pass.
 func (s *Store) ListJobEventsByType(eventType string, sinceAt int64) ([]JobEvent, error) {
-	q := selectEventCols + " WHERE type = ?"
+	q := listJobEventsByTypeSQL(sinceAt > 0)
 	args := []any{eventType}
 	if sinceAt > 0 {
-		q += " AND at >= ?"
 		args = append(args, sinceAt)
 	}
-	q += " ORDER BY seq DESC"
 
 	rows, err := s.db.Query(q, args...)
 	if err != nil {

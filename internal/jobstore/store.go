@@ -2178,6 +2178,10 @@ func (s *Store) migrate() error {
 		`DROP INDEX IF EXISTS idx_jobs_updated`,
 		`CREATE INDEX IF NOT EXISTS idx_jobs_thread_updated ON jobs(updated_at) WHERE ` + workbenchThreadJobSQL,
 		`CREATE INDEX IF NOT EXISTS idx_jobs_live ON jobs(updated_at) WHERE ` + workbenchNonTerminalSQL,
+		// idx_job_events_type serves the cross-job readers that ask about ONE event type in a
+		// time window (ListJobEventsByType, the inbox's child_wake_failed card): without it
+		// every inbox / waiting read scanned the whole event table, the biggest one.
+		`CREATE INDEX IF NOT EXISTS idx_job_events_type ON job_events(type, at)`,
 	} {
 		if _, err := s.db.Exec(stmt); err != nil {
 			return fmt.Errorf("jobstore: migrate workbench indexes: %w", err)
