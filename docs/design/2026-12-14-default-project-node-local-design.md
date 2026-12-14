@@ -1,6 +1,6 @@
 # default 项目按节点独立（设计稿）
 
-> issue：gofer-b6ow　状态：待批　日期：2026-12-14
+> issue：gofer-b6ow　状态：已批（2026-12-14，两项待批均按推荐）　日期：2026-12-14
 
 ## 1. 问题
 
@@ -65,7 +65,7 @@ POLICY 模式下（worker 配了 `roots`），server 把可达该 worker 的项�
 - 不让 default 以外的项目按节点独立（其他项目照旧经 `roots` 映射）。
 - 不新增「节点内置项目」的通用配置机制；以后若有第二个这类项目再抽象。
 
-## 6. 待批
+## 6. 决定（已批）
 
-1. 准入策略仍由 server 下发（推荐），还是 default 在 worker 上完全按本机规则？
-2. 顺带把 `projectPolicy` 从 commands 移到 worker 编排层（推荐，符合 G021；纯搬迁零行为变化，单独一个提交）？
+1. 准入策略仍由 server 下发，worker guards 只收紧。
+2. 把 `projectPolicy` 从 commands 移到 worker 编排层（G021；纯搬迁零行为变化，单独一个提交，先于功能改动）。
