@@ -1628,7 +1628,11 @@ func (s *Server) handleValidateConfig(c *rux.Context) {
 		}
 	}
 
-	fields, err := parseConfigBody(req.Value, section, key)
+	// The dry run classifies the body the way the PUT does, so "校验通过" and "保存" stay
+	// one decision: in store mode a server field of a restart-class ENTRY is accepted
+	// (the write is staged), in file mode it is refused.
+	staged := base.StoreMerged()
+	fields, err := parseConfigBodyStaged(req.Value, section, key, staged)
 	if err != nil {
 		s.writeValidateFailure(c, err)
 		return
@@ -1648,7 +1652,17 @@ func (s *Server) handleValidateConfig(c *rux.Context) {
 		applied, aerr = applyAgentWrite(next, key, fields)
 	} else {
 		for _, f := range fields {
-			if aerr = applyServerField(&next.Server, f); aerr != nil {
+			if p := "server." + f.name; staged && config.RestartEntryPath(p) {
+				if serr := next.SetEntryText(p, string(f.raw)); serr != nil {
+					aerr = &configWriteError{
+						status: http.StatusBadRequest,
+						msg:    "invalid field value",
+						detail: fmt.Sprintf("invalid value for %s: %v", p, serr),
+						fields: []string{p},
+					}
+					break
+				}
+			} else if aerr = applyServerField(&next.Server, f); aerr != nil {
 				break
 			}
 			applied = append(applied, f.name)

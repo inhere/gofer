@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/inhere/gofer/internal/agent"
@@ -106,5 +108,79 @@ func TestConfigWriteRestartFieldRefusedInFileMode(t *testing.T) {
 		map[string]any{"web_base_url": "https://new.example"})
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("status=%d, want 400: %s", resp.StatusCode, bodyText(t, resp))
+	}
+}
+
+// The view lists the entries a write STAGES (read at process start) in store mode, so the
+// console can mark their edit controls before anything is written; in file mode it lists
+// none, because a restart-class entry is not writable there at all.
+func TestConfigViewRestartEntries(t *testing.T) {
+	t.Parallel()
+	s, _, _ := storeModeFixture(t, map[string]string{
+		"server.web_base_url": "https://old.example\n",
+	})
+	resp := do(t, s, http.MethodGet, "/v1/config", adminToken, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var store struct {
+		RestartEntries []string `json:"restart_entries"`
+	}
+	decode(t, resp, &store)
+	if !slices.Contains(store.RestartEntries, "server.web_base_url") {
+		t.Fatalf("restart_entries=%v, want server.web_base_url", store.RestartEntries)
+	}
+	if slices.Contains(store.RestartEntries, "server.max_job_timeout_sec") {
+		t.Fatalf("a hot entry is listed as restart-class: %v", store.RestartEntries)
+	}
+
+	yamlText, _, _ := configWriteFixture(t)
+	fileSrv, _, _ := newConfigWriteTestServer(t, yamlText, agent.NoopDetector{})
+	resp = do(t, fileSrv, http.MethodGet, "/v1/config", adminToken, nil)
+	var file struct {
+		RestartEntries []string `json:"restart_entries"`
+	}
+	decode(t, resp, &file)
+	if len(file.RestartEntries) != 0 {
+		t.Fatalf("restart_entries=%v, want none in file mode", file.RestartEntries)
+	}
+}
+
+// The dry run answers what the save answers for a restart-class server field: store mode
+// accepts it (the write is staged until the next restart), file mode refuses it. Before the
+// fix the dry run classified with the plain (non-staging) rules and answered "field not
+// editable" in store mode, disagreeing with PUT /v1/config/server.
+func TestConfigValidateStagesRestartFieldInStoreMode(t *testing.T) {
+	t.Parallel()
+	s, _, _ := storeModeFixture(t, nil)
+	resp := do(t, s, http.MethodPost, "/v1/config/validate", adminToken, map[string]any{
+		"section": "server",
+		"value":   map[string]any{"web_base_url": "https://new.example"},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var res configValidateResult
+	decode(t, resp, &res)
+	if !res.OK || !slices.Contains(res.Applied, "web_base_url") {
+		t.Fatalf("res=%+v, want ok with web_base_url applied", res)
+	}
+}
+
+func TestConfigValidateRefusesRestartFieldInFileMode(t *testing.T) {
+	t.Parallel()
+	yamlText, _, _ := configWriteFixture(t)
+	s, _, _ := newConfigWriteTestServer(t, yamlText, agent.NoopDetector{})
+	resp := do(t, s, http.MethodPost, "/v1/config/validate", adminToken, map[string]any{
+		"section": "server",
+		"value":   map[string]any{"web_base_url": "https://new.example"},
+	})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status=%d, want 400: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var res configValidateResult
+	decode(t, resp, &res)
+	if res.OK || !strings.Contains(res.Detail, "field not editable") {
+		t.Fatalf("res=%+v, want the field-not-editable refusal", res)
 	}
 }
