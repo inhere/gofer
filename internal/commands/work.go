@@ -495,6 +495,11 @@ func printWorkDetail(c *gcli.Command, d work.DetailView) {
 			c.Printf("  %-6s %s\n", l.Kind, l.Ref)
 		}
 	}
+	if d.IssueMirrorHint != "" {
+		// A linked issue the tracker mirror does not hold: the item cannot close by itself until
+		// that repository syncs (the hint names it).
+		c.Printf("mirror:    ! %s\n", d.IssueMirrorHint)
+	}
 	if len(d.Journal) > 0 {
 		c.Println("journal:")
 		for _, e := range d.Journal {
