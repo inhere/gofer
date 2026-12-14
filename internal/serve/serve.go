@@ -723,6 +723,13 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 		case <-ctx.Done():
 		}
 	}()
+	// Stored plaintext worker tokens are rewritten to their hash only after the server
+	// has run for a while (core.WorkerTokenHashDelay): an upgrade rolled back before then
+	// leaves a store the previous binary can read. Wait for it before the store closes.
+	if cfg.StoreMerged() {
+		hashDone := core.StartDeferredWorkerTokenHash(ctx, store, core.WorkerTokenHashDelay)
+		defer func() { cancel(); <-hashDone }()
+	}
 	// RunCtx blocks until the server stops (signal-driven shutdown or bind
 	// failure). The token is never printed (plan §11).
 	if err := srv.RunCtxTLS(ctx, addr, cfg.Server.TLS); err != nil {

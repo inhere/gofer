@@ -16,10 +16,13 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -116,10 +119,9 @@ func PrepareServerStore(cfg *config.Config, cfgPath string) (*config.Config, *jo
 	if err != nil {
 		return nil, nil, fmt.Errorf("open metadata store: %w", err)
 	}
-	if err := HashStoredWorkerTokens(store); err != nil {
-		_ = store.Close()
-		return nil, nil, err
-	}
+	// Stored plaintext worker tokens are NOT rewritten here: the loader already keeps only
+	// their hash in memory, and the rewrite is deferred (StartDeferredWorkerTokenHash) so a
+	// release whose upgrade is rolled back finds a store the previous binary can still read.
 	merged, err := mergeStoreInto(cfgPath, store, markerID, dbPath, nil)
 	if err != nil {
 		_ = store.Close()
@@ -289,47 +291,82 @@ func (c *Core) mergeStoredEntries(path string, fileCfg *config.Config) (*config.
 // storedWorkerEntryPrefix is the path prefix of the stored worker entries.
 const storedWorkerEntryPrefix = "server.workers."
 
+// WorkerTokenHashDelay is how long a store-mode server runs before it rewrites stored
+// plaintext worker tokens to their hash. It is longer than an upgrade's health window, so
+// an upgrade that is rolled back to the previous binary (which cannot read token_hash)
+// never meets a rewritten entry.
+const WorkerTokenHashDelay = time.Hour
+
+// StartDeferredWorkerTokenHash runs HashStoredWorkerTokens once, delay after the call,
+// unless ctx ends first. The returned channel closes when the goroutine has finished, so
+// the caller waits on it before closing the store (G051). A failure is logged: the
+// running configuration already holds only the hashes, and the next start tries again.
+func StartDeferredWorkerTokenHash(ctx context.Context, store *jobstore.Store, delay time.Duration) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		t := time.NewTimer(delay)
+		defer t.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if err := HashStoredWorkerTokens(store); err != nil {
+			slog.Warn("config.worker_token_hash_failed", "event", "config.worker_token_hash_failed",
+				"component", "config", "error", err.Error())
+		}
+	}()
+	return done
+}
+
 // HashStoredWorkerTokens converts the stored worker entries written before token hashing
 // (a plaintext `token:` in the entry text) to the hash-only form, in one transaction.
-// It is idempotent: an entry that already holds only its hash is left untouched, so the
-// call is a no-op on every start after the first. The audit lines record the masked values
-// only. An entry that cannot be read is an error (the process must not run on a
-// half-converted store).
+// It is idempotent: an entry that already holds only its hash is left untouched. Each
+// entry is re-read inside the transaction, so a write that landed meanwhile is what gets
+// converted. The audit lines record the masked values only.
 func HashStoredWorkerTokens(store *jobstore.Store) error {
 	rows, err := store.ListConfigEntries()
 	if err != nil {
 		return fmt.Errorf("read configuration entries: %w", err)
 	}
-	type rewrite struct{ path, text string }
-	var todo []rewrite
+	var paths []string
 	for _, r := range rows {
 		if !strings.HasPrefix(r.Path, storedWorkerEntryPrefix) {
 			continue
 		}
-		text, changed, err := config.HashWorkerEntryText(r.ValueYAML)
-		if err != nil {
+		if _, changed, err := config.HashWorkerEntryText(r.ValueYAML); err != nil {
 			return fmt.Errorf("stored worker entry %q: %w", r.Path, err)
-		}
-		if changed {
-			todo = append(todo, rewrite{r.Path, text})
+		} else if changed {
+			paths = append(paths, r.Path)
 		}
 	}
-	if len(todo) == 0 {
+	if len(paths) == 0 {
 		return nil
 	}
 	return store.WithConfigTx(func(tx jobstore.ConfigTx) error {
-		for _, w := range todo {
-			prev, _, err := tx.GetConfigEntry(w.path)
+		for _, path := range paths {
+			prev, ok, err := tx.GetConfigEntry(path)
 			if err != nil {
 				return err
 			}
-			if _, err := tx.UpsertConfigEntry(w.path, w.text, "system"); err != nil {
+			if !ok {
+				continue // removed meanwhile
+			}
+			text, changed, err := config.HashWorkerEntryText(prev.ValueYAML)
+			if err != nil {
+				return fmt.Errorf("stored worker entry %q: %w", path, err)
+			}
+			if !changed {
+				continue
+			}
+			if _, err := tx.UpsertConfigEntry(path, text, "system"); err != nil {
 				return err
 			}
 			if err := tx.InsertConfigAudit(jobstore.ConfigAuditEntry{
-				Actor: "system", Path: w.path,
-				BeforeMasked: config.MaskEntryValue(w.path, prev.ValueYAML),
-				AfterMasked:  config.MaskEntryValue(w.path, w.text),
+				Actor: "system", Path: path,
+				BeforeMasked: config.MaskEntryValue(path, prev.ValueYAML),
+				AfterMasked:  config.MaskEntryValue(path, text),
 			}); err != nil {
 				return err
 			}

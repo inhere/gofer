@@ -1075,7 +1075,7 @@ server:
 - 认证时对出示的 token 做 sha256，与 `token_hash` 常量时间比对；文件里写明文 `token` 或 `token_env` 的 worker 条目照旧可用，两种可以同时存在。
 - `gofer worker add` / worker 自助注册（`gofer worker join`）新登记的 worker，token **只在登记那一次给你**：之后 server 端只有哈希，`gofer config export`、web 配置页、审计都看不到明文（`--include-secrets` 导出时显示的是哈希，不是 token）。token 丢了就删掉该 worker 重新登记。
 - 自助注册时 server 在内存里暂存刚发出的 token，直到 worker 确认收下；确认前 server 重启会丢掉这份内存，worker 的轮询得到 409，重新发起注册即可。
-- 升级前 P2 存进库的明文 worker 条目，server 启动时自动改写成哈希（幂等，写一条打码审计）；`gofer config migrate` 把文件里的 worker 移进库时也只存哈希。
+- 升级前存进库的明文 worker 条目：server 加载时内存里只用哈希认证；连续运行 1 小时后才把库里的条目改写成哈希（幂等，写一条打码审计；不满 1 小时就停机则下次启动重新计时）。这段时间留给升级后的回滚：不认识 `token_hash` 的旧版本遇到改写后的条目会拒绝启动，改写之后要回退须先恢复升级前的库备份，或删掉这些 worker 条目、回退后重新登记。`gofer config migrate` 把文件里的 worker 移进库时也只存哈希。
 - **回退**：回退到不认识 `token_hash` 的旧版本前，库里的 worker 条目没有 token，旧版本认不出这些 worker；回退后需重新登记（或回退前恢复迁移前备份）。
 - 文件里声明的 worker 也可以写 `token_hash: <sha256 十六进制>` 代替明文 `token`。
 

@@ -1,8 +1,10 @@
 package core
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gookit/goutil/x/assert"
 
@@ -12,19 +14,23 @@ import (
 const wthToken = "gw_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 // A store-mode deployment that stored a worker with its plaintext token (before hashing)
-// is converted at startup: the row holds only the hash, the live entry authenticates by
-// hash, and a second start changes nothing.
-func TestStoredWorkerPlaintextIsHashedAtStartupIdempotently(t *testing.T) {
+// starts with the row UNTOUCHED — so an upgrade rolled back to the previous binary still
+// finds a store it can read — while the live entry already authenticates by hash. The
+// deferred pass converts the row; a second pass changes nothing.
+func TestStoredWorkerPlaintextIsHashedLaterIdempotently(t *testing.T) {
 	d := newMarkedDeployment(t, map[string]string{
 		"server.workers.w1": "token: " + wthToken + "\nlabels:\n- gpu",
 	}, "")
 	cr, st := buildStoreMode(t, d)
-	rows := storedEntries(t, st)
-	assert.False(t, strings.Contains(rows["server.workers.w1"], wthToken), "plaintext must be gone from the row")
-	assert.Contains(t, rows["server.workers.w1"], "token_hash: "+config.WorkerTokenFingerprint(wthToken))
+	assert.Contains(t, storedEntries(t, st)["server.workers.w1"], "token: "+wthToken, "startup must leave the row as it was")
 	w := cr.Config().Server.Workers["w1"]
 	assert.Eq(t, "", w.Token)
 	assert.Eq(t, config.WorkerTokenFingerprint(wthToken), w.TokenHash)
+
+	<-StartDeferredWorkerTokenHash(context.Background(), st, time.Millisecond)
+	rows := storedEntries(t, st)
+	assert.False(t, strings.Contains(rows["server.workers.w1"], wthToken), "plaintext must be gone from the row")
+	assert.Contains(t, rows["server.workers.w1"], "token_hash: "+config.WorkerTokenFingerprint(wthToken))
 
 	gen := func() int64 {
 		r, ok, err := st.GetConfigEntry("server.workers.w1")
@@ -40,6 +46,19 @@ func TestStoredWorkerPlaintextIsHashedAtStartupIdempotently(t *testing.T) {
 	assert.Len(t, audit, 1)
 	assert.False(t, strings.Contains(audit[0].BeforeMasked+audit[0].AfterMasked, wthToken))
 	assert.False(t, strings.Contains(audit[0].AfterMasked, config.WorkerTokenFingerprint(wthToken)), "the audit hides the hash too")
+}
+
+// A server stopped before the delay never rewrites the row.
+func TestDeferredWorkerTokenHashStopsWithTheServer(t *testing.T) {
+	d := newMarkedDeployment(t, map[string]string{
+		"server.workers.w1": "token: " + wthToken,
+	}, "")
+	_, st := buildStoreMode(t, d)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := StartDeferredWorkerTokenHash(ctx, st, time.Hour)
+	cancel()
+	<-done
+	assert.Contains(t, storedEntries(t, st)["server.workers.w1"], "token: "+wthToken)
 }
 
 // Registering a worker (what enrollment does) through Update stores only the hash; the
