@@ -87,4 +87,12 @@ describe('SettingsLayout', () => {
     expect(html).not.toContain('href="/settings/callers"')
     expect(html).not.toContain('<option value="/settings/callers"')
   })
+
+  it('hides the high-risk config section from a caller that is not a root administrator', async () => {
+    // 高危配置页要 config.exec.write，只有根管理员持有，所以导航里不留入口（直接输地址进去
+    // 仍是那一页的 403 说明）。根管理员那一侧见 configExecNavRoot.test.ts。
+    const html = await render('/settings/work')
+    expect(html).not.toContain('href="/settings/config-exec"')
+    expect(html).not.toContain('<option value="/settings/config-exec"')
+  })
 })

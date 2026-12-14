@@ -12,15 +12,16 @@ interface SettingsSection {
   to: string
   /** 导航文案的 i18n key（settings.nav.*）。 */
   key: string
-  /** 只给根管理员看的分区（用户管理要 auth.manage，其余人调用一律 403）。 */
+  /** 只给根管理员看的分区（用户管理、高危配置：权限只发给根管理员，其余人调用一律 403）。 */
   rootOnly?: boolean
 }
 
 const sections: SettingsSection[] = [
   { to: '/settings/config', key: 'settings.nav.config' },
   // 配置入库 P3 T12：高危配置（hook / triggers / update / MCP / 代理 / peer-http runner），
-  // 要 config.exec.write，藏在「配置管理」后面。
-  { to: '/settings/config-exec', key: 'settings.nav.configExec' },
+  // 要 config.exec.write——只有根管理员持有（不种入、不可授予会话），所以照「用户管理」
+  // 那样只给根管理员入口；直接输入地址进来仍是那一页的 403 说明。
+  { to: '/settings/config-exec', key: 'settings.nav.configExec', rootOnly: true },
   // JOB-06①：强制规则库（与「配置管理」同属「资产」，放在它后面）。
   { to: '/settings/rules', key: 'settings.nav.rules' },
   // MCP-06：MCP 注册表，与 Rules / Skills 同属 agent 的「资产」。

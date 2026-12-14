@@ -146,6 +146,48 @@ func TestConfigViewRestartEntries(t *testing.T) {
 	}
 }
 
+// Store mode: a restart-class field the configuration has never set is listed too — the
+// console marks an edit control "takes effect after a restart" BEFORE the write, so the
+// mark cannot wait for the first save that creates the row. File mode still omits the
+// field.
+func TestConfigViewRestartEntriesCoverUnsetFields(t *testing.T) {
+	t.Parallel()
+	// This fixture sets no server.web_base_url at all.
+	s, _, _ := storeModeFixture(t, nil)
+	resp := do(t, s, http.MethodGet, "/v1/config", adminToken, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var store struct {
+		Server struct {
+			WebBaseURL string `json:"web_base_url"`
+		} `json:"server"`
+		RestartEntries []string `json:"restart_entries"`
+	}
+	decode(t, resp, &store)
+	if store.Server.WebBaseURL != "" {
+		t.Fatalf("web_base_url=%q, want it unset in this fixture", store.Server.WebBaseURL)
+	}
+	if !slices.Contains(store.RestartEntries, "server.web_base_url") {
+		t.Fatalf("restart_entries=%v, want the unset server.web_base_url", store.RestartEntries)
+	}
+	// A hot field of the same section is not part of the class.
+	if slices.Contains(store.RestartEntries, "server.max_job_timeout_sec") {
+		t.Fatalf("a hot entry is listed as restart-class: %v", store.RestartEntries)
+	}
+
+	yamlText, _, _ := configWriteFixture(t)
+	fileSrv, _, _ := newConfigWriteTestServer(t, yamlText, agent.NoopDetector{})
+	resp = do(t, fileSrv, http.MethodGet, "/v1/config", adminToken, nil)
+	var file struct {
+		RestartEntries []string `json:"restart_entries"`
+	}
+	decode(t, resp, &file)
+	if len(file.RestartEntries) != 0 {
+		t.Fatalf("restart_entries=%v, want none in file mode", file.RestartEntries)
+	}
+}
+
 // The dry run answers what the save answers for a restart-class server field: store mode
 // accepts it (the write is staged until the next restart), file mode refuses it. Before the
 // fix the dry run classified with the plain (non-staging) rules and answered "field not

@@ -1050,7 +1050,7 @@ server:
 
 整条高危条目（事件钩子、决策 hook、触发器、`server.update`、`http_proxy`、`mcp_servers.<名>`、`peer-http` runner）同样被普通写入拒绝，包括把 runner 改成 `peer-http`。
 
-**专用通道**：权限 `config.exec.write`（危险级；默认只有根管理员，只能按全名授予，`*` 之类通配符匹配不到，不能授给会话；只认人的凭据）。web「设置 → 高危配置」（`/settings/config-exec`）就是这条通道的界面：列表按条目显示路径、种类、来源与打码值，编辑框里是 JSON、秘密显示为 `***`（原样保存 = 不改），保存前提示这类配置能执行命令 / 带凭据、改动进审计；没有权限时整页只给说明，文件模式只指路改配置文件。
+**专用通道**：权限 `config.exec.write`（危险级；默认只有根管理员，只能按全名授予，`*` 之类通配符匹配不到，不能授给会话；只认人的凭据）。web「设置 → 高危配置」（`/settings/config-exec`）就是这条通道的界面：列表按条目显示路径、种类、来源与打码值，编辑框里是 JSON、秘密显示为 `***`（原样保存 = 不改），保存前提示这类配置能执行命令 / 带凭据、改动进审计；没有权限时整页只给说明，文件模式只指路改配置文件。设置区导航里的这个入口只给根管理员看（别人看不到，直接输地址进来则是那一页的 403 说明）。
 
 - `GET /v1/config/exec` 看打码后的高危值（env 只见键，值显示 `***`）；`PUT /v1/config/exec/<路径>`，body `{"value": <JSON>}`，路径是条目（`server.event_hooks`、`mcp_servers.<名>`、`runners.<名>` 等）或字段（`projects.<项目>.verify`、`session.inject_commands` 等）；`DELETE` 删条目 / 清字段。值里的 `***` 表示保留库里原值，所以读到的视图可以原样改后写回。
 - 写进库并在同一事务记打码审计（谁、何时、哪一项、打码前后值）；`peer-http` runner 与 `server.session_messaging` 这类启动时才读的条目先存库、重启后生效（回执 `restart_required: true`）。
@@ -1063,7 +1063,7 @@ server:
 `schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging` 等「只在启动时读」的条目，在存储模式下经 `PUT /v1/config/server` 写入时**只写进库（并记审计），不改运行中的配置**：
 
 - `GET /v1/config` 的 `pending_restart` 列出库里值与运行值不同的条目，web 配置页的来源表给它们标「重启后生效」。
-- `GET /v1/config` 的 `restart_entries` 列出**写入会被暂存**的条目（这类只读分组 / 字段旁标「改后需重启」，写入之前就知道要重启）；`pending_restart` 才是有待生效值的那些。web 设置区的「高危配置」页（见上）也带这两个标记。
+- `GET /v1/config` 的 `restart_entries` 列出**写入会被暂存**的条目（这类只读分组 / 字段旁标「改后需重启」，写入之前就知道要重启）；`pending_restart` 才是有待生效值的那些。`server.*` 里的固定键无论当前有没有设置都在表里（没设过的 `server.web_base_url` 也有提示），`runners.<名>` 这类按键的条目只列已存在的。web 设置区的「高危配置」页（见上）也带这两个标记。
 - 之后的其他写入、`gofer serve reload` 都不会提前应用它，也不会把它改回去；重启后才生效。把运行值再写回去等于取消。
 - 文件里声明的这类条目仍然只能改文件（写接口返回 400）；`messenger_command` 仍按高危字段被拒（经 `config.exec.write` 写，同样先存库、重启后生效）。
 - `server.governance` 以前在存储模式下 reload 即生效，现在和上面一样：改库里的值，重启 server 后才生效；文件模式不变（reload 仍读文件里的值并在回执的 `restart_required` 里标出）。

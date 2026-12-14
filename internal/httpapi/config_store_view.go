@@ -43,6 +43,14 @@ func buildStoreView(cfg *config.Config) storeView {
 // entry as "takes effect after a restart" before the value is written, and after a write
 // `pending_restart` says which ones actually wait. File mode has no such field — a
 // restart-class entry is not writable there at all.
+//
+// Two sources: the entries the configuration actually holds (config.SplitForStore), and
+// the fixed `server.<field>` keys of the class (config.FixedRestartEntryPaths) whether or
+// not the configuration sets them — a field never set yet (a store deployment that never
+// configured `server.web_base_url`) otherwise gained the mark only after its first save,
+// which is exactly the save that needed it. Map entries (`runners.<key>`) stay limited to
+// the entries that exist: one is restart-class by VALUE (type peer-http), which is known
+// per entry alone.
 func buildRestartEntries(cfg *config.Config) []string {
 	if cfg == nil || !cfg.StoreMerged() {
 		return nil
@@ -53,8 +61,9 @@ func buildRestartEntries(cfg *config.Config) []string {
 			out = append(out, e.Path)
 		}
 	}
+	out = append(out, config.FixedRestartEntryPaths()...)
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
 // buildEntrySources renders the entry → source map, or nil in file mode (the key is
