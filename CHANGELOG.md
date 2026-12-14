@@ -11,25 +11,27 @@
 
 ## [未发布]
 
+## [0.234.0] - 2026-12-14
+
 ### 新增
 
 - **web「设置 → 高危配置」页（存储模式）**：`config.exec.write` 通道的界面——按条目列出路径、种类、来源（文件 / 数据库 / 被文件遮蔽）、是否需重启与打码值（JSON 只读预览）；有权限时可按条目编辑（提交体 `{"value": …}`，值里的 `***` 原样保留即不改）或删除，保存前提示这类配置能执行命令 / 带凭据、改动进审计，写入回执 `restart_required` 为真时提示「重启后生效」。没有权限时整页只给说明；文件模式只指路改配置文件（未迁移时用 `gofer config migrate --dry-run` 预览）。
 - **「需重启」标记下沉到字段**：`GET /v1/config` 新增可选字段 `restart_entries`（写入会被暂存到下次重启的条目），配置页的字段与只读分组据此在**写入前**就标「改后需重启」，`pending_restart` 里的则标「重启后生效」（此前只有条目来源表有徽标）。文件模式没有这两个字段。
-
-### 修复
-
-- **`POST /v1/config/validate` 与保存对需重启字段的口径一致**：存储模式下干跑一个 db-restart 的 `server.*` 字段（如 `web_base_url`）以前答「字段不可编辑」，与 `PUT /v1/config/server` 的「接受并暂存」矛盾；现在干跑按同样的判定（存储模式接受、文件模式拒绝），预览里的值也是暂存值；同样地，保存会拒绝的只读文件字段与高危字段（如 `session_messaging` 里的 `messenger_command`），干跑也不再答「通过」。
 - **worker token 在库里只存哈希（存储模式）**：库里的 `server.workers.<id>` 条目只存 token 的 sha256（`token_hash`），不再存明文；认证时对出示的 token 取哈希后常量时间比对。文件里写明文 `token` / `token_env` 的 worker 照旧可用，两种可并存，也可在文件里直接写 `token_hash`。`gofer worker add` 与自助注册发出的 token **只显示一次**，之后 server 端查不到明文（`config export --include-secrets` 导出的是哈希）。升级时库里已有的明文 worker 条目不在启动时改写：server 加载时内存里只保留哈希，连续运行 1 小时后才把库里的条目改写为哈希（幂等，记打码审计；未满 1 小时停机则下次启动重新计时），这样升级后的自动回滚换回旧二进制时库仍可读；`config migrate` 把文件里的 worker 移入库时也只存哈希，迁移前后核对按哈希比较。自助注册在 worker 确认收下之前由 server 在内存里暂存刚发的 token，确认前重启 server 会让该次注册轮询得到 409，重新注册即可。**回退须知**：不认识 `token_hash` 的旧版本遇到已改写的条目会拒绝启动（`unknown field "token_hash"`）。升级后 1 小时内回退不受影响；之后（或升级后登记 / 改过 worker）再回退，先恢复升级前的库备份，或删掉库里这些 worker 条目、回退后重新登记。
 - **高危配置有了专用权限与通道 `config.exec.write`（存储模式）**：事件钩子、决策 hook、触发器、更新源、MCP 服务、`http_proxy`、`peer-http` runner 以及条目内会执行命令的字段（项目的 `verify` / `delivery` / `allow_exec` / `job_env_allow` / `stage.verify_cmd`、`session.inject_commands`、`messenger_command`、`trusted_proxies`、agent 的 `detect` 等）现在能存进数据库，但只有持有 `config.exec.write` 的人能改：`GET /v1/config/exec` 看打码视图，`PUT` / `DELETE /v1/config/exec/<路径>` 写入，每次改动记一条打码审计。该权限为危险级，默认只有根管理员，只能按全名授予（通配符匹配不到），不能授给会话。普通配置写入拒绝改动这些条目与字段（包括把 runner 改成 `peer-http`）；启动时才读的条目先存库、重启后生效；文件里声明的高危条目仍只能改文件，文件模式不受影响。
-- **`config migrate` 现在会把带条目内高危字段的条目（如带 `verify` 的项目）一并移入数据库**：此前它们留在文件；整条高危条目与需重启的条目这一阶段仍留在文件。`server.worker_enrollment.trusted_proxies` 不再是「只从文件读」，改为条目内高危字段，随 `server.worker_enrollment` 存库、经 `config.exec.write` 改。
-- **存储模式下「需重启」字段写入后不再立即生效，重启后才生效**：`schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging`、`server.metrics`、`peer-http` runner 等只在启动时读取的条目，经 `PUT /v1/config/server` 写入时只保存到库（并记审计），运行中的配置保持启动时的值；之后的其他写入和 `gofer serve reload` 既不会提前应用它，也不会把它改回去。`GET /v1/config` 新增可选字段 `pending_restart`，配置页的条目来源表显示「重启后生效」。文件里声明的条目仍只能改文件；文件模式（没有 `config_store` 标记）行为不变。
-- **`server.governance` 的生效时机统一为重启后**：此前存储模式下库里的值在下一次 reload 就生效，现在固定用启动时的值，改库里的值后需重启 server。
 - **工作项会告诉你它的 issue 不在 tracker 镜像里（gofer-geyl）**：工作项自动关闭看的是 server 的 tracker 镜像，而镜像里**没有**的 issue 一律按未关闭处理、以前不留任何痕迹。于是 `auto_sync: false` 的仓库把镜像停了几天后，关联它新 issue 的工作项在 stage done、issue 也已关闭之后仍长期挂着（还随所在长期会话的回合在「等我」/ 进行中之间来回切），只能逐个手动关。现在：
   - 工作项详情（web 详情页 / `gofer work show`）多两个可选字段 `issue_mirror`（每个关联 issue 的镜像状态 `closed` / `open` / `missing`，`missing` 时带前缀对应仓库的 `tracker_id` 与 `last_sync_at`）与 `issue_mirror_hint`（镜像里缺 issue 时的提示语，说明去哪个仓库 `gofer repo sync`）；CLI 打印一行 `mirror: ! …`，web 详情页显示同一句；镜像齐全时都不出现。判定是只读的，`missing` 仍按未关闭处理，自动关闭语义不变。
   - 「等我」里出一条合并提示卡（`kind=work.mirror_missing`，归「需要你处理」）：流程已 done、只因关联 issue 不在镜像里而没能自动关闭的工作项，多个工作项合并成一条，列出工作项与 issue 并指出要同步的仓库；在该仓库 `gofer repo sync` 后卡片自动消失，工作项随即自动收尾。
 
+### 变更
+
+- **存储模式下「需重启」字段写入后不再立即生效，重启后才生效**：`schedule`、`pty`、`server.governance`、`server.web_base_url`、`server.session_messaging`、`server.metrics`、`peer-http` runner 等只在启动时读取的条目，经 `PUT /v1/config/server` 写入时只保存到库（并记审计），运行中的配置保持启动时的值；之后的其他写入和 `gofer serve reload` 既不会提前应用它，也不会把它改回去。`GET /v1/config` 新增可选字段 `pending_restart`，配置页的条目来源表显示「重启后生效」。文件里声明的条目仍只能改文件；文件模式（没有 `config_store` 标记）行为不变。
+- **`server.governance` 的生效时机统一为重启后**：此前存储模式下库里的值在下一次 reload 就生效，现在固定用启动时的值，改库里的值后需重启 server。
+- **`config migrate` 现在会把带条目内高危字段的条目（如带 `verify` 的项目）一并移入数据库**：此前它们留在文件；整条高危条目与需重启的条目这一阶段仍留在文件。`server.worker_enrollment.trusted_proxies` 不再是「只从文件读」，改为条目内高危字段，随 `server.worker_enrollment` 存库、经 `config.exec.write` 改。
+
 ### 修复
 
+- **`POST /v1/config/validate` 与保存对需重启字段的口径一致**：存储模式下干跑一个 db-restart 的 `server.*` 字段（如 `web_base_url`）以前答「字段不可编辑」，与 `PUT /v1/config/server` 的「接受并暂存」矛盾；现在干跑按同样的判定（存储模式接受、文件模式拒绝），预览里的值也是暂存值；同样地，保存会拒绝的只读文件字段与高危字段（如 `session_messaging` 里的 `messenger_command`），干跑也不再答「通过」。
 - **存储模式下只带 `secrets` 残段的项目不再让整份配置读不进去**：库里有项目、文件里只留它的 `secrets` 时，单独读文件的那一步不再报 `host_path is required`。
 
 ## [0.233.0] - 2026-12-13
