@@ -78,6 +78,23 @@ func (c *Core) updateStoreLocked(actor string, cur, next *config.Config, mut fun
 	return c.updateStoreLockedMode(actor, cur, next, false, mut)
 }
 
+// PendingConfig returns the configuration as the next restart will bring it: the running
+// one, with every restart-class entry that has a staged write replaced by its stored value.
+// Without staged writes it is the running configuration. Read views use it so a value that
+// was written but waits for a restart is shown (and marked pending) instead of hidden.
+func (c *Core) PendingConfig() (*config.Config, error) {
+	cur := c.Config()
+	pending := cur.PendingRestart()
+	if len(pending) == 0 || c.Store == nil {
+		return cur, nil
+	}
+	rows, err := c.Store.ListConfigEntries()
+	if err != nil {
+		return nil, fmt.Errorf("read configuration entries: %w", err)
+	}
+	return cur.WithPendingEntries(entryInputs(rows), pending)
+}
+
 // ErrExecWriteNeedsStore is the answer to an exec write on a deployment whose configuration
 // lives in the file: the high-risk entries are edited in the file there.
 var ErrExecWriteNeedsStore = config.ErrExecNeedsStore

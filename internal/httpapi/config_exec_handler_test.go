@@ -83,3 +83,26 @@ func TestConfigExecFileModeAndFileEntries(t *testing.T) {
 		t.Fatalf("file mode status=%d: %s", resp.StatusCode, bodyText(t, resp))
 	}
 }
+
+// TestConfigExecViewShowsStagedValue: an exec write to a restart-class entry is staged —
+// stored, but the running configuration keeps its start value. The view must list the
+// stored value marked pending_restart; reading the running configuration alone hid it.
+func TestConfigExecViewShowsStagedValue(t *testing.T) {
+	t.Parallel()
+	s, _, _ := storeModeFixture(t, nil)
+	resp := do(t, s, http.MethodPut, "/v1/config/exec/server.session_messaging.messenger_command", adminToken, map[string]any{"value": "run-messenger"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("PUT status=%d: %s", resp.StatusCode, bodyText(t, resp))
+	}
+	var view configExecViewResp
+	decode(t, do(t, s, http.MethodGet, "/v1/config/exec", adminToken, nil), &view)
+	for _, it := range view.Items {
+		if it.Path == "server.session_messaging.messenger_command" {
+			if it.Value != "run-messenger" || !it.PendingRestart {
+				t.Fatalf("item=%+v, want the staged value marked pending", it)
+			}
+			return
+		}
+	}
+	t.Fatalf("the staged value is missing from the view: %+v", view.Items)
+}

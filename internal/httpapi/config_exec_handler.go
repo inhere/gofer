@@ -26,6 +26,12 @@ type execActorWriter interface {
 	UpdateExecBy(actor string, mut func(*config.Config) error) error
 }
 
+// pendingConfigReader is the optional ConfigWriter capability that returns the
+// configuration with the staged (restart-pending) values in place.
+type pendingConfigReader interface {
+	PendingConfig() (*config.Config, error)
+}
+
 type configExecViewResp struct {
 	Items []config.ExecItem `json:"items"`
 }
@@ -59,6 +65,19 @@ func (s *Server) handleGetConfigExec(c *rux.Context) {
 	cfg, ok := s.configLiveConfig(c)
 	if !ok {
 		return
+	}
+	// Show what a restart will bring: a staged high-risk value (e.g. a messenger_command
+	// written while the process runs) is listed with pending_restart instead of hidden
+	// behind the running value.
+	if s.core != nil {
+		if pr, ok := s.core.(pendingConfigReader); ok {
+			pc, err := pr.PendingConfig()
+			if err != nil {
+				writeError(c, http.StatusInternalServerError, "read pending config failed", err.Error())
+				return
+			}
+			cfg = pc
+		}
 	}
 	items := config.ExecView(cfg)
 	if items == nil {
