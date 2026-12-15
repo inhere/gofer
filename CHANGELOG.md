@@ -13,6 +13,9 @@
 
 ### 修复
 
+- **`gofer serve status` 认 `serve -d` 起的后台进程**：之前只看受管服务登记，没登记就报 `state=unconfigured`（退出 5），即使 `run/serve.pid` 指向活着的后台进程、server 正常响应。现在没有受管登记时按 pidfile 判断：进程活着报 `running`（退出 0）并标 `mode: 后台进程（非托管服务）`，给出 pid、日志路径、监听地址与版本（`/health` / `/v1/stats` 能取到就取）；pidfile 残留但进程不在报 `stopped`（退出 3）并提示 pidfile 已过期；两者都无才是 `unconfigured`（退出 5）。`--json` 新增 `background` / `daemon_stale` / `pidfile` / `listen_addr`（additive）；`config:` 行改为显示本次 CLI 按查找链实际解析到的配置文件（默认查找路径上的也会列出），有配置时不再显示 none。`gofer worker service status` 同样识别 `worker -d` 的 pidfile。
+- **`gofer init server` 写到默认查找路径时不再提示设 `GOFER_CONFIG`**：之前只要没加 `-p` 就打印 `tip: run export GOFER_CONFIG=…`，而 `<config-dir>/config.yaml` 本来就在查找链里，让人以为必须设置。现在仅在写到非默认查找路径（`-p` 的 `./.gofer.yaml`、`-o <其它路径>`，或 `GOFER_CONFIG_DIR` / `$GOFER_CONFIG` 让该文件不在默认查找链上）时才提示。
+- **agent 可执行文件找不到时，job 的 error 末尾附上安装提示**：之前 job 失败只有 `exec: "codex": executable file not found in $PATH`，而 `init server` / `config validate` 已会打印官方安装命令。现在在执行 job 的机器上判断为找不到可执行文件时，复用同一份安装提示数据（按 job 的语言）附在 error 末尾；没有安装提示的 agent 保持原样；worker 上执行的 job 同样生效；提交时不拒绝（agent 可能装在 worker 上）。
 - **plan 开了通知时，用 `--plan` / `--todo` 手动提交的 job 结束也会通知监督会话**：之前只有 plan 自己派发的 job 带上 plan 的通知开关，监督会话用 `job run --todo` 分派的活结束时不通知，`plan show` 却显示 notify: on。job 自己写了 `--notify` / `--notify-session` 时以 job 的为准；监督会话已不存在时丢弃通知并在 job 时间线记 `job.notify_dropped`，不拒绝提交。
 
 ### 变更

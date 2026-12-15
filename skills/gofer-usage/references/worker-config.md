@@ -47,6 +47,8 @@ gofer worker service status [--json]                       # 退出码同 serve 
 gofer worker service uninstall [--purge]                   # 摘掉登记；--purge 连身份一起删
 ```
 
+- **`status` 也认 `worker -d`**：没登记系统服务时，`<config-dir>/run/worker-<id>.pid` 指向活着的后台进程报 `running`/0（标 `mode: 后台进程（非托管服务）`，给 pid 与日志路径）；残留 pidfile 报 `stopped`/3 并提示已过期；两者都无才是 `unconfigured`/5。
+
 - **平台**：Linux 是 systemd `--user` 单元（要在未登录时常驻，另需 `loginctl enable-linger <user>`）；Windows 是登录触发的计划任务，以**最低权限**运行；**macOS 暂不支持**，用 `gofer worker -d` 后台跑（由登录项 / launchd 自己拉起）。
 - **不要在 root 下登记**（Linux 直接拒绝）：登记属于某个登录用户，root 的 systemd 实例做出来的单元没人能起——要跑 worker 的那个用户自己执行。Windows 不拒绝管理员身份，但任务仍以最低权限跑。
 - **只服务这一份文件**：登记管的就是 `<config-dir>/worker.yaml`（所以这组命令没有 `--worker-config`）；一个配置目录一个 worker。
