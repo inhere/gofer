@@ -72,6 +72,8 @@ func TestClassifyWorkerServiceReusesServeStatusScale(t *testing.T) {
 		code  int
 	}{
 		{workerServiceState{}, serveStatusStateUnconfig, serveStatusExitUnconfig},
+		{workerServiceState{Background: true, Active: true, Verified: true}, serveStatusStateOK, serveStatusExitOK},
+		{workerServiceState{Background: true, DaemonStale: true}, serveStatusStateDown, serveStatusExitDown},
 		{workerServiceState{Registered: true}, serveStatusStateDown, serveStatusExitDown},
 		{workerServiceState{Registered: true, Active: true}, serveStatusStateDegraded, serveStatusExitDegraded},
 		{workerServiceState{Registered: true, Active: true, Verified: true}, serveStatusStateOK, serveStatusExitOK},

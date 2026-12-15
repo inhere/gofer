@@ -364,18 +364,26 @@ func statusFileLines(st *serveStatusOutput) []string {
 }
 
 // statusConfigFiles lists the config files a status run read: the managed spec's
-// (what the service runs) first, then this CLI's own -c when it is another file.
+// (what the service runs) first, then this CLI's own resolved config (explicit
+// -c, $GOFER_CONFIG, or the auto-discovered default) when it is another file.
 func statusConfigFiles(spec servicemgr.Spec) []string {
 	files := []string{spec.ConfigFile}
-	if cli := config.InputCfgFile; cli != "" {
-		if abs, err := filepath.Abs(cli); err == nil {
-			cli = abs
-		}
-		if cli = filepath.Clean(cli); !slices.Contains(files, cli) {
+	for _, cli := range cliStatusConfigFiles() {
+		if !slices.Contains(files, cli) {
 			files = append(files, cli)
 		}
 	}
 	return files
+}
+
+// cliStatusConfigFiles lists the config file THIS CLI resolves through the lookup
+// chain (explicit -c, $GOFER_CONFIG, ./.gofer[.local].yaml, <config-dir>/config.yaml).
+func cliStatusConfigFiles() []string {
+	path, err := config.Resolve(config.InputCfgFile)
+	if err != nil || path == "" {
+		return nil
+	}
+	return []string{filepath.Clean(path)}
 }
 
 // loadedDotenvFilesAbs is what config.LoadDotenv read in this process, as

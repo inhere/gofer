@@ -63,6 +63,11 @@ var managedRegisterNative = managedRegister
 var managedNativeStatusRead = managedNativeStatus
 var managedPortOwned = servicemgr.OwnsListeningPort
 
+// managedNativeExistsRead is the existence probe `serve status` runs when no spec
+// is found; a seam so tests can pin the empty case on a host that has a real
+// registration with the same name.
+var managedNativeExistsRead = managedNativeExists
+
 type nativeServeStatus struct {
 	Installed      bool
 	Active         bool
@@ -117,6 +122,16 @@ type serveStatusOutput struct {
 	// portListening is set when the configured port is not owned by the verified
 	// server: whether anything at all accepts connections there (exit-code input).
 	portListening bool
+	// Background marks that no managed spec exists, but the `serve -d` pidfile
+	// (<config-dir>/run/serve.pid) is present: the status describes that unmanaged
+	// background process (or its stale pidfile) instead of a registered service.
+	Background bool `json:"background,omitempty"`
+	// DaemonStale marks a pidfile that names no live process.
+	DaemonStale bool `json:"daemon_stale,omitempty"`
+	// PIDFile is the inspected daemon pidfile.
+	PIDFile string `json:"pidfile,omitempty"`
+	// ListenAddr is the configured listen address (server.addr) of the daemon.
+	ListenAddr string `json:"listen_addr,omitempty"`
 }
 
 // versionAuthMismatch is the diagnosis of a 401 from the version probe: the token
@@ -440,6 +455,9 @@ func runServeManagedStatus(c *gcli.Command, _ []string) error {
 	c.Printf("name=%s registered=%t native=%s active=%t server_pid=%d verified=%t port_owned=%t health=%s registered_version=%s running_version=%s\n",
 		out.Name, out.Registered, out.NativeState, out.Active, out.ServerPID, out.ServerVerified,
 		out.PortOwned, out.Health, out.RegisteredVersion, out.RunningVersion)
+	for _, line := range backgroundStatusLines(&out) {
+		c.Printf("%s\n", line)
+	}
 	if out.IdentityError != "" {
 		c.Printf("identity: %s\n", out.IdentityError)
 		for _, line := range identityMismatchHintLines(out) {
@@ -477,13 +495,15 @@ func inspectManagedStatus(ctx context.Context, m *servicemgr.Manager) (serveStat
 	out := serveStatusOutput{Name: m.Name, Health: "unverified"}
 	spec, err := m.LoadSpec()
 	if errors.Is(err, os.ErrNotExist) {
-		exists, nativeErr := managedNativeExists(ctx, m)
+		exists, nativeErr := managedNativeExistsRead(ctx, m)
 		if nativeErr != nil {
 			return out, nativeErr
 		}
 		if exists {
 			return out, errors.New("same-name native registration exists without a matching Gofer spec")
 		}
+		out.ConfigFiles, out.DotenvFiles = cliStatusConfigFiles(), loadedDotenvFilesAbs()
+		inspectServeDaemonStatus(ctx, m, &out)
 		return out, nil
 	}
 	if err != nil {
