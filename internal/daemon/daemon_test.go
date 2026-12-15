@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/testutil/wait"
 )
 
@@ -24,6 +25,24 @@ func TestDaemonized(t *testing.T) {
 	t.Setenv(EnvSentinel, "1")
 	if !Daemonized() {
 		t.Fatal("Daemonized() should be true when sentinel=1")
+	}
+}
+
+func TestExitedErrorFollowsLanguage(t *testing.T) {
+	for _, tc := range []struct {
+		lang string
+		want []string
+	}{
+		{"en", []string{"serve: background process exited immediately after starting (pid=42, exit status 1)", "; log tail:\nboom"}},
+		{"zh-CN", []string{"serve: 后台进程启动后立即退出(pid=42, exit status 1)", "，日志末尾:\nboom"}},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			t.Setenv(i18n.EnvLanguageVar, tc.lang)
+			err := (&ExitedError{Name: "serve", PID: 42, Exit: "exit status 1", Tail: "boom"}).Error()
+			if !strings.HasPrefix(err, tc.want[0]) || !strings.HasSuffix(err, tc.want[1]) {
+				t.Fatalf("lang=%s: Error() = %q, want prefix %q and suffix %q", tc.lang, err, tc.want[0], tc.want[1])
+			}
+		})
 	}
 }
 

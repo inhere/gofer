@@ -22,10 +22,11 @@ var han = regexp.MustCompile(`\p{Han}`)
 // internal/i18n (design 2026-10-27-i18n-design.md §7). A string literal added to
 // one of them must not be Chinese: the text belongs in the catalogs.
 //
-// install.go is deliberately absent: its lines are CLI output, which is phase 2.
+// install.go carries CLI output; its notes moved into the catalog too (phase 2),
+// so the same scan applies.
 var migratedFiles = []string{
 	"prompt_memory.go", "command_memory.go", "mail_inject.go", "watch.go",
-	"question.go", "permission.go", "run.go",
+	"question.go", "permission.go", "run.go", "install.go",
 }
 
 // TestZhHookTextIsUnchanged pins the zh-CN output of every migrated text
@@ -145,6 +146,33 @@ func TestEnglishHookTextHasNoCJK(t *testing.T) {
 	done := formatWatchedJobCompletion(WatchedJob{ID: "job-1", Title: "t", Status: "done", Duration: time.Minute}, en)
 	if !strings.HasPrefix(done, "[gofer · job done] ") || !strings.Contains(done, "took 60s") {
 		t.Errorf("English job-done line = %q", done)
+	}
+}
+
+// TestPostInstallNotesFollowLanguage: every agent's install notes come from the
+// catalog in the requested language — English without CJK, zh-CN retaining Chinese.
+func TestPostInstallNotesFollowLanguage(t *testing.T) {
+	t.Parallel()
+	for _, agent := range []string{AgentCodex, AgentOmp, AgentJcode, AgentClaude} {
+		en := PostInstallNotesIn(i18n.EN, agent)
+		zh := PostInstallNotesIn(i18n.ZhCN, agent)
+		if len(en) == 0 || len(en) != len(zh) {
+			t.Fatalf("%s: notes en=%d zh=%d, want the same non-zero count", agent, len(en), len(zh))
+		}
+		for i := range en {
+			if strings.Contains(en[i], "cli.setup.hooks.") || strings.Contains(zh[i], "cli.setup.hooks.") {
+				t.Errorf("%s[%d]: a catalog key is missing (en=%q zh=%q)", agent, i, en[i], zh[i])
+			}
+			if m := han.FindString(en[i]); m != "" {
+				t.Errorf("%s[%d]: English note carries CJK (%q): %q", agent, i, m, en[i])
+			}
+			if !han.MatchString(zh[i]) {
+				t.Errorf("%s[%d]: zh-CN note carries no Chinese: %q", agent, i, zh[i])
+			}
+		}
+	}
+	if notes := PostInstallNotesIn(i18n.EN, "unknown-agent"); len(notes) != 0 {
+		t.Errorf("unknown agent notes = %v, want none", notes)
 	}
 }
 

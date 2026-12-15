@@ -12,6 +12,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/inhere/gofer/internal/i18n"
 )
 
 // Windows has no setsid, and a process without a console receives no signals, so
@@ -302,7 +304,7 @@ func callerJobKillsOnClose() bool {
 func logBreakawayDenied(err error, killsOnClose bool) {
 	if killsOnClose {
 		slog.Warn("daemon.breakaway_denied", "error", err,
-			"warning", "后台进程仍在调用方的 job 内，调用方结束时会被一起结束")
+			"warning", i18n.T(i18n.FromEnv(), "cli.daemon.breakaway.warning"))
 		return
 	}
 	slog.Info("daemon.breakaway_denied", "error", err, "kill_on_close", false,

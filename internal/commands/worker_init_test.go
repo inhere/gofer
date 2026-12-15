@@ -15,6 +15,7 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/buildinfo"
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/wshub"
 	"github.com/inhere/gofer/internal/wsproto"
 )
@@ -110,6 +111,52 @@ func TestWorkerInitInfersRoots(t *testing.T) {
 			t.Fatalf("notFound = %v, want none (both projects exist under the translated root)", notFound)
 		}
 	})
+}
+
+// TestWorkerConfigCommentsFollowLanguage: the worker.yaml written by `worker init`
+// carries all of its comments in the CLI's language, and the tools example is
+// translated with it (no half-English / half-Chinese file).
+func TestWorkerConfigCommentsFollowLanguage(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZhCN} {
+		t.Run(string(lang), func(t *testing.T) {
+			t.Setenv(i18n.EnvLanguageVar, string(lang))
+			body, err := renderWorkerConfig("w1", "http://127.0.0.1:8767", nil, nil)
+			if err != nil {
+				t.Fatalf("renderWorkerConfig: %v", err)
+			}
+			text := string(body)
+			if strings.Contains(text, "cli.worker.init.") {
+				t.Fatalf("a catalog key is missing:\n%s", text)
+			}
+			switch lang {
+			case i18n.EN:
+				if m := han.FindString(text); m != "" {
+					t.Errorf("English worker config carries CJK (%q):\n%s", m, text)
+				}
+				for _, want := range []string{"After editing, check it with `gofer worker doctor`", "# tools:", "desc: audio/video transcoding"} {
+					if !strings.Contains(text, want) {
+						t.Errorf("English worker config lacks %q:\n%s", want, text)
+					}
+				}
+			case i18n.ZhCN:
+				if !han.MatchString(text) {
+					t.Errorf("zh-CN worker config carries no Chinese:\n%s", text)
+				}
+				for _, want := range []string{"改完用 `gofer worker doctor` 自检", "# tools:", "desc: 音视频转码"} {
+					if !strings.Contains(text, want) {
+						t.Errorf("zh-CN worker config lacks %q:\n%s", want, text)
+					}
+				}
+			}
+			var wc config.WorkerConfig
+			if err := yaml.Unmarshal(body, &wc); err != nil {
+				t.Fatalf("generated worker config does not parse: %v\n%s", err, text)
+			}
+			if wc.WorkerID != "w1" {
+				t.Errorf("worker_id = %q, want w1", wc.WorkerID)
+			}
+		})
+	}
 }
 
 // TestWorkerInitNonInteractive pins the `--yes` path end to end: explicit --roots win

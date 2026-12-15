@@ -3,23 +3,38 @@ package client
 import (
 	"context"
 	"net/http"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/secret"
 )
 
 func TestJobCredentialScopeErrorExplainsNoUserFallback(t *testing.T) {
 	t.Setenv("GOFER_JOB_TOKEN", "gjt_test")
-	err := errorFor(http.StatusForbidden, []byte(`{"error":"forbidden"}`))
-	if err == nil || !strings.Contains(err.Error(), "当前使用的是 job 凭据") || !strings.Contains(err.Error(), "取消 GOFER_JOB_TOKEN") || !strings.Contains(err.Error(), "GOFER_CONFIG_DIR") {
-		t.Fatalf("error=%v", err)
+	for _, tc := range []struct {
+		lang  string
+		wants []string
+	}{
+		{string(i18n.EN), []string{"this is a job credential", "unset GOFER_JOB_TOKEN", "GOFER_CONFIG_DIR"}},
+		{string(i18n.ZhCN), []string{"当前使用的是 job 凭据", "取消 GOFER_JOB_TOKEN", "GOFER_CONFIG_DIR"}},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			t.Setenv(i18n.EnvLanguageVar, tc.lang)
+			err := errorFor(http.StatusForbidden, []byte(`{"error":"forbidden"}`))
+			if err == nil {
+				t.Fatal("errorFor returned nil")
+			}
+			for _, want := range tc.wants {
+				if !strings.Contains(err.Error(), want) {
+					t.Fatalf("lang=%s: error=%v, want %q", tc.lang, err, want)
+				}
+			}
+		})
 	}
-	os.Unsetenv("GOFER_JOB_TOKEN")
 }
 
 // TestListJobsParsesAndFilters submits two tagged jobs and asserts ListJobs

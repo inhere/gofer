@@ -449,7 +449,7 @@ func runWorkflowInit(c *gcli.Command, _ []string) error {
 		}
 		dir = wd
 	}
-	path, err := workflow.WriteWorkflowInit(kind, dir, wfInitOpts.force)
+	path, err := workflow.WriteWorkflowInitIn(cliLang(), kind, dir, wfInitOpts.force)
 	if err != nil {
 		return err
 	}

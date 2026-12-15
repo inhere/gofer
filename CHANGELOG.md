@@ -20,6 +20,7 @@
 
 - **`/v1/stats` 的各表行数改为缓存 1 分钟**：控制台「Server DB」卡片的行数是看板数字，大库上逐表 `COUNT(*)` 是这个接口最慢的部分；现在一次完整统计的结果复用 1 分钟（被时间预算截断的不缓存），文件大小与页数仍实时读取。
 - **派往 worker 的 job 改为读执行节点本机的 `.gofer/RULES.md` 与 tracker-prime（gofer-n6qr）**：之前 server 在提交时按自己那份项目目录渲染规则段，worker 上执行的 job 拿到的是 server 本机仓库的规则与记忆；server 没有该项目时规则直接缺失，server 工作区的规则还会混进别人的 job。现在派给 ws-worker 的 job，server 端只渲染规则库绑定的规则并把「项目规则待执行节点补」标记随派发下发（dispatch `rules_project_pending` / `rules_max_bytes` / `rules`，协议 v35）；worker 在自己的项目目录读 `.gofer/RULES.md` 与 tracker-prime，按「库规则 → project 文件 → tracker-prime」的顺序合进同一个规则段，`server.rules_max_bytes` 上限随派发带给 worker 并同样约束两者，超限仍拒绝。worker 把实际注入的完整规则清单经 Outcome 回报（`outcome.rules`），hub 的 job 行 `rules` 与事件（`job.rules_injected`，带 `origin: worker:<id>`）显示实际注入清单。低于 v35 的老 worker 忽略新字段、只运行库规则（不失败），hub 记 `job.rules_skipped {reason: worker_protocol}`。本地 job 与 peer-http 行为不变。
+- **CLI 生成的模板注释与安装提示跟随 CLI 语言**：`gofer wf init verify|release` 写出的 YAML、`gofer worker init` 写出的 worker.yaml 注释（含 tools 示例）、`gofer init hooks` 的安装提示，以及 `-d` 后台启动失败报错、Windows 后台进程告警、job 凭据 scope 提示不再写死中文：英文环境（`GOFER_LANG` → 系统语言 → `en`）整份输出英文，zh-CN 环境保持原来的中文文案；生成的 YAML 键与结构不变。
 
 ## [0.234.0] - 2026-12-14
 
