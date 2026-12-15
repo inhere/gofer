@@ -78,6 +78,11 @@ var mirroredEventTypes = map[string]bool{
 	EventJobWaitingDir:     true,
 	EventJobDirWait:        true,
 	EventJobDirWaitTimeout: true,
+	// Raised by the worker's own Submit (before the job runs) about things only the
+	// executing machine can see: its checkout's rule file, the worktree it created.
+	// The hub reports job.rules_skipped itself only for a worker too old to mirror.
+	EventJobRulesSkipped:  true,
+	EventJobWorktreeLinks: true,
 }
 
 // job.session_captured is filtered by source below: the host's PTY relay owns

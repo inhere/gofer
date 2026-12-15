@@ -623,6 +623,9 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 		return JobResult{}, err
 	}
 	resultDir := st.Dir(jobID)
+	// A worker's hub-dispatched job is nameable by its hub id from here on, so the events
+	// recorded before the entry is published still reach the hub mirror.
+	defer s.holdHubJobID(jobID, req.CredentialJobID)()
 	// dropDir undoes the dir of a submit that will not run. A held job's dir predates
 	// this submit and belongs to its row, so it stays.
 	dropDir := func() {
