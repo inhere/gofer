@@ -318,6 +318,8 @@ gofer init hooks …                      # 见 session
 gofer worker init --server <addr> --id <id> [--admin-token …] --yes   # worker 接入向导，见 operations.md
 ```
 
+`init server` 写在默认查找路径（`<config-dir>/config.yaml`，或 `$GOFER_CONFIG` 指向的文件）时不打印 `GOFER_CONFIG` 提示——任意目录都能找到它；写到别处（`-p` 的 `./.gofer.yaml`、`-o <其它路径>`，或不在默认查找链上的路径）才打印 `tip: run export GOFER_CONFIG=…`。
+
 ## worker（别名 w）
 
 ```bash
@@ -332,7 +334,7 @@ gofer worker service register [--id <id>] [--start] | start | stop | status [--j
 
 `worker show` 除了连接状态、版本、在跑 job 数，还有一行 `last_replaced`：同一个 `worker_id` 被**另一个进程**（instance_id 不同）顶替掉连接的时刻、新旧 instance_id 与远端地址（重启、升级的一次性交接不算）。看到它基本就是两个进程用同一个 worker_id 在互顶，处理办法见 [operations.md](operations.md)「同一 worker_id 的两个进程互顶」。
 
-`worker service` 把本机这个 worker 登记成**用户级**系统服务（Linux systemd `--user`、Windows 登录任务；macOS 暂不支持，用 `worker -d`）：`register` 只登记（`--start` 登完就起）、`status` 退出码同 `serve status`、`uninstall` 只摘登记而 `--purge` 连 worker.yaml 与 `.env` 里的 token 一起删。它管的就是 `<config-dir>/worker.yaml`，所以没有 `--worker-config`；`worker stop` 停的是 daemon 模式的后台进程，不是它。详见 [worker-config.md](worker-config.md)「常驻为系统服务」。
+`worker service` 把本机这个 worker 登记成**用户级**系统服务（Linux systemd `--user`、Windows 登录任务；macOS 暂不支持，用 `worker -d`）：`register` 只登记（`--start` 登完就起）、`status` 退出码同 `serve status`（未登记但 `run/worker-<id>.pid` 指向活着的 `worker -d` 后台进程时报 `running`/0 并标 `mode: 后台进程`，残留 pidfile 报 `stopped`/3 并提示已过期，两者都无才是 `unconfigured`/5）、`uninstall` 只摘登记而 `--purge` 连 worker.yaml 与 `.env` 里的 token 一起删。它管的就是 `<config-dir>/worker.yaml`，所以没有 `--worker-config`；`worker stop` 停的是 daemon 模式的后台进程，不是它。详见 [worker-config.md](worker-config.md)「常驻为系统服务」。
 
 细节见 [operations.md](operations.md)、[worker-config.md](worker-config.md)。
 
@@ -344,7 +346,7 @@ gofer serve stop | reload -c <config>
 gofer serve register -c <config> [--start] | start | stop | restart | status [--json] | logs | uninstall | upgrade --binary <file>
 ```
 
-`serve status` 的退出码可直接用于脚本与监控：`0` 正常、`1` 检查本身出错、`3` 未运行、`4` 部件故障、`5` 待配置（各档判据见 [operations.md](operations.md)「受管 server 服务」）。`--json` 额外给 `state`（`running` / `stopped` / `degraded` / `unconfigured`）、`exit_code` 与（有过异常退出时）`last_exit`，文本输出末行是 `state=…`；`doctor` 复用同一份检查但行为不变。
+`serve status` 的退出码可直接用于脚本与监控：`0` 正常、`1` 检查本身出错、`3` 未运行、`4` 部件故障、`5` 待配置（各档判据见 [operations.md](operations.md)「受管 server 服务」）。没有受管登记时，它会看 `serve -d` 的 pidfile（`<config-dir>/run/serve.pid`）：指向活着的后台进程报 `running`/0 并给出 `mode: 后台进程（非托管服务）`、pid、日志路径、监听地址与版本（能取到就取）；残留 pidfile 报 `stopped`/3 并提示已过期；两者都无才是 `unconfigured`/5。`--json` 额外给 `state`（`running` / `stopped` / `degraded` / `unconfigured`）、`exit_code` 与（有过异常退出时）`last_exit`，以及后台进程时的 `background` / `daemon_stale` / `pidfile` / `listen_addr`；文本输出末行是 `state=…`，`config:` 行给出本次 CLI 按查找链实际解析到的配置文件（默认查找路径上的也会列出来）。`doctor` 复用同一份检查但行为不变。
 
 受管服务与升级见 [operations.md](operations.md)「受管 server 服务」。
 

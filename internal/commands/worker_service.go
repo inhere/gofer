@@ -39,6 +39,12 @@ type workerServiceState struct {
 	PID         int
 	NativeState string
 	Detail      string
+	// Background marks an unmanaged `worker -d` process found through its pidfile
+	// (<config-dir>/run/worker-<id>.pid) when no OS registration exists.
+	Background  bool   `json:"background,omitempty"`
+	DaemonStale bool   `json:"daemon_stale,omitempty"`
+	PIDFile     string `json:"pidfile,omitempty"`
+	LogFile     string `json:"log_file,omitempty"`
 }
 
 // NewWorkerServiceCmd builds `gofer worker service`: register, start, stop, status
@@ -226,6 +232,9 @@ func runWorkerServiceStatus(c *gcli.Command, _ []string) error {
 	if errors.Is(err, os.ErrNotExist) {
 		state = workerServiceState{Name: m.Name}
 	}
+	if !state.Registered {
+		inspectWorkerDaemonStatus(configDir, id, &state)
+	}
 	name, code := classifyWorkerService(state)
 	if workerServiceOpts.asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(workerServiceJSON{workerServiceState: state, Verdict: name, ExitCode: code}); err != nil {
@@ -235,6 +244,9 @@ func runWorkerServiceStatus(c *gcli.Command, _ []string) error {
 	}
 	c.Printf("name=%s registered=%t native=%s active=%t pid=%d verified=%t\n",
 		state.Name, state.Registered, state.NativeState, state.Active, state.PID, state.Verified)
+	for _, line := range workerBackgroundLines(state) {
+		c.Printf("%s\n", line)
+	}
 	if state.Detail != "" {
 		c.Printf("detail: %s\n", state.Detail)
 	}
@@ -263,6 +275,14 @@ type workerServiceJSON struct {
 // and exit codes: 0 running, 3 stopped, 4 degraded, 5 unconfigured.
 func classifyWorkerService(state workerServiceState) (string, int) {
 	if !state.Registered {
+		// An unmanaged `worker -d` process found through its pidfile is running
+		// (or a stale pidfile is stopped), not unconfigured.
+		if state.Background {
+			if state.DaemonStale {
+				return serveStatusStateDown, serveStatusExitDown
+			}
+			return serveStatusStateOK, serveStatusExitOK
+		}
 		return serveStatusStateUnconfig, serveStatusExitUnconfig
 	}
 	if !state.Active {

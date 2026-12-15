@@ -36,7 +36,7 @@ gofer init server
 export GOFER_TOKEN=change-me          # Windows: $env:GOFER_TOKEN = "change-me"
 ```
 
-`init server` writes `<config-dir>/config.yaml` — `~/.config/gofer/config.yaml`, or `%USERPROFILE%\.config\gofer\config.yaml` on Windows — and prints that path with a hint to set `GOFER_CONFIG`. `-p/--project` writes `./.gofer.yaml` in the current directory instead. The generated file reads the bearer token from `GOFER_TOKEN` (`server.token_env`), so the token never sits in the config. A new install is file mode: projects and agents are written straight into this file, so `gofer project add` works before the server runs. `gofer init server --store` opts in to keeping the configuration in the database instead (store mode).
+`init server` writes `<config-dir>/config.yaml` — `~/.config/gofer/config.yaml`, or `%USERPROFILE%\.config\gofer\config.yaml` on Windows — and prints that path. That is already the default lookup location, so gofer finds it from any directory and no `GOFER_CONFIG` export is needed; the `tip: run export GOFER_CONFIG=…` line appears only when the file lands somewhere else (`-p/--project` writes `./.gofer.yaml` in the current directory instead, and `-o <path>` writes the given path). The generated file reads the bearer token from `GOFER_TOKEN` (`server.token_env`), so the token never sits in the config. A new install is file mode: projects and agents are written straight into this file, so `gofer project add` works before the server runs. `gofer init server --store` opts in to keeping the configuration in the database instead (store mode).
 
 Now register a project. A project is a directory you allow work to run in, plus what is allowed there:
 
@@ -59,7 +59,7 @@ gofer config validate     # ends with "config OK" when everything resolves
 gofer serve               # foreground: "listening on 0.0.0.0:8765"
 ```
 
-`gofer serve -d` runs it in the background (`<config-dir>/run/serve.log`), and `gofer serve register` installs it as a managed service (Windows logon task, systemd unit). Stop it with `gofer serve stop`.
+`gofer serve -d` runs it in the background (`<config-dir>/run/serve.log`), and `gofer serve register` installs it as a managed service (Windows logon task, systemd unit). Stop it with `gofer serve stop`. `gofer serve status` reports a registered managed service, and without a registration it still recognizes the `serve -d` background process from its pidfile (pid, log path, listen address and version when reachable; exit 0), a stale pidfile as stopped (exit 3, with a stale-pidfile hint), and only neither as unconfigured (exit 5).
 
 ### If it does not start
 

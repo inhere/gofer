@@ -18,6 +18,7 @@
 | `unknown project "xxx"` | project 没在**主机 server** 注册；用 `gofer project list` 确认正确 key。 |
 | 不带 `-p` 却跑进了 `default` 项目 | cwd 匹配不到任何项目时回落到内置 `default`（默认工作空间）；显式带 `-p`。 |
 | `unknown agent` | 该 agent 没在这台机器（server 或 worker）定义 / 安装；换已装的 agent，或去那台机器装上后重载。 |
+| job 失败，错误里有 `executable file not found` / `找不到可执行文件` | 执行这个 job 的机器（server 或对应 worker）PATH 上没有该 agent CLI。job 的 error 末尾会附上官方安装提示（如 `install with: npm install -g @openai/codex (official docs: …)`，与 `gofer init server` / `config validate` 的 `[INFO] agent/<key>` 同一份）；装好后重投。 |
 | `agent "x" is interactive-only` / `has no batch mode` | agent 定义误加了 `interactive: true`（= 仅 pty）。批处理 + pty 两用应写 `args` + `interactive_args`，删掉 `interactive: true` 后重载 server。 |
 | `has no interactive mode` | agent 没写 `interactive_args`。 |
 | `project "x" does not allow interactive jobs` | 项目没开 `allow_interactive: true`（config 或 web 项目表单）。 |

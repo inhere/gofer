@@ -619,6 +619,9 @@ func (s *Service) execute(entry *jobEntry, run runner.Runner, gates execGates, r
 	}
 	entry.mu.Unlock()
 	status, code, runErr := classify(runCtx, res)
+	if req.Forward == nil {
+		runErr = s.agentStartHintError(entry, runErr)
+	}
 	if shuttingDown && manualEndRequested {
 		status, code, runErr = StatusDone, 0, nil
 	}

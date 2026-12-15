@@ -36,6 +36,8 @@ func TestClassifyServeStatusExitCodes(t *testing.T) {
 	}{
 		{"healthy", healthyServeStatus(), "running", 0},
 		{"no spec", serveStatusOutput{Name: "gofer", Health: "unverified"}, "unconfigured", 5},
+		{"unmanaged daemon running", serveStatusOutput{Name: "gofer-serve", Background: true, Active: true, ServerPID: 42, Health: "healthy"}, "running", 0},
+		{"unmanaged daemon stale pidfile", serveStatusOutput{Name: "gofer-serve", Background: true, DaemonStale: true, PIDFile: "/cfg/run/serve.pid"}, "stopped", 3},
 		{"spec but native registration missing", serveStatusOutput{Name: "gofer", ConfigFile: "/cfg.yaml", Health: "unverified"}, "stopped", 3},
 		{"registered not active", mut(func(s *serveStatusOutput) { s.Active = false; s.ServerPID = 0; s.ServerVerified = false }), "stopped", 3},
 		{"active but no server pid", mut(func(s *serveStatusOutput) { s.ServerPID = 0; s.ServerVerified = false }), "stopped", 3},

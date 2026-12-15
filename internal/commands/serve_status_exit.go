@@ -47,6 +47,14 @@ type serveStatusJSON struct {
 // exit code.
 func classifyServeStatus(out serveStatusOutput) (state string, code int) {
 	if !out.Registered {
+		// No managed spec: a live `serve -d` background process (or its stale pidfile)
+		// is inspected from the daemon pidfile before the unconfigured verdict.
+		if out.Background {
+			if out.DaemonStale {
+				return serveStatusStateDown, serveStatusExitDown
+			}
+			return serveStatusStateOK, serveStatusExitOK
+		}
 		// No spec at all: nothing was ever registered. A spec whose native
 		// registration vanished is a registered-but-not-running service.
 		if out.ConfigFile == "" {

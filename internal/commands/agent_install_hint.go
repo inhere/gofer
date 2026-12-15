@@ -9,14 +9,7 @@ import (
 )
 
 func agentInstallHint(key string, ac config.AgentConfig) string {
-	info, ok := agent.AgentInstallInfo(key, ac, runtime.GOOS)
-	if !ok {
-		return ""
-	}
-	if info.Command == "" {
-		return cliText("cli.worker.init.agent_missing_docs", "url", info.URL)
-	}
-	return cliText("cli.worker.init.agent_missing_hint", "command", info.Command, "url", info.URL)
+	return agent.InstallHint(key, ac, runtime.GOOS, cliLang())
 }
 
 // printBuiltinAgentInstallWarnings lists, as INFO, how to install the built-in agent CLIs

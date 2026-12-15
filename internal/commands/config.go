@@ -239,7 +239,7 @@ func runInit(c *gcli.Command, info buildinfo.Info) error {
 	// database and writes the file atomically under the database lock. The worker template
 	// stays verbatim.
 	if target != "worker" {
-		return runInitServer(c, path, initConfigLanguage(tmpl), usedGlobal)
+		return runInitServer(c, path, initConfigLanguage(tmpl))
 	}
 
 	if err := os.WriteFile(path, []byte(tmpl), 0o644); err != nil {
@@ -255,7 +255,7 @@ func runInit(c *gcli.Command, info buildinfo.Info) error {
 		}
 	} else {
 		c.Printf("%s\n", cliText("cli.setup.init.server", "path", path))
-		if usedGlobal {
+		if !config.IsDefaultLookupPath(path) {
 			c.Printf("%s\n", cliText("cli.setup.init.server_global_hint", "cmd", setConfigEnvCmd(runtime.GOOS, path)))
 		}
 	}

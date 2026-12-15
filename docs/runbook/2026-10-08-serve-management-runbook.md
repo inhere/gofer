@@ -117,13 +117,13 @@ gofer serve restart --name '<name>' -c '<config-file>'
 
 | 退出码 | `state` | 含义 | 判据（`--json` 字段） |
 |---|---|---|---|
-| 0 | `running` | 正常 | `registered` 且 `active` 且 `server_pid > 0` 且 `port_owned` 且 `health=healthy`，运行版本与登记版本一致，`/v1/stats` 鉴权一致 |
+| 0 | `running` | 正常 | `registered` 且 `active` 且 `server_pid > 0` 且 `port_owned` 且 `health=healthy`，运行版本与登记版本一致，`/v1/stats` 鉴权一致；或没有受管登记但 `background=true` 且 `daemon_stale=false`（`serve -d` 的 pidfile 指向活着的后台进程，输出标 `mode: 后台进程（非托管服务）`） |
 | 1 | — | 检查本身出错 | 读 spec / 配置失败（也是通用错误码）；此时没有可信的 `state` |
-| 3 | `stopped` | 未运行 | 未登记但有 spec，或进程不在（`active=false` / `server_pid=0`），或 `port_owned=false` 且端口无人监听 |
+| 3 | `stopped` | 未运行 | 未登记但有 spec，或进程不在（`active=false` / `server_pid=0`），或 `port_owned=false` 且端口无人监听；或 `background=true` 且 `daemon_stale=true`（pidfile 残留但进程已不在，会提示 pidfile 已过期） |
 | 4 | `degraded` | 部件故障 | 进程在，但 `server_verified=false`、`health` 为 `unreachable` / `http_<code>` / `unverified`、端口被别的进程占、鉴权不符或版本不一致 |
-| 5 | `unconfigured` | 待配置 | 连 spec 都没有（从未 `serve register`） |
+| 5 | `unconfigured` | 待配置 | 连 spec 都没有且没有 `serve -d` 的后台 pidfile（从未 `serve register` 也没起过后台进程） |
 
-`--json` 在原有字段之外多 `state` 与 `exit_code`；文本输出最后一行是 `state=…`。非零时进程退出码就是上表的值。`gofer doctor` 复用同一份检查，但不改自己的退出码与输出；把 `serve status` 当「永远成功」的探针的老脚本要相应修正。
+`--json` 在原有字段之外多 `state` 与 `exit_code`（后台进程时还有 `background` / `daemon_stale` / `pidfile` / `listen_addr`）；文本输出最后一行是 `state=…`。`config:` 行列出本次 CLI 按查找链实际解析到的配置文件（默认查找路径上的也在内）。非零时进程退出码就是上表的值。`gofer doctor` 复用同一份检查，但不改自己的退出码与输出；把 `serve status` 当「永远成功」的探针的老脚本要相应修正。
 
 ## 排障与升级
 

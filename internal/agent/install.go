@@ -4,6 +4,7 @@ import (
 	"runtime"
 
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/i18n"
 )
 
 // InstallInfo describes an official, non-interactive installation hint for an
@@ -25,6 +26,21 @@ var installInfo = map[string]InstallInfo{
 // AgentInstallInfo resolves the official hint for a configured agent.
 func AgentInstallInfo(key string, ac config.AgentConfig, goos string) (InstallInfo, bool) {
 	return InstallInfoForAgent(key, ac.Command, goos)
+}
+
+// InstallHint renders the official install hint for a configured agent in lang, or
+// "" when the agent's CLI has no known hint. It is the one renderer for every
+// surface: the CLI warnings of `init` / `config validate` and a job whose agent
+// executable could not be started.
+func InstallHint(key string, ac config.AgentConfig, goos string, lang i18n.Lang) string {
+	info, ok := AgentInstallInfo(key, ac, goos)
+	if !ok {
+		return ""
+	}
+	if info.Command == "" {
+		return i18n.T(lang, "cli.worker.init.agent_missing_docs", "url", info.URL)
+	}
+	return i18n.T(lang, "cli.worker.init.agent_missing_hint", "command", info.Command, "url", info.URL)
 }
 
 // InstallInfoForAgent resolves the command used by an agent config. ACP templates

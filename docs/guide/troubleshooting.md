@@ -15,7 +15,7 @@ gofer config info            # 看解析出的配置路径、关键 ENV（含 se
 curl -s http://<server>:8765/health    # 从这台机器直连一下
 ```
 
-- server 没起：在 server 机器上 `gofer serve status`（受管服务）或看 `<config-dir>/run/serve.log` 尾部。
+- server 没起：在 server 机器上 `gofer serve status`（受管服务或 `serve -d` 后台进程都认；没登记时会读 `run/serve.pid` 给出 pid / 日志 / 监听地址 / 版本，pidfile 过期会提示）或看 `<config-dir>/run/serve.log` 尾部。
 - 从别的机器 / 容器提交：先 `gofer init client`，把 `GOFER_SERVER_ADDR` 写成 `http://<server>:8765`（容器里可能是 `http://host.docker.internal:8765`）。
 - **在 gofer 配置目录里执行 gofer 会连本地 `127.0.0.1`**：当前目录（或上级）有 `config.yaml` 时会被当成本地 server 配置。`cd` 回工作目录再执行。
 - 地址写对了但还是不通：端口没放开 / 绑到了 `127.0.0.1`（改 `server.addr`）、防火墙、反向代理没放行 WebSocket。
