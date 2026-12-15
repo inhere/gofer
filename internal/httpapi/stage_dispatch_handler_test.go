@@ -257,10 +257,6 @@ func TestStageDispatchRunsThroughAdmission(t *testing.T) {
 func TestStageDispatchNeedsJobSubmit(t *testing.T) {
 	s := dispatchServer(t, config.ServerConfig{
 		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	})
 	var v stage.View
 	v, err := s.Stages().Start(stage.StartInput{Issue: "gofer-d2", Template: "small", ProjectKey: "self", Title: "t", By: "test"})

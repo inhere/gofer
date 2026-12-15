@@ -28,10 +28,6 @@ func deploymentWithoutGates() config.ServerConfig {
 			{ID: "alice", Token: "tok-alice"},
 			{ID: "bob", Token: "tok-bob"},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}
 }
 

@@ -93,19 +93,18 @@ func TestTunnelDropsWhenCallerGainsACeiling(t *testing.T) {
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice", CanTunnel: true},
+			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
 	})
+	closeGate(t, s, gateTunnel, "alice")
 	conn := startTunnel(t, s, "tok-alice", "")
 
 	reloaded := config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice", CanTunnel: true,
+			{ID: "alice", Token: "tok-alice",
 				Ceiling: &config.CallerCeiling{Projects: []string{"p1"}}},
 		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
 	}
 	s.SetServerConfig(&reloaded)
 	waitLiveConnClosed(t, s, conn, "a ceiling added by a reload must close the tunnel")

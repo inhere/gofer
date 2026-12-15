@@ -28,7 +28,6 @@ func newRulesTestServer(t *testing.T) (*Server, *rule.Store) {
 				{ID: "admin", Token: "tok-admin", CanAdmin: true},
 				{ID: "ops", Token: "tok-ops"},
 			},
-			Governance: config.GovernanceConfig{RequireAdminCapability: true},
 		},
 		Storage: config.StorageConfig{Root: filepath.Join(root, "store")},
 		Projects: map[string]config.ProjectConfig{
@@ -54,6 +53,7 @@ func newRulesTestServer(t *testing.T) (*Server, *rule.Store) {
 		t.Fatalf("new rule store: %v", err)
 	}
 	s.SetRules(lib)
+	closeGate(t, s, gateAdmin)
 	return s, lib
 }
 

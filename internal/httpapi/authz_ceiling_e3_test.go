@@ -322,10 +322,6 @@ func TestCeilingMetaAndStatusBarFilterWorkers(t *testing.T) {
 			{ID: "plain", Token: ceilTokPlain},
 		},
 		Workers: map[string]config.WorkerAuthConfig{"w-ok": {}, "w-no": {}},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, func(cfg *config.Config) {
 		for _, p := range []string{"p1", "p2"} {
 			cfg.Projects[p] = config.ProjectConfig{

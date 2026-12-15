@@ -28,21 +28,21 @@ import (
 //   - 托管转发失去那对权限 → 监听被停掉；
 //   - ws 推送按 job.read.others / session.read.others 过滤 topic。
 
-// gatesOpenServer is the fixture these cases share: every governance gate OPEN and only the
-// `can_admin` root holding anything, so a caller holds EXACTLY what the database grants say and
-// nothing is derived from the configuration — the shape that makes a revocation observable.
+// gatesOpenServer is the fixture these cases share: all four default groups taken back from
+// `users` and only the `can_admin` root holding anything, so a caller holds EXACTLY what the
+// database grants say and nothing is derived from the configuration — the shape that makes a revocation observable.
 func gatesOpenServer(t *testing.T) *Server {
 	t.Helper()
-	return newTestServerCfg(t, config.ServerConfig{
+	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
 			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	})
+	for _, g := range []gate{gateAnswer, gateAttach, gateTunnel, gateAdmin} {
+		closeGate(t, s, g)
+	}
+	return s
 }
 
 // grantCaller creates a `caller:<id>` grant of pattern as the root administrator. expiresSec 0 means
@@ -163,23 +163,23 @@ func TestTunnelClosesWhenItsGrantIsRevoked(t *testing.T) {
 }
 
 // TestTunnelStaysWhenAnotherSourceStillGrantsIt: 断开时重新判定一次（设计 §6「仍然有权限的连接保留」）
-// — alice holds tunnel.open from the converted can_tunnel grant AND from a second grant, so revoking
+// — alice holds tunnel.open from the per-caller gate grant AND from a second grant, so revoking
 // one of them changes nothing for the tunnel that is already open.
 func TestTunnelStaysWhenAnotherSourceStillGrantsIt(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice", CanTunnel: true},
+			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
 	})
+	closeGate(t, s, gateTunnel, "alice")
 	grant := grantCaller(t, s, "alice", authz.PermTunnelOpen, 0)
 	conn := startTunnel(t, s, "tok-alice", "")
 	key := s.liveConns.snapshot()[0].key
 
 	revokeGrant(t, s, grant.ID)
-	// The converted grant still holds tunnel.open, so the tunnel must still be there and must
+	// The gate grant still holds tunnel.open, so the tunnel must still be there and must
 	// still carry traffic — the SAME registration, not one that came back.
 	echoTunnelOnce(t, conn)
 	waitLiveConn(t, s, 1, "the tunnel that still holds tunnel.open stays registered")
@@ -188,23 +188,22 @@ func TestTunnelStaysWhenAnotherSourceStillGrantsIt(t *testing.T) {
 	}
 }
 
-// TestTunnelClosesWhenTheConvertedGrantIsRevoked: the can_tunnel bit of a deployment with the
-// switch on became a `caller:alice` database grant at the upgrade (the old keys derive nothing
-// any more), and revoking that grant ends the tunnel it kept open — a config reload can no
-// longer do it.
+// TestTunnelClosesWhenTheConvertedGrantIsRevoked: in a deployment whose tunnel group is held
+// by `caller:alice` alone, revoking that database grant ends the tunnel it kept open — a
+// config reload cannot do it.
 func TestTunnelClosesWhenTheConvertedGrantIsRevoked(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice", CanTunnel: true},
+			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
 	})
+	closeGate(t, s, gateTunnel, "alice")
 	conn := startTunnel(t, s, "tok-alice", "")
 
-	revokeGrant(t, s, "legacy-caps:caller:alice:"+authz.PermTunnelOpen)
-	waitLiveConnClosed(t, s, conn, "revoking the converted can_tunnel grant must close the tunnel it kept open")
+	revokeGrant(t, s, "gate:alice:"+authz.PermTunnelOpen)
+	waitLiveConnClosed(t, s, conn, "revoking the caller's tunnel grant must close the tunnel it kept open")
 }
 
 // TestTunnelClosesWhenItsSessionGrantExpires: 会话授权到期是没有人通知的那类触发，由周期重新判定接住
@@ -217,15 +216,15 @@ func TestTunnelClosesWhenItsSessionGrantExpires(t *testing.T) {
 			{ID: "root", Token: "tok-root", CanAdmin: true},
 			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
 	})
+	closeGate(t, s, gateTunnel)
 	registerSessionAs(t, s, "tok-alice", "sess-tun")
 	// Nobody announces an expiry, so the PERIODIC re-judgment is what catches it (the sweeper reads
 	// its interval when it starts, at the first registration — hence before the tunnel is opened).
 	// Two seconds of validity: enough for the setup on a loaded machine, short enough to wait for.
 	s.connSweepEvery = 50 * time.Millisecond
-	// The grant is the ONLY source of alice's tunnel.open here (the tunnel gate is open and she has
-	// no can_tunnel), so the tunnel can only exist while it is in force.
+	// The grant is the ONLY source of alice's tunnel.open here (the tunnel group is closed and she
+	// holds no other grant of it), so the tunnel can only exist while it is in force.
 	createSessionGrant(t, s, "sess-tun", authz.PermTunnelOpen, 2)
 	conn := startTunnel(t, s, "tok-alice", "sess-tun")
 
@@ -279,10 +278,6 @@ func TestWSTopicsAreFilteredByReadPermission(t *testing.T) {
 			{ID: "bob", Token: "tok-bob"},
 		},
 		// Gates open: nothing is derived for alice, and the database picture is replaced below.
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	})
 	own, status := createJob(t, s, "tok-alice")
 	if status != http.StatusOK {

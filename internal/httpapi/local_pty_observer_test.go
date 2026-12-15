@@ -133,7 +133,7 @@ func TestJobDrainWaitsForLocalPtyRelay(t *testing.T) {
 func TestLocalPtyObserverOpensAttachableRelayAndSessionRow(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}},
+		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 	})
 	s.SetPtyRelay(ptyrelay.NewNonceStore(), ptyrelay.NewRegistry())
 	s.SetPtySessionStore(s.jobs.Meta())
@@ -187,7 +187,7 @@ func TestLocalPtyObserverOpensAttachableRelayAndSessionRow(t *testing.T) {
 func TestLocalPtyObserverRecordsWhenRequested(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}},
+		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 	})
 	s.SetPtyRelay(ptyrelay.NewNonceStore(), ptyrelay.NewRegistry())
 	s.SetPtySessionStore(s.jobs.Meta())
@@ -228,7 +228,7 @@ func TestLocalPtyObserverCapturesSessionIDFromPtyOutput(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	cfg := &config.Config{
-		Server:  config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}}},
+		Server:  config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}}},
 		Storage: config.StorageConfig{Root: root},
 		Projects: map[string]config.ProjectConfig{
 			"self": {HostPath: root, AllowedAgents: []string{"codex"}, AllowedRunners: []string{"local"}},

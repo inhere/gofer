@@ -47,10 +47,6 @@ func newMailEnv(t *testing.T) *mailEnv {
 			{ID: "carol", Token: mailTokCarol, Ceiling: &config.CallerCeiling{Projects: []string{"p1"}}},
 			{ID: "dave", Token: mailTokDave},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 		Workers: map[string]config.WorkerAuthConfig{"w-mail": {Token: "tok-w-mail"}},
 	}, func(cfg *config.Config) {
 		for _, p := range []string{"p1", "p2"} {

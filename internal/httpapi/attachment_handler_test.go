@@ -48,10 +48,6 @@ func newAttFixture(t *testing.T) *attFixture {
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: attTokAlice}, {ID: "bob", Token: attTokBob}, {ID: "carol", Token: attTokCarol},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, nil)
 	lim := &attachment.Limits{MaxBytes: 1 << 20, HourlyPerCaller: 100, Retention: 24 * time.Hour}
 	svc := attachment.New(t.TempDir(), s.jobs.Meta(), func() attachment.Limits { return *lim })

@@ -218,8 +218,7 @@ func TestAdminGateRequiresAUserKind(t *testing.T) {
 	// is about the credential, not about what a configuration says about its id.
 	s := newWorkerScopedServer(t)
 	s.SetServerConfig(&config.ServerConfig{
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
-		Callers:    []config.CallerConfig{{ID: "w1", Token: "tok-w1", CanAdmin: true}},
+		Callers: []config.CallerConfig{{ID: "w1", Token: "tok-w1", CanAdmin: true}},
 	})
 	if adminUserOnly(worker, "write the server configuration") {
 		t.Fatal("the caller kind is checked before the capability bit")

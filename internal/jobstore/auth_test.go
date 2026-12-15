@@ -73,7 +73,13 @@ func sessionIncarnations(t *testing.T, s *Store) map[string]string {
 func allSeededGrants() []authz.Permission {
 	out := authz.Seeded(authz.SeedV1)
 	out = append(out, authz.Seeded(authz.SeedV2)...)
-	return append(out, authz.Seeded(authz.SeedV3)...)
+	out = append(out, authz.Seeded(authz.SeedV3)...)
+	// A brand-new database also gets the default groups (authz.FreshInstallUserGrants).
+	for _, name := range authz.FreshInstallUserGrants() {
+		p, _ := authz.Lookup(name)
+		out = append(out, p)
+	}
+	return out
 }
 
 // TestAuthTablesAndSeedOnFreshDB: a brand-new database gets the three permission tables
@@ -95,7 +101,7 @@ func TestAuthTablesAndSeedOnFreshDB(t *testing.T) {
 	assert.True(t, indexExists(t, s, "idx_auth_grants_subject"))
 
 	seed := allSeededGrants()
-	assert.Len(t, seed, 18, "16 from design §3 plus the SeedV2 and SeedV3 batches")
+	assert.Len(t, seed, 18+14, "16 from design §3 plus the SeedV2 and SeedV3 batches, plus the 14 fresh-install defaults")
 
 	grants, err := s.ListAuthGrants()
 	assert.NoErr(t, err)
@@ -491,4 +497,63 @@ func TestAuthGrantRoundTripAndFilters(t *testing.T) {
 	for i := 1; i < len(all); i++ {
 		assert.Gte(t, all[i].GrantedAt, all[i-1].GrantedAt, "grants are not in grant order")
 	}
+}
+
+// TestAuthFreshInstallDefaultsOnlyOnANewDatabase: the default groups (answer / attach / tunnel
+// / admin) are planted once, when the permission tables are created. A database that already
+// has the seed marker — whether the administrator took a group back (the revoked row stays
+// revoked, no row comes back) or the database predates them (rows missing, marker older) — is
+// never given them on a later open.
+func TestAuthFreshInstallDefaultsOnlyOnANewDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gofer.db")
+	s, err := Open(path)
+	assert.NoErr(t, err)
+	active, err := s.ListActiveAuthGrants(SubjectUsers)
+	assert.NoErr(t, err)
+	got := authGrantsByPattern(active)
+	for _, name := range authz.FreshInstallUserGrants() {
+		_, ok := got[name]
+		assert.True(t, ok, "a new database misses the default grant %s", name)
+	}
+	_, hasReply := got[authz.PermSessionReplyOthers]
+	assert.False(t, hasReply, "session.reply.others is not a default grant")
+
+	// The administrator takes the admin write group back, and the database is rewound to the
+	// state of an older release: the marker at SeedV1, the later seed rows and ALL default
+	// rows absent.
+	_, err = s.db.Exec(`UPDATE auth_grants SET revoked_at = 5, revoked_by = 'root' WHERE id = ?`,
+		seedGrantID(SubjectUsers, authz.PermConfigWrite))
+	assert.NoErr(t, err)
+	assert.NoErr(t, s.Close())
+	reopened, err := Open(path)
+	assert.NoErr(t, err)
+	all, err := reopened.ListAuthGrants()
+	assert.NoErr(t, err)
+	assert.Len(t, all, len(allSeededGrants()), "a reopen must not add a row back")
+	revoked, ok := authGrantByID(all, seedGrantID(SubjectUsers, authz.PermConfigWrite))
+	assert.True(t, ok)
+	assert.Eq(t, int64(5), revoked.RevokedAt)
+
+	for _, name := range authz.FreshInstallUserGrants() {
+		_, err = reopened.db.Exec(`DELETE FROM auth_grants WHERE id = ?`, seedGrantID(SubjectUsers, name))
+		assert.NoErr(t, err)
+	}
+	_, err = reopened.db.Exec(`DELETE FROM auth_grants WHERE id = ?`, seedGrantID(SubjectUsers, authz.PermSettingsRead))
+	assert.NoErr(t, err)
+	_, err = reopened.db.Exec(`UPDATE auth_meta SET value = ? WHERE key = ?`, strconv.Itoa(authz.SeedV2), AuthMetaSeedVersion)
+	assert.NoErr(t, err)
+	assert.NoErr(t, reopened.Close())
+
+	upgraded, err := Open(path)
+	assert.NoErr(t, err)
+	defer upgraded.Close()
+	rows, err := upgraded.ListAuthGrants()
+	assert.NoErr(t, err)
+	assert.Len(t, rows, len(allSeededGrants())-len(authz.FreshInstallUserGrants()),
+		"an existing database gets only the new seed version, never the fresh-install defaults")
+	byPattern := authGrantsByPattern(rows)
+	_, ok = byPattern[authz.PermSettingsRead]
+	assert.True(t, ok, "the SeedV3 row is planted")
+	_, ok = byPattern[authz.PermTunnelOpen]
+	assert.False(t, ok, "tunnel.open must not come back for an existing database")
 }

@@ -65,7 +65,6 @@ func newTestServer(t *testing.T, token string, allowEmpty bool) *Server {
 	agents := agent.NewRegistry(cfg)
 	runners := map[string]runner.Runner{localrunner.Name: localrunner.New()}
 	st := openTestStore(t, root)
-	applyLegacyCaps(t, st, &cfg.Server)
 	jobs := drainOnCleanup(t, job.NewService(cfg, projects, agents, runners, st, nil))
 	eng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(eng) // finish→Advance hook so multi-step workflows progress in tests

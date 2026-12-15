@@ -77,7 +77,6 @@ func newTestServerCfgWith(t *testing.T, sc config.ServerConfig, adjust func(cfg 
 		t.Fatalf("open jobstore: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	applyLegacyCaps(t, st, &cfg.Server)
 	jobs := drainOnCleanup(t, job.NewService(cfg, projects, agents, runners, st, nil))
 	jobsEng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(jobsEng)
@@ -236,8 +235,8 @@ func TestTokenlessDefaultCallerGrantsServerTokenCapabilities(t *testing.T) {
 			{ID: "default", CanAdmin: true},
 			{ID: "agent-dev", Token: "tok-agent"},
 		},
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
 	})
+	closeGate(t, s, gateAdmin)
 	// The admin gate runs first; past it, this server has no update checker (503).
 	if resp := do(t, s, http.MethodPost, "/v1/update/apply", testToken, nil); resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("server token: status=%d, want 503 (past the admin gate)", resp.StatusCode)

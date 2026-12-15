@@ -4,8 +4,7 @@
 // The capability bits and governance switches of the old style no longer derive any
 // permission: a user-class caller's permissions come from the root administrator (all of
 // them) and from database grants (the `users` and `caller:<id>` subjects, plus session
-// grants). The one-time conversion of the old keys into database grants lives in
-// legacy_caps.go.
+// grants). What a brand-new deployment starts with is fresh_defaults.go.
 //
 // Only a user-class caller has permissions: worker and job credentials are confined by
 // their own route tables (workercredential.go / jobcredential.go) and never consult a
@@ -43,9 +42,8 @@ func rootOnlyGroup() []string {
 // administrators of that configuration. It is immutable after Derive returns, and it is
 // one half of the httpapi configuration snapshot (design §3「一致性」).
 type Derivation struct {
-	roots      []string            // root administrator caller ids, sorted
-	rootSet    map[string]struct{} // the same ids, for lookup
-	deprecated []Deprecated        // old capability keys still set (hint only)
+	roots   []string            // root administrator caller ids, sorted
+	rootSet map[string]struct{} // the same ids, for lookup
 }
 
 // Derive computes the root administrators and the config-derived grants of cfg (design
@@ -77,7 +75,6 @@ func Derive(cfg *config.ServerConfig, legacyToken bool) *Derivation {
 			d.rootSet[id] = struct{}{}
 		}
 	}
-	d.deprecated = deprecatedKeys(cfg)
 	return d
 }
 

@@ -922,16 +922,16 @@ func TestSessionSayRequiresOwnerOrCanAnswer(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	// With governance on, can_answer is the escape hatch: the helper may answer,
+	// With the answer group taken back from users, a per-caller grant is the escape hatch: the helper may answer,
 	// a plain caller may not.
 	sg := newTestServerCfg(t, config.ServerConfig{
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: "tok-alice"},
 			{ID: "bob", Token: "tok-bob"},
-			{ID: "helper", Token: "tok-helper", CanAnswer: true},
+			{ID: "helper", Token: "tok-helper"},
 		},
 	})
+	closeGate(t, sg, gateAnswer, "helper")
 	registerOwnedSession(t, sg, "tok-alice", "sid-gov")
 	resp = do(t, sg, http.MethodPost, "/v1/sessions/sid-gov/say", "tok-bob", map[string]string{"answer": "B"})
 	if resp.StatusCode != http.StatusForbidden {
@@ -1067,12 +1067,12 @@ func TestSessionHeartbeatWorkerTokenRequiresRegisteredOwner(t *testing.T) {
 func TestCanAnswerDoesNotAuthorizeSessionHeartbeat(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: "tok-alice"},
-			{ID: "helper", Token: "tok-helper", CanAnswer: true},
+			{ID: "helper", Token: "tok-helper"},
 		},
 	})
+	closeGate(t, s, gateAnswer, "helper")
 	resp := do(t, s, http.MethodPost, "/v1/sessions", "tok-alice", map[string]any{
 		"session_id": "heartbeat-can-answer", "agent": "suag", "event": "SessionStart",
 		"project_key": "self", "runner": "local", "cwd": s.projects.Config().Projects["self"].HostPath,

@@ -321,11 +321,23 @@ func ApplyDefaults(cfg *Config) {
 	}
 }
 
+// removedGovernanceKeys / removedCallerKeys are the old capability switches and bits that
+// RejectRemovedKeys refuses (can_admin is not among them: it names the root administrator).
+var (
+	removedGovernanceKeys = []string{
+		"require_answer_capability", "require_admin_capability",
+		"require_attach_capability", "require_tunnel_capability",
+	}
+	removedCallerKeys = []string{"can_answer", "can_attach", "can_tunnel"}
+)
+
 // RejectRemovedKeys fails the load when an operator yaml still carries a config key
 // that has been REMOVED (G032 / v0.48): server.session_auto_relay_idle_sec (R2 alias
-// of session.auto_relay_idle_sec) and projects.<key>.interactive_allowed_agents
-// (replaced by allow_interactive, AGT-02 0.3). Both used to be read as one-shot
-// compat aliases; the deadline arrived, and the typed decode is non-strict (goccy
+// of session.auto_relay_idle_sec), projects.<key>.interactive_allowed_agents
+// (replaced by allow_interactive, AGT-02 0.3), and the old capability keys
+// server.governance.require_{answer,admin,attach,tunnel}_capability and
+// server.callers[].can_{answer,attach,tunnel} (permissions are database grants now).
+// They used to be read as one-shot compat aliases / conversions; the deadline arrived, and the typed decode is non-strict (goccy
 // ignores unknown keys so an operator's stray key never bricks a running server), so
 // a silently-ignored removed key would be exactly the unmarked compatibility layer
 // G032 forbids — say which key to rewrite instead.
@@ -357,6 +369,36 @@ func RejectRemovedKeys(raw []byte) error {
 		if _, found := srv["session_auto_relay_idle_sec"]; found {
 			problems = append(problems,
 				"server.session_auto_relay_idle_sec has been removed; use session.auto_relay_idle_sec")
+		}
+	}
+	if srv, ok := doc["server"].(map[string]any); ok {
+		if gov, ok := srv["governance"].(map[string]any); ok {
+			for _, key := range removedGovernanceKeys {
+				if _, found := gov[key]; found {
+					problems = append(problems, fmt.Sprintf(
+						"server.governance.%s has been removed and no longer takes effect; delete it "+
+							"(permissions are database grants: manage them on the web or with `gofer auth grant`)", key))
+				}
+			}
+		}
+		if callers, ok := srv["callers"].([]any); ok {
+			for i, raw := range callers {
+				cc, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				who := fmt.Sprintf("#%d", i+1)
+				if id, ok := cc["id"].(string); ok && id != "" {
+					who = fmt.Sprintf("%q", id)
+				}
+				for _, key := range removedCallerKeys {
+					if _, found := cc[key]; found {
+						problems = append(problems, fmt.Sprintf(
+							"server.callers[%s].%s has been removed and no longer takes effect; delete it "+
+								"(permissions are database grants: manage them on the web or with `gofer auth grant`)", who, key))
+					}
+				}
+			}
 		}
 	}
 	if projects, ok := doc["projects"].(map[string]any); ok {

@@ -1313,8 +1313,6 @@ onUnmounted(() => {
           <article class="panel">
             <h3 class="panel-title mono">{{ t('settings.config.governance') }}</h3>
             <dl class="kv mono">
-              <dt>require_answer</dt><dd><span class="flag" :class="config.server.governance.require_answer_capability ? 'flag--yes' : 'flag--no'">{{ yesNo(config.server.governance.require_answer_capability) }}</span></dd>
-              <dt>require_admin</dt><dd><span class="flag" :class="config.server.governance.require_admin_capability ? 'flag--yes' : 'flag--no'">{{ yesNo(config.server.governance.require_admin_capability) }}</span></dd>
               <dt>caller max</dt><dd>{{ config.server.governance.default_caller_max_concurrent || '-' }}</dd>
               <dt>rate</dt><dd>{{ config.server.governance.default_rate_limit || '-' }} / {{ config.server.governance.default_rate_burst || '-' }}</dd>
               <dt>metrics</dt><dd><span class="flag" :class="config.server.metrics.enabled ? 'flag--yes' : 'flag--no'">{{ config.server.metrics.enabled ? 'enabled' : 'disabled' }}</span></dd>
@@ -1365,7 +1363,6 @@ onUnmounted(() => {
                   <th>{{ t('settings.config.col.source') }}</th>
                   <th>{{ t('settings.config.col.state') }}</th>
                   <th>token</th>
-                  <th>{{ t('settings.config.col.canAnswer') }}</th>
                   <th>{{ t('settings.config.col.canAdmin') }}</th>
                   <th>{{ t('settings.config.col.quota') }}</th>
                 </tr>
@@ -1381,11 +1378,10 @@ onUnmounted(() => {
                     </span>
                   </td>
                   <td><span class="flag" :class="c.token_set ? 'flag--yes' : 'flag--no'">{{ c.token_hint || setText(c.token_set) }}</span></td>
-                  <td><span class="flag" :class="c.can_answer ? 'flag--yes' : 'flag--no'">{{ yesNo(c.can_answer) }}</span></td>
                   <td><span class="flag" :class="c.can_admin ? 'flag--yes' : 'flag--no'">{{ yesNo(c.can_admin) }}</span></td>
                   <td>{{ c.max_concurrent_jobs || '-' }} / {{ c.rate_limit || '-' }} / {{ c.rate_burst || '-' }}</td>
                 </tr>
-                <tr v-if="callers.length === 0"><td colspan="8">{{ t('settings.config.noCallers') }}</td></tr>
+                <tr v-if="callers.length === 0"><td colspan="7">{{ t('settings.config.noCallers') }}</td></tr>
               </tbody>
             </table>
           </div>

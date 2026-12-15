@@ -13,7 +13,12 @@
 
 ### 修复
 
+- **全新安装第一次启动不再提示「旧能力位和开关已转成数据库授权」**：这条提示只该出现在真的从旧版本升级、配置里还带着旧键的部署上，而全新部署（空数据库、`gofer init server` 生成的配置）也会打印它（`grants=14`），让人以为配置里有什么要清理的。原因是新部署默认的那 14 项授权（答复 / 验收 / 唤醒、`job.attach`、`tunnel.open`、管理类各组，授给全体用户）当时是靠这个一次性转换写进去的；现在改为建库时直接种入，数量与内容和以前完全一致（有回归测试逐项对照），之前已经转换过的库不受影响。
 - **plan 开了通知时，用 `--plan` / `--todo` 手动提交的 job 结束也会通知监督会话**：之前只有 plan 自己派发的 job 带上 plan 的通知开关，监督会话用 `job run --todo` 分派的活结束时不通知，`plan show` 却显示 notify: on。job 自己写了 `--notify` / `--notify-session` 时以 job 的为准；监督会话已不存在时丢弃通知并在 job 时间线记 `job.notify_dropped`，不拒绝提交。
+
+### 移除
+
+- **旧的权限开关与能力位彻底移除（G032，v0.231 起标记、到期）**：`server.governance.require_answer_capability` / `require_admin_capability` / `require_attach_capability` / `require_tunnel_capability` 与 `server.callers[].can_answer` / `can_attach` / `can_tunnel` 不再被识别，配置里残留任何一个，加载（`gofer serve`、`gofer config validate`、热载）都会直接报错并指出具体的键，删掉即可；`can_admin` 与 `governance.default_*` 等不受影响。一次性的「旧键转数据库授权」迁移同时移除：v0.231 起启动过的库早已转换完成，授权留在数据库里不动；**还没升到过 v0.231 的旧库不要直接跳到本版本**，先升到 v0.234 启动一次。`GET /v1/config` 的响应不再带这七个字段，web 配置页的 governance 面板与调用方表同步去掉了对应项。权限的管理方式不变：web「设置 → 权限」或 `gofer auth grant`。
 
 ### 变更
 

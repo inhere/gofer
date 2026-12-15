@@ -59,10 +59,10 @@ func TestAuthAuditSessionGrantNotCountedWhenAnotherSourceHoldsPermission(t *test
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice", CanTunnel: true},
+			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{RequireTunnelCapability: true},
 	})
+	closeGate(t, s, gateTunnel, "alice")
 	registerSessionAs(t, s, "tok-alice", "sess-source")
 	grant := createSessionGrant(t, s, "sess-source", authz.PermTunnelOpen, 3600)
 	_ = startTunnel(t, s, "tok-alice", "sess-source")

@@ -47,17 +47,23 @@ func setAdminDomainSeams(t *testing.T, s *Server) {
 // adminGroupConfig is the deployment the domain's cases run against: one plain caller, one root
 // administrator (can_admin), the worker the upgrade case targets, and the
 // require_admin_capability switch in the position under test.
-func adminGroupConfig(requireAdminCapability bool) config.ServerConfig {
+func adminGroupConfig() config.ServerConfig {
 	return config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "op", Token: "tok-op"},
 			{ID: "root", Token: "tok-root", CanAdmin: true},
 		},
 		Workers: map[string]config.WorkerAuthConfig{adminCaseWorkerID: {Token: "tok-case-worker"}},
-		Governance: config.GovernanceConfig{
-			RequireAdminCapability: requireAdminCapability,
-		},
 	}
+}
+
+// newGatedAdminServer is the adminGroupConfig deployment whose administrator took the admin
+// group back from every user-class caller: only the root administrator holds it.
+func newGatedAdminServer(t *testing.T) *Server {
+	t.Helper()
+	s := newTestServerCfg(t, adminGroupConfig())
+	closeGate(t, s, gateAdmin)
+	return s
 }
 
 // TestAdminGroupCellsMatchCallerMayAdmin pins the grid the route gate has to reproduce for the
@@ -78,8 +84,8 @@ func adminGroupConfig(requireAdminCapability bool) config.ServerConfig {
 // themselves, so their rows also pin that the HANDLER writes the same 403 the gate writes.
 func TestAdminGroupCellsMatchCallerMayAdmin(t *testing.T) {
 	t.Parallel()
-	gateOff := newTestServerCfg(t, adminGroupConfig(false))
-	gateOn := newTestServerCfg(t, adminGroupConfig(true))
+	gateOff := newTestServerCfg(t, adminGroupConfig())
+	gateOn := newGatedAdminServer(t)
 
 	cases := []struct {
 		name         string
@@ -140,7 +146,7 @@ func assertNotForbidden(t *testing.T, s *Server, method, path, token string, bod
 // is the ANSWER: 403, exactly as before the migration.
 func TestAdminDomainNonUserArmsAnswerAsBeforeTheMigration(t *testing.T) {
 	t.Parallel()
-	s := newTestServerCfg(t, adminGroupConfig(false))
+	s := newTestServerCfg(t, adminGroupConfig())
 	jobToken := seedJobToken(t, s, "job-admin-domain", jobstore.JobCredentialMember, "")
 
 	cases := []struct {

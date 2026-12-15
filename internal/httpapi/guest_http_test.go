@@ -61,10 +61,6 @@ func newGuestEnv(t *testing.T) *guestEnv {
 			{ID: "root", Token: gTokRoot, CanAdmin: true},
 			{ID: "carol", Token: gTokCarol, Ceiling: &config.CallerCeiling{Projects: []string{"p1"}}},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, func(cfg *config.Config) {
 		for _, p := range []string{"p1", "p2"} {
 			cfg.Projects[p] = config.ProjectConfig{HostPath: cfg.Storage.Root, AllowedAgents: []string{"exec"}, AllowedRunners: []string{"local"}, AllowExec: true}

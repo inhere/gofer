@@ -50,11 +50,11 @@ func TestJobDetailInclude(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
-			{ID: "alice", Token: "tok-alice", CanAttach: true},
+			{ID: "alice", Token: "tok-alice"},
 			{ID: "bob", Token: "tok-bob"},
 		},
-		Governance: config.GovernanceConfig{RequireAttachCapability: true},
 	})
+	closeGate(t, s, gateAttach, "alice")
 	st := s.jobs.Meta()
 	addIncludeJob(t, s, "job-run", "alice", "running", "sess-1")
 	addIncludeJob(t, s, "job-prev", "alice", "done", "sess-1")

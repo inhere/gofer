@@ -241,7 +241,6 @@ func TestProjectWritesRequireAdminWhenGateEnabled(t *testing.T) {
 	root := t.TempDir()
 	cfg := &config.Config{
 		Server: config.ServerConfig{
-			Governance: config.GovernanceConfig{RequireAdminCapability: true},
 			Callers: []config.CallerConfig{
 				{ID: "reader", Token: "reader-token"},
 				{ID: "admin", Token: "admin-token", CanAdmin: true},
@@ -252,6 +251,7 @@ func TestProjectWritesRequireAdminWhenGateEnabled(t *testing.T) {
 		},
 	}
 	s := newProjectWriteTestServer(t, cfg)
+	closeGate(t, s, gateAdmin)
 
 	createReq := projectWriteReq{Key: "new", HostPath: strPtr(root)}
 	if resp := do(t, s, http.MethodPost, "/v1/projects", "reader-token", createReq); resp.StatusCode != http.StatusForbidden {

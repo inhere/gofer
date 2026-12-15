@@ -66,10 +66,6 @@ func newCeilingServer(t *testing.T) *Server {
 			{ID: "gm", Token: ceilTokGM, Ceiling: &config.CallerCeiling{Projects: []string{"p1"}, GlobalMemory: boolptr(true)}},
 			{ID: "plain", Token: ceilTokPlain},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, func(cfg *config.Config) {
 		for _, p := range []string{"p1", "p2"} {
 			cfg.Projects[p] = config.ProjectConfig{

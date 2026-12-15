@@ -118,7 +118,13 @@ func seedAuthGrants(tx *sql.Tx, now int64) error {
 	stored := 0
 	if v, ok, err := authMetaValue(tx, AuthMetaSeedVersion); err != nil {
 		return err
-	} else if ok {
+	} else if !ok {
+		// 没有种入标记 = 这个库刚刚建出权限表（建表与种入在同一个事务里，见 migrateAuth）：全新部署。
+		// 它还要拿到目录之外的默认授权；已有的库不会走到这里，各自保留原有的授权。
+		if err := seedFreshInstallGrants(tx, now); err != nil {
+			return err
+		}
+	} else {
 		n, err := strconv.Atoi(strings.TrimSpace(v))
 		if err != nil {
 			return fmt.Errorf("jobstore: auth_meta.%s = %q is not a version", AuthMetaSeedVersion, v)
@@ -153,6 +159,37 @@ func seedAuthGrants(tx *sql.Tx, now int64) error {
 	if _, err := tx.Exec(
 		`INSERT OR IGNORE INTO auth_meta(key, value) VALUES (?, '0')`, AuthMetaGrantsVersion); err != nil {
 		return fmt.Errorf("jobstore: write auth_meta.%s: %w", AuthMetaGrantsVersion, err)
+	}
+	return nil
+}
+
+// seedFreshInstallGrants 给全新的库种下 authz.FreshInstallUserGrants：发给全体用户的默认授权
+// （答复 / 接入 / 隧道 / 管理那几组），它们的目录来源是「授权」而不是「种入」，所以不属于任何
+// 种入版本——种入版本会在升级时也补进老库，而老库里管理员可能已经收回过其中一组。
+// id 与 granted_by 沿用种入授权的规则，重复执行撞不出重复行。
+func seedFreshInstallGrants(tx *sql.Tx, now int64) error {
+	kind, _, err := authz.ParseSubject(SubjectUsers)
+	if err != nil {
+		return fmt.Errorf("jobstore: seed fresh install grants: %w", err)
+	}
+	for _, name := range authz.FreshInstallUserGrants() {
+		exp, err := authz.Expand(name, kind)
+		if err != nil {
+			return fmt.Errorf("jobstore: seed fresh install grant %s: %w", name, err)
+		}
+		snapshot, err := json.Marshal(exp.Snapshot())
+		if err != nil {
+			return fmt.Errorf("jobstore: seed fresh install grant %s: %w", name, err)
+		}
+		if _, err := tx.Exec(`INSERT INTO auth_grants
+  (id, subject, pattern, scope, expires_at, session_owner, session_incarnation,
+   granted_by, granted_at, revoked_at, revoked_by, orphaned_at, expand_snapshot, note,
+   last_used_at, use_count)
+  VALUES (?,?,?,'*',NULL,NULL,NULL,?,?,NULL,NULL,NULL,?,NULL,NULL,0)`,
+			seedGrantID(SubjectUsers, name), SubjectUsers, name,
+			seedGrantActor, now, string(snapshot)); err != nil {
+			return fmt.Errorf("jobstore: seed fresh install grant %s: %w", name, err)
+		}
 	}
 	return nil
 }

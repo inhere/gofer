@@ -44,7 +44,7 @@ func TestDeriveRoots(t *testing.T) {
 		{
 			name: "callers without can_admin: no root",
 			cfg: &config.ServerConfig{Callers: []config.CallerConfig{
-				{ID: "agent-dev", Token: "tok-agent", CanAnswer: true},
+				{ID: "agent-dev", Token: "tok-agent"},
 			}},
 			legacyToken: true,
 		},
@@ -97,10 +97,6 @@ func TestDeriveRootHasEveryPermission(t *testing.T) {
 	t.Parallel()
 	cfg := &config.ServerConfig{
 		Callers: []config.CallerConfig{{ID: "boss", Token: "tok", CanAdmin: true}, {ID: "bob", Token: "tok2"}},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}
 	d := Derive(cfg, true)
 	want := make([]string, 0, len(catalog))
@@ -113,35 +109,6 @@ func TestDeriveRootHasEveryPermission(t *testing.T) {
 	// The configuration gives bob nothing: what he holds comes from database grants only.
 	if got := d.Effective("bob"); len(got) != 0 {
 		t.Errorf("bob effective = %v, want none from the configuration", got)
-	}
-}
-
-// TestDeriveDeprecations: the capability bits and the four governance switches of the old
-// style are still reported while set (they no longer do anything) (G032), and can_admin is not one of them.
-func TestDeriveDeprecations(t *testing.T) {
-	t.Parallel()
-	cfg := &config.ServerConfig{
-		Callers: []config.CallerConfig{
-			{ID: "bob", Token: "tok", CanAnswer: true, CanAdmin: true, CanAttach: true},
-		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireTunnelCapability: true,
-		},
-	}
-	got := Derive(cfg, true).Deprecations()
-	want := []Deprecated{
-		{Key: "server.callers[].can_answer", Caller: "bob"},
-		{Key: "server.callers[].can_attach", Caller: "bob"},
-		{Key: "server.governance.require_answer_capability"},
-		{Key: "server.governance.require_admin_capability"},
-		{Key: "server.governance.require_tunnel_capability"},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("deprecations = %v, want %v (can_admin must not be reported: it names the root)", got, want)
-	}
-	if got := Derive(&config.ServerConfig{Callers: []config.CallerConfig{{ID: "boss", CanAdmin: true}}}, true).Deprecations(); len(got) != 0 {
-		t.Errorf("a can_admin-only config reported deprecations: %v", got)
 	}
 }
 
@@ -181,5 +148,46 @@ func TestCatalogGroupsCoverEveryConfigPermission(t *testing.T) {
 		if p.Source != SourceGrant {
 			t.Errorf("gate group holds %s, whose catalog source is %s, want grant", name, p.Source)
 		}
+	}
+}
+
+// TestFreshInstallUserGrants pins what a brand-new deployment grants to `users` beyond the
+// catalog's seeded rows: the answer, attach, tunnel and admin groups (14 permissions) and
+// nothing else — in particular not `session.reply.others`, and no permission twice or
+// already seeded.
+func TestFreshInstallUserGrants(t *testing.T) {
+	t.Parallel()
+	got := FreshInstallUserGrants()
+	want := []string{
+		PermJobReview, PermJobWakeOthers, PermInteractionAnswer,
+		PermJobAttach,
+		PermTunnelOpen,
+		PermConfigWrite, PermProjectWrite, PermRulesWrite, PermSkillsWrite,
+		PermWorkerManage, PermWorkerUpgrade, PermWorkerUpgradeUpload, PermUpdateApply,
+		PermTrackerDelete,
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("FreshInstallUserGrants = %v, want %v", got, want)
+	}
+	seen := map[string]bool{}
+	for _, name := range got {
+		if seen[name] {
+			t.Errorf("%s listed twice", name)
+		}
+		seen[name] = true
+		p, ok := Lookup(name)
+		if !ok {
+			t.Errorf("%s is not in the catalog", name)
+			continue
+		}
+		if p.SeedVersion != NotSeeded {
+			t.Errorf("%s is already planted by seed version %d", name, p.SeedVersion)
+		}
+		if p.Source != SourceGrant {
+			t.Errorf("%s has source %s, want grant", name, p.Source)
+		}
+	}
+	if seen[PermSessionReplyOthers] {
+		t.Errorf("%s must not be a default grant", PermSessionReplyOthers)
 	}
 }

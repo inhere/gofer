@@ -65,9 +65,8 @@ func TestServerConfigSnapshotSwap(t *testing.T) {
 	}
 }
 
-// TestServerConfigSnapshotHints: the two operator hints of design §3 (a deployment with no
-// root administrator, and a configuration still using deprecated capability keys) come out
-// of the snapshot builder.
+// TestServerConfigSnapshotHints: the operator hint of design §3 (a deployment with no
+// root administrator) comes out of the snapshot builder.
 func TestServerConfigSnapshotHints(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -78,33 +77,15 @@ func TestServerConfigSnapshotHints(t *testing.T) {
 		wantAbsent  []string
 	}{
 		{
-			name:        "deprecated bits and switches",
-			legacyToken: true,
-			cfg: &config.ServerConfig{
-				Callers: []config.CallerConfig{{ID: "bob", Token: "tok-bob", CanAnswer: true}},
-				Governance: config.GovernanceConfig{
-					RequireAnswerCapability: true, RequireTunnelCapability: true,
-				},
-			},
-			want: []string{
-				"key=server.callers[].can_answer",
-				"key=server.governance.require_answer_capability",
-				"key=server.governance.require_tunnel_capability",
-				"no longer takes effect",
-				"remove_in=" + authz.DeprecatedRemoveIn,
-			},
+			name: "no root administrator",
+			cfg:  &config.ServerConfig{Callers: []config.CallerConfig{{ID: "agent-dev", Token: "tok-agent"}}},
+			want: []string{"no root administrator"},
 		},
 		{
-			name:       "no root administrator",
-			cfg:        &config.ServerConfig{Callers: []config.CallerConfig{{ID: "agent-dev", Token: "tok-agent"}}},
-			want:       []string{"no root administrator"},
-			wantAbsent: []string{"no longer takes effect"},
-		},
-		{
-			name:        "root administrator, nothing deprecated",
+			name:        "root administrator",
 			legacyToken: true,
 			cfg:         &config.ServerConfig{Token: "t"},
-			wantAbsent:  []string{"no root administrator", "no longer takes effect"},
+			wantAbsent:  []string{"no root administrator"},
 		},
 	}
 	for _, tc := range tests {

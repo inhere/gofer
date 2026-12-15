@@ -69,9 +69,9 @@ const (
 	// SourceSeed: seeded to `users` once, so that an upgrade keeps today's behaviour
 	// (design §3「数据库种入」).
 	SourceSeed Source = "seed"
-	// SourceGrant: held only through a database grant (or as the root administrator); the
-	// old capability bits / governance switches no longer derive it. An upgrade converted
-	// their state into grants once (legacy_caps.go).
+	// SourceGrant: held only through a database grant (or as the root administrator). A
+	// brand-new database starts with it granted to `users` (fresh_defaults.go); nothing in
+	// the configuration derives it.
 	SourceGrant Source = "grant"
 	// SourceRoot: only the root administrator has it, independent of any switch.
 	SourceRoot Source = "root"

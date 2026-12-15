@@ -199,12 +199,12 @@ func TestInteractionAnswerCapabilityGateDefaultAllowsAnyCaller(t *testing.T) {
 func TestInteractionAnswerCapabilityGateRejectsCallerWithoutCapability(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
 		Callers: []config.CallerConfig{
 			{ID: "readonly", Token: "tok-readonly"},
-			{ID: "operator", Token: "tok-operator", CanAnswer: true},
+			{ID: "operator", Token: "tok-operator"},
 		},
 	})
+	closeGate(t, s, gateAnswer, "operator")
 	jobID := submitRunningJobTok(t, s, "tok-readonly")
 
 	answerIt := createPendingInteractionTok(t, s, jobID, "tok-readonly")
@@ -228,9 +228,9 @@ func TestInteractionAnswerCapabilityGateRejectsCallerWithoutCapability(t *testin
 func TestInteractionAnswerCapabilityGateAllowsCallerWithCapability(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
-		Callers:    []config.CallerConfig{{ID: "operator", Token: "tok-operator", CanAnswer: true}},
+		Callers: []config.CallerConfig{{ID: "operator", Token: "tok-operator"}},
 	})
+	closeGate(t, s, gateAnswer, "operator")
 	jobID := submitRunningJobTok(t, s, "tok-operator")
 
 	answerIt := createPendingInteractionTok(t, s, jobID, "tok-operator")

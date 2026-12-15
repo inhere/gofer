@@ -248,29 +248,6 @@ func TestMigrateRefusals(t *testing.T) {
 		u, _ := userDest(res, "bob")
 		assert.Eq(t, "db", u.Dest)
 	})
-
-	capBits := func(db string) string {
-		return fmt.Sprintf("storage:\n  db_path: %s\nserver:\n  token: %s\n  governance:\n    require_answer_capability: true\n  callers:\n    - id: ops\n      token: %s\n      can_admin: true\n    - id: bob\n      token: %s\n      can_answer: true\n",
-			filepath.ToSlash(db), strongTokenA, strongTokenB, "Zx8-4cVb6NmA1sDfG7hJkL2qWe5RtYu3")
-	}
-	t.Run("capability bit already converted to a grant", func(t *testing.T) {
-		d := newFileDeployment(t, capBits)
-		// core.New converted the old can_answer bit into caller:bob grants at the first start,
-		// before any caller could move out of the file, so the migration has nothing to block.
-		cr, st := d.build(t)
-		for _, perm := range []string{"job.review", "job.wake.others", "interaction.answer", "session.reply.others"} {
-			gs, err := st.ListActiveAuthGrants("caller:bob")
-			assert.NoErr(t, err)
-			found := false
-			for _, g := range gs {
-				found = found || g.Pattern == perm
-			}
-			assert.True(t, found, perm)
-		}
-		res, err := cr.MigrateConfig(config.MigrateOptions{DryRun: true})
-		assert.NoErr(t, err)
-		assert.Empty(t, res.Blockers)
-	})
 }
 
 // A token_env the server process can read moves the caller; one it cannot leaves it in the

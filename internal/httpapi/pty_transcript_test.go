@@ -49,7 +49,7 @@ func newPtyCaptureServerWithAgents(t *testing.T, declared map[string]config.Agen
 	}
 	allowed = append(allowed, "exec")
 	cfg := &config.Config{
-		Server:  config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}}},
+		Server:  config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}}},
 		Storage: config.StorageConfig{Root: root},
 		Projects: map[string]config.ProjectConfig{
 			"self": {HostPath: root, AllowedAgents: allowed, AllowedRunners: []string{"local"}},

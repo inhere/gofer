@@ -81,8 +81,9 @@ func TestTunnelHandlerOpenErrors(t *testing.T) {
 
 func TestTunnelHandlerCapabilityRequired(t *testing.T) {
 	t.Parallel()
-	cfg := config.ServerConfig{Token: "api-token", Governance: config.GovernanceConfig{RequireTunnelCapability: true}, Callers: []config.CallerConfig{{ID: "operator", Token: "caller-token", CanTunnel: true}}}
+	cfg := config.ServerConfig{Token: "api-token", Callers: []config.CallerConfig{{ID: "operator", Token: "caller-token"}}}
 	s := newTestServerCfg(t, cfg)
+	closeGate(t, s, gateTunnel, "operator")
 	s.hub = &tunnelTestHub{live: true, openErr: tunnel.ErrWorkerOffline}
 	s.router = s.buildRouter()
 	for _, tc := range []struct {

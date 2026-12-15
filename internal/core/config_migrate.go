@@ -644,9 +644,6 @@ func callerDiff(b, a config.CallerConfig, moved bool, wantHash string) []string 
 		}
 		return d
 	}
-	field("can_answer", b.CanAnswer, a.CanAnswer)
-	field("can_attach", b.CanAttach, a.CanAttach)
-	field("can_tunnel", b.CanTunnel, a.CanTunnel)
 	return d
 }
 

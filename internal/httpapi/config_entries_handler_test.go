@@ -49,8 +49,6 @@ storage:
   root: %s
   db_path: %s/gofer.db
 server:
-  governance:
-    require_admin_capability: true
   callers:
     - id: web-admin
       token: %s
@@ -90,6 +88,7 @@ pricing:
 	drainOnCleanup(t, cr.Jobs)
 	s := New(&merged.Server, "", false, cr.Jobs, cr.Workflow(), cr.Projects, cr.Agents, nil, merged.Runners, nil, nil)
 	s.SetConfigWriter(cr)
+	closeGate(t, s, gateAdmin)
 	return s, store, cfgPath
 }
 

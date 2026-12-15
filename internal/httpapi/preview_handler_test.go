@@ -35,10 +35,6 @@ func previewServer(t *testing.T) (*Server, int) {
 			{ID: "alice", Token: "tok-alice"},
 			{ID: "bob", Token: "tok-bob"},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 		Preview: config.PreviewConfig{Enabled: true, PortRange: strconv.Itoa(base) + "-" + strconv.Itoa(base+previewPoolPorts-1)},
 	})
 	if s.preview == nil {
