@@ -206,6 +206,10 @@ type Service struct {
 	// client (SetEventObserver); nil everywhere else, where it is a no-op on the
 	// event path.
 	eventObserver atomic.Pointer[JobEventObserver]
+	// hubPending maps a local job id to its hub job id while Submit is still running
+	// (before the jobEntry exists), guarded by hubPendingMu. See holdHubJobID.
+	hubPendingMu sync.Mutex
+	hubPending   map[string]string
 	// eventTap is the push hub's every-event tap (SetEventTap).
 	eventTap atomic.Pointer[EventTap]
 
