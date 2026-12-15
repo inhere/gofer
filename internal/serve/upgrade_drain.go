@@ -40,6 +40,11 @@ func startUpgradeDrainBridge(jobs *job.Service, manager *servicemgr.Manager, sto
 		ticker := time.NewTicker(upgradeDrainPoll)
 		defer ticker.Stop()
 		var lastWaitLog time.Time
+		// lastAcceptErr is the last acceptance failure warned about ("<upgrade id> <error>").
+		// The loop polls fast, and while the upgrade helper has not taken over yet every
+		// tick fails the same way (8 identical warnings in 0.7s per upgrade in production);
+		// a repeat is logged at debug.
+		var lastAcceptErr string
 		for {
 			select {
 			case <-ctx.Done():
@@ -121,7 +126,12 @@ func startUpgradeDrainBridge(jobs *job.Service, manager *servicemgr.Manager, sto
 				continue
 			}
 			if acceptErr := manager.AcceptUpgradeControl(control.UpgradeID, verifiedSource); acceptErr != nil {
-				slog.Warn("upgrade acceptance failed", "upgrade_id", control.UpgradeID, "error", acceptErr)
+				if key := control.UpgradeID + " " + acceptErr.Error(); key != lastAcceptErr {
+					lastAcceptErr = key
+					slog.Warn("upgrade acceptance failed", "upgrade_id", control.UpgradeID, "error", acceptErr)
+				} else {
+					slog.Debug("upgrade acceptance failed", "upgrade_id", control.UpgradeID, "error", acceptErr)
+				}
 			} else {
 				accepted = true
 			}

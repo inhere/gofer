@@ -129,3 +129,27 @@ func TestAckOpenTurnExcludedFromWaitingCount(t *testing.T) {
 		t.Fatalf("repeat ack=(%v,%v), want idempotent success", ok, err)
 	}
 }
+
+// TestStoreDBStatsReusesRowCountsForAMinute: the per-table counts of a complete pass are
+// reused for tableCountTTL (a new row is not counted yet), the file picture stays live,
+// and after the TTL the counts are read again.
+func TestStoreDBStatsReusesRowCountsForAMinute(t *testing.T) {
+	s := openTest(t)
+	assert.NoErr(t, s.UpsertJob(sampleJob("job-1", "proj", 100)))
+	first, err := s.DBStats(time.Minute)
+	assert.NoErr(t, err)
+	assert.Eq(t, int64(1), first.Tables["jobs"])
+
+	assert.NoErr(t, s.UpsertJob(sampleJob("job-2", "proj", 101)))
+	cached, err := s.DBStats(time.Minute)
+	assert.NoErr(t, err)
+	assert.Eq(t, int64(1), cached.Tables["jobs"], "within the TTL the counts are reused")
+	assert.True(t, cached.PageCount > 0)
+
+	s.tableCounts.mu.Lock()
+	s.tableCounts.at = s.tableCounts.at.Add(-tableCountTTL)
+	s.tableCounts.mu.Unlock()
+	fresh, err := s.DBStats(time.Minute)
+	assert.NoErr(t, err)
+	assert.Eq(t, int64(2), fresh.Tables["jobs"], "after the TTL the counts are read again")
+}

@@ -58,6 +58,8 @@ type Store struct {
 	// pragma.
 	path    string
 	writeMu timedMutex
+	// tableCounts caches DBStats' per-table row counts (dbstats.go).
+	tableCounts tableCountCache
 	// sessionMessageLogRoot defaults to the db directory; the hub overrides it
 	// with storage.root when db_path was configured separately.
 	sessionMessageLogRoot string

@@ -2,7 +2,9 @@ package jobstore
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -80,6 +82,10 @@ func (s *Store) DBStats(budget time.Duration) (DBStats, error) {
 		return DBStats{}, err
 	}
 
+	if counts, ok := s.tableCounts.get(time.Now()); ok {
+		out.Tables = counts
+		return out, nil
+	}
 	start := time.Now()
 	for _, table := range dbStatTables {
 		if _, ok := present[table]; !ok {
@@ -96,6 +102,9 @@ func (s *Store) DBStats(budget time.Duration) (DBStats, error) {
 			return DBStats{}, fmt.Errorf("jobstore: count %s: %w", table, err)
 		}
 		out.Tables[table] = n
+	}
+	if !out.Partial {
+		s.tableCounts.put(out.Tables, time.Now())
 	}
 	return out, nil
 }
@@ -207,4 +216,33 @@ func (s *Store) countBy(q string, args ...any) (map[string]int, int, error) {
 		return nil, 0, fmt.Errorf("jobstore: group count: %w", err)
 	}
 	return out, total, nil
+}
+
+// tableCountTTL is how long DBStats reuses its per-table row counts. The counts are a
+// dashboard figure, and on a big database COUNT(*) over the event and job tables is the
+// slow part of /v1/stats (stats.slow db_ms up to seconds in production), so a minute-old
+// number is fine. The file and page figures are always read live.
+const tableCountTTL = time.Minute
+
+// tableCountCache holds the last COMPLETE set of row counts (a pass cut short by the
+// budget is never cached, so the next request tries again).
+type tableCountCache struct {
+	mu     sync.Mutex
+	at     time.Time
+	counts map[string]int64
+}
+
+func (c *tableCountCache) get(now time.Time) (map[string]int64, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.counts == nil || now.Sub(c.at) >= tableCountTTL {
+		return nil, false
+	}
+	return maps.Clone(c.counts), true
+}
+
+func (c *tableCountCache) put(counts map[string]int64, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.counts, c.at = maps.Clone(counts), now
 }
