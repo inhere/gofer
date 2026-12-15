@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/inhere/gofer/internal/job"
 )
@@ -39,5 +40,17 @@ func TestWorkerViewShowsLastReplaced(t *testing.T) {
 	got := view.LastReplaced
 	if got == nil || got.OldInstance != "inst-a" || got.NewInstance != "inst-b" || got.NewRemote != "10.0.0.2:2" || got.At == 0 {
 		t.Fatalf("last_replaced = %+v", got)
+	}
+}
+
+// TestReplacedWarningAgesOut: a two-processes warning is shown for a day after its
+// last event; an older one (the duplicate process is gone) is not shown any more.
+func TestReplacedWarningAgesOut(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	if !replacedIsRecent(now.Add(-time.Hour).Unix(), now) {
+		t.Fatal("an hour-old conflict must still be shown")
+	}
+	if replacedIsRecent(now.Add(-11*24*time.Hour).Unix(), now) {
+		t.Fatal("an eleven-day-old conflict must not be shown")
 	}
 }
