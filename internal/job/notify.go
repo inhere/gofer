@@ -68,6 +68,33 @@ func (s *Service) notifySessionJobReason(target, callerID string) string {
 	return ""
 }
 
+// inheritPlanNotify gives a job that joins a plan the plan's end-notification when it
+// asked for none itself: with the plan's notify switch on and a supervisor session, the
+// job tells that session when it ends — the same as a job the plan dispatches
+// (plandispatch.go). Before this only the plan's own dispatches carried it, so a job
+// submitted by hand with --plan / --todo (the usual way a supervisor hands out work)
+// ended silently while `plan show` said notify: on.
+//
+// The inherited notification is degradable: an unusable supervisor session drops it
+// with a job.notify_dropped event rather than refusing work the caller never asked to
+// be told about. An explicit --notify / --notify-session on the job wins.
+func (s *Service) inheritPlanNotify(req *JobRequest) error {
+	if notifyRequested(*req) || strings.TrimSpace(req.PlanID) == "" {
+		return nil
+	}
+	plan, ok, err := s.meta.GetPlan(req.PlanID)
+	if err != nil {
+		return fmt.Errorf("load plan for notify: %w", err)
+	}
+	if !ok {
+		return nil // an unknown plan is reported by the plan checks, not here
+	}
+	if target := notifyTargetForPlan(plan); target != "" {
+		req.Notify, req.NotifySession, req.NotifyDegradable = true, target, true
+	}
+	return nil
+}
+
 // droppedNotify is an end-notification a submit could not honour and gave up
 // (gofer-3db4): the resolved target and why it is unusable. Submit records it as a
 // job.notify_dropped event, so the job's own timeline answers "why was I not told?".

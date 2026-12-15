@@ -143,3 +143,71 @@ func TestPlanNotifyWithoutSupervisorNotifiesNobody(t *testing.T) {
 	assert.False(t, rebuilt.Notify)
 	assert.Eq(t, "", rebuilt.NotifySession)
 }
+
+// TestPlanNotifyReachesAJobSubmittedByHandWithTodo: a supervisor usually hands out plan
+// work with `job run --todo` (the plan is resolved from the item), not through the
+// plan's own dispatch. Such a job must also tell the supervisor session when it ends —
+// before this only dispatched jobs carried the plan's switch, and a hand-submitted one
+// ended silently while `plan show` said notify: on.
+func TestPlanNotifyReachesAJobSubmittedByHandWithTodo(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	svc := newTestService(t, root)
+	_, err := svc.meta.UpsertAgentSession(jobstore.AgentSession{
+		SessionID: "plan-notify-hand-sup", Agent: "claude", ProjectKey: "self",
+		Runner: "local", Cwd: root, CallerID: "caller-a",
+	})
+	assert.NoErr(t, err)
+	assert.NoErr(t, svc.meta.InsertPlan(jobstore.Plan{
+		PlanID: "plan-notify-hand", Owner: "caller-a", ProjectKey: "self",
+		SupervisorSessionID: "plan-notify-hand-sup", Notify: jobstore.PlanNotifyOn,
+	}))
+	assert.NoErr(t, svc.meta.InsertTodo(jobstore.PlanTodo{
+		TodoID: "todo-notify-hand", PlanID: "plan-notify-hand", Title: "build",
+	}))
+
+	res, err := svc.Submit(JobRequest{
+		ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"},
+		Cwd: ".", CallerID: "caller-a", TodoID: "todo-notify-hand",
+	})
+	assert.NoErr(t, err)
+	_, ok := svc.Wait(res.ID)
+	assert.True(t, ok)
+	assert.True(t, res.Notify, "the plan's switch must reach a job submitted with --todo")
+	assert.Eq(t, "plan-notify-hand-sup", res.NotifySession)
+	watches, err := svc.meta.ListSessionJobWatches("plan-notify-hand-sup")
+	assert.NoErr(t, err)
+	assert.Eq(t, 1, len(watches))
+	assert.Eq(t, res.ID, watches[0].JobID)
+}
+
+// TestPlanNotifyInheritedWithAGoneSupervisorStillSubmits: the inherited notification is
+// the plan's, not the caller's — an unusable supervisor session drops it (with
+// job.notify_dropped) instead of refusing the job.
+func TestPlanNotifyInheritedWithAGoneSupervisorStillSubmits(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	svc := newTestService(t, root)
+	assert.NoErr(t, svc.meta.InsertPlan(jobstore.Plan{
+		PlanID: "plan-notify-hand-gone", Owner: "caller-a", ProjectKey: "self",
+		SupervisorSessionID: "gone-hand-supervisor", Notify: jobstore.PlanNotifyOn,
+	}))
+
+	res, err := svc.Submit(JobRequest{
+		ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"},
+		Cwd: ".", CallerID: "caller-a", PlanID: "plan-notify-hand-gone",
+	})
+	assert.NoErr(t, err)
+	_, ok := svc.Wait(res.ID)
+	assert.True(t, ok)
+	assert.False(t, res.Notify)
+	evs, err := svc.meta.ListJobEvents(res.ID, 0)
+	assert.NoErr(t, err)
+	found := false
+	for _, ev := range evs {
+		if strings.Contains(ev.Type, "notify_dropped") {
+			found = true
+		}
+	}
+	assert.True(t, found, "the dropped plan notification must be on the job's timeline")
+}

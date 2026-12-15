@@ -516,6 +516,9 @@ func (s *Service) submitAdmitted(req JobRequest) (JobResult, error) {
 	// source session). Resolved and proven BEFORE any row exists: an unusable target
 	// refuses the submit for a caller who named the flag, and is DROPPED (with a
 	// job.notify_dropped event on the new job) for an internal producer.
+	if err := s.inheritPlanNotify(&req); err != nil {
+		return JobResult{}, err
+	}
 	notifyDrop, err := s.resolveNotifyRequest(&req)
 	if err != nil {
 		return JobResult{}, err
