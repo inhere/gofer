@@ -36,11 +36,9 @@ var setupHelpRoots = []string{"init", "config", "worker", "project", "serve"}
 
 // setupMigratedFiles are the non-test files this step migrated: their string
 // literals must carry no Chinese, and every cliText key they use must exist.
-// worker_init.go is not listed: the worker.yaml template it writes still carries
-// its Chinese comments (config template content, like config/example.yaml).
 var setupMigratedFiles = []string{
 	"config.go", "init_workspace.go", "project.go", "stop.go", "serve.go",
-	"worker.go", "worker_doctor.go", "version.go",
+	"worker.go", "worker_doctor.go", "worker_init.go", "version.go",
 }
 
 // TestZhSetupCliHelpIsUnchanged pins the zh-CN help text (descriptions, help,

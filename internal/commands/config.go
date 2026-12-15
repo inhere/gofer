@@ -481,7 +481,7 @@ func runInitHooks(c *gcli.Command) error {
 		}
 		if !initOpts.remove {
 			installed = append(installed, agent)
-			for _, n := range hookrelay.PostInstallNotes(agent) {
+			for _, n := range hookrelay.PostInstallNotesIn(cliLang(), agent) {
 				c.Printf("%s\n", cliText("cli.setup.hooks.tip", "tip", n))
 			}
 		}

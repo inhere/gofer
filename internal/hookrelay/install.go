@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/hooks"
+	"github.com/inhere/gofer/internal/i18n"
 )
 
 // ourCommandPrefix identifies hook entries owned by gofer inside a user's
@@ -496,30 +497,42 @@ func isOurCommand(v any) bool {
 	return s == ourCommandPrefix || strings.HasPrefix(s, ourCommandPrefix+" ")
 }
 
-// PostInstallNotes are the agent-specific reminders printed after install.
+// PostInstallNotes is PostInstallNotesIn in the CLI's language (i18n.FromEnv).
 func PostInstallNotes(agent string) []string {
+	return PostInstallNotesIn(i18n.FromEnv(), agent)
+}
+
+// PostInstallNotesIn are the agent-specific reminders printed after install, in lang.
+func PostInstallNotesIn(lang i18n.Lang, agent string) []string {
+	texts := func(keys ...string) []string {
+		out := make([]string, 0, len(keys))
+		for _, key := range keys {
+			out = append(out, i18n.T(lang, key))
+		}
+		return out
+	}
 	switch agent {
 	case AgentCodex:
-		return []string{
-			"Codex 需启用 hooks 特性: config.toml 中 [features] hooks = true (旧版本键名 codex_hooks)",
-			"项目层 .codex/ 需先在 Codex 里 trust 该项目, 否则 hooks.json 不会加载",
-		}
+		return texts(
+			"cli.setup.hooks.hook_note_codex_hooks",
+			"cli.setup.hooks.hook_note_codex_trust",
+		)
 	case AgentOmp:
-		return []string{
-			"omp hook 是 TypeScript 扩展: 已写入 gofer-relay.ts, 新启动的 omp 会话自动加载 (用 /extensions 确认)",
-			"omp 的 handler 上限 30s, 中继等待在后台子进程里进行, web 回复会作为新一轮用户消息送回",
-		}
+		return texts(
+			"cli.setup.hooks.hook_note_omp_extension",
+			"cli.setup.hooks.hook_note_omp_handler",
+		)
 	case AgentJcode:
-		return []string{
-			"jcode 的 hook 是 fire-and-forget: 会话登记/状态/最后一条消息/工具进度可见, 但无法 web 回复注入 (传话请用 tmux 注入 --deliver)",
-			"jcode 无项目级 hook 配置: 已写入 [hooks] 的 session_start/turn_start/turn_end/post_tool/session_end",
-		}
+		return texts(
+			"cli.setup.hooks.hook_note_jcode_fire_forget",
+			"cli.setup.hooks.hook_note_jcode_no_project",
+		)
 	case AgentClaude:
-		return []string{
-			"Stop hook 等待期间终端显示 hook 运行中; 回到电脑想直接输入可按 Esc 取消等待",
-			"工具授权 (PermissionRequest): web 显示「需要授权：…」; 中继在等你时可在 web 允许/总是允许/拒绝, 终端对话框同时可答, 先答者生效",
-			"选择题 (AskUserQuestion): 中继在等你时不在终端弹框, 改为 web「等你回答」卡, 作答后 agent 直接拿到答案; 人在终端前时照常在终端问",
-		}
+		return texts(
+			"cli.setup.hooks.hook_note_claude_wait",
+			"cli.setup.hooks.hook_note_claude_permission",
+			"cli.setup.hooks.hook_note_claude_question",
+		)
 	}
 	return nil
 }

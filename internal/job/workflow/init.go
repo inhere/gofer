@@ -13,6 +13,7 @@ import (
 
 	yaml "github.com/goccy/go-yaml"
 
+	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/procattr"
 )
 
@@ -42,18 +43,28 @@ func WorkflowInitPath(kind, dir string) string {
 	return filepath.Join(dir, ".gofer", "workflows", kind+".yaml")
 }
 
-// GenerateWorkflowInit renders the starter file of kind (verify or release) for the
-// repository at dir. The generated text is validated the way a template is
+// wfInitText returns the text of key (a cli.workflow.init.* catalog key) in lang.
+func wfInitText(lang i18n.Lang, key string, args ...any) string {
+	return i18n.T(lang, "cli.workflow.init."+key, args...)
+}
+
+// GenerateWorkflowInit is GenerateWorkflowInitIn in the CLI's language (i18n.FromEnv).
+func GenerateWorkflowInit(kind, dir string) (string, error) {
+	return GenerateWorkflowInitIn(i18n.FromEnv(), kind, dir)
+}
+
+// GenerateWorkflowInitIn renders the starter file of kind (verify or release) for the
+// repository at dir, with its comments in lang. The generated text is validated the way a template is
 // (ValidateWorkflowTemplateContent), so `wf init` can never write a file that a run
 // would refuse.
-func GenerateWorkflowInit(kind, dir string) (string, error) {
+func GenerateWorkflowInitIn(lang i18n.Lang, kind, dir string) (string, error) {
 	facts := inspectRepo(dir)
 	var content string
 	switch kind {
 	case InitVerify:
-		content = renderVerifyInit(facts)
+		content = renderVerifyInit(lang, facts)
 	case InitRelease:
-		content = renderReleaseInit(facts)
+		content = renderReleaseInit(lang, facts)
 	default:
 		return "", fmt.Errorf("unknown workflow kind %q (want %s or %s)", kind, InitVerify, InitRelease)
 	}
@@ -63,15 +74,20 @@ func GenerateWorkflowInit(kind, dir string) (string, error) {
 	return content, nil
 }
 
-// WriteWorkflowInit generates the starter of kind and writes it to the repository at
-// dir. An existing file is left alone (ErrWorkflowFileExists) unless force is set, so
-// a second `wf init` never silently discards the edits an operator made.
+// WriteWorkflowInit is WriteWorkflowInitIn in the CLI's language (i18n.FromEnv).
 func WriteWorkflowInit(kind, dir string, force bool) (string, error) {
+	return WriteWorkflowInitIn(i18n.FromEnv(), kind, dir, force)
+}
+
+// WriteWorkflowInitIn generates the starter of kind with its comments in lang and
+// writes it to the repository at dir. An existing file is left alone (ErrWorkflowFileExists)
+// unless force is set, so a second `wf init` never silently discards the edits an operator made.
+func WriteWorkflowInitIn(lang i18n.Lang, kind, dir string, force bool) (string, error) {
 	path := WorkflowInitPath(kind, dir)
 	if _, err := os.Stat(path); err == nil && !force {
 		return path, fmt.Errorf("%w: %s (pass --force to overwrite it)", ErrWorkflowFileExists, path)
 	}
-	content, err := GenerateWorkflowInit(kind, dir)
+	content, err := GenerateWorkflowInitIn(lang, kind, dir)
 	if err != nil {
 		return path, err
 	}
@@ -252,21 +268,22 @@ func fileExists(path string) bool {
 
 // renderVerifyInit renders the verify starter: one `checks` step whose fans are the
 // repository's real checks, so a first run already does something useful (design §二:
-// one step, several fans, `join: all`).
-func renderVerifyInit(f repoFacts) string {
+// one step, several fans, `join: all`). The comments are written in lang.
+func renderVerifyInit(lang i18n.Lang, f repoFacts) string {
+	t := func(key string, args ...any) string { return wfInitText(lang, key, args...) }
 	var b strings.Builder
 	b.WriteString("# gofer workflow: verify\n")
-	b.WriteString("# 由 `gofer wf init verify` 按仓库内容生成，可按需修改。\n")
-	b.WriteString("# 运行：gofer wf run --template verify -p <项目> --var commit=<提交>\n")
+	b.WriteString("# " + t("verify_generated") + "\n")
+	b.WriteString("# " + t("verify_run") + "\n")
 	b.WriteString("#\n")
-	b.WriteString("# 改法说明：\n")
-	b.WriteString("# - ref: 提交时解析成 sha，在临时检出上执行（无分支，结束即删），每一路检查的是同一份代码。\n")
-	b.WriteString("# - join: all: 各路并行跑完，任一路失败则整个步骤失败；结果见 `gofer wf show` 的结果表。\n")
-	b.WriteString("# - agent: exec: 直接执行 cmd；换成 claude / codex 则改为由该 agent 执行 prompt。\n")
-	b.WriteString("# - 每一步之间串行；要并行就放进同一步骤的 fan 里。\n")
+	b.WriteString("# " + t("verify_howto_head") + "\n")
+	b.WriteString("# " + t("verify_howto_ref") + "\n")
+	b.WriteString("# " + t("verify_howto_join") + "\n")
+	b.WriteString("# " + t("verify_howto_agent") + "\n")
+	b.WriteString("# " + t("verify_howto_serial") + "\n")
 	b.WriteString("title: \"verify ${vars.commit}\"\n")
 	b.WriteString("vars:\n")
-	b.WriteString("  commit: {required: true, desc: \"要检查的提交（sha / 分支 / tag）\"}\n")
+	b.WriteString(fmt.Sprintf("  commit: {required: true, desc: \"%s\"}\n", t("verify_commit_desc")))
 	b.WriteString("steps:\n")
 	b.WriteString("  - name: checks\n")
 	b.WriteString("    agent: exec\n")
@@ -275,32 +292,32 @@ func renderVerifyInit(f repoFacts) string {
 	if len(fans) == 0 {
 		// Nothing to pre-fill: one placeholder command on the step itself (a single fan
 		// can not carry join: all, and a fan list of one would only hide the shape).
-		b.WriteString("    # 没有识别到 go.mod / package.json：把下面这一行换成真正的检查命令。\n")
-		b.WriteString("    cmd: [\"echo\", \"把这一行换成真正的检查命令\"]\n")
+		b.WriteString("    # " + t("verify_no_checks") + "\n")
+		b.WriteString(fmt.Sprintf("    cmd: [\"echo\", \"%s\"]\n", t("verify_placeholder_cmd")))
 	} else {
 		b.WriteString("    join: all\n")
 		b.WriteString("    fan:\n")
-		b.WriteString("      # 每一路是一个独立检查：name 用于结果表，也是 ${steps.checks.<name>.exit_code} 的引用名。\n")
+		b.WriteString("      # " + t("verify_fan_head", "ref", "${steps.checks.<name>.exit_code}") + "\n")
 		for _, fan := range fans {
 			b.WriteString("      - " + fan + "\n")
 		}
 	}
-	b.WriteString("      # 常用改法（取消注释后按需调整）：\n")
+	b.WriteString("      # " + t("verify_examples_head") + "\n")
 	b.WriteString("      # - name: go-test-race\n")
 	b.WriteString("      #   cmd: [go, test, -race, -count=1, ./...]\n")
 	b.WriteString("      # - name: vet-darwin\n")
 	b.WriteString("      #   cmd: [go, vet, ./...]\n")
-	b.WriteString("      #   env: {GOOS: darwin}          # 环境变量随请求下发给 worker，不要放秘密\n")
+	b.WriteString("      #   " + t("verify_example_env") + "\n")
 	b.WriteString("      # - name: test-windows\n")
-	b.WriteString("      #   runner: <worker-id>          # 指定在另一台执行机（worker）上跑\n")
+	b.WriteString("      #   " + t("verify_example_runner") + "\n")
 	b.WriteString("      #   cmd: [go, test, -count=1, ./...]\n")
 	b.WriteString("      # - name: web\n")
-	b.WriteString("      #   cwd: web                     # 在子目录执行\n")
-	b.WriteString("      #   run: |                       # 多行脚本：shell 默认 bash（也可 sh / pwsh / python）\n")
+	b.WriteString("      #   " + t("verify_example_cwd") + "\n")
+	b.WriteString("      #   " + t("verify_example_run") + "\n")
 	b.WriteString("      #     npx vue-tsc --noEmit\n")
 	b.WriteString("      #     npx vitest run\n")
 	b.WriteString("#\n")
-	b.WriteString("# 提交到仓库后 server 才能读到这份文件（server 从项目工作区的 .gofer/workflows 读取）。\n")
+	b.WriteString("# " + t("commit_reminder") + "\n")
 	return b.String()
 }
 
@@ -340,32 +357,33 @@ func nodeFanLine(proj nodeProject, script string) string {
 }
 
 // renderReleaseInit renders the release starter: push the branch and the version tag,
-// then wait for the CI checks of that tag (design §二).
-func renderReleaseInit(f repoFacts) string {
+// then wait for the CI checks of that tag (design §二), with its comments in lang.
+func renderReleaseInit(lang i18n.Lang, f repoFacts) string {
+	t := func(key string, args ...any) string { return wfInitText(lang, key, args...) }
 	branch := f.branch
 	if branch == "" {
 		branch = "main"
 	}
 	var b strings.Builder
 	b.WriteString("# gofer workflow: release\n")
-	b.WriteString("# 由 `gofer wf init release` 按仓库内容生成，可按需修改。\n")
-	b.WriteString("# 运行：gofer wf run --template release -p <项目> --var version=X.Y.Z\n")
+	b.WriteString("# " + t("release_generated") + "\n")
+	b.WriteString("# " + t("release_run") + "\n")
 	b.WriteString("#\n")
-	b.WriteString("# 步骤按顺序执行（步骤之间串行）：\n")
-	b.WriteString("# 1. push: 推送分支与 tag，推完用 ls-remote 核对远端 sha。\n")
-	b.WriteString("#    需要项目的 delivery.allow_push，并且调用方持有 repo.push 权限。\n")
-	b.WriteString("#    失败按 on_failure: retry 重试（每次尝试是独立 job，不累积单 job 时限）。\n")
-	b.WriteString("# 2. ci: 等 GitHub Actions 的检查全部结束；required 里的检查失败即失败。\n")
-	b.WriteString("# 3. assets（默认注释掉）: 等 Release 上出现产物。\n")
+	b.WriteString("# " + t("release_steps_head") + "\n")
+	b.WriteString("# " + t("release_step_push") + "\n")
+	b.WriteString("#    " + t("release_step_push_perm") + "\n")
+	b.WriteString("#    " + t("release_step_push_retry") + "\n")
+	b.WriteString("# " + t("release_step_ci") + "\n")
+	b.WriteString("# " + t("release_step_assets") + "\n")
 	b.WriteString("title: \"release v${vars.version}\"\n")
 	b.WriteString("vars:\n")
-	b.WriteString("  version: {required: true, desc: \"版本号，例如 1.2.3（tag 加倍为 v${vars.version}）\"}\n")
+	b.WriteString(fmt.Sprintf("  version: {required: true, desc: \"%s\"}\n", t("release_version_desc", "tag", "${vars.version}")))
 	b.WriteString("steps:\n")
 	b.WriteString("  - name: push\n")
 	b.WriteString("    uses: gofer/push\n")
 	b.WriteString("    with:\n")
 	b.WriteString("      refs: [" + yamlScalar(branch) + ", \"v${vars.version}\"]\n")
-	b.WriteString("      # remote: origin          # 推送的远端，默认 origin\n")
+	b.WriteString("      # " + t("release_remote_comment") + "\n")
 	b.WriteString("    on_failure: retry\n")
 	b.WriteString("    retry: {max_attempts: 5, backoff_sec: [60, 300]}\n")
 	b.WriteString("  - name: ci\n")
@@ -373,20 +391,20 @@ func renderReleaseInit(f repoFacts) string {
 	b.WriteString("    with:\n")
 	b.WriteString("      ref: \"v${vars.version}\"\n")
 	if len(f.workflows) > 0 {
-		b.WriteString("      # required 取 .github/workflows 里各 workflow 的 name:，按实际需要增删。\n")
+		b.WriteString("      # " + t("release_required_filled") + "\n")
 		b.WriteString("      required: [" + yamlScalarList(f.workflows) + "]\n")
 	} else {
-		b.WriteString("      # 没有读到 .github/workflows 的 name:；需要时填上必需的检查名。\n")
-		b.WriteString("      # required: [<检查名>]\n")
+		b.WriteString("      # " + t("release_required_none") + "\n")
+		b.WriteString("      # " + t("release_required_example") + "\n")
 	}
-	b.WriteString("      # code_scanning: true     # 打开后只看该 ref 新增的代码扫描告警\n")
+	b.WriteString("      # " + t("release_code_scanning") + "\n")
 	b.WriteString("      timeout_min: 40\n")
-	b.WriteString("  # 3. 等 Release 产物（把 assets 换成实际产物名，可用通配符）\n")
+	b.WriteString("  # " + t("release_assets_example") + "\n")
 	b.WriteString("  # - name: assets\n")
 	b.WriteString("  #   uses: gofer/wait-assets\n")
 	b.WriteString("  #   with: {tag: \"v${vars.version}\", assets: [\"*linux-amd64*\"], timeout_min: 30}\n")
 	b.WriteString("#\n")
-	b.WriteString("# 提交到仓库后 server 才能读到这份文件（server 从项目工作区的 .gofer/workflows 读取）。\n")
+	b.WriteString("# " + t("commit_reminder") + "\n")
 	return b.String()
 }
 

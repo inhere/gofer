@@ -401,7 +401,7 @@ gofer workflow init release [--dir <仓库目录>] [--force]    # 生成 .gofer/
 
 - 生成的文件按仓库内容**预填**：有 `go.mod` → `go test ./...` 与 `go vet ./...` 两路；有 `package.json` → 其中存在的 `test` / `build` / `lint` 各一路（按 lock 文件用 `npm` / `pnpm` / `yarn run`）；`package.json` 在子目录（如 `web/`）时那几路带 `cwd`；两者都有就合在**同一个步骤**的 fan 里（并行，`join: all`）；都没有则留一路占位命令并注明怎么改。
 - release 预填 `push`（当前默认分支 + `v${vars.version}`）→ `wait-ci`（有 `.github/workflows` 就取其各 workflow 的 `name:` 作 `required`）→ `wait-assets`（注释示例，按需启用）。
-- 文件里每一段都有注释说明改法：加 `-race`、`GOOS: darwin` 的 vet、指定某台 worker 跑、子目录 `cwd`、`env` 不要放秘密等。
+- 文件里每一段都有注释说明改法：加 `-race`、`GOOS: darwin` 的 vet、指定某台 worker 跑、子目录 `cwd`、`env` 不要放秘密等。注释跟随 CLI 语言（`GOFER_LANG` → 系统语言 → `en`）：英文环境整份写英文注释，zh-CN 环境保持原来的中文注释；YAML 键与结构不变。
 - 已存在且不带 `--force` 时**拒绝**并说明，不会覆盖你改过的文件。
 - 文件写在仓库里，**提交到仓库后 server 才读得到**（server 从项目工作区的 `.gofer/workflows` 读模板）；未提交的改动也立即生效，但没有提交就留不住。
 - 想替换内置模板就存一个同名项目文件：`.gofer/workflows/verify.yaml` 盖住内置的 `verify`（见上文「模板的查看与保存」）。

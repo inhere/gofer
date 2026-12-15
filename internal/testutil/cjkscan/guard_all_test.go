@@ -66,14 +66,6 @@ var guardAllExempt = map[string]Exempt{
 	// ---- not migrated: server display text (S3g: what is left is config-load diagnostics, which run before any language is known) -----------------------------------------------
 	"config/mail.go":    {Max: 1, Class: classDisplay, Why: "config validation error: English text carrying the agent:<名字> address-grammar placeholder; config validates before any language is known and every other config error is English (not migrated)"},
 	"config/overlay.go": {Max: 1, Class: classDisplay, Why: "config-load warning: English log line with a developer aside; config loads before any language is known (not migrated)"},
-
-	// ---- CLI text ------------------------------------------------------------------------
-	"client/client.go":         {Max: 1, Class: classCLI, Why: "token-scope hint appended to a client error"},
-	"commands/worker_init.go":  {Max: 5, Class: classCLI, Why: "comments of the generated worker config file"},
-	"daemon/daemon.go":         {Max: 2, Class: classCLI, Why: "daemon early-exit error"},
-	"daemon/daemon_windows.go": {Max: 1, Class: classCLI, Why: "daemon warning on Windows"},
-	"job/workflow/init.go":     {Max: 33, Class: classCLI, Why: "the YAML scaffolds (with Chinese comments) written by `gofer wf init`"},
-	"hookrelay/install.go":     {Max: 9, Class: classCLI, Why: "install notes printed by `gofer hook install`"},
 }
 
 // TestNoNewChineseInGo is the tree-wide "no hardcoded Chinese" guard (design §7): it

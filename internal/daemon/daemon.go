@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/inhere/gofer/internal/i18n"
 )
 
 // EnvSentinel marks that the current process is already the detached child, so
@@ -54,9 +56,10 @@ type ExitedError struct {
 }
 
 func (e *ExitedError) Error() string {
-	msg := fmt.Sprintf("%s: 后台进程启动后立即退出(pid=%d, %s)", e.Name, e.PID, e.Exit)
+	lang := i18n.FromEnv()
+	msg := i18n.T(lang, "cli.daemon.exited.head", "name", e.Name, "pid", e.PID, "exit", e.Exit)
 	if e.Tail != "" {
-		msg += "，日志末尾:\n" + e.Tail
+		msg += i18n.T(lang, "cli.daemon.exited.tail_head") + "\n" + e.Tail
 	}
 	return msg
 }
