@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -173,6 +174,44 @@ func UserConfigPath() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "config.yaml"), nil
+}
+
+// DefaultLookupPath returns the config file the lookup chain (see Resolve) finds
+// from ANY directory: $GOFER_CONFIG when set, else the user-level config path
+// (<config-dir>/config.yaml). A file written there needs no GOFER_CONFIG pointer.
+func DefaultLookupPath() (string, error) {
+	if env := strings.TrimSpace(os.Getenv(EnvConfigPath)); env != "" {
+		return filepath.Abs(env)
+	}
+	return UserConfigPath()
+}
+
+// IsDefaultLookupPath reports whether path is the config file the lookup chain
+// finds from any directory (DefaultLookupPath). `gofer init` uses it to decide
+// whether a generated config needs the GOFER_CONFIG tip: a file written at the
+// default lookup path (or at $GOFER_CONFIG) needs none; -p, -o elsewhere, or a
+// path the lookup chain never reaches does.
+func IsDefaultLookupPath(path string) bool {
+	if path == "" {
+		return false
+	}
+	def, err := DefaultLookupPath()
+	if err != nil || def == "" {
+		return false
+	}
+	a, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	b, err := filepath.Abs(def)
+	if err != nil {
+		return false
+	}
+	a, b = filepath.Clean(a), filepath.Clean(b)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
 }
 
 // WorkerConfigFileName is the conventional worker config filename, alongside the

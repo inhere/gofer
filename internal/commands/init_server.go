@@ -8,12 +8,13 @@ import (
 	"github.com/gookit/gcli/v3"
 	"github.com/gookit/goutil/errorx"
 
+	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
 )
 
 // runInitServer is the entry of `gofer init server`: it binds the flags and forwards to
 // core.InitServer (database lock, probe, atomic write), then reports.
-func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
+func runInitServer(c *gcli.Command, path, tmpl string) error {
 	// An explicit --workspace declares that directory as the `default` project; without it
 	// no default project is written (the runtime injects the built-in one).
 	workspaceDir := ""
@@ -45,7 +46,7 @@ func runInitServer(c *gcli.Command, path, tmpl string, usedGlobal bool) error {
 	}
 	printBuiltinAgentInstallWarnings(c, initAgentDetector)
 	c.Printf("%s\n", cliText("cli.setup.init.server", "path", res.Path))
-	if usedGlobal {
+	if !config.IsDefaultLookupPath(res.Path) {
 		c.Printf("%s\n", cliText("cli.setup.init.server_global_hint", "cmd", setConfigEnvCmd(runtime.GOOS, res.Path)))
 	}
 	c.Printf("database:    %s\n", res.DBPath)
