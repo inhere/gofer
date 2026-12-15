@@ -73,6 +73,9 @@ var continuationFieldClasses = map[string]string{
 	"Template": fieldCleared, "TemplateVars": fieldCleared, "Worktree": fieldCleared, "WorktreeBase": fieldCleared,
 	"WorktreeName": fieldCleared, "WorktreeBranch": fieldCleared, "Ref": fieldCleared,
 	"ExclusiveDir": fieldCleared, "KeepDirLock": fieldCleared, "Env": fieldCleared,
+	// executor-local rules dispatch state set only by the worker mapping, never by a plan
+	// continuation (a continuation keeps its session's rules: RulesResolved).
+	"RulesProjectPending": fieldCleared, "RulesBase": fieldCleared, "RulesMaxBytes": fieldCleared,
 	// a continuation of a plan item is nobody's child receipt: the parent id comes from
 	// the credential of the submitting job and the sync marker from the HTTP entry, so
 	// neither is ever inherited from (or set for) the predecessor.

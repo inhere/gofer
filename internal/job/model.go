@@ -338,6 +338,18 @@ type JobRequest struct {
 	// Internal — json / yaml "-" keeps it off the wire so no caller can skip the
 	// injection or its size check by forging it.
 	RulesResolved bool `json:"-" yaml:"-"`
+	// RulesProjectPending (v35 worker dispatch re-entry): the hub already rendered the
+	// LIBRARY rules into Prompt, and this machine (the worker) must add its OWN
+	// checkout's `.gofer/RULES.md` and tracker prime to that same section. Set only by
+	// the worker's dispatch mapping — json/yaml "-" keeps it off the wire so a caller
+	// cannot make the server skip its own rule resolution.
+	RulesProjectPending bool `json:"-" yaml:"-"`
+	// RulesBase are the hub-resolved library refs already present in Prompt and
+	// RulesMaxBytes the hub's total cap (server.rules_max_bytes, 0 = use this
+	// machine's config), both carried on the dispatch beside RulesProjectPending so the
+	// worker can record the full injected list and enforce the same cap.
+	RulesBase     []RuleRef `json:"-" yaml:"-"`
+	RulesMaxBytes int       `json:"-" yaml:"-"`
 	// ruleRefs / ruleBytes / rulesSkipped are the resolver's own report, kept off the
 	// wire and out of request_json (the names in Rules and the injected Prompt are the
 	// persisted decision): they are what makes the job row's `rules: [{name,sha256}]`,
@@ -1348,10 +1360,13 @@ const (
 	EventJobRulesInjected = "job.rules_injected"
 	// EventJobRulesSkipped is a rule source that could not be read (JOB-06①):
 	// {reason}. "project_file_unreachable" means the project's `.gofer/RULES.md` was
-	// not readable from the machine that submitted (typically a worker-hosted project
-	// whose tree this hub cannot see). The job still runs — the omission is visible
-	// here rather than silently dropped.
-	EventJobRulesSkipped = "job.rules_skipped"
+	// not readable from the machine that tried to read it (now usually the worker's
+	// own checkout); "worker_protocol" means the target worker predates the dispatch
+	// fields that ask it to read its local rules, so only the hub's library rules ran.
+	// The job still runs — the omission is visible here rather than silently dropped.
+	// The literal lives in the runner package (the worker runner emits
+	// "worker_protocol"); aliased here so the vocabulary has ONE definition.
+	EventJobRulesSkipped = runner.EventRulesSkipped
 	// EventJobWorktreeLinks reports the dependency links of a --worktree job
 	// (2026-10-21 design 一): {linked, skipped}. `linked` are the project-relative
 	// directories now linked from the main checkout into the worktree; `skipped` maps a

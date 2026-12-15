@@ -18,6 +18,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/tracker"
 	"github.com/inhere/gofer/internal/util"
+	"github.com/inhere/gofer/internal/wsproto"
 )
 
 // rules.go is JOB-06①'s job-side half: a rule is a short, MANDATORY piece of
@@ -31,10 +32,14 @@ import (
 //     executing machine alike — no new wire field, and every agent (claude, codex,
 //     omp, acp…) sees the same section in the same place (design 决策 1: not
 //     SystemInject, which only two agents have).
-//   - The section is rendered by the SUBMITTING machine for every job, including a
-//     remote one: the receiving gofer keeps a prompt that already carries the section
-//     (hasRulesSection) and never re-decides it. A rerun (RebuildJob) drops the stale
-//     section so the CURRENT rules are re-read.
+//   - The section is rendered by the SUBMITTING machine for a local job and by a
+//     peer-http submit; for a ws-worker dispatch the hub renders ONLY its rule-library
+//     part and the WORKER reads the project's `.gofer/RULES.md` and tracker prime from
+//     its own checkout and merges them into the same section (v35: dispatch
+//     rules_project_pending, outcome rules). The receiving gofer keeps a prompt that
+//     already carries a section (hasRulesSection) and never re-decides the library
+//     binding. A rerun (RebuildJob) drops the stale section so the CURRENT rules are
+//     re-read.
 //   - The skills manifest is inserted AFTER this section, never above it: rules are
 //     the frame, the skills list is content (see insertSkillsManifest).
 //
@@ -74,6 +79,10 @@ const (
 type RuleRef struct {
 	Name   string `json:"name"`
 	SHA256 string `json:"sha256,omitempty"`
+	// Bytes is the rule body's byte count, part of the rules_max_bytes accounting. It
+	// stays out of the persisted row / API view (which only need name+sha) and rides the
+	// worker dispatch wire separately so the executor can apply the same cap.
+	Bytes int `json:"-"`
 }
 
 // RuleInfo is what the job package needs to know about one library entry: the digest
@@ -106,7 +115,10 @@ func (s *Service) SetRuleLibrary(l RuleLibrary) { s.rules = l }
 //
 // It runs in Submit BEFORE validate, so an unknown rule name or an over-limit set is
 // a rejected submit that creates nothing.
-func (s *Service) resolveRules(cfg *config.Config, req *JobRequest, _ bool) error {
+func (s *Service) resolveRules(cfg *config.Config, req *JobRequest, remote bool) error {
+	if req.RulesProjectPending {
+		return s.resolveProjectRules(cfg, req)
+	}
 	if req.RulesResolved {
 		// A resume (the session already carries the rules) or a job re-entering from
 		// the machine the hub dispatched to (its prompt already carries the section):
@@ -147,49 +159,27 @@ func (s *Service) resolveRules(cfg *config.Config, req *JobRequest, _ bool) erro
 		if err != nil {
 			return fmt.Errorf("%w: read rule %q: %s", ErrInvalidRequest, name, err.Error())
 		}
-		refs = append(refs, RuleRef{Name: name, SHA256: info.SHA256})
+		refs = append(refs, RuleRef{Name: name, SHA256: info.SHA256, Bytes: len(body)})
 		bodies[name] = body
 		total += int64(len(body))
 	}
 
-	// The repository's own file, AFTER the bound rules (design §一.2). It is one more
-	// rule, named `project:<key>`; a directory without one contributes nothing (the
-	// common case), and a file this machine cannot read is skipped with an event
-	// rather than failing a job that can still run.
-	if proj, ok := cfg.Projects[req.ProjectKey]; ok && strings.TrimSpace(req.ProjectKey) != "" {
-		projectRoot := cfg.ExecPath(proj)
-		p := filepath.Join(projectRoot, filepath.FromSlash(projectRulesFile))
-		data, err := os.ReadFile(p)
-		switch {
-		case err == nil && len(bytes.TrimSpace(data)) > 0:
-			name := ProjectRulePrefix + req.ProjectKey
-			body := ruleBodyOf(data)
-			sum := sha256.Sum256(data)
-			refs = append(refs, RuleRef{Name: name, SHA256: hex.EncodeToString(sum[:])})
-			bodies[name] = body
-			total += int64(len(body))
-		case err != nil && !errors.Is(err, os.ErrNotExist):
-			req.rulesSkipped = ruleUnreachable
-		}
-		if !req.NoRules && agentType != "exec" {
-			cwd := filepath.Join(projectRoot, req.Cwd)
-			if filepath.IsAbs(req.Cwd) {
-				cwd = req.Cwd
-			}
-			// gofer-krzy: which tracker the injected rules speak for is a project decision
-			// (projects.<key>.tracker_prime), and inside it the memories are selected by the
-			// job's cwd.
-			// gofer-11tz: on top of the cwd they are ranked by the TASK — the dispatcher's
-			// --prime-keywords plus the job's own title and prompt head.
-			sel := tracker.NewPrimeSelection(req.PrimeKeywords, req.Title, req.Prompt)
-			body, ok := s.trackerPrime(proj, req.ProjectKey, req.Agent, cwd, sel, i18n.Resolve(i18n.Lang(req.Language)))
-			if ok {
-				sum := sha256.Sum256([]byte(body))
-				refs = append(refs, RuleRef{Name: trackerPrimeRuleName, SHA256: hex.EncodeToString(sum[:])})
-				bodies[trackerPrimeRuleName] = body
-				total += int64(len(body))
-			}
-		}
+	// A job dispatched to a ws-worker gets ONLY the library rules from the hub: the
+	// project's `.gofer/RULES.md` and the tracker prime live in the checkout the WORKER
+	// runs against, and the hub may not even have that tree (or has a different one).
+	// Mark the request so the dispatch asks the worker to add them and report the
+	// actual injected list back. A peer-http submit has no such field and keeps the
+	// submitting-side reading below.
+	pendingExecutor := remote && isWorkerRunner(cfg, req.Runner)
+	if pendingExecutor {
+		req.RulesProjectPending = true
+		req.RulesMaxBytes = cfg.EffectiveRulesMaxBytes()
+	} else if proj, ok := cfg.Projects[req.ProjectKey]; ok && strings.TrimSpace(req.ProjectKey) != "" {
+		// The repository's own file, AFTER the bound rules (design §一.2). It is one more
+		// rule, named `project:<key>`; a directory without one contributes nothing (the
+		// common case), and a file this machine cannot read is skipped with an event
+		// rather than failing a job that can still run.
+		total += s.appendLocalRules(cfg, req, proj, agentType, &refs, bodies)
 	}
 	if len(refs) == 0 {
 		return nil
@@ -205,6 +195,137 @@ func (s *Service) resolveRules(cfg *config.Config, req *JobRequest, _ bool) erro
 	req.ruleRefs = refs
 	req.ruleBytes = int(total)
 	return nil
+}
+
+// appendLocalRules adds the two rule sources that live in the job's checkout rather
+// than the server's rule library — the project's `.gofer/RULES.md` (named
+// `project:<key>`) and the tracker prime discovered from the job's cwd — to refs /
+// bodies, returning the bytes they added. It is the one definition both the local
+// submitter and a v35 worker (resolveProjectRules) use, so the order (project file →
+// tracker prime), the skip rules (--no-rules / exec) and the unreachable-file event
+// stay identical on both sides.
+func (s *Service) appendLocalRules(cfg *config.Config, req *JobRequest, proj config.ProjectConfig, agentType string, refs *[]RuleRef, bodies map[string]string) int64 {
+	if strings.TrimSpace(req.ProjectKey) == "" {
+		return 0
+	}
+	var added int64
+	projectRoot := cfg.ExecPath(proj)
+	p := filepath.Join(projectRoot, filepath.FromSlash(projectRulesFile))
+	data, err := os.ReadFile(p)
+	switch {
+	case err == nil && len(bytes.TrimSpace(data)) > 0:
+		name := ProjectRulePrefix + req.ProjectKey
+		body := ruleBodyOf(data)
+		sum := sha256.Sum256(data)
+		*refs = append(*refs, RuleRef{Name: name, SHA256: hex.EncodeToString(sum[:]), Bytes: len(body)})
+		bodies[name] = body
+		added += int64(len(body))
+	case err != nil && !errors.Is(err, os.ErrNotExist):
+		req.rulesSkipped = ruleUnreachable
+	}
+	if !req.NoRules && agentType != "exec" {
+		cwd := filepath.Join(projectRoot, req.Cwd)
+		if filepath.IsAbs(req.Cwd) {
+			cwd = req.Cwd
+		}
+		// gofer-krzy: which tracker the injected rules speak for is a project decision
+		// (projects.<key>.tracker_prime), and inside it the memories are selected by the
+		// job's cwd.
+		// gofer-11tz: on top of the cwd they are ranked by the TASK — the dispatcher's
+		// --prime-keywords plus the job's own title and prompt head.
+		sel := tracker.NewPrimeSelection(req.PrimeKeywords, req.Title, req.Prompt)
+		body, ok := s.trackerPrime(proj, req.ProjectKey, req.Agent, cwd, sel, i18n.Resolve(i18n.Lang(req.Language)))
+		if ok {
+			sum := sha256.Sum256([]byte(body))
+			*refs = append(*refs, RuleRef{Name: trackerPrimeRuleName, SHA256: hex.EncodeToString(sum[:]), Bytes: len(body)})
+			bodies[trackerPrimeRuleName] = body
+			added += int64(len(body))
+		}
+	}
+	return added
+}
+
+// resolveProjectRules is the WORKER half of a v35 dispatched job: the hub rendered its
+// rule-library part into Prompt (and sent those refs + the cap on the dispatch), and
+// this machine reads its OWN checkout's `.gofer/RULES.md` and tracker prime, merging
+// them into the same section — library rules → project file → tracker prime, exactly
+// like a local job. The prompt sections and deadline line stay final (RulesResolved),
+// so this runs before that early return rather than being re-decided.
+//
+// The cap is the one the hub sent (RulesMaxBytes, server.rules_max_bytes); without one
+// it falls back to this machine's config. An over-limit total is rejected here just as
+// a local over-limit submit is.
+func (s *Service) resolveProjectRules(cfg *config.Config, req *JobRequest) error {
+	base := req.RulesBase
+	var baseBytes int64
+	for _, ref := range base {
+		baseBytes += int64(ref.Bytes)
+	}
+	agentType := ""
+	if ac, ok := agent.ResolveAgent(cfg, req.Agent); ok {
+		agentType = ac.Type
+	}
+	bodies := make(map[string]string, 2)
+	local := make([]RuleRef, 0, 2)
+	added := int64(0)
+	if proj, ok := cfg.Projects[req.ProjectKey]; ok {
+		added = s.appendLocalRules(cfg, req, proj, agentType, &local, bodies)
+	}
+	total := baseBytes + added
+	limit := int64(req.RulesMaxBytes)
+	if limit <= 0 {
+		limit = int64(cfg.EffectiveRulesMaxBytes())
+	}
+	if total > limit {
+		sizes := make(map[string]int, util.CapSum(len(base), len(local)))
+		for _, ref := range base {
+			sizes[ref.Name] = ref.Bytes
+		}
+		for name, body := range bodies {
+			sizes[name] = len(body)
+		}
+		return fmt.Errorf("%w: rules total %d bytes, over server.rules_max_bytes (%d); largest: %s",
+			ErrInvalidRequest, total, limit, largestRuleSizes(sizes))
+	}
+	if len(local) == 0 {
+		// Nothing local to add: the hub-rendered section stays as is, and the library
+		// refs are still reported as this job's injected list.
+		req.ruleRefs = append([]RuleRef(nil), base...)
+		req.ruleBytes = int(total)
+		return nil
+	}
+	if hasRulesSection(req.Prompt) {
+		req.Prompt = insertRulesEntries(req.Prompt, local, bodies)
+	} else {
+		// The hub rendered no library section (no bound rule), so this is the first
+		// section — render it whole with the same header/hints a local job gets.
+		req.Prompt = renderRulesSectionHinted(promptLanguage(cfg, req), selfResultHintKey(*req), req.ScheduleID != "", local, bodies) + req.Prompt
+	}
+	refs := make([]RuleRef, 0, util.CapSum(len(base), len(local)))
+	refs = append(refs, base...)
+	refs = append(refs, local...)
+	req.ruleRefs = refs
+	req.ruleBytes = int(total)
+	return nil
+}
+
+// insertRulesEntries appends rule entries to an EXISTING injected rules section, just
+// before its end marker, keeping the layout renderRulesSectionHinted produces (each
+// entry `### <name>\n<body>\n\n`).
+func insertRulesEntries(prompt string, refs []RuleRef, bodies map[string]string) string {
+	i := strings.Index(prompt, rulesPromptEnd)
+	if i < 0 {
+		return prompt
+	}
+	var b strings.Builder
+	for _, ref := range refs {
+		b.WriteString("### ")
+		b.WriteString(ref.Name)
+		b.WriteString("\n")
+		b.WriteString(bodies[ref.Name])
+		b.WriteString("\n\n")
+	}
+	return prompt[:i] + b.String() + prompt[i:]
 }
 
 // renderRulesSection renders the fixed section: the header, one `### <name>` per
@@ -449,15 +570,24 @@ func insertSkillsManifest(prompt, manifest string) string {
 
 // largestRules names the biggest rules in an over-limit set, largest first (ties
 // broken by name), with their byte counts — the operator needs to know WHICH rule to
-// shorten, not just that the total was too long.
+// shorten, not just that the total was too long. largestRuleSizes is the same over
+// pre-computed sizes (the worker's merged library + local set).
 func largestRules(bodies map[string]string) string {
+	sizes := make(map[string]int, len(bodies))
+	for name, body := range bodies {
+		sizes[name] = len(body)
+	}
+	return largestRuleSizes(sizes)
+}
+
+func largestRuleSizes(sizes map[string]int) string {
 	type entry struct {
 		name string
 		size int
 	}
-	all := make([]entry, 0, len(bodies))
-	for name, body := range bodies {
-		all = append(all, entry{name: name, size: len(body)})
+	all := make([]entry, 0, len(sizes))
+	for name, size := range sizes {
+		all = append(all, entry{name: name, size: size})
 	}
 	sort.Slice(all, func(i, j int) bool {
 		if all[i].size != all[j].size {
@@ -473,4 +603,29 @@ func largestRules(bodies map[string]string) string {
 		parts = append(parts, fmt.Sprintf("%s (%d bytes)", e.name, e.size))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// RuleRefsToWire projects the job's rule refs onto the wire type carried by a worker
+// dispatch (Forward/Dispatch) and the Outcome frame.
+func RuleRefsToWire(in []RuleRef) []wsproto.RuleRef {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]wsproto.RuleRef, 0, len(in))
+	for _, ref := range in {
+		out = append(out, wsproto.RuleRef{Name: ref.Name, SHA256: ref.SHA256, Bytes: ref.Bytes})
+	}
+	return out
+}
+
+// RuleRefsFromWire projects wire rule refs back onto the job's own type.
+func RuleRefsFromWire(in []wsproto.RuleRef) []RuleRef {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]RuleRef, 0, len(in))
+	for _, ref := range in {
+		out = append(out, RuleRef{Name: ref.Name, SHA256: ref.SHA256, Bytes: ref.Bytes})
+	}
+	return out
 }

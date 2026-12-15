@@ -497,6 +497,11 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 	// splitSkillUploads) — the job is dispatched WITHOUT its skills rather than
 	// refused over them, and the omission is reported below.
 	uploads, skillsDropped := splitSkillUploads(f.Uploads, proto, protoKnown)
+	// v35: the executor-local rule sources (project .gofer/RULES.md + tracker prime) are
+	// requested only from a worker that understands the fields. A worker below the
+	// floor ignores them and runs with the hub-rendered library rules alone — the job
+	// still runs, and the omission is recorded below as job.rules_skipped.
+	rulesPending := f.RulesProjectPending && protoKnown && wsproto.SupportsRulesProject(proto)
 	d := wsproto.Dispatch{
 		JobID:          req.JobID,
 		ProjectKey:     f.ProjectKey,
@@ -546,6 +551,10 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 		AllowDetach:    f.AllowDetach,
 		// CFG-16: the worker renders its own tools section and skips it on --no-rules.
 		NoRules: f.NoRules,
+		// v35: the hub rendered only the library rules; the worker reads its own
+		// checkout's project file + tracker prime and merges them into that section.
+		// The refs/cap ride only a peer at the floor (filled below with the flag).
+		RulesProjectPending: rulesPending,
 		// Session relay §9.1 B: the worker starts the pty, so path B's priming text
 		// and the quiet window the hub resolved travel with the dispatch.
 		InitialInput:        f.InitialInput,
@@ -596,6 +605,10 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 		d.ResumedFrom = f.ResumedFrom
 		d.AutoResumeAttempt = f.AutoResumeAttempt
 	}
+	if rulesPending {
+		d.RulesMaxBytes = f.RulesMaxBytes
+		d.Rules = f.Rules
+	}
 	if err := r.dispatchWait(ctx, workerID, d, req.OnJobEvent); err != nil {
 		relayCloseReason = "dispatch_failed"
 		return runner.Result{ExitCode: -1, Err: err}
@@ -629,6 +642,12 @@ func (r *Runner) Run(ctx context.Context, req runner.Request) runner.Result {
 			names = append(names, m.Name)
 		}
 		req.OnJobEvent(runner.EventMCPSkipped, map[string]any{"reason": "worker_protocol", "names": names})
+	}
+	// v35: an older worker cannot read its local project rules / tracker prime, so the
+	// job runs with the hub-rendered library rules alone; say so on the job timeline
+	// (never refuse — G032).
+	if f.RulesProjectPending && !rulesPending && req.OnJobEvent != nil {
+		req.OnJobEvent(runner.EventRulesSkipped, map[string]any{"reason": "worker_protocol"})
 	}
 	// SEC-01: the peer cannot receive the job's credential, so the job runs WITHOUT
 	// one — it can read nothing back from the hub (every `gofer` call inside it gets a
@@ -794,6 +813,9 @@ func OutcomeFrom(o *wsproto.Outcome, workerID string) *runner.Outcome {
 		// uploads there, so its summary is the record of what the job's file steps did.
 		// The hub applies it and pulls the collected bytes (job.pullCollected).
 		Xfer: o.Xfer,
+		// v35: the full rule list the worker injected (library + its own project file
+		// and tracker prime); nil from an old worker leaves the hub's library list alone.
+		Rules: o.Rules,
 	}
 }
 

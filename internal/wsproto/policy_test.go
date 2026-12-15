@@ -35,8 +35,8 @@ func TestPolicyVersionConstants(t *testing.T) {
 	if MinProtocolVersion != 2 {
 		t.Fatalf("MinProtocolVersion = %d, want 2 (must not rise — would evict existing workers)", MinProtocolVersion)
 	}
-	if CurrentProtocolVersion != 34 {
-		t.Fatalf("CurrentProtocolVersion = %d, want 34 (v34 adds dispatch.allow_detach)", CurrentProtocolVersion)
+	if CurrentProtocolVersion != 35 {
+		t.Fatalf("CurrentProtocolVersion = %d, want 35 (v35 adds the executor-local rules dispatch fields)", CurrentProtocolVersion)
 	}
 	if PolicyMinProtocolVersion != 4 {
 		t.Fatalf("PolicyMinProtocolVersion = %d, want 4", PolicyMinProtocolVersion)

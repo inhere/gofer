@@ -74,6 +74,11 @@ type stubJobs struct {
 	gotHosted bool
 	// gotAllowDetach captures the request's allow_detach flag (protocol v34).
 	gotAllowDetach bool
+	// gotRulesPending / gotRulesBase / gotRulesMaxBytes capture the v35 executor-local
+	// rules projection (dispatch → job.Service.Submit).
+	gotRulesPending  bool
+	gotRulesBase     []job.RuleRef
+	gotRulesMaxBytes int
 
 	// interactions returned by GetInteractions (drives the worker→hub open bridge).
 	interactions []job.Interaction
@@ -99,6 +104,9 @@ func (s *stubJobs) Submit(req job.JobRequest) (job.JobResult, error) {
 	s.gotKeepDirLock = req.KeepDirLock
 	s.gotHosted = req.Hosted
 	s.gotAllowDetach = req.AllowDetach
+	s.gotRulesPending = req.RulesProjectPending
+	s.gotRulesBase = req.RulesBase
+	s.gotRulesMaxBytes = req.RulesMaxBytes
 	s.mu.Unlock()
 	if s.submitErr != nil {
 		return job.JobResult{}, s.submitErr

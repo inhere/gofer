@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 变更
+
+- **派往 worker 的 job 改为读执行节点本机的 `.gofer/RULES.md` 与 tracker-prime（gofer-n6qr）**：之前 server 在提交时按自己那份项目目录渲染规则段，worker 上执行的 job 拿到的是 server 本机仓库的规则与记忆；server 没有该项目时规则直接缺失，server 工作区的规则还会混进别人的 job。现在派给 ws-worker 的 job，server 端只渲染规则库绑定的规则并把「项目规则待执行节点补」标记随派发下发（dispatch `rules_project_pending` / `rules_max_bytes` / `rules`，协议 v35）；worker 在自己的项目目录读 `.gofer/RULES.md` 与 tracker-prime，按「库规则 → project 文件 → tracker-prime」的顺序合进同一个规则段，`server.rules_max_bytes` 上限随派发带给 worker 并同样约束两者，超限仍拒绝。worker 把实际注入的完整规则清单经 Outcome 回报（`outcome.rules`），hub 的 job 行 `rules` 与事件（`job.rules_injected`，带 `origin: worker:<id>`）显示实际注入清单。低于 v35 的老 worker 忽略新字段、只运行库规则（不失败），hub 记 `job.rules_skipped {reason: worker_protocol}`。本地 job 与 peer-http 行为不变。
+
 ## [0.234.0] - 2026-12-14
 
 ### 新增

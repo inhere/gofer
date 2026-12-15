@@ -56,7 +56,15 @@ func (s *Service) captureOutcomes(entry *jobEntry, req runner.Request, res runne
 
 	// 远端：执行机已 capture 并经 res.Outcome 回传 → 直接落，不再扫盘（P4）。
 	if res.Outcome != nil {
+		entry.mu.Lock()
+		prevRules := append([]RuleRef(nil), entry.result.Rules...)
+		entry.mu.Unlock()
 		s.applyOutcome(entry, res.Outcome)
+		// v35: the worker reports the rules it ACTUALLY injected (hub library + its own
+		// project file / tracker prime). When that list grew beyond the hub's library
+		// rules, record the full receipt on the host job timeline with its worker origin
+		// so the timeline answers what this job was told to obey.
+		s.reportWorkerRuleReport(req.JobID, prevRules, res.Outcome)
 		if res.Outcome.UncommittedCount > 0 {
 			first := res.Outcome.UncommittedFiles
 			if len(first) > 20 {
@@ -520,6 +528,49 @@ func (s *Service) applyOutcome(entry *jobEntry, o *runner.Outcome) {
 		u := *o.Usage
 		entry.result.Usage = &u
 	}
+	// v35: the worker reports the rules it ACTUALLY injected (hub-rendered library
+	// rules plus the project file and tracker prime read from its own checkout). A
+	// non-empty list replaces the hub's library-only list; an old worker sends none and
+	// the hub keeps what it resolved at submit.
+	if len(o.Rules) > 0 {
+		entry.result.Rules = RuleRefsFromWire(o.Rules)
+	}
+}
+
+// reportWorkerRuleReport records the worker's injected rule list on the host job
+// timeline when it differs from the library-only refs the hub already recorded at submit
+// (v35): {names, bytes?, origin}. Identical lists add no duplicate row.
+func (s *Service) reportWorkerRuleReport(jobID string, prev []RuleRef, o *runner.Outcome) {
+	if len(o.Rules) == 0 {
+		return
+	}
+	reported := RuleRefsFromWire(o.Rules)
+	if len(prev) == len(reported) {
+		same := true
+		for i := range prev {
+			if prev[i].Name != reported[i].Name || prev[i].SHA256 != reported[i].SHA256 {
+				same = false
+				break
+			}
+		}
+		if same {
+			return
+		}
+	}
+	names := make([]string, 0, len(reported))
+	var total int
+	for _, ref := range reported {
+		names = append(names, ref.Name)
+		total += ref.Bytes
+	}
+	detail := map[string]any{"names": names}
+	if total > 0 {
+		detail["bytes"] = total
+	}
+	if o.Source != "" {
+		detail["origin"] = o.Source
+	}
+	s.recordEvent(jobID, EventJobRulesInjected, detail)
 }
 
 // commitsFromRunner copies a remote outcome's commit list onto the job's own type

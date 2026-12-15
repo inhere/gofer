@@ -75,7 +75,11 @@ const (
 	// hub's durable log offsets, so its disconnected-period log tail is re-sent (see
 	// TerminalLogResumeMinProtocolVersion).
 	// v34 adds the optional dispatch.allow_detach (see AllowDetachMinProtocolVersion).
-	CurrentProtocolVersion = 34
+	// v35 adds the optional dispatch.rules_project_pending / rules_max_bytes / rules
+	// fields and outcome.rules (see RulesProjectMinProtocolVersion): the hub renders
+	// only its rule library and the worker reads ITS checkout's .gofer/RULES.md and
+	// tracker prime, reporting the injected rule list back on the outcome.
+	CurrentProtocolVersion = 35
 )
 
 // UpgradeMinProtocolVersion is the first protocol version that can receive a
@@ -204,6 +208,18 @@ const AllowDetachMinProtocolVersion = 34
 
 // SupportsAllowDetach reports whether a worker understands dispatch.allow_detach.
 func SupportsAllowDetach(proto int) bool { return proto >= AllowDetachMinProtocolVersion }
+
+// RulesProjectMinProtocolVersion is the first protocol version whose Dispatch carries
+// the executor-local rule fields (rules_project_pending / rules_max_bytes / rules) and
+// whose Outcome carries rules. A worker below it ignores the fields and runs with the
+// hub-rendered library rules alone; it is NOT refused (G032: no compatibility layer for
+// an old worker, but the job still runs), and the hub records job.rules_skipped
+// {reason:"worker_protocol"} so the omission is visible on the job timeline.
+const RulesProjectMinProtocolVersion = 35
+
+// SupportsRulesProject reports whether a worker understands the executor-local rules
+// dispatch/outcome fields.
+func SupportsRulesProject(proto int) bool { return proto >= RulesProjectMinProtocolVersion }
 
 // ReadDirsMinProtocolVersion is the first protocol version whose Dispatch carries
 // read_dirs. An older worker would ignore the field and run without the requested
@@ -791,6 +807,17 @@ type Dispatch struct {
 	// to skip the section IT renders — its own declared tools (CFG-16). An old worker
 	// ignores the key and lists its tools anyway.
 	NoRules bool `json:"no_rules,omitempty"`
+	// RulesProjectPending (v35) marks a dispatch whose LIBRARY rules the hub already
+	// rendered into Prompt, while the project's `.gofer/RULES.md` and the tracker prime
+	// must be read by the WORKER from its own checkout and merged into the same section.
+	// Rules are the hub-resolved library refs already in the section (with their body
+	// sizes, so the shared cap can name the largest rules) and RulesMaxBytes is the
+	// cap the hub applied (server.rules_max_bytes). Additive: a worker below
+	// RulesProjectMinProtocolVersion ignores all three and runs with the library rules
+	// alone (see job.rules_skipped).
+	RulesProjectPending bool      `json:"rules_project_pending,omitempty"`
+	RulesMaxBytes       int       `json:"rules_max_bytes,omitempty"`
+	Rules               []RuleRef `json:"rules,omitempty"`
 	// InitialInput / InitialInputQuietMs carry path B's priming text and quiet
 	// window (session relay §9.1 B): the worker starts the pty, so the text the hub
 	// wants typed and the window it resolved must arrive with the dispatch. A hub
@@ -891,6 +918,16 @@ type Dispatch struct {
 	// DEPRECATED(v0.92): remove in v0.95; this is the one-shot messenger fallback
 	// retained only for the rolling upgrade window.
 	Messenger *MessengerDispatch `json:"messenger,omitempty"`
+}
+
+// RuleRef identifies one injected rule on the wire: its name, the sha256 of the text
+// that went into the prompt, and (hub→worker only) the body size in bytes so the
+// executor can apply the shared rules_max_bytes cap across library and local rules.
+// A leaf type declared here (like Commit/Usage) so wsproto does not import job.
+type RuleRef struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256,omitempty"`
+	Bytes  int    `json:"bytes,omitempty"`
 }
 
 // MessengerDispatch is the worker-side resident messenger request.
@@ -1077,6 +1114,12 @@ type Outcome struct {
 	// and so the hub forwards it verbatim into jobs.xfer_json. Nil = the job carried no
 	// files (and an old worker never sends it at all).
 	Xfer json.RawMessage `json:"xfer,omitempty"`
+	// Rules (v35) is the rule list the WORKER actually injected: the hub-rendered
+	// library rules followed by the project's `.gofer/RULES.md` and the tracker prime
+	// read from the worker's own checkout. The hub replaces the job row's rules_json with
+	// it; nil / absent (an old worker, or a job with no rules) leaves the hub's own
+	// library list untouched.
+	Rules []RuleRef `json:"rules,omitempty"`
 }
 
 // VerifyResult is the wire form of one job's verify step outcome (SUP-01 B). It is
