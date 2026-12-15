@@ -84,7 +84,7 @@ func buildHubSideSel(t *testing.T, host, root string, newSel func(*wshub.Hub) jo
 				// agent allowlist before dispatch; the worker resolves/executes it);
 				// acpbot for the GATE-01 permission-interaction e2e (same rule); codex
 				// for the SUP-01 E usage e2e (the worker's codex stand-in).
-				AllowedAgents:  []string{"exec", "wrapper", "acpbot", "codex", "slow"},
+				AllowedAgents:  []string{"exec", "wrapper", "acpbot", "codex", "slow", "echo"},
 				AllowedRunners: []string{"remote-w1"},
 				AllowExec:      true,
 			},
@@ -158,6 +158,9 @@ type workerSideOpts struct {
 	// EXECUTING checkout to be something specific (SUP-01 C: a real git repository,
 	// so base_sha/commits are captured against real state) prepares it here.
 	PrepareHost func(host string)
+	// MutateConfig, when set, edits the worker's own config after the fixture defaults
+	// (e.g. to add a test agent or a project entry the test needs).
+	MutateConfig func(cfg *config.Config)
 }
 
 // buildWorkerSideJobsOpts is buildWorkerSideJobs with an explicit client wiring.
@@ -200,6 +203,9 @@ func buildWorkerSideURLs(t *testing.T, hubURLs []string, opts workerSideOpts) (*
 		projectCfg := cfg.Projects["alpha"]
 		projectCfg.MaxConcurrentJobs = opts.ExecMaxConcurrent
 		cfg.Projects["alpha"] = projectCfg
+	}
+	if opts.MutateConfig != nil {
+		opts.MutateConfig(cfg)
 	}
 	projReg := project.NewRegistry(cfg, "")
 	agentReg := agent.NewRegistry(cfg)

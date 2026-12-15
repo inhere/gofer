@@ -6,8 +6,8 @@ import (
 )
 
 func TestMessengerDispatchRoundTripsAtProtocolV14(t *testing.T) {
-	if CurrentProtocolVersion != 34 {
-		t.Fatalf("CurrentProtocolVersion = %d, want 34 (v34 adds dispatch.allow_detach)", CurrentProtocolVersion)
+	if CurrentProtocolVersion != 35 {
+		t.Fatalf("CurrentProtocolVersion = %d, want 35 (v35 adds the executor-local rules dispatch fields)", CurrentProtocolVersion)
 	}
 	if SupportsMessenger(MessengerMinProtocolVersion - 1) {
 		t.Fatal("v13 must not claim resident messenger support")

@@ -186,11 +186,16 @@ func (cl *Client) handleDispatch(ctx context.Context, sessionURL string, d wspro
 		MCP:         job.MCPNamesFromWire(d.MCP),
 		MCPSpecs:    job.MCPSpecsFromWire(d.MCP),
 		MCPResolved: true,
-		// JOB-06①: the hub rendered the MANDATORY rules into the prompt it is handing
-		// over, so this side must not resolve or inject its own — a worker whose config
-		// binds other rules would otherwise append a second section to a prompt that
-		// already carries the submitting machine's discipline.
-		RulesResolved: true,
+		// JOB-06①: the hub rendered its rule-library part into Prompt and sent those refs + the
+		// cap on the dispatch; this machine must nonetheless read its OWN checkout's
+		// `.gofer/RULES.md` and tracker prime (v35) when RulesProjectPending is set, merging
+		// them into that section. RulesResolved stays true so the prompt sections the hub
+		// already appended are not added a second time; the pending flag is what makes
+		// resolveRules take the executor-local branch before skipping.
+		RulesResolved:       true,
+		RulesProjectPending: d.RulesProjectPending,
+		RulesBase:           job.RuleRefsFromWire(d.Rules),
+		RulesMaxBytes:       d.RulesMaxBytes,
 		// JOB-11 / AUTO-05: the hub decided whether this job holds the exclusive lock of
 		// its (worker-local) working directory and after how long silence kills it, so
 		// apply that decision here — the worker's own server.dir_lock / stall defaults
@@ -461,13 +466,16 @@ func outcomeFrame(remoteJobID string, final job.JobResult) (wsproto.Outcome, boo
 		// XFER-01 X2：文件步骤在这台机器上跑（上传落它的 cwd、collect 匹配它的 cwd），
 		// 摘要随产出回传 host；host 据此落 xfer_json 并把 collect 到的文件拉回去。
 		Xfer: xferToFrame(final.Xfer),
+		// v35: the rules this worker ACTUALLY injected (hub library + its own project
+		// file / tracker prime); the hub replaces the job row's library-only list with it.
+		Rules: job.RuleRefsToWire(final.Rules),
 	}
 	if final.ArtifactsJSON != "" {
 		o.Artifacts = json.RawMessage(final.ArtifactsJSON)
 	}
 	send := o.RenderedCommand != "" || o.ResultJSON != "" || o.DiffSummary != "" || o.UncommittedCount > 0 || len(o.Artifacts) > 0 ||
 		o.SessionID != "" || o.WorktreePath != "" || o.BaseSHA != "" || len(o.Commits) > 0 || o.Verify != nil ||
-		o.Usage != nil || len(o.Xfer) > 0 || o.SessionEndReason != ""
+		o.Usage != nil || len(o.Xfer) > 0 || o.SessionEndReason != "" || len(o.Rules) > 0
 	return o, send
 }
 

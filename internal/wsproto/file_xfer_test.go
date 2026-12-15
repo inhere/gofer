@@ -9,8 +9,8 @@ import "testing"
 // version (v25 since the optional absolute-path report, which is still ABOVE the v9
 // floor — the floor is what gates the capability, never the current version).
 func TestFileXferRoundTripAndSupports(t *testing.T) {
-	if CurrentProtocolVersion != 34 {
-		t.Fatalf("CurrentProtocolVersion = %d, want 34 (v34 adds dispatch.allow_detach)", CurrentProtocolVersion)
+	if CurrentProtocolVersion != 35 {
+		t.Fatalf("CurrentProtocolVersion = %d, want 35 (v35 adds the executor-local rules dispatch fields)", CurrentProtocolVersion)
 	}
 	if FileXferMinProtocolVersion != 9 {
 		t.Fatalf("FileXferMinProtocolVersion = %d, want 9", FileXferMinProtocolVersion)

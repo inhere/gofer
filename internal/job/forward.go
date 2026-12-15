@@ -77,6 +77,14 @@ func remoteForward(req JobRequest, prompt string, timeoutSec int, runReq runner.
 		// CFG-16: `--no-rules` also turns off the tools section the EXECUTING
 		// machine renders, so the switch travels with the job.
 		NoRules: req.NoRules,
+		// v35: for a ws-worker dispatch the hub rendered only the library rules into
+		// Prompt; the worker reads its own checkout's `.gofer/RULES.md` and tracker prime
+		// and merges them into that section. Rules is the library ref list already in the
+		// section (with body byte counts) and RulesMaxBytes the cap the worker applies to
+		// library + local rules alike.
+		RulesProjectPending: req.RulesProjectPending,
+		RulesMaxBytes:       req.RulesMaxBytes,
+		Rules:               RuleRefsToWire(req.ruleRefs),
 		// P2: the resolved target worker (explicit req.WorkerID or label-selected
 		// in selectTargetWorker). Empty for peer-http and for worker jobs relying
 		// on the runner's configured default (D4).

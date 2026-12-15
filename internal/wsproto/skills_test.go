@@ -11,8 +11,8 @@ import (
 // worker that predates the base field would place a skill in the working tree, so
 // the hub must be able to tell the two fleets apart by version alone.
 func TestSkillsProtocolFloor(t *testing.T) {
-	if CurrentProtocolVersion != 34 {
-		t.Fatalf("CurrentProtocolVersion = %d, want 34 (v34 adds dispatch.allow_detach)", CurrentProtocolVersion)
+	if CurrentProtocolVersion != 35 {
+		t.Fatalf("CurrentProtocolVersion = %d, want 35 (v35 adds the executor-local rules dispatch fields)", CurrentProtocolVersion)
 	}
 	if SkillsMinProtocolVersion != 10 {
 		t.Fatalf("SkillsMinProtocolVersion = %d, want 10", SkillsMinProtocolVersion)

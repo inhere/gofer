@@ -71,6 +71,12 @@ const EventCancelRequested = "job.cancel_requested"
 // job.EventJobSkillsSkipped aliases it.
 const EventSkillsSkipped = "job.skills_skipped"
 
+// EventRulesSkipped is the job event a worker runner records when the executor-local
+// rule sources cannot be requested from the target worker (its protocol predates the
+// dispatch fields): {reason:"worker_protocol"}. The job still runs with the hub-rendered
+// library rules alone. job.EventJobRulesSkipped aliases this constant.
+const EventRulesSkipped = "job.rules_skipped"
+
 // EventMCPSkipped records that a dispatched job's MCP servers were not sent because the
 // worker's protocol predates them (MCP-06).
 const EventMCPSkipped = "job.mcp_skipped"
@@ -623,6 +629,16 @@ type Forward struct {
 	// sections it renders itself (its declared tools, CFG-16). The rules were already
 	// decided — and skipped — by the submitting machine.
 	NoRules bool
+	// RulesProjectPending asks the executing WORKER to read its own checkout's
+	// `.gofer/RULES.md` and tracker prime and merge them into the hub-rendered rules
+	// section (order: library rules → project file → tracker prime). Rules carries the
+	// hub-resolved library refs already in the section (with their body sizes) and
+	// RulesMaxBytes is the total cap (server.rules_max_bytes) the worker must apply to
+	// library + local rules alike. All three ride Dispatch only for a worker at
+	// wsproto.RulesProjectMinProtocolVersion or above.
+	RulesProjectPending bool
+	RulesMaxBytes       int
+	Rules               []wsproto.RuleRef
 	// WorkerID is the resolved target worker for a runner=worker job (P2 dynamic
 	// routing): the explicit req.WorkerID or the one auto-selected from labels.
 	// Empty for peer-http forwards and for worker jobs that rely on the runner's
@@ -826,6 +842,11 @@ type Outcome struct {
 	// type, and runner stays a cycle-free leaf. The job service unmarshals it into
 	// job.XferSummary.
 	Xfer json.RawMessage `json:"xfer,omitempty"`
+	// Rules is the full list of rules the EXECUTING worker injected (hub-rendered
+	// library rules plus the project file and tracker prime read from its checkout).
+	// Nil = not reported (an old worker, or a run where the rules were fixed by the
+	// hub alone); the hub then keeps the library refs it resolved itself.
+	Rules []wsproto.RuleRef `json:"rules,omitempty"`
 }
 
 // VerifyResult is the outcome of one job's verify step (SUP-01 B): the argv that
