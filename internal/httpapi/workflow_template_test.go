@@ -22,8 +22,6 @@ import (
 func templateFixtureYAML(t *testing.T, projectDir, storeRoot string) string {
 	t.Helper()
 	return fmt.Sprintf(`server:
-  governance:
-    require_admin_capability: true
   callers:
     - id: web-admin
       token: %s
@@ -355,7 +353,6 @@ func TestWorkflowTemplateWriteRespectsCeiling(t *testing.T) {
 		Callers: []config.CallerConfig{{
 			ID: "lim", Token: scopedToken, Ceiling: &config.CallerCeiling{Projects: []string{"other"}},
 		}},
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
 	}, func(cfg *config.Config) {
 		cfg.Projects["seed"] = config.ProjectConfig{
 			HostPath: projectDir, AllowedAgents: []string{"exec"},

@@ -732,12 +732,10 @@ func TestWakeupCreateRequiresResumePermission(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	clk := &fakeClock{}
-	gateOn := true
 	cfg := &config.Config{
 		Server: config.ServerConfig{
-			Governance: config.GovernanceConfig{RequireAnswerCapability: gateOn},
 			Callers: []config.CallerConfig{
-				{ID: "alice", CanAnswer: true},
+				{ID: "alice"},
 				{ID: "bob"},
 			},
 		},
@@ -759,8 +757,8 @@ func TestWakeupCreateRequiresResumePermission(t *testing.T) {
 	})
 	spec := WakeupSpec{JobID: src.ID, Kind: jobstore.WakeupKindAt, At: clk.unix + 600, Instruction: "again"}
 
-	// A gate that refuses everyone: the capability gate ON refuses bob, who owns neither the
-	// job nor job.wake.others.
+	// A gate that refuses everyone: it refuses bob, who owns neither the job nor
+	// job.wake.others.
 	refuseAll := func(JobResult) bool { return false }
 	if _, err := s.CreateWakeup(spec, "bob", refuseAll); !errors.Is(err, ErrWakeupForbidden) {
 		t.Fatalf("CreateWakeup(bob) error = %v, want ErrWakeupForbidden", err)
@@ -780,14 +778,10 @@ func TestWakeupCreateRequiresResumePermission(t *testing.T) {
 		t.Fatalf("DeleteWakeup(bob) error = %v, want ErrWakeupForbidden", err)
 	}
 
-	// With the answer gate OFF (the default) the permission job.wake.others is derived for
-	// the `users` subject, so the entry layer admits any authenticated caller — that is the
-	// gate AllowAllWakeups stands for here.
-	cfg2 := *cfg
-	cfg2.Server.Governance.RequireAnswerCapability = false
-	s.Reload(&cfg2)
+	// Where the permission job.wake.others is held (the default grant of `users`), the entry
+	// layer admits any authenticated caller — that is the gate AllowAllWakeups stands for here.
 	if _, err := s.CreateWakeup(WakeupSpec{JobID: src.ID, Kind: jobstore.WakeupKindAt, At: clk.unix + 1200}, "bob", AllowAllWakeups); err != nil {
-		t.Fatalf("CreateWakeup(bob) with the gate off: %v", err)
+		t.Fatalf("CreateWakeup(bob) with the permission held: %v", err)
 	}
 	// A nil gate is fail-closed: an entry that cannot decide does not open the bypass.
 	if _, err := s.CreateWakeup(WakeupSpec{JobID: src.ID, Kind: jobstore.WakeupKindAt, At: clk.unix + 1500}, "bob", nil); !errors.Is(err, ErrWakeupForbidden) {

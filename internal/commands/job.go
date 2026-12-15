@@ -3818,8 +3818,7 @@ var approvalSessionEnvKeys = append(append([]string(nil), client.AgentSessionEnv
 // session (any approvalSessionEnvKeys variable set) it refuses locally and offers no
 // way around it: an agent must never approve the work it held for a person. This is a
 // guard rail, not a security boundary — the server cannot tell a container agent from
-// its person when both use one user token (give the agent its own token and turn on
-// governance.require_answer_capability for real separation).
+// its person when both use one user token (give the agent its own caller and take the answer permissions back from `users` for real separation).
 func runJobApprove(c *gcli.Command, _ []string) error {
 	id := argID(c)
 	if id == "" {

@@ -1167,7 +1167,7 @@ type ServerConfig struct {
 	// Tunnel is the hub-side tunnel VISIBILITY policy (TUN-03). It governs only how
 	// long a `gofer tun forward` registration is reported on GET
 	// /v1/tunnels/forwarders; the forwarding itself stays governed by worker.tunnel
-	// and the caller's can_tunnel. Read per request (see
+	// and the `tunnel.open` permission. Read per request (see
 	// ServerTunnelConfig.EffectiveForwarderTTL), so a hot edit applies to the next one.
 	Tunnel ServerTunnelConfig `yaml:"tunnel,omitempty"`
 	// DeliveryCheck is the optional server-side structured delivery checker. Disabled by default.
@@ -1895,34 +1895,6 @@ type GovernanceConfig struct {
 	// DefaultRateBurst is the token-bucket capacity when the caller has no own
 	// RateBurst. <= 0 falls back to max(1, ceil(rate)) at use time (CallerRate).
 	DefaultRateBurst int `yaml:"default_rate_burst,omitempty"`
-	// RequireAnswerCapability was the switch for the answer permissions (interaction
-	// answer/punt): on = only can_answer callers, off = every caller.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
-	// v0.231 converted this switch's state into database grants (internal/authz
-	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
-	RequireAnswerCapability bool `yaml:"require_answer_capability,omitempty"`
-	// RequireAdminCapability was the switch for the admin permissions (config/project
-	// edits): on = only root administrators, off = every caller.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
-	// v0.231 converted this switch's state into database grants (internal/authz
-	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
-	RequireAdminCapability bool `yaml:"require_admin_capability,omitempty"`
-	// RequireAttachCapability was the switch for interactive attach (`job.attach`): on =
-	// only can_attach callers, off = every caller.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
-	// v0.231 converted this switch's state into database grants (internal/authz
-	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
-	RequireAttachCapability bool `yaml:"require_attach_capability,omitempty"`
-	// RequireTunnelCapability was the switch for tunnels (`tunnel.open`): on = only
-	// can_tunnel callers, off = every caller.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. No longer decides anything: the first start of
-	// v0.231 converted this switch's state into database grants (internal/authz
-	// legacy_caps.go) and the key is only read by that one-time conversion. Delete it.
-	RequireTunnelCapability bool `yaml:"require_tunnel_capability,omitempty"`
 	// AttachOrigins is the Origin allowlist for attach websocket requests.
 	AttachOrigins []string `yaml:"attach_origins,omitempty"`
 }
@@ -2222,29 +2194,11 @@ type CallerConfig struct {
 	Name     string `yaml:"name,omitempty"`
 	Token    string `yaml:"token,omitempty"`
 	TokenEnv string `yaml:"token_env,omitempty"`
-	// CanAnswer let this caller answer/punt interactions while
-	// governance.require_answer_capability was enabled.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. Only read by the one-time conversion into
-	// database grants (`interaction.answer`, `job.review`, `job.wake.others`,
-	// `session.reply.others` for `caller:<id>`); no longer decides anything.
-	CanAnswer bool `yaml:"can_answer,omitempty"`
 	// CanAdmin makes this caller a root administrator.
 	//
 	// can_admin is NOT deprecated: it is what names a root administrator (design §2),
 	// which holds every permission and is the only subject that may manage grants.
 	CanAdmin bool `yaml:"can_admin,omitempty"`
-	// CanAttach let this caller attach to interactive sessions while
-	// governance.require_attach_capability was enabled.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. Only read by the one-time conversion into a
-	// `job.attach` database grant for `caller:<id>`; no longer decides anything.
-	CanAttach bool `yaml:"can_attach,omitempty"`
-	// CanTunnel let this caller open TCP tunnels while governance required it.
-	//
-	// DEPRECATED(v0.231): remove in v0.234. Only read by the one-time conversion into a
-	// `tunnel.open` database grant for `caller:<id>`; no longer decides anything.
-	CanTunnel bool `yaml:"can_tunnel,omitempty"`
 	// E17 per-caller quota overrides (design §7.1). Each 0/empty value falls back to
 	// the server.governance default; if that is also 0 the dimension is unlimited
 	// (向后兼容). A value > 0 wins over the governance default.

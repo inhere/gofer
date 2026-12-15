@@ -22,10 +22,6 @@ func TestWSPinnedToConnectTimeCeiling(t *testing.T) {
 				{ID: "lim", Token: ceilTokLim, Ceiling: limCeil},
 				{ID: "plain", Token: ceilTokPlain, Ceiling: plainCeil},
 			},
-			Governance: config.GovernanceConfig{
-				RequireAnswerCapability: true, RequireAdminCapability: true,
-				RequireAttachCapability: true, RequireTunnelCapability: true,
-			},
 		}
 	}
 

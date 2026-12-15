@@ -61,10 +61,6 @@ func TestTransferOfOthersIsTheRootsAlone(t *testing.T) {
 			{ID: "bob", Token: "tok-bob"},
 			{ID: "root", Token: "tok-root", CanAdmin: true},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, xfer.Limits{})
 
 	// Alice pulls a file back from the executing host; the row records HER as the caller.

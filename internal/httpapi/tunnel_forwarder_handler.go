@@ -24,7 +24,7 @@ import (
 // on its own.
 //
 // It is DISPLAY state. Registering grants nothing: a connection still authenticates
-// against the bearer token + can_tunnel, and the worker still applies its own tunnel
+// against the bearer token + the tunnel.open permission, and the worker still applies its own tunnel
 // allowlist (the same boundary SEC-02 drew).
 
 // forwarderSpecBody is one rule as a client sends it. It mirrors tunnel.ForwardSpec

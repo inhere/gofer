@@ -228,7 +228,7 @@ func (s *Server) handleWorkerTunnelConnect(c *rux.Context) {
 // The HTTP way of opening a tunnel would make the SERVER the caller: it dials its own
 // /v1/tunnels/connect with the server's own bearer token, so the tunnel is judged and recorded
 // as the server's caller (default) — the hosted forwarder's starter is never asked, and with
-// require_tunnel_capability on the server's own caller may not even hold the capability.
+// the tunnel group taken back from `users` the server's own caller may not even hold tunnel.open.
 // Here the rendezvous (s.tunnels / s.hub) is driven directly, the caller-side websocket is an
 // in-process pair (tunnel.PipePair) and the server-side end is spliced with the worker's data
 // connection exactly like the HTTP endpoint does. Everything is keyed by callerID, the STARTER

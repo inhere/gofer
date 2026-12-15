@@ -140,13 +140,12 @@ func skillLibraryNames(t *testing.T, lib *skill.Store) []string {
 // TestSkillsHTTPRequiresAdminForWrites pins the route gate on all three skill
 // writes (design §一): each is `Require(skills.write)` (authz_routes.go), so the reader is refused
 // with the permission named, and the gate is the ONLY difference — the same calls succeed as an
-// admin (with require_admin_capability ON, the can_admin caller is the root administrator and
-// holds every permission), and the refused ones left the library untouched.
+// admin (the admin group taken back from every user-class caller, the can_admin caller is the root
+// administrator and holds every permission), and the refused ones left the library untouched.
 func TestSkillsHTTPRequiresAdminForWrites(t *testing.T) {
 	t.Parallel()
 	cfg := &config.Config{
 		Server: config.ServerConfig{
-			Governance: config.GovernanceConfig{RequireAdminCapability: true},
 			Callers: []config.CallerConfig{
 				{ID: "reader", Token: "reader-token"},
 				{ID: "admin", Token: "admin-token", CanAdmin: true},
@@ -154,6 +153,7 @@ func TestSkillsHTTPRequiresAdminForWrites(t *testing.T) {
 		},
 	}
 	s, lib := newSkillsTestServer(t, cfg)
+	closeGate(t, s, gateAdmin)
 
 	// A skill that already exists, so update/delete have a real target: a 403 is then
 	// the only reason they could not have taken effect.

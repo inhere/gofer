@@ -224,13 +224,11 @@ func TestLoadInteractiveAndCastConfigSucceeds(t *testing.T) {
 	write(t, p, `
 server:
   governance:
-    require_attach_capability: true
     attach_origins:
       - "example.com"
   callers:
     - id: operator
       token: op
-      can_attach: true
 storage:
   cast:
     retention_ttl_hours: 24

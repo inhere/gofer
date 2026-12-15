@@ -847,7 +847,7 @@ server:
     default_caller_max_concurrent: 4  # 限流 / 并发的全局兜底（权限不在这里设）
 ```
 
-- 权限改成一份固定名称的目录（`job.submit`、`tunnel.open`、`config.write`……），每条 `/v1` 路由声明它需要哪些权限。**`can_answer` / `can_attach` / `can_tunnel` 与四个 `require_*` 开关不再生效**：升级后第一次启动时，它们当时的状态被一次性转成数据库授权（开关关闭或没写 = 把该组权限授给全体用户；开关打开 = 不授给全体用户，只把该组授给带对应能力位的调用方），之后权限完全由根管理员、数据库授权和会话授权决定，可在 web「设置 → 权限」或 `gofer auth grant` 增删。配置里还留着这些键不会报错，启动日志会提示「已不生效，可以删除」。
+- 权限改成一份固定名称的目录（`job.submit`、`tunnel.open`、`config.write`……），每条 `/v1` 路由声明它需要哪些权限。配置里不再有推出权限的键：新建的部署一开始就把答复 / 验收 / 唤醒、`job.attach`、`tunnel.open` 与管理类（`config.write` 等）几组授给全体用户，之后权限完全由根管理员、数据库授权和会话授权决定，可在 web「设置 → 权限」或 `gofer auth grant` 增删（收回某组再单独发给某个调用方，就是只让指定调用方持有）。**旧的 `can_answer` / `can_attach` / `can_tunnel` 能力位与四个 `governance.require_*_capability` 开关已移除**：配置里还留着这些键，加载会直接报错并指出是哪个键，删掉即可（旧版本升级时它们当时的状态已转成数据库授权，不会丢）。
 - **`can_admin` 是根管理员**：持有目录里的全部权限 —— 答复 / 验收 / 开隧道 / 接入终端，也能代答他人终端会话、回答他人终端的工具权限提示、attach 无主 job。只声明 `server.token`、不写 `callers` 的部署里那个 `default` 就是根管理员；`allow_empty_token` 且没有 callers 的部署没有根管理员（那里的权限只读，没人能管理授权）。
 - **`name` 是可选显示名**（只改显示）：job / 授权 / 审计里记的仍是 `id`，权限判定也只认 `id`，没有数据迁移。加载时去首尾空白，非空时在所有 caller 间唯一（忽略大小写）、至多 64 个字符、不含控制字符，否则配置校验拒绝。主 token 的调用方 `default` 的显示名写在 `id: default` 那一项上。`gofer auth whoami` 与 web（设置 → 权限、配置页的 callers 表）显示名称，悬停可见 id；没配 `name` 就显示 id。
 - 调用方 id 与 worker id 不得重名：`server.callers[].id` 撞上 `server.workers` 的键时配置校验直接拒绝。

@@ -182,21 +182,21 @@ func TestPushSubscriptionCRUD(t *testing.T) {
 // TestPushActionButtonsFollowTheAnswerPermission is the 旁路关闭 case of plan T1.5b (design §3
 // 「有意不保持现状」3): a notification's action button belongs to a caller holding
 // interaction.answer, checked at MINT time and again at REDEEM time. The operator tightening
-// the deployment (the answer gate going on while alice declares no can_answer) kills the button
+// the deployment (the answer group being taken back from `users`) kills the button
 // already sitting on the lock screen, without waiting for a new notification — and the same
 // reload re-reads the user list a notification is sent to (design §6).
 func TestPushActionButtonsFollowTheAnswerPermission(t *testing.T) {
 	t.Parallel()
 	clock := &pushTestClock{now: time.Unix(1_800_000_000, 0)}
-	// The shipped default: the answer gate is off, so the upgrade conversion granted
-	// interaction.answer to `users` and alice may answer.
+	// The shipped default: a new deployment grants interaction.answer to `users`, so alice
+	// may answer.
 	s := newTestServerCfg(t, config.ServerConfig{Callers: []config.CallerConfig{
 		{ID: "alice", Token: "tok-alice"},
 		{ID: "bob", Token: "tok-bob"},
 	}})
 	push := attachPushService(t, s, []string{"alice", "bob"}, clock, false)
 	if !s.MayAnswerInteraction("alice") || !s.MayAnswerInteraction("bob") {
-		t.Fatal("with the answer gate off every user caller holds the converted interaction.answer grant")
+		t.Fatal("by default every user caller holds the interaction.answer grant")
 	}
 	jobID := submitRunningJobTok(t, s, "tok-alice")
 	interaction := createPushPermission(t, s, jobID, "tok-alice")
@@ -205,10 +205,9 @@ func TestPushActionButtonsFollowTheAnswerPermission(t *testing.T) {
 		t.Fatalf("mint while alice may answer: %v", err)
 	}
 
-	// The operator tightens the deployment: the `users` grant of interaction.answer (the
-	// upgrade conversion of the closed answer gate) is revoked on the web, and bob's caller
+	// The operator tightens the deployment: the `users` grant of interaction.answer is revoked on the web, and bob's caller
 	// is gone. The reload swaps the whole snapshot a request (or a notification) reads.
-	if _, ok, err := s.jobs.Meta().RevokeAuthGrant("legacy-caps:users:"+authz.PermInteractionAnswer, "test"); err != nil || !ok {
+	if _, ok, err := s.jobs.Meta().RevokeAuthGrant("seed:users:"+authz.PermInteractionAnswer, "test"); err != nil || !ok {
 		t.Fatalf("revoke the users grant of interaction.answer: ok=%v err=%v", ok, err)
 	}
 	s.SetServerConfig(&config.ServerConfig{

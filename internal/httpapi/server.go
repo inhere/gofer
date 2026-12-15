@@ -630,20 +630,14 @@ func countDisabledCallers(cfg *config.ServerConfig) (int, map[string]bool) {
 	return n, ids
 }
 
-// logSnapshotHints writes the two hints of design §3「配置推出」 to log: a deployment
-// without a root administrator (permissions can only be read there, nobody can manage
-// grants), and a configuration that still uses the deprecated capability bits /
-// governance switches of the old style (G032). It takes its logger as an argument so a
-// test can capture the hints without touching the global logger.
+// logSnapshotHints writes the hint of design §3「配置推出」 to log: a deployment without a
+// root administrator (permissions can only be read there, nobody can manage grants). It
+// takes its logger as an argument so a test can capture the hint without touching the
+// global logger.
 func logSnapshotHints(log *slog.Logger, derived *authz.Derivation) {
 	if len(derived.Roots()) == 0 {
 		log.Warn("httpapi: this deployment has no root administrator, so permission grants cannot be managed",
 			"hint", "give a caller `can_admin: true`, or keep the single server token")
-	}
-	for _, dep := range derived.Deprecations() {
-		log.Warn("httpapi: this config key no longer takes effect: it was converted into database grants "+
-			"at the first upgrade start and can be deleted (manage permissions on the web)",
-			"key", dep.Key, "caller", dep.Caller, "remove_in", authz.DeprecatedRemoveIn)
 	}
 }
 
@@ -1811,8 +1805,7 @@ func (s *Server) buildRouter() *rux.Router {
 		r.POST("/jobs/{id}/result", s.handleSubmitJobResult)
 
 		// GATE-01 S3 人工验收：accept/reject 是人对交付物的裁决（agent 永远不能 accept
-		// 自己的工作）。仅 user caller（worker 403）；governance.require_answer_capability
-		// 开启时需 can_answer。reject {note,resume?} 可带 resume 以 note 为 prompt 续投。
+		// 自己的工作）。仅 user caller（worker 403）；需要 job.review 权限。reject {note,resume?} 可带 resume 以 note 为 prompt 续投。
 		r.POST("/jobs/{id}/accept", s.handleAcceptJob)
 		r.POST("/jobs/{id}/reject", s.handleRejectJob)
 		// gofer-9b1b 待批 job：批准是人的动作（同 accept 的调用方规则；job 凭据一律 403）。

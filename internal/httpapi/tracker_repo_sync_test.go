@@ -294,8 +294,8 @@ func TestTrackerRepoDelete(t *testing.T) {
 			{ID: "alice", Token: "tok-user"},
 			{ID: "admin", Token: "tok-admin", CanAdmin: true},
 		},
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
 	}, map[string]config.AgentConfig{"exec": {Type: agent.TypeExec}}, nil)
+	closeGate(t, s, gateAdmin)
 	s.SetTrackerStore(s.jobs.Meta())
 	jobTok := seedJobToken(t, s, submitExecJob(t, s, "tok-admin").ID, jobstore.JobCredentialMember, "")
 	if resp := do(t, s, http.MethodDelete, "/v1/tracker/repos/tr-gone", jobTok, nil); resp.StatusCode != http.StatusForbidden {

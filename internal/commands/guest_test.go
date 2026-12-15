@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/agent"
-	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/guest/guesttest"
@@ -63,9 +62,6 @@ func guestTestServer(t *testing.T, scan guest.SecretScanner) (serverURL, session
 	jobs := job.NewService(cfg, projects, agents, runners, st, nil)
 	eng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(eng)
-	if _, err := jobs.Meta().ApplyLegacyCapabilityGrants(authz.LegacyCapabilityGrants(&cfg.Server)); err != nil {
-		t.Fatalf("seed grants: %v", err)
-	}
 	sessionID = "sess-guest-cli"
 	now := time.Now().Unix()
 	if _, err := jobs.Meta().UpsertAgentSession(jobstore.AgentSession{

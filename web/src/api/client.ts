@@ -1327,7 +1327,7 @@ export function rejectJob(id: string, reason: string, resume = false, expect = '
 }
 
 // 批准待批 job（gofer-9b1b）：awaiting_approval → queued，同一 job id 照常执行。仅人类可调用
-// （job 凭据 / worker token 403，开了 governance.require_answer_capability 还要 can_answer）。
+// （job 凭据 / worker token 403；还需要 job.review 权限）。
 // 409 = 已不在待批（被人处理过 / 已过期 / 已撤回）或请求在等待期间变了；503 = 服务升级排空中。
 export function approveJob(id: string, note?: string, expect = ''): Promise<Job> {
   return request<Job>(`/v1/jobs/${encodeURIComponent(id)}/approve`, {

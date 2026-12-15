@@ -147,10 +147,6 @@ func TestCeilingMetaFiltersRunners(t *testing.T) {
 			{ID: "lim", Token: ceilTokLim, Ceiling: &config.CallerCeiling{Projects: []string{"p1"}, Runners: []string{"local"}}},
 			{ID: "plain", Token: ceilTokPlain},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, func(cfg *config.Config) {
 		for _, p := range []string{"p1", "p2"} {
 			cfg.Projects[p] = config.ProjectConfig{

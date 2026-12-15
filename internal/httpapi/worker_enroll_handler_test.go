@@ -91,7 +91,7 @@ func (e *enrollEnv) Record(kind, enrollID, actor string) {
 
 func newEnrollEnv(t *testing.T, enabled bool, trusted ...string) *enrollEnv {
 	t.Helper()
-	sc := adminGroupConfig(false)
+	sc := adminGroupConfig()
 	sc.WorkerEnrollment.TrustedProxies = trusted
 	s := newTestServerCfg(t, sc)
 	st, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "enroll.db"))
@@ -432,9 +432,8 @@ func TestEnrollAdminRoutesRefuseNonPeopleAndMissingPermission(t *testing.T) {
 	}
 
 	// Without worker.manage a person is refused too (the permission is not implied).
-	sc := adminGroupConfig(true)
 	gated := newEnrollEnv(t, true)
-	gated.s = newTestServerCfg(t, sc)
+	gated.s = newGatedAdminServer(t)
 	svc, _ := workerenroll.New(workerenroll.Options{Store: gated.store, Registrar: gated, Audit: gated, Config: gated})
 	gated.s.SetWorkerEnrollment(svc)
 	for _, r := range routes {

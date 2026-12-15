@@ -1829,10 +1829,6 @@ func TestInHandlerReverseCases(t *testing.T) {
 			{ID: "alice", Token: "tok-alice"},
 			{ID: "bob", Token: "tok-bob"},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 		// The worker the T1.5h upgrade case targets: a configured id walks past the route's
 		// target lookup to the permission its body decides (see adminGroupConfig).
 		Workers: map[string]config.WorkerAuthConfig{adminCaseWorkerID: {Token: "tok-case-worker"}},

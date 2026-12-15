@@ -20,7 +20,7 @@ import (
 // and carries nothing.
 func newSplitTokenServer(t *testing.T) *Server {
 	t.Helper()
-	return newTestServerCfg(t, config.ServerConfig{
+	s := newTestServerCfg(t, config.ServerConfig{
 		Token: "tok-default",
 		Callers: []config.CallerConfig{
 			{ID: "default", CanAdmin: true},
@@ -29,9 +29,10 @@ func newSplitTokenServer(t *testing.T) *Server {
 			// features (it may not take a session over, nor touch another plan).
 			{ID: "other", Token: "tok-other"},
 		},
-		Workers:    map[string]config.WorkerAuthConfig{"w1": {Token: "tok-worker"}},
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
+		Workers: map[string]config.WorkerAuthConfig{"w1": {Token: "tok-worker"}},
 	})
+	closeGate(t, s, gateAdmin)
+	return s
 }
 
 func registerSessionAs(t *testing.T, s *Server, token, sid string) sessionView {

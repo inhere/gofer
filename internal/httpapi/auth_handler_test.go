@@ -78,8 +78,8 @@ func TestAuthWhoamiReportsPermissionsAndSources(t *testing.T) {
 	if got := sourced[authz.PermJobSubmit].GrantID; got != "seed:users:"+authz.PermJobSubmit {
 		t.Errorf("%s grant = %q, want the seeded row", authz.PermJobSubmit, got)
 	}
-	// The admin group is a database grant now too (the upgrade conversion of the closed
-	// require_admin_capability switch), revocable like any other.
+	// The admin group is a database grant too (a new deployment grants it to `users`),
+	// revocable like any other.
 	if got := sourced[authz.PermConfigWrite].Source; got != sourceDB {
 		t.Errorf("%s source = %q, want %q", authz.PermConfigWrite, got, sourceDB)
 	}
@@ -344,10 +344,10 @@ func TestAuthGrantListShowsDerivedAndNewPermissions(t *testing.T) {
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
-			{ID: "alice", Token: "tok-alice", CanAnswer: true},
+			{ID: "alice", Token: "tok-alice"},
 		},
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
 	})
+	closeGate(t, s, gateAnswer, "alice")
 
 	var list authGrantsView
 	decode(t, do(t, s, http.MethodGet, "/v1/auth/grants", "tok-root", nil), &list)
@@ -372,26 +372,25 @@ func TestAuthGrantListShowsDerivedAndNewPermissions(t *testing.T) {
 	if seeded != 1 {
 		t.Errorf("the seeded %s is missing from the grant list", authz.PermJobSubmit)
 	}
-	// Nothing is derived from the configuration any more: the half is empty, and the old
-	// switch state shows up as ordinary database rows (the conversion of the open answer
-	// gate: the group for the bit holder, nothing for `users`; the closed admin gate: the
-	// admin group for `users`).
+	// Nothing is derived from the configuration: the half is empty, and the state of each
+	// group shows up as ordinary database rows (the answer group taken back from `users` and
+	// handed to alice; the admin group still granted to `users`, as a new deployment has it).
 	if len(list.Derived) != 0 {
 		t.Errorf("the config derives no grants any more: %+v", list.Derived)
 	}
 	has := func(subject, perm string) bool {
 		for _, g := range list.Grants {
-			if g.Subject == subject && slices.Contains(g.Permissions, perm) {
+			if g.Active && g.Subject == subject && slices.Contains(g.Permissions, perm) {
 				return true
 			}
 		}
 		return false
 	}
 	if !has(jobstore.SubjectUsers, authz.PermConfigWrite) {
-		t.Error("the closed admin gate must have become a `users` grant of config.write")
+		t.Error("a new deployment grants config.write to `users`")
 	}
 	if has(jobstore.SubjectUsers, authz.PermJobReview) {
-		t.Error("the open answer gate must not grant the answer group to `users`")
+		t.Error("the answer group was taken back from `users`")
 	}
 	for _, p := range []string{authz.PermJobReview, authz.PermSessionReplyOthers} {
 		if !has("caller:alice", p) {
@@ -484,13 +483,12 @@ func TestAuthGrantCreateValidation(t *testing.T) {
 			}
 		})
 	}
-	// Nothing was written by any of them: only the seed and the upgrade conversion of the
-	// old switches are in the table.
+	// Nothing was written by any of them: only the seed and the fresh-install defaults are in the table.
 	rows, err := st.ListAuthGrants()
 	if err != nil {
 		t.Fatalf("list grants: %v", err)
 	}
-	if len(rows) != len(authz.Seeded(authz.SeedV1))+len(authz.Seeded(authz.SeedV2))+len(authz.Seeded(authz.SeedV3))+len(authz.LegacyCapabilityGrants(s.serverCfg())) {
+	if len(rows) != len(authz.Seeded(authz.SeedV1))+len(authz.Seeded(authz.SeedV2))+len(authz.Seeded(authz.SeedV3))+len(authz.FreshInstallUserGrants()) {
 		t.Errorf("a refused create wrote a row: %d rows in auth_grants", len(rows))
 	}
 

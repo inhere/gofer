@@ -53,8 +53,6 @@ func configWriteFixture(t *testing.T) (yamlText, hostDir, storeRoot string) {
 	return fmt.Sprintf(`# gofer config (hand-annotated fixture)
 server:
   max_job_timeout_sec: 3600
-  governance:
-    require_admin_capability: true
   callers:
     - id: web-admin
       token: %s
@@ -115,6 +113,8 @@ func newConfigWriteTestServer(t *testing.T, yamlText string, det agent.Detector)
 	drainOnCleanup(t, cr.Jobs)
 	s := New(&cfg.Server, "", false, cr.Jobs, cr.Workflow(), cr.Projects, cr.Agents, nil, cfg.Runners, nil, nil)
 	s.SetConfigWriter(cr)
+	// The fixture's deployment keeps the administrative group to the root administrator.
+	closeGate(t, s, gateAdmin)
 	return s, cr, cfgPath
 }
 

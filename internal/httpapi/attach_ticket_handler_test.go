@@ -58,7 +58,7 @@ func postAttachTicket(t *testing.T, s *Server, id, token, mode string) (*http.Re
 func TestAttachTicketCanAttachOwnJob(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}},
+		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 	})
 	addAttachTicketLiveJob(t, s, "job-own", "alice")
 
@@ -78,12 +78,12 @@ func TestAttachTicketCanAttachOwnJob(t *testing.T) {
 func TestAttachTicketRequireAttachCapabilityRejectsCallerWithoutCapability(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Governance: config.GovernanceConfig{RequireAttachCapability: true},
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: "tok-alice"},
-			{ID: "operator", Token: "tok-operator", CanAttach: true},
+			{ID: "operator", Token: "tok-operator"},
 		},
 	})
+	closeGate(t, s, gateAttach, "operator")
 	addAttachTicketJob(t, s, "job-owned", "alice")
 
 	resp, _ := postAttachTicket(t, s, "job-owned", "tok-alice", "")
@@ -153,7 +153,7 @@ func TestAttachTicketLegacyEmptyCallerJobRequiresAdmin(t *testing.T) {
 func TestAttachTicketRejectsNonInteractiveTerminalAndMissingRelay(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}},
+		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 	})
 	addAttachTicketJob(t, s, "job-no-relay", "alice")
 	resp, _ := postAttachTicket(t, s, "job-no-relay", "tok-alice", "")
@@ -188,7 +188,7 @@ func TestAttachTicketRejectsNonInteractiveTerminalAndMissingRelay(t *testing.T) 
 func TestAttachTicketRejectsWorkerToken(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}},
+		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 		Workers: map[string]config.WorkerAuthConfig{
 			"w1": {Token: "tok-worker"},
 		},
@@ -231,7 +231,7 @@ func TestAttachTicketStoreIssueSweepsExpired(t *testing.T) {
 func TestAttachTicketUnknownJobReturns404(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
-		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice", CanAttach: true}},
+		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 	})
 
 	resp, _ := postAttachTicket(t, s, "missing", "tok-alice", "")

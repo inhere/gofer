@@ -204,10 +204,6 @@ type governanceView struct {
 	DefaultCallerMaxConcurrent int      `json:"default_caller_max_concurrent"`
 	DefaultRateLimit           float64  `json:"default_rate_limit"`
 	DefaultRateBurst           int      `json:"default_rate_burst"`
-	RequireAnswerCapability    bool     `json:"require_answer_capability"`
-	RequireAdminCapability     bool     `json:"require_admin_capability"`
-	RequireAttachCapability    bool     `json:"require_attach_capability"`
-	RequireTunnelCapability    bool     `json:"require_tunnel_capability"`
 	AttachOrigins              []string `json:"attach_origins"`
 }
 
@@ -223,10 +219,7 @@ type callerConfigView struct {
 	Disabled          bool    `json:"disabled,omitempty"`
 	TokenSet          bool    `json:"token_set"`
 	TokenHint         string  `json:"token_hint,omitempty"`
-	CanAnswer         bool    `json:"can_answer"`
 	CanAdmin          bool    `json:"can_admin"`
-	CanAttach         bool    `json:"can_attach"`
-	CanTunnel         bool    `json:"can_tunnel"`
 	MaxConcurrentJobs int     `json:"max_concurrent_jobs,omitempty"`
 	RateLimit         float64 `json:"rate_limit,omitempty"`
 	RateBurst         int     `json:"rate_burst,omitempty"`
@@ -611,10 +604,6 @@ func buildServerConfigView(sc config.ServerConfig) serverConfigView {
 			DefaultCallerMaxConcurrent: sc.Governance.DefaultCallerMaxConcurrent,
 			DefaultRateLimit:           sc.Governance.DefaultRateLimit,
 			DefaultRateBurst:           sc.Governance.DefaultRateBurst,
-			RequireAnswerCapability:    sc.Governance.RequireAnswerCapability,
-			RequireAdminCapability:     sc.Governance.RequireAdminCapability,
-			RequireAttachCapability:    sc.Governance.RequireAttachCapability,
-			RequireTunnelCapability:    sc.Governance.RequireTunnelCapability,
 			AttachOrigins:              nonNil(sc.Governance.AttachOrigins),
 		},
 		Callers: buildCallerViews(sc.Callers),
@@ -697,10 +686,7 @@ func buildCallerViews(in []config.CallerConfig) []callerConfigView {
 			TokenSet:          cc.Token != "" || cc.TokenEnv != "" || cc.TokenHash != "",
 			TokenHint:         cc.TokenHint,
 			Disabled:          cc.Disabled,
-			CanAnswer:         cc.CanAnswer,
 			CanAdmin:          cc.CanAdmin,
-			CanAttach:         cc.CanAttach,
-			CanTunnel:         cc.CanTunnel,
 			MaxConcurrentJobs: cc.MaxConcurrentJobs,
 			RateLimit:         cc.RateLimit,
 			RateBurst:         cc.RateBurst,

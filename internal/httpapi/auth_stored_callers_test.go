@@ -279,10 +279,6 @@ func TestDisabledStoredCallerKeepsItsGrants(t *testing.T) {
 			storedCaller("dbuser", "gct-dbuser-token"),
 		},
 		// Every gate CLOSED, so the caller holds exactly what the database grants say.
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}
 	s := newTestServerCfg(t, enabled)
 	grant := grantCaller(t, s, "dbuser", authz.PermTunnelOpen, 0)

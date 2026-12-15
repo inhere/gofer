@@ -50,7 +50,6 @@ func newReviewServer(t *testing.T, sc config.ServerConfig) *Server {
 		t.Fatalf("open jobstore: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	applyLegacyCaps(t, st, &cfg.Server)
 	jobs := drainOnCleanup(t, job.NewService(cfg, projects, agents, runners, st, nil))
 	eng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(eng)
@@ -179,10 +178,10 @@ func TestAcceptJobRequiresCanAnswerWhenGoverned(t *testing.T) {
 		Token: testToken,
 		Callers: []config.CallerConfig{
 			{ID: "readonly", Token: "tok-readonly"},
-			{ID: "operator", Token: "tok-operator", CanAnswer: true},
+			{ID: "operator", Token: "tok-operator"},
 		},
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
 	})
+	closeGate(t, s, gateAnswer, "operator")
 	created := submitReviewJob(t, s, "tok-readonly")
 
 	resp := do(t, s, http.MethodPost, "/v1/jobs/"+created.ID+"/accept", "tok-readonly", nil)

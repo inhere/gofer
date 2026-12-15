@@ -24,7 +24,7 @@ func gatedEnroll(t *testing.T, withPending bool) *enrollEnv {
 	if withPending {
 		e.request("198.51.100.7:1")
 	}
-	e.s = newTestServerCfg(t, adminGroupConfig(true))
+	e.s = newGatedAdminServer(t)
 	svc, err := workerenroll.New(workerenroll.Options{Store: e.store, Registrar: e, Audit: e, Config: e})
 	if err != nil {
 		t.Fatal(err)

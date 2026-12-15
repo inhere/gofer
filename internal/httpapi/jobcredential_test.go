@@ -75,7 +75,6 @@ func newCredentialServer(t *testing.T, sc config.ServerConfig, agents map[string
 		t.Fatalf("open jobstore: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	applyLegacyCaps(t, st, &cfg.Server)
 	jobs := drainOnCleanup(t, job.NewService(cfg, projects, agentReg, runners, st, nil))
 	eng := workflow.NewEngine(jobs)
 	jobs.SetWorkflow(eng)

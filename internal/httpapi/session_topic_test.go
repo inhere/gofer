@@ -31,10 +31,6 @@ func topicServer(t *testing.T) *Server {
 			{ID: "bob", Token: "tok-bob"},
 		},
 		Workers: map[string]config.WorkerAuthConfig{"w1": {Token: "tok-worker"}},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, func(cfg *config.Config) {
 		p := cfg.Projects["self"]
 		p.ContainerPath = topicCtrRoot

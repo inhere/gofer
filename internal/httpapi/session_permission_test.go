@@ -45,10 +45,10 @@ func TestSessionPermissionHTTP(t *testing.T) {
 	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}, {ID: "bob", Token: "tok-bob"},
-			{ID: "helper", Token: "tok-helper", CanAnswer: true}},
-		Governance: config.GovernanceConfig{RequireAnswerCapability: true},
-		Workers:    map[string]config.WorkerAuthConfig{"worker-1": {Token: "tok-worker"}},
+			{ID: "helper", Token: "tok-helper"}},
+		Workers: map[string]config.WorkerAuthConfig{"worker-1": {Token: "tok-worker"}},
 	})
+	closeGate(t, s, gateAnswer, "helper")
 	sid := "sid-perm"
 	for _, step := range []struct {
 		path string

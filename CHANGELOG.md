@@ -15,12 +15,17 @@
 
 - **worker 提交阶段记录的事件现在会镜像到 hub 的 job 时间线**：派给 ws-worker 的 job，worker 本机 `Submit` 在登记「hub id → 本地 id」映射之前记下的事件（如项目 `.gofer/RULES.md` 读不了时的 `job.rules_skipped {reason: project_file_unreachable}`、`--worktree` 的 `job.worktree_links`）之前找不到映射被静默丢弃，hub 看不到规则为什么没注入。现在本地 job 一分配出 id 就能查到它对应的 hub job，这些事件按发生顺序、不重复地送达，并带 `origin: worker:<id>`；这两类事件也加入了镜像白名单。Submit 失败时不留任何登记，派发仍照旧向 hub 报失败。
 - **plan 开了通知时，用 `--plan` / `--todo` 手动提交的 job 结束也会通知监督会话**：之前只有 plan 自己派发的 job 带上 plan 的通知开关，监督会话用 `job run --todo` 分派的活结束时不通知，`plan show` 却显示 notify: on。job 自己写了 `--notify` / `--notify-session` 时以 job 的为准；监督会话已不存在时丢弃通知并在 job 时间线记 `job.notify_dropped`，不拒绝提交。
+- **全新安装第一次启动不再提示「旧能力位和开关已转成数据库授权」**：这条提示只该出现在真的从旧版本升级、配置里还带着旧键的部署上，而全新部署（空数据库、`gofer init server` 生成的配置）也会打印它（`grants=14`），让人以为配置里有什么要清理的。原因是新部署默认的那 14 项授权（答复 / 验收 / 唤醒、`job.attach`、`tunnel.open`、管理类各组，授给全体用户）当时是靠这个一次性转换写进去的；现在改为建库时直接种入，数量与内容和以前完全一致（有回归测试逐项对照），之前已经转换过的库不受影响。
 
 ### 变更
 
 - **`/v1/stats` 的各表行数改为缓存 1 分钟**：控制台「Server DB」卡片的行数是看板数字，大库上逐表 `COUNT(*)` 是这个接口最慢的部分；现在一次完整统计的结果复用 1 分钟（被时间预算截断的不缓存），文件大小与页数仍实时读取。
 - **派往 worker 的 job 改为读执行节点本机的 `.gofer/RULES.md` 与 tracker-prime（gofer-n6qr）**：之前 server 在提交时按自己那份项目目录渲染规则段，worker 上执行的 job 拿到的是 server 本机仓库的规则与记忆；server 没有该项目时规则直接缺失，server 工作区的规则还会混进别人的 job。现在派给 ws-worker 的 job，server 端只渲染规则库绑定的规则并把「项目规则待执行节点补」标记随派发下发（dispatch `rules_project_pending` / `rules_max_bytes` / `rules`，协议 v35）；worker 在自己的项目目录读 `.gofer/RULES.md` 与 tracker-prime，按「库规则 → project 文件 → tracker-prime」的顺序合进同一个规则段，`server.rules_max_bytes` 上限随派发带给 worker 并同样约束两者，超限仍拒绝。worker 把实际注入的完整规则清单经 Outcome 回报（`outcome.rules`），hub 的 job 行 `rules` 与事件（`job.rules_injected`，带 `origin: worker:<id>`）显示实际注入清单。低于 v35 的老 worker 忽略新字段、只运行库规则（不失败），hub 记 `job.rules_skipped {reason: worker_protocol}`。本地 job 与 peer-http 行为不变。
 - **CLI 生成的模板注释与安装提示跟随 CLI 语言**：`gofer wf init verify|release` 写出的 YAML、`gofer worker init` 写出的 worker.yaml 注释（含 tools 示例）、`gofer init hooks` 的安装提示，以及 `-d` 后台启动失败报错、Windows 后台进程告警、job 凭据 scope 提示不再写死中文：英文环境（`GOFER_LANG` → 系统语言 → `en`）整份输出英文，zh-CN 环境保持原来的中文文案；生成的 YAML 键与结构不变。
+
+### 移除
+
+- **旧的权限开关与能力位彻底移除（G032，v0.231 起标记、到期）**：`server.governance.require_answer_capability` / `require_admin_capability` / `require_attach_capability` / `require_tunnel_capability` 与 `server.callers[].can_answer` / `can_attach` / `can_tunnel` 不再被识别，配置里残留任何一个，加载（`gofer serve`、`gofer config validate`、热载）都会直接报错并指出具体的键，删掉即可；`can_admin` 与 `governance.default_*` 等不受影响。一次性的「旧键转数据库授权」迁移同时移除：v0.231 起启动过的库早已转换完成，授权留在数据库里不动；**还没升到过 v0.231 的旧库不要直接跳到本版本**，先升到 v0.234 启动一次。`GET /v1/config` 的响应不再带这七个字段，web 配置页的 governance 面板与调用方表同步去掉了对应项。权限的管理方式不变：web「设置 → 权限」或 `gofer auth grant`。
 
 ## [0.234.0] - 2026-12-14
 

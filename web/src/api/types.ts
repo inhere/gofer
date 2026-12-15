@@ -1028,10 +1028,6 @@ export interface GovernanceView {
   default_caller_max_concurrent: number
   default_rate_limit: number
   default_rate_burst: number
-  require_answer_capability: boolean
-  require_admin_capability: boolean
-  require_attach_capability?: boolean
-  require_tunnel_capability?: boolean
   attach_origins?: string[]
 }
 
@@ -1046,10 +1042,7 @@ export interface CallerConfigView {
   token_set: boolean
   // token_hint：`gct_…1234`，只够区分两个 token。
   token_hint?: string
-  can_answer: boolean
   can_admin: boolean
-  can_attach?: boolean
-  can_tunnel?: boolean
   max_concurrent_jobs?: number
   rate_limit?: number
   rate_burst?: number

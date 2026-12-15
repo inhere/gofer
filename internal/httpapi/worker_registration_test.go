@@ -25,10 +25,9 @@ func (w *registrationWriter) ReloadConfigReport() (config.ReloadResult, error) {
 
 func TestRegisterWorkerConflict(t *testing.T) {
 	cfg := &config.Config{Server: config.ServerConfig{
-		Token:      "user-token",
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
-		Callers:    []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
-		Workers:    map[string]config.WorkerAuthConfig{"w1": {Token: "old-token"}},
+		Token:   "user-token",
+		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
+		Workers: map[string]config.WorkerAuthConfig{"w1": {Token: "old-token"}},
 	}, Runners: map[string]config.RunnerConfig{"w1": {Type: "worker", WorkerID: "w1"}}}
 	s := newRegistrationServer(t, cfg)
 	body := map[string]any{"worker_id": "w1"}
@@ -40,9 +39,8 @@ func TestRegisterWorkerConflict(t *testing.T) {
 
 func TestRegisterWorkerSavesOnlyDeclaredKeys(t *testing.T) {
 	cfg := &config.Config{Server: config.ServerConfig{
-		Token:      "user-token",
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
-		Callers:    []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
+		Token:   "user-token",
+		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
 	}, Runners: map[string]config.RunnerConfig{}, Projects: map[string]config.ProjectConfig{
 		"p": {AllowedRunners: []string{"local"}},
 	}}
@@ -72,9 +70,8 @@ func TestRegisterWorkerSavesOnlyDeclaredKeys(t *testing.T) {
 
 func TestRegisterWorkerKeepsImplicitLocalRunner(t *testing.T) {
 	cfg := &config.Config{Server: config.ServerConfig{
-		Token:      "user-token",
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
-		Callers:    []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
+		Token:   "user-token",
+		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
 	}, Runners: map[string]config.RunnerConfig{}, Projects: map[string]config.ProjectConfig{"p": {}}}
 	s := newRegistrationServer(t, cfg)
 	resp := do(t, s, http.MethodPost, "/v1/workers", "admin-token", map[string]any{
@@ -91,10 +88,9 @@ func TestRegisterWorkerKeepsImplicitLocalRunner(t *testing.T) {
 
 func TestRemoveWorkerDisconnects(t *testing.T) {
 	cfg := &config.Config{Server: config.ServerConfig{
-		Token:      "user-token",
-		Governance: config.GovernanceConfig{RequireAdminCapability: true},
-		Callers:    []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
-		Workers:    map[string]config.WorkerAuthConfig{"w1": {Token: "worker-token"}},
+		Token:   "user-token",
+		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
+		Workers: map[string]config.WorkerAuthConfig{"w1": {Token: "worker-token"}},
 	}, Runners: map[string]config.RunnerConfig{"w1": {Type: "worker", WorkerID: "w1"}}, Projects: map[string]config.ProjectConfig{
 		"p": {AllowedRunners: []string{"local", "w1"}},
 	}}
@@ -128,9 +124,8 @@ func newRegistrationServer(t *testing.T, cfg *config.Config) *Server {
 func TestRegisterWorkerRejectsReservedID(t *testing.T) {
 	for _, id := range []string{"server", "local", "Server", " LOCAL "} {
 		cfg := &config.Config{Server: config.ServerConfig{
-			Token:      "user-token",
-			Governance: config.GovernanceConfig{RequireAdminCapability: true},
-			Callers:    []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
+			Token:   "user-token",
+			Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
 		}, Runners: map[string]config.RunnerConfig{}}
 		s := newRegistrationServer(t, cfg)
 		resp := do(t, s, http.MethodPost, "/v1/workers", "admin-token", map[string]any{"worker_id": id})

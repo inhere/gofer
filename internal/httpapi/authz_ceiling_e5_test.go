@@ -38,10 +38,6 @@ func TestCeilingJobsListPaginatesInScope(t *testing.T) {
 			{ID: "mul", Token: "tok-mul", Ceiling: &config.CallerCeiling{Projects: []string{"p*"}}},
 			{ID: "plain", Token: ceilTokPlain},
 		},
-		Governance: config.GovernanceConfig{
-			RequireAnswerCapability: true, RequireAdminCapability: true,
-			RequireAttachCapability: true, RequireTunnelCapability: true,
-		},
 	}, func(cfg *config.Config) {
 		for _, p := range []string{"p1", "p2"} {
 			cfg.Projects[p] = config.ProjectConfig{

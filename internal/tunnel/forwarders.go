@@ -45,7 +45,7 @@ const CapStop = "stop"
 // it listens on, where it runs and who registered it.
 //
 // It is DISPLAY state only. Registering grants no forwarding capability: a connection
-// still goes through the ordinary tunnel auth (bearer token, can_tunnel) and the
+// still goes through the ordinary tunnel auth (bearer token, tunnel.open permission) and the
 // worker's own allowlist, exactly as before this registry existed.
 type ForwarderRegistration struct {
 	// ID is hub-assigned ("fw-<8hex>"); a client never chooses it.
