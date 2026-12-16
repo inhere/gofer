@@ -186,7 +186,7 @@ gofer session mail ack <id> [--done] # 收件方轻量确认：已收到；--don
 gofer session mail pause <sid>       # 暂停该会话信件送达（信件继续排队）
 gofer session mail resume <sid>      # 恢复送达，按原顺序继续
 gofer session mail reply <id> <正文>  # 回信：同一对话串，送回发件方（唯一的回复途径）
-gofer session mail cancel <id>      # 撤回还没送达的信（待指派的信被撤回时，它在收集箱里的条目一并丢弃）
+gofer session mail cancel <id>      # 撤回还没送达的信（待指派的信被撤回时，它在收集箱里的条目一并丢弃；反过来，收集箱条目被丢弃、归档或分派时，记在它上面的待指派信也自动撤回）
 ```
 
 ```bash

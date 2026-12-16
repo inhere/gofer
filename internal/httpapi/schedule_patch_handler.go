@@ -39,12 +39,16 @@ type patchScheduleReq struct {
 	Context *string `json:"context"`
 	// Target is "seat:<seat id>" or "" (back to submitting the stored request as a job).
 	Target *string `json:"target"`
+	// NotifySession is the session each run tells when it ends (the stored request's
+	// notify_session); "" turns the notification off.
+	NotifySession *string `json:"notify_session"`
 }
 
 // patchScheduleEditable are the only body keys PATCH accepts.
 var patchScheduleEditable = map[string]bool{
 	"cron": true, "at": true, "title": true, "params": true, "enabled": true, "timeout_sec": true,
 	"overlap": true, "max_runs": true, "max_failures": true, "missing_receipt_alert": true, "precheck": true, "context": true, "target": true,
+	"notify_session": true,
 }
 
 // patchScheduleForbiddenKeys is the identity half: sending one of these is a 400 that says
@@ -129,8 +133,8 @@ func (s *Server) handlePatchSchedule(c *rux.Context) {
 		}
 		upd.Target = strings.TrimSpace(*req.Target)
 	}
-	if _, seatTarget := jobstore.SeatOfScheduleTarget(upd.Target); seatTarget && (req.TimeoutSec != nil || req.Precheck != nil) {
-		writeError(c, http.StatusBadRequest, "invalid schedule patch", "a seat schedule only delivers its text: timeout_sec and precheck are not supported")
+	if _, seatTarget := jobstore.SeatOfScheduleTarget(upd.Target); seatTarget && (req.TimeoutSec != nil || req.Precheck != nil || req.NotifySession != nil) {
+		writeError(c, http.StatusBadRequest, "invalid schedule patch", "a seat schedule only delivers its text: timeout_sec, precheck and notify_session are not supported")
 		return
 	}
 
@@ -175,17 +179,26 @@ func (s *Server) handlePatchSchedule(c *rux.Context) {
 		}
 		upd.ParamsJSON = paramsJSON
 	}
-	if req.TimeoutSec != nil {
+	if req.TimeoutSec != nil || req.NotifySession != nil {
+		// Both edit the stored request: decode it once so one PATCH carrying both keeps both.
 		var stored job.JobRequest
 		if err := json.Unmarshal([]byte(rec.RequestJSON), &stored); err != nil {
 			writeError(c, http.StatusBadRequest, "invalid schedule request", err.Error())
 			return
 		}
-		if *req.TimeoutSec < 0 {
-			writeError(c, http.StatusBadRequest, "invalid schedule patch", "timeout_sec must be >= 0")
-			return
+		if req.TimeoutSec != nil {
+			if *req.TimeoutSec < 0 {
+				writeError(c, http.StatusBadRequest, "invalid schedule patch", "timeout_sec must be >= 0")
+				return
+			}
+			stored.TimeoutSec = *req.TimeoutSec
 		}
-		stored.TimeoutSec = *req.TimeoutSec
+		if req.NotifySession != nil {
+			// A run is gofer's own submit: a session that is gone by then only drops the
+			// notice (job.notify_dropped), so the address is not checked here.
+			sid := strings.TrimSpace(*req.NotifySession)
+			stored.Notify, stored.NotifySession = sid != "", sid
+		}
 		if err := s.validateScheduleRequest(stored); err != nil {
 			writeError(c, scheduleStatus(err), "invalid schedule request", err.Error())
 			return

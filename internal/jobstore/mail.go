@@ -775,6 +775,8 @@ type ListMailOpts struct {
 	BroadcastID int64
 	// ReplyTo selects the answers to one letter (reply_to = id); 0 does not filter.
 	ReplyTo int64
+	// CaptureItemID selects the letters recorded on (or sent out of) one capture-box item.
+	CaptureItemID string
 	// BeforeID keeps only letters older than that id (id < BeforeID); 0 does not filter.
 	// It is the "older than this one" cursor of a paged conversation (id grows with time).
 	BeforeID int64
@@ -817,6 +819,7 @@ func (s *Store) ListMail(opts ListMailOpts) ([]Mail, error) {
 	add("from_id", opts.FromID)
 	add("from_caller", opts.FromCaller)
 	add("thread_id", opts.ThreadID)
+	add("capture_item_id", opts.CaptureItemID)
 	if opts.BroadcastID > 0 {
 		where = append(where, "broadcast_id=?")
 		args = append(args, opts.BroadcastID)

@@ -717,6 +717,9 @@ type PatchScheduleRequest struct {
 	// leaves it alone.
 	Precheck json.RawMessage `json:"precheck,omitempty"`
 	Context  *string         `json:"context,omitempty"`
+	// NotifySession is the session each run tells when it ends; a pointer to "" turns the
+	// notification off, nil leaves it alone.
+	NotifySession *string `json:"notify_session,omitempty"`
 }
 
 // PatchSchedule edits a schedule in place and returns the updated view.

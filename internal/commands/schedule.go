@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -56,6 +57,11 @@ var scheduleOpts = struct {
 	precheckTimeout       int
 	precheckSkipUnchanged bool
 	clearPrecheck         bool
+	// editNotify / editNotifySession / editNoNotify set or clear, on edit, the session each
+	// run tells when it ends (add uses the job run flags --notify / --notify-session).
+	editNotify        bool
+	editNotifySession string
+	editNoNotify      bool
 }{}
 
 // NewScheduleCmd builds the `schedule` command group. It talks to the running
@@ -145,6 +151,9 @@ func NewScheduleCmd() *gcli.Command {
 					c.StrOpt(&scheduleOpts.editTimeout, "timeout", "", "", "new job timeout in seconds (0 = server default)")
 					c.BoolOpt(&scheduleOpts.editEnable, "enable", "", false, "turn the schedule on")
 					c.BoolOpt(&scheduleOpts.editDisable, "disable", "", false, "turn the schedule off")
+					c.BoolOpt(&scheduleOpts.editNotify, "notify", "", false, "tell the agent session this command runs in when each run ends (or the one --notify-session names)")
+					c.StrOpt(&scheduleOpts.editNotifySession, "notify-session", "", "", "session id each run tells when it ends")
+					c.BoolOpt(&scheduleOpts.editNoNotify, "no-notify", "", false, "stop telling a session when a run ends")
 					c.AddArg("id", "schedule id", true)
 				},
 				Func: runScheduleEdit,
@@ -202,6 +211,8 @@ func bindScheduleAddFlags(c *gcli.Command) {
 	c.StrOpt(&jobRunOpts.plan, "plan", "", "", "attach the job to a plan (grouping key)")
 	c.StrOpt(&jobRunOpts.role, "role", "", "", "role preset: fills agent/system_prompt/project/tags when unset")
 	c.StrOpt(&jobRunOpts.systemPrompt, "system-prompt", "", "", "resident system prompt injected via the agent")
+	c.BoolOpt(&jobRunOpts.notify, "notify", "", false, "tell a session when each run ends: the agent session this command runs in, unless --notify-session names one")
+	c.StrOpt(&jobRunOpts.notifySession, "notify-session", "", "", "session id each run tells when it ends (implies --notify); a session that is gone by then only drops the notice")
 	bindScheduleParamFlags(c)
 	bindScheduleHealthFlags(c)
 	bindSchedulePrecheckFlags(c)
@@ -678,12 +689,35 @@ func runScheduleEdit(c *gcli.Command, _ []string) error {
 		req.Params = &params
 		touched = true
 	}
+	notifyAsked := scheduleOpts.editNotify || strings.TrimSpace(scheduleOpts.editNotifySession) != ""
+	if notifyAsked && scheduleOpts.editNoNotify {
+		return fmt.Errorf("--no-notify cannot be combined with --notify / --notify-session")
+	}
+	if notifyAsked || scheduleOpts.editNoNotify {
+		touched = true
+	}
 	if !touched {
-		return fmt.Errorf("nothing to change: give at least one of --cron, --at, --title, --param-def, --params-file, --timeout, --enable, --disable, --overlap, --max-runs, --max-failures, --precheck, --clear-precheck, --context")
+		return fmt.Errorf("nothing to change: give at least one of --cron, --at, --title, --param-def, --params-file, --timeout, --enable, --disable, --overlap, --max-runs, --max-failures, --precheck, --clear-precheck, --context, --notify, --notify-session, --no-notify")
 	}
 	cli, err := newClient(config.InputCfgFile, jobConnOpts.server, jobConnOpts.token)
 	if err != nil {
 		return err
+	}
+	if scheduleOpts.editNoNotify {
+		none := ""
+		req.NotifySession = &none
+	} else if notifyAsked {
+		sid := strings.TrimSpace(scheduleOpts.editNotifySession)
+		if sid == "" {
+			// --notify alone: the agent session this command runs in (as on `job run`).
+			if bind := cli.LookupCurrentAgentSession(os.Getenv, ""); bind.Bound() {
+				sid = bind.Session.SessionID
+			}
+		}
+		if sid == "" {
+			return errors.New(cliText("cli.job.err.notify_no_session"))
+		}
+		req.NotifySession = &sid
 	}
 	s, err := cli.PatchSchedule(id, req)
 	if err != nil {

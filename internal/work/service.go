@@ -698,6 +698,7 @@ func (s *Service) Update(id string, p jobstore.WorkItemPatch, expectedRev int64,
 	if err == nil && p.Status != nil {
 		s.maybeAutoHandoff(id, prev.Status, w.Status, by)
 		s.notifyEnteredNeedsMe(prev.Status, w, i18n.T(s.lang(w.ProjectKey), "work.notify.marked_needs_me", "by", by))
+		s.withdrawHeldLetters(prev.Status, w, by)
 	}
 	return w, err
 }
