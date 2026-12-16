@@ -124,6 +124,10 @@ func (s *seatStub) handler() http.Handler {
 // seatTestStub starts the stub and points the CLI's connection flags at it.
 func seatTestStub(t *testing.T, s *seatStub) {
 	t.Helper()
+	// The seat commands bind package-level flag structs: a --ref from an earlier test would
+	// otherwise reach a later `seat bind` that gives none (seen under -shuffle=on).
+	resetFlagGlobals()
+	t.Cleanup(resetFlagGlobals)
 	srv := httptest.NewServer(s.handler())
 	t.Cleanup(srv.Close)
 	jobConnOpts.server, jobConnOpts.token = srv.URL, "tok"
