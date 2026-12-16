@@ -11,6 +11,8 @@
 
 ## [未发布]
 
+## [0.235.0] - 2026-12-16
+
 ### 修复
 
 - **worker 提交阶段记录的事件现在会镜像到 hub 的 job 时间线**：派给 ws-worker 的 job，worker 本机 `Submit` 在登记「hub id → 本地 id」映射之前记下的事件（如项目 `.gofer/RULES.md` 读不了时的 `job.rules_skipped {reason: project_file_unreachable}`、`--worktree` 的 `job.worktree_links`）之前找不到映射被静默丢弃，hub 看不到规则为什么没注入。现在本地 job 一分配出 id 就能查到它对应的 hub job，这些事件按发生顺序、不重复地送达，并带 `origin: worker:<id>`；这两类事件也加入了镜像白名单。Submit 失败时不留任何登记，派发仍照旧向 hub 报失败。
