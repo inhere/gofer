@@ -105,3 +105,38 @@ func TestListUpgradeRestartBlockersNamesBlockers(t *testing.T) {
 		t.Fatalf("limited blockers = %+v, %v", got, err)
 	}
 }
+
+// TestUpgradeCensusIgnoresUnstartedMessengerJobs: a session-messenger job that has not
+// started (queued behind an absent worker) only carries a message that is re-sent after
+// the restart, so it must not hold the drain; a started one, and an unstarted job of any
+// other kind, still block.
+func TestUpgradeCensusIgnoresUnstartedMessengerJobs(t *testing.T) {
+	s := openTest(t)
+	for _, c := range []struct{ id, status, tags string }{
+		{"msgr-queued", "queued", `["session-messenger"]`},
+		{"msgr-waiting", "waiting_dir", `["session-messenger","x"]`},
+		{"msgr-running", "running", `["session-messenger"]`},
+		{"plain-queued", "queued", `["session-messengers"]`},
+		{"untagged-queued", "queued", ``},
+	} {
+		rec := sampleJob(c.id, "self", 1)
+		rec.Status, rec.TagsJSON = c.status, c.tags
+		if err := s.UpsertJob(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.ListUpgradeRestartBlockers(nil, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, b := range got {
+		ids[b.ID] = true
+	}
+	if len(got) != 3 || !ids["msgr-running"] || !ids["plain-queued"] || !ids["untagged-queued"] {
+		t.Fatalf("blockers = %+v, want msgr-running, plain-queued, untagged-queued only", got)
+	}
+	if n, err := s.CountUpgradeRestartBlockers(nil, nil); err != nil || n != 3 {
+		t.Fatalf("count = %d, %v (want 3)", n, err)
+	}
+}

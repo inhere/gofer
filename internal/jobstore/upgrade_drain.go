@@ -33,9 +33,16 @@ const upgradeBlockerStatuses = `('queued','running','awaiting_input','pending_in
 func upgradeBlockerWhere(excludedIDs, workerRunners []string) (string, []any) {
 	workerPred, workerArgs := orphanWorkerPred(workerRunners)
 	where := ` WHERE status IN ` + upgradeBlockerStatuses +
-		` AND (status IN ('queued','waiting_dir') OR NOT (` + workerPred + `))`
-	args := make([]any, 0, util.CapSum(len(workerArgs), len(excludedIDs)))
+		` AND (status IN ('queued','waiting_dir') OR NOT (` + workerPred + `))` +
+		// A session-messenger job that has not started carries only a message, which is
+		// re-sent after the restart (job-end notices re-arm from their watch rows), and
+		// it can sit queued for as long as its worker is away: waiting for it holds the
+		// drain to its deadline and cannot save the message. A STARTED one still blocks
+		// (killing it mid-send could deliver the text twice).
+		` AND NOT (status IN ('queued','waiting_dir') AND COALESCE(tags_json,'') LIKE ?)`
+	args := make([]any, 0, util.CapSum(len(workerArgs), len(excludedIDs), 1))
 	args = append(args, workerArgs...)
+	args = append(args, `%"`+TagSessionMessenger+`"%`)
 	ids := make([]any, 0, len(excludedIDs))
 	for _, id := range excludedIDs {
 		if id != "" {
