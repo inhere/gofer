@@ -80,6 +80,7 @@ func (s *Service) FinishDispatch(id string, status, linkKind, linkRef, journal, 
 	if err != nil {
 		return jobstore.WorkItem{}, err
 	}
+	s.withdrawHeldLetters(jobstore.WorkCaptured, w, by)
 	if journal != "" {
 		if _, err := s.store.AppendWorkJournal(id, jobstore.WorkJournalNote, journal, by); err != nil {
 			return w, err
