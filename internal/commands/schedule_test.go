@@ -143,3 +143,32 @@ func TestScheduleAddPromptAndRoleFlags(t *testing.T) {
 }
 
 func resetScheduleTestState() { resetFlagGlobals() }
+
+// TestScheduleAddNotifySession: `schedule add --notify-session <sid>` stores the target on
+// the scheduled request, so every run tells that session when it ends.
+func TestScheduleAddNotifySession(t *testing.T) {
+	t.Chdir(t.TempDir())
+	resetScheduleTestState()
+
+	app := NewApp("test")
+	addCmd := app.GetCommand("schedule").GetCommand("add")
+	var got client.CreateScheduleRequest
+	addCmd.Func = func(c *gcli.Command, _ []string) error {
+		req, err := buildScheduleCreateRequest(c, &client.Client{})
+		if err != nil {
+			return err
+		}
+		got = req
+		return nil
+	}
+	args := []string{
+		"schedule", "add", "--name", "morning", "--at", "2030-01-02T10:00:00+08:00",
+		"-p", "self", "-a", "exec", "--notify-session", "sess-watcher", "--", "go", "version",
+	}
+	if code := app.Run(args); code != 0 {
+		t.Fatalf("app.Run exit code=%d for args %v", code, args)
+	}
+	if !got.Request.Notify || got.Request.NotifySession != "sess-watcher" {
+		t.Fatalf("notify not carried: notify=%v session=%q", got.Request.Notify, got.Request.NotifySession)
+	}
+}

@@ -293,3 +293,44 @@ func TestScheduleWebhookUsesParamDefaults(t *testing.T) {
 		t.Fatalf("webhook run env = %+v, want the declared defaults", env)
 	}
 }
+
+// TestSchedulePatchNotifySession: notify_session sets the session each run tells when it
+// ends (on the stored request, kept together with a timeout_sec in the same PATCH), and
+// "" turns it off again.
+func TestSchedulePatchNotifySession(t *testing.T) {
+	t.Parallel()
+	s := newTestServer(t, testToken, false)
+	resp := do(t, s, http.MethodPost, "/v1/schedules", testToken, paramSchedule("notify-me"))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("create status=%d, want 200", resp.StatusCode)
+	}
+	var created scheduleView
+	decode(t, resp, &created)
+
+	on := do(t, s, http.MethodPatch, "/v1/schedules/"+created.ID, testToken,
+		map[string]any{"notify_session": "sess-watcher", "timeout_sec": 90})
+	if on.StatusCode != http.StatusOK {
+		t.Fatalf("patch status=%d, want 200", on.StatusCode)
+	}
+	var got scheduleView
+	decode(t, on, &got)
+	if !got.Request.Notify || got.Request.NotifySession != "sess-watcher" {
+		t.Fatalf("notify not set: notify=%v session=%q", got.Request.Notify, got.Request.NotifySession)
+	}
+	if got.Request.TimeoutSec != 90 {
+		t.Fatalf("timeout_sec = %d, want 90 (both edits of the stored request must land)", got.Request.TimeoutSec)
+	}
+
+	off := do(t, s, http.MethodPatch, "/v1/schedules/"+created.ID, testToken, map[string]any{"notify_session": ""})
+	if off.StatusCode != http.StatusOK {
+		t.Fatalf("clear patch status=%d, want 200", off.StatusCode)
+	}
+	var cleared scheduleView
+	decode(t, off, &cleared)
+	if cleared.Request.Notify || cleared.Request.NotifySession != "" {
+		t.Fatalf("notify not cleared: notify=%v session=%q", cleared.Request.Notify, cleared.Request.NotifySession)
+	}
+	if cleared.Request.TimeoutSec != 90 {
+		t.Fatalf("clearing notify changed timeout_sec to %d", cleared.Request.TimeoutSec)
+	}
+}

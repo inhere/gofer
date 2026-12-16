@@ -11,6 +11,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **定时任务可以在每次运行结束时通知会话**：`schedule add` 支持 `--notify` / `--notify-session <sid>`（之前只有 `job run` 有），`schedule edit` 新增 `--notify` / `--notify-session <sid>` / `--no-notify`，`PATCH /v1/schedules/{id}` 新增 `notify_session`（`""` 关闭）。目标会话到时已不在只丢弃那条通知，运行不受影响。
+
 ## [0.235.0] - 2026-12-16
 
 ### 修复

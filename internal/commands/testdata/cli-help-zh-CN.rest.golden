@@ -932,6 +932,8 @@ schedule add	flag max-failures	pause the schedule after this many consecutive fa
 schedule add	flag max-runs	stop the schedule after this many timer runs (0 = unlimited)
 schedule add	flag missing-receipt-alert	raise the patrol-without-receipt card after this many consecutive runs that never called gofer_submit_result (default 3 for new schedules, 0 = off)
 schedule add	flag name	schedule name (required)
+schedule add	flag notify	tell a session when each run ends: the agent session this command runs in, unless --notify-session names one
+schedule add	flag notify-session	session id each run tells when it ends (implies --notify); a session that is gone by then only drops the notice
 schedule add	flag overlap	when the previous run is unfinished: skip (default for new schedules) or allow
 schedule add	flag param-def	declare a param as NAME[:type]=default[#desc] (repeatable; type: string|int|bool)
 schedule add	flag params-file	YAML file with the full param declaration list (name/type/default/desc/choices)
@@ -969,6 +971,9 @@ schedule edit	flag enable	turn the schedule on
 schedule edit	flag max-failures	pause the schedule after this many consecutive failed runs (default 3 for new schedules, 0 = never)
 schedule edit	flag max-runs	stop the schedule after this many timer runs (0 = unlimited)
 schedule edit	flag missing-receipt-alert	raise the patrol-without-receipt card after this many consecutive runs that never called gofer_submit_result (default 3 for new schedules, 0 = off)
+schedule edit	flag no-notify	stop telling a session when a run ends
+schedule edit	flag notify	tell the agent session this command runs in when each run ends (or the one --notify-session names)
+schedule edit	flag notify-session	session id each run tells when it ends
 schedule edit	flag overlap	when the previous run is unfinished: skip (default for new schedules) or allow
 schedule edit	flag param-def	declare a param as NAME[:type]=default[#desc] (repeatable; type: string|int|bool)
 schedule edit	flag params-file	YAML file with the full param declaration list (name/type/default/desc/choices)

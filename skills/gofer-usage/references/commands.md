@@ -193,12 +193,13 @@ gofer thread show <线程 id> [--events N] [--json]
 ```bash
 gofer schedule add <job 请求 flag…> (--cron '*/5 * * * *' | --delay 30m | --at <RFC3339|unix秒>) [--webhook] [--param-def … | --params-file <yaml>] [--overlap skip|allow] [--max-runs N] [--max-failures N] [--missing-receipt-alert N] [--context on|off] [--precheck "<命令> <参数…>"] [--precheck-timeout 秒] [--precheck-skip-unchanged]
 gofer schedule list / show <id> / enable <id> / disable <id> / run <id> [--param K=V …] / events <id> / rm <id>
-gofer schedule edit <id> [--cron … | --at …] [--title …] [--param-def … | --params-file <yaml>] [--timeout <sec>] [--enable|--disable] [--overlap …] [--max-runs …] [--max-failures …] [--missing-receipt-alert …] [--context …] [--precheck … | --clear-precheck] [--precheck-timeout …] [--precheck-skip-unchanged]
+gofer schedule edit <id> [--cron … | --at …] [--title …] [--param-def … | --params-file <yaml>] [--timeout <sec>] [--enable|--disable] [--overlap …] [--max-runs …] [--max-failures …] [--missing-receipt-alert …] [--context …] [--precheck … | --clear-precheck] [--precheck-timeout …] [--precheck-skip-unchanged] [--notify | --notify-session <sid> | --no-notify]
 gofer schedule rotate-token <id>        # 换 webhook 触发 token（旧的立即失效）；没开 webhook 的计划也可用它开启
 ```
 
 - **参数**：`--param-def 'NAME[:type]=default[#说明]'`（可重复，type = `string`（默认）/ `int` / `bool`），`choice` 这类带可选值列表的用 `--params-file <yaml>`（格式是 `[{name, type, default, desc, choices}]`）。两种写法互斥。名字必须是环境变量名（`^[A-Z_][A-Z0-9_]*$`，不能以 `GOFER_` 开头），最多 20 个。
 - **参数的传递方式**：值只作为 job 的环境变量传入（不拼进命令行、不替换 prompt），脚本自己读 `$env:NAME` / `$NAME`。叠加顺序：计划里存的 env < 参数默认值 < `schedule run --param` 给的值；cron 触发与 webhook 触发用默认值。一次性临时改参数：`gofer schedule run <id> --param CLEAN_APPLY=1`（给未声明的键会 400 并列出可用参数）。`schedule show` 列出参数声明。
+- **每次运行结束通知会话**：`schedule add` 带 `--notify`（当前 agent 会话）或 `--notify-session <sid>`，每次运行结束都通过 messenger 告诉那个会话；已有调度用 `schedule edit --notify-session <sid>` 打开、`--no-notify` 关掉。会话届时已不在只丢弃这条通知（job 上记 `job.notify_dropped`），运行照常。
 - **`schedule edit` 只能改调度自身的设置**：cron / 一次性时间（改了会重算下次触发）、标题、参数声明、启停、超时、叠跑策略 / 运行上限 / 失败暂停 / 跨轮上下文与前置检查。命令 / agent / runner / project 不能在这里改——那算另一个任务，删掉重建（webhook token 会换）。
 - `--webhook`：给计划一个外部触发入口（不需要 gofer 的 bearer token）：
   `curl -X POST -H 'X-Gofer-Trigger-Token: <token>' 'http://<server>/v1/schedules/<id>/trigger'`（也可 `?token=<token>`）。语义同 `schedule run`（立即跑一次、不改下次触发时间）；token 错 → 401，同一计划 10 秒内重复触发 → 429。
