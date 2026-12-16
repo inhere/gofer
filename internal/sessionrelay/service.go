@@ -213,6 +213,8 @@ type Service struct {
 	// Keyed by session + refused caller, one line per RefusedLogWindow.
 	refusedMu     sync.Mutex
 	refusedLogged map[string]time.Time
+	// jobEnd is the bounded retry queue of job-end notices (notify_retry.go).
+	jobEnd jobEndRetry
 	// agentInject returns an agent's own inject_process names (nil = none wired).
 	agentInject func(agentKey string) []string
 	// agentGuard returns an agent's input-area recognition rules for the terminal

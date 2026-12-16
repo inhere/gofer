@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -182,5 +183,82 @@ func TestNotifyingAnUnknownSessionIsRefusedAtSubmit(t *testing.T) {
 	}
 	if len(jobs) != 0 {
 		t.Fatalf("a refused notify created %d job(s)", len(jobs))
+	}
+}
+
+// drainingMessenger refuses every notice the way a closed upgrade admission does,
+// until it is told to let them through.
+type drainingMessenger struct {
+	promptMessenger
+	mu2  sync.Mutex
+	open bool
+}
+
+func (m *drainingMessenger) SubmitMessenger(a, b, c string, command []string, title, caller string) (string, error) {
+	m.mu2.Lock()
+	open := m.open
+	m.mu2.Unlock()
+	if !open {
+		return "", job.ErrUpgradeDraining
+	}
+	return m.promptMessenger.SubmitMessenger(a, b, c, command, title, caller)
+}
+
+func (m *drainingMessenger) letThrough() {
+	m.mu2.Lock()
+	m.open = true
+	m.mu2.Unlock()
+}
+
+// TestJobEndNoticeRefusedByUpgradeDrainIsDeliveredAfterRestart is the 2026-12-16 loss:
+// a job ended while the server drained for an upgrade, the notice's messenger job was
+// refused, and nothing ever told the session. The refused notice must stay owed (its
+// watch is the record) and be delivered by the re-arm a restarted server does.
+func TestJobEndNoticeRefusedByUpgradeDrainIsDeliveredAfterRestart(t *testing.T) {
+	t.Parallel()
+	s := newTestServer(t, testToken, false)
+	s.relay.SetJobEndRetryDelays(nil, 5*time.Millisecond) // no timer retries: the restart path alone
+	msgr := &drainingMessenger{}
+	s.relay.SetMessenger(msgr)
+	cwd := s.projects.Config().Projects["self"].HostPath
+	const sid = "job-notify-drain"
+	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
+		"session_id": sid, "agent": "claude", "project_key": "self", "runner": "local", "cwd": cwd,
+		"peer_name": "proj-notify-drain", "peer_messaging": true,
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("register session status=%d, want 200", resp.StatusCode)
+	}
+	resp = do(t, s, http.MethodPost, "/v1/jobs", testToken, job.JobRequest{
+		ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"}, Cwd: ".",
+		Title: "drain notify", Notify: true, NotifySession: sid,
+	})
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("submit status=%d body=%s", resp.StatusCode, bodyString(t, resp))
+	}
+	var res job.JobResult
+	decode(t, resp, &res)
+	waitDone(t, s, res.ID)
+	// The refused attempt is on record (a failed gofer message) and the watch is back.
+	wait.Until(t, wait.Timeout(t, 10*time.Second), "the refused notice to be recorded", func() bool {
+		ws, _ := s.jobs.Meta().ListSessionJobWatches(sid)
+		return len(goferNotices(t, s, sid)) >= 1 && len(ws) == 1
+	})
+
+	// "Restart": the drain is over, the server starts and re-arms what is still owed.
+	msgr.letThrough()
+	if n := s.RecoverJobEndNotices(); n != 1 {
+		t.Fatalf("re-armed notices = %d, want 1", n)
+	}
+	wait.Until(t, wait.Timeout(t, 10*time.Second), "the re-armed notice to reach the messenger", func() bool {
+		return strings.Contains(msgr.delivered(), res.ID)
+	})
+	wait.Until(t, wait.Timeout(t, 10*time.Second), "the watch to be claimed", func() bool {
+		ws, _ := s.jobs.Meta().ListSessionJobWatches(sid)
+		return len(ws) == 0
+	})
+	// A second sweep finds nothing owed: no duplicate.
+	if n := s.RecoverJobEndNotices(); n != 0 {
+		t.Fatalf("second sweep re-armed %d, want 0", n)
 	}
 }

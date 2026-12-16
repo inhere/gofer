@@ -79,6 +79,33 @@ FROM session_job_watches WHERE session_id=? ORDER BY created_at ASC, job_id ASC`
 	return out, nil
 }
 
+// ListAllSessionJobWatches returns every watch row (all sessions), oldest first and
+// capped at limit rows (<=0 means 500). The startup sweep of job-end notices reads it
+// to find the notices a restart interrupted; the cap keeps that sweep bounded.
+func (s *Store) ListAllSessionJobWatches(limit int) ([]SessionJobWatch, error) {
+	if limit <= 0 {
+		limit = 500
+	}
+	rows, err := s.db.Query(`SELECT session_id, job_id, created_at
+FROM session_job_watches ORDER BY created_at ASC, session_id ASC, job_id ASC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("jobstore: list all session watches: %w", err)
+	}
+	defer rows.Close()
+	out := make([]SessionJobWatch, 0)
+	for rows.Next() {
+		var w SessionJobWatch
+		if err := rows.Scan(&w.SessionID, &w.JobID, &w.CreatedAt); err != nil {
+			return nil, fmt.Errorf("jobstore: scan session watch: %w", err)
+		}
+		out = append(out, w)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("jobstore: list all session watches rows: %w", err)
+	}
+	return out, nil
+}
+
 // RemoveSessionJobWatch removes one watch and reports whether it existed.
 func (s *Store) RemoveSessionJobWatch(sessionID, jobID string) (bool, error) {
 	s.writeMu.Lock()

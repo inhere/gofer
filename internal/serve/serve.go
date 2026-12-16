@@ -683,6 +683,10 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	// judged and registered as.
 	srv.StartHostedAutostart()
 	defer srv.StopHostedForwarders()
+	// Notices of jobs that ended while the server was down or draining are re-armed from
+	// their watch rows; the retry timers stop with the server (before cr.Close, LIFO).
+	srv.RecoverJobEndNotices()
+	defer srv.StopJobEndRetries()
 	// PTY-01 §四: the transcript tail cap (pty.transcript_max_bytes) is resolved
 	// from the same config snapshot as everything else here.
 	srv.SetPtyTranscriptMaxBytes(cfg.EffectivePtyTranscriptMaxBytes())
