@@ -12,6 +12,11 @@ func TestValidateAgentIntegration(t *testing.T) {
 	if err := validateAgentIntegration("a", ok); err != nil {
 		t.Fatalf("valid config rejected: %v", err)
 	}
+	agyCfg := ok
+	agyCfg.TranscriptDialect = "agy"
+	if err := validateAgentIntegration("agy", agyCfg); err != nil {
+		t.Fatalf("transcript_dialect=agy rejected: %v", err)
+	}
 	bad := map[string]func(*AgentConfig){
 		"transcript_dialect":  func(a *AgentConfig) { a.TranscriptDialect = "weird" },
 		"ndjson_usage_path":   func(a *AgentConfig) { a.NDJSONUsagePath = "a..b" },

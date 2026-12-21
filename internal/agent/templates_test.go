@@ -113,6 +113,21 @@ func TestBuiltinTemplatesTable(t *testing.T) {
 			ImageInput: config.ImageInputArg,
 			ImageArgs:  []string{"--image", "{{path}}"},
 		},
+		"agy": {
+			Type:            TypeCLIAgent,
+			Command:         "agy",
+			Args:            []string{"--output-format", "stream-json", "--dangerously-skip-permissions", "-p", "{{prompt}}"},
+			InteractiveArgs: []string{},
+			OutputFormat:    config.OutputFormatNDJSON,
+		},
+		"agy-acp": {
+			Type:    TypeACPAgent,
+			Command: "agy",
+			Args:    []string{"acp"},
+			ACP: &config.ACPConfig{
+				Modes: map[string]string{"read_only": "plan"},
+			},
+		},
 	}
 	if !reflect.DeepEqual(builtinTemplates, want) {
 		t.Fatalf("builtinTemplates drifted:\n got=%+v\nwant=%+v", builtinTemplates, want)
@@ -140,7 +155,7 @@ func TestBuiltinTemplatesExcludeExec(t *testing.T) {
 // pty (`job run -a claude --interactive`, `job resume --mode interactive`, takeover).
 // Asserted here rather than via job.validate because internal/job imports internal/agent.
 func TestInteractiveCapableTemplatesPassJobGate(t *testing.T) {
-	for _, key := range []string{"claude", "codex"} {
+	for _, key := range []string{"claude", "codex", "agy"} {
 		tpl, ok := builtinTemplates[key]
 		if !ok {
 			t.Fatalf("template %q missing", key)
@@ -165,7 +180,7 @@ func TestInteractiveCapableTemplatesPassJobGate(t *testing.T) {
 	}
 	// Every non-interactive template must carry the prompt placeholder — an agent
 	// submitted in batch mode otherwise renders an argv with no prompt at all.
-	for _, key := range []string{"claude", "codex", "opencode"} {
+	for _, key := range []string{"claude", "codex", "opencode", "agy"} {
 		tpl := builtinTemplates[key]
 		if tpl.Interactive {
 			t.Fatalf("%s: template marked legacy-interactive", key)

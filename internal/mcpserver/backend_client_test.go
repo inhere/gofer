@@ -526,7 +526,7 @@ func TestClientBackendGetJobErrorPropagates(t *testing.T) {
 // it and it runs on the server's own runner; an unknown id leaves the plan unbound
 // with a note saying why.
 func TestClientBackendCreatePlanForCurrentSession(t *testing.T) {
-	for _, k := range []string{"GOFER_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"} {
+	for _, k := range []string{"GOFER_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"} {
 		t.Setenv(k, "")
 	}
 	const sid = "11111111-2222-4333-8444-555555555555"

@@ -29,6 +29,12 @@ const (
 	// `result` line's text is the final answer, tool_use/tool_result blocks are
 	// summarised, `stream_event` (per-token) is dropped.
 	ProjectorClaude = "claude"
+	// ProjectorAgy projects an `agy --output-format stream-json` stream: `init`
+	// yields `conversation_id` immediately, `ACTIVE` per-token `step_update`
+	// deltas are dropped while buffering agent text for interruption fallback,
+	// `DONE` step summaries are kept, and `result` yields `result.response` and
+	// `result.usage`.
+	ProjectorAgy = "agy"
 	// ProjectorGeneric is the fallback for an unknown command: every line the
 	// whitelist lets through goes to the event stream unchanged (bounded), and
 	// stdout stays empty unless Options.StdoutPath names where the answer lives.
@@ -102,6 +108,8 @@ func newProjector(kind string, allAssistant bool) projector {
 		return &ompProjector{all: allAssistant}
 	case ProjectorClaude:
 		return &claudeProjector{all: allAssistant}
+	case ProjectorAgy:
+		return &agyProjector{}
 	default:
 		return genericProjector{}
 	}
@@ -535,6 +543,106 @@ func (genericProjector) project(ev event) emission {
 }
 
 func (genericProjector) final() string { return "" }
+
+// agyProjector projects an `agy --output-format stream-json` stream. agy tags
+// its lines with top-level `event` (`init` / `step_update` / `result`) rather
+// than `type`. Per-token `ACTIVE` step_update deltas are dropped from the event
+// stream while their `agent_response` text is accumulated as a fallback answer
+// in case the run ends before emitting `result`.
+type agyProjector struct {
+	finalText string
+	lastText  string
+	curStep   int
+	hasStep   bool
+	stepBuf   strings.Builder
+}
+
+func (p *agyProjector) project(ev event) emission {
+	switch firstString(ev.obj, "event", "type") {
+	case "init":
+		sid := firstString(ev.obj, "conversation_id")
+		if sid == "" {
+			sid = pathString(ev.obj, "init", "conversation_id")
+		}
+		line := newEventLine("init").
+			add("conversation_id", sid).
+			add("cwd", pathString(ev.obj, "init", "cwd")).
+			add("permission_mode", pathString(ev.obj, "init", "permission_mode"))
+		if initObj, ok := ev.obj["init"].(map[string]any); ok {
+			if tools, ok := initObj["tools"].([]any); ok {
+				line.add("tool_count", len(tools))
+			}
+		}
+		return emission{Events: line, Session: sid}
+	case "step_update":
+		su, ok := ev.obj["step_update"].(map[string]any)
+		if !ok {
+			return emission{Verbatim: ev.raw}
+		}
+		state := stringField(su, "state")
+		stepType := stringField(su, "step_type")
+		if stepType == "agent_response" {
+			if idx, ok := intField(su, "step_index"); ok && (!p.hasStep || p.curStep != idx) {
+				p.stepBuf.Reset()
+				p.curStep, p.hasStep = idx, true
+			}
+			if delta := stringField(su, "text_delta"); delta != "" {
+				p.stepBuf.WriteString(delta)
+			}
+			if strings.TrimSpace(p.stepBuf.String()) != "" {
+				p.lastText = p.stepBuf.String()
+			}
+		}
+		if state == "ACTIVE" {
+			return emission{}
+		}
+		line := newEventLine("step_update").
+			add("step_index", su["step_index"]).
+			add("state", state).
+			add("step_type", stepType).
+			add("duration_seconds", su["duration_seconds"]).
+			add("usage", su["usage"])
+		return emission{Events: line}
+	case "result":
+		res, _ := ev.obj["result"].(map[string]any)
+		sid := firstString(ev.obj, "conversation_id")
+		if sid == "" && res != nil {
+			sid = stringField(res, "conversation_id")
+		}
+		if res != nil {
+			if s := stringField(res, "response"); s != "" {
+				p.finalText = s
+			}
+		}
+		line := newEventLine("result")
+		if res != nil {
+			line.add("status", res["status"]).
+				add("duration_seconds", res["duration_seconds"]).
+				add("num_turns", res["num_turns"]).
+				add("usage", res["usage"])
+		}
+		return emission{
+			Events:  line,
+			Session: sid,
+			Usage:   usageAt(ev.obj, runner.UsageSourceNDJSONPrefix+"agy", "result", "usage"),
+		}
+	}
+	return emission{Verbatim: ev.raw}
+}
+
+func (p *agyProjector) final() string {
+	if p.finalText != "" {
+		return p.finalText
+	}
+	return p.lastText
+}
+
+func intField(obj map[string]any, key string) (int, bool) {
+	if f, ok := obj[key].(float64); ok {
+		return int(f), true
+	}
+	return 0, false
+}
 
 // stringField reads a top-level string field ("" when absent or of another type).
 func stringField(obj map[string]any, key string) string {

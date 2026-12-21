@@ -8,7 +8,7 @@ import (
 
 // TranscriptDialects are the values AgentConfig.TranscriptDialect accepts (they mirror
 // the dialect constants of internal/work/transcript).
-var TranscriptDialects = []string{"claude", "codex", "omp", "generic"}
+var TranscriptDialects = []string{"claude", "codex", "omp", "agy", "generic"}
 
 // InjectGuardConfig is one agent's input-area recognition for the terminal delivery
 // guard (design 2026-10-22 D4): the tmux pane's last lines are captured before a

@@ -26,6 +26,7 @@ func TestReadOnlyArgsBuiltinDefaults(t *testing.T) {
 		// suga: `suga run --help` → `--read-only, --ro  Disable every mutating tool`
 		// (and it overrides the `--allow-write` the suga template carries).
 		{"suga", []string{"--read-only"}},
+		{"agy", []string{"--mode", "plan"}},
 		{"omp", nil},
 		{"gemini", nil},
 		{"exec", nil},

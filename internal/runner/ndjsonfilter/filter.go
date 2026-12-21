@@ -146,9 +146,10 @@ type Filter struct {
 	usageAt  []string // dotted UsagePath, nil = only the projector's own usage
 	usageSrc string
 	meter    *runner.BudgetMeter
-	// ompMeterSum totals omp's per-request usage for the budget meter (meterEvent
-	// runs before, and independently of, the projector's own tally).
+	// ompMeterSum / agyMeterSum total per-step usage for the budget meter
+	// (meterEvent runs before, and independently of, the projector's own tally).
 	ompMeterSum runner.Usage
+	agyMeterSum runner.Usage
 	projKind    string
 	maxLine     int
 	maxEvent    int

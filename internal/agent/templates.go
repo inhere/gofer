@@ -190,6 +190,27 @@ var builtinTemplates = map[string]config.AgentConfig{
 		Command: "opencode",
 		Args:    []string{"run", "{{prompt}}"},
 	},
+	// agy: Antigravity CLI non-interactive run. `-p` takes the prompt as its value
+	// (not a bool flag), so "{{prompt}}" must immediately follow `-p`; WithModelArgs
+	// inserts `--model {{model}}` before `-p`. Dual-mode (`interactive_args: []`) so
+	// interactive pty and session takeover launch the bare TUI.
+	"agy": {
+		Type:            TypeCLIAgent,
+		Command:         "agy",
+		Args:            []string{"--output-format", "stream-json", "--dangerously-skip-permissions", "-p", "{{prompt}}"},
+		InteractiveArgs: []string{},
+		OutputFormat:    config.OutputFormatNDJSON,
+	},
+	// agy-acp: Antigravity CLI's own ACP server (`agy acp` over stdio JSON-RPC).
+	// Its read-only session mode is `plan`; shares the `agy` session store with `agy`.
+	"agy-acp": {
+		Type:    TypeACPAgent,
+		Command: "agy",
+		Args:    []string{"acp"},
+		ACP: &config.ACPConfig{
+			Modes: map[string]string{"read_only": "plan"},
+		},
+	},
 }
 
 // claudeAgentACPAdapter is the adapter's own binary. A container image can preinstall

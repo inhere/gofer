@@ -29,6 +29,14 @@ func TestSessionFamilyAndCompat(t *testing.T) {
 	if got := SessionFamily("suga", suga); got != "suga" {
 		t.Fatalf("suga family = %q, want suga", got)
 	}
+	agy := config.AgentConfig{Type: TypeCLIAgent, Command: "agy"}
+	agyACP := config.AgentConfig{Type: TypeACPAgent, Command: "agy"}
+	if got := SessionFamily("agy", agy); got != "agy" {
+		t.Fatalf("agy family = %q, want agy", got)
+	}
+	if got := SessionFamily("agy-acp", agyACP); got != "agy" {
+		t.Fatalf("agy-acp family = %q, want agy", got)
+	}
 	if _, ok := builtinSessionFamilies["tty-claude"]; ok {
 		t.Fatal("tty-claude family entry should be gone")
 	}
@@ -52,6 +60,9 @@ func TestSessionFamilyAndCompat(t *testing.T) {
 		{"suga-acp", "suga-acp", sugaACP, sugaACP, true},
 		{"suga", "claude", suga, claude, false},
 		{"suga-acp", "jcode-acp", sugaACP, config.AgentConfig{Type: TypeACPAgent, Command: "jcode"}, false},
+		{"agy", "agy-acp", agy, agyACP, true},
+		{"agy-acp", "agy", agyACP, agy, true},
+		{"agy", "claude", agy, claude, false},
 	}
 	for _, c := range cases {
 		if got := SessionCompatible(c.a, c.ac, c.b, c.bc); got != c.want {

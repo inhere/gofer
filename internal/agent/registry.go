@@ -334,6 +334,13 @@ var builtinSessionDefaults = map[string]config.AgentConfig{
 			CostEnv:    "SUGA_BUDGET_COST_USD",
 		},
 	},
+	"agy": {
+		ExitKeys:                 []string{"/exit", "enter"},
+		SessionCapture:           `"conversation_id":"([0-9a-f-]+)"`,
+		SessionResume:            []string{"--output-format", "stream-json", "--dangerously-skip-permissions", "--conversation", "{{session_id}}", "-p", "{{prompt}}"},
+		SessionResumeInteractive: []string{"--conversation", "{{session_id}}"},
+		AddDirArgs:               []string{"--add-dir", "{{dir}}"},
+	},
 }
 
 // SUP-01 P3 adds the two Windows-side failures an agent CLI dies of without ever
@@ -434,6 +441,9 @@ var builtinNDJSON = map[string]builtinNDJSONDef{
 		stdoutPath: "result",
 		usagePath:  "usage",
 		turns:      ndjsonfilter.TurnsSuga,
+	},
+	"agy": {
+		projector: ndjsonfilter.ProjectorAgy,
 	},
 }
 

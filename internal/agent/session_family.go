@@ -39,6 +39,8 @@ var builtinSessionFamilies = map[string]string{
 	"codex-acp":  "codex",
 	"suga":       "suga",
 	"suga-acp":   "suga",
+	"agy":        "agy",
+	"agy-acp":    "agy",
 }
 
 // SessionFamily returns the family an agent belongs to, or "" when it shares

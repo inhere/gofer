@@ -9,7 +9,7 @@ import (
 )
 
 func TestAgentSessionEnvKeysOrder(t *testing.T) {
-	want := []string{"SUGA_SESSION_ID", "GOFER_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"}
+	want := []string{"SUGA_SESSION_ID", "GOFER_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"}
 	if strings.Join(AgentSessionEnvKeys, ",") != strings.Join(want, ",") {
 		t.Fatalf("AgentSessionEnvKeys = %v, want %v", AgentSessionEnvKeys, want)
 	}
@@ -73,7 +73,7 @@ func TestUnknownSugaSessionErrorNamesTheVariable(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"unknown session","detail":"the session named by X-Gofer-Session-Id is not registered"}`))
 	}))
 	defer srv.Close()
-	for k, v := range map[string]string{"SUGA_SESSION_ID": "sess_x", "GOFER_SESSION_ID": "", "CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": "", "CODEX_SESSION_ID": ""} {
+	for k, v := range map[string]string{"SUGA_SESSION_ID": "sess_x", "GOFER_SESSION_ID": "", "CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": "", "CODEX_SESSION_ID": "", "ANTIGRAVITY_CONVERSATION_ID": ""} {
 		t.Setenv(k, v)
 	}
 	c := New(srv.URL, "")

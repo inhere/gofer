@@ -33,6 +33,7 @@ var builtinReadOnlyArgs = map[string][]string{
 	"codex":  {"-s", "read-only"},
 	"claude": {"--permission-mode", "plan"},
 	"suga":   {"--read-only"},
+	"agy":    {"--mode", "plan"},
 }
 
 // BuiltinReadOnlyArgs returns the built-in read-only argv for an agent name, or nil
@@ -57,6 +58,7 @@ var builtinModelArgs = map[string][]string{
 	"claude": {"--model", "{{model}}"},
 	"codex":  {"-m", "{{model}}"},
 	"suga":   {"--model", "{{model}}"},
+	"agy":    {"--model", "{{model}}"},
 }
 
 // ImageInput values (AgentConfig.ImageInput).

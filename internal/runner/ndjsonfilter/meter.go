@@ -43,8 +43,24 @@ func (f *Filter) meterEvent(typ string, obj map[string]any) {
 				f.meter.SetTally(&tally)
 			}
 		}
+	case ProjectorAgy:
+		switch firstString(obj, "event", "type") {
+		case "step_update":
+			if su, ok := obj["step_update"].(map[string]any); ok && stringField(su, "state") == "DONE" {
+				if u := usageAt(su, runner.UsageSourceNDJSONPrefix+"agy", "usage"); u != nil {
+					f.meter.AddTurn()
+					f.agyMeterSum.Add(u)
+					tally := f.agyMeterSum
+					f.meter.SetTally(&tally)
+				}
+			}
+		case "result":
+			if u := usageAt(obj, runner.UsageSourceNDJSONPrefix+"agy", "result", "usage"); u != nil {
+				f.meter.SetTally(u)
+			}
+		}
 	}
-	if f.usageAt != nil && f.projKind != ProjectorClaude && f.projKind != ProjectorOMP {
+	if f.usageAt != nil && f.projKind != ProjectorClaude && f.projKind != ProjectorOMP && f.projKind != ProjectorAgy {
 		f.meter.SetTally(usageAt(obj, f.usageSrc, f.usageAt...))
 	}
 }

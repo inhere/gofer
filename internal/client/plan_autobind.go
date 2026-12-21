@@ -22,10 +22,12 @@ const SugaSessionEnv = "SUGA_SESSION_ID"
 //   - GOFER_SESSION_ID: explicit, set by the user or any generic agent wrapper;
 //   - CLAUDE_CODE_SESSION_ID: Claude Code (the same id its hooks register);
 //   - CODEX_THREAD_ID / CODEX_SESSION_ID: Codex CLI (both carry the thread id its
-//     hooks register as session_id).
+//     hooks register as session_id);
+//   - ANTIGRAVITY_CONVERSATION_ID: Antigravity CLI (`agy`, carries the conversation id
+//     its hooks register as session_id).
 //
 // SUGA_SESSION_NAME is for display and logs only and is never an address.
-var AgentSessionEnvKeys = []string{SugaSessionEnv, "GOFER_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"}
+var AgentSessionEnvKeys = []string{SugaSessionEnv, "GOFER_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"}
 
 // AgentSessionLookupTimeout bounds the "is this a registered session" probe that
 // plan auto-binding runs before creating a plan: binding is a convenience and
