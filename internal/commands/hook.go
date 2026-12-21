@@ -58,7 +58,7 @@ func NewHookCmd() *gcli.Command {
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			bindServerFlags(c)
-			c.AddArg("agent", "which CLI is calling: claude | codex | omp | jcode | generic (a self-built agent, needs --agent)", true)
+			c.AddArg("agent", "which CLI is calling: claude | codex | omp | jcode | agy | generic (a self-built agent, needs --agent)", true)
 			c.StrOpt(&hookOpts.agent, "agent", "", "", "generic: the gofer agent key the session is registered under (its session_resume / session_resume_interactive templates drive resume and takeover)")
 			c.IntOpt(&hookOpts.wait, "wait", "", 0, "Stop / PermissionRequest: seconds to block for a web reply (default 540; set below the hook timeout)")
 			c.IntOpt(&hookOpts.poll, "poll", "", 0, "Stop: long-poll window per request in seconds (default 25)")
@@ -74,6 +74,9 @@ func runHook(c *gcli.Command, _ []string) error {
 	agent := strings.ToLower(c.Arg("agent").String())
 	if hookInsideJob() {
 		logHook(fmt.Sprintf("%s bypass relay: %s is set", agent, hookBypassReason()))
+		if agent == hookrelay.AgentAgy {
+			writeAgyHookJSON([]byte("{}"))
+		}
 		return nil
 	}
 	var p hookrelay.Payload
@@ -84,6 +87,8 @@ func runHook(c *gcli.Command, _ []string) error {
 	} else if agent == hookrelay.AgentJcode {
 		// jcode hands the event over in JCODE_HOOK_* env vars, stdin is empty.
 		p, err = hookrelay.ParseJcodePayload(os.Getenv, os.Stdin)
+	} else if agent == hookrelay.AgentAgy {
+		p, err = hookrelay.ParseAgyPayload(os.Stdin)
 	} else {
 		p, err = hookrelay.ParsePayload(agent, os.Stdin)
 	}
@@ -91,11 +96,17 @@ func runHook(c *gcli.Command, _ []string) error {
 		return err
 	}
 	if p.Event == "" {
-		return nil // an event gofer has no use for (jcode pre_tool, ...)
+		if agent == hookrelay.AgentAgy {
+			writeAgyHookJSON(hookrelay.AgyEmptyJSON(p.RawEvent))
+		}
+		return nil // an event gofer has no use for (jcode pre_tool, agy PreInvocation>0, ...)
 	}
 	if hookrelay.IgnoredCwd(p.Cwd, "", nil) {
 		// An agent-internal session (codex memories, ...): not the person's work,
 		// so no register / heartbeat / work item. Silent and exit 0.
+		if agent == hookrelay.AgentAgy {
+			writeAgyHookJSON(hookrelay.AgyEmptyJSON(p.RawEvent))
+		}
 		return nil
 	}
 	if preToolUseFastPath(p) {
@@ -104,6 +115,9 @@ func runHook(c *gcli.Command, _ []string) error {
 	runDir := filepath.Dir(config.RuntimeFilePath("run", "hook.log"))
 	permissionDir := filepath.Join(runDir, "permission-pending")
 	if hookrelay.SkipPostToolUse(p, permissionDir) {
+		if agent == hookrelay.AgentAgy {
+			writeAgyHookJSON(hookrelay.AgyEmptyJSON(p.RawEvent))
+		}
 		return nil
 	}
 	cli, err := newClient(config.InputCfgFile, jobConnOpts.server, jobConnOpts.token)
@@ -111,6 +125,9 @@ func runHook(c *gcli.Command, _ []string) error {
 		// No usable server config: nothing to relay to. Quiet exit (the agent
 		// keeps working normally); leave a trace in the hook log.
 		logHook(fmt.Sprintf("%s %s no client: %v", agent, p.Event, err))
+		if agent == hookrelay.AgentAgy {
+			writeAgyHookJSON(hookrelay.AgyEmptyJSON(p.RawEvent))
+		}
 		return nil
 	}
 	logf, closeLog := openHookLog()
@@ -174,6 +191,10 @@ func runHook(c *gcli.Command, _ []string) error {
 	if res.Notice != "" {
 		fmt.Fprintln(os.Stderr, res.Notice)
 	}
+	if agent == hookrelay.AgentAgy {
+		writeAgyHookJSON(hookrelay.AgyResultJSON(p.RawEvent, res))
+		return nil
+	}
 	printHookContext(p.Event, res.Context)
 	if res.Permission != nil {
 		os.Stdout.Write(hookrelay.PermissionJSON(*res.Permission))
@@ -199,6 +220,11 @@ func printHookContext(event, ctx string) {
 	out, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{
 		"hookEventName": event, "additionalContext": ctx}})
 	os.Stdout.Write(out)
+	os.Stdout.Write([]byte{'\n'})
+}
+
+func writeAgyHookJSON(b []byte) {
+	os.Stdout.Write(b)
 	os.Stdout.Write([]byte{'\n'})
 }
 

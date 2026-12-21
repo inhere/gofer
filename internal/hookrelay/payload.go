@@ -58,7 +58,7 @@ func validAgentKey(k string) bool {
 // ValidAgent reports whether a is a supported hook agent.
 func ValidAgent(a string) bool {
 	switch a {
-	case AgentClaude, AgentCodex, AgentOmp, AgentJcode:
+	case AgentClaude, AgentCodex, AgentOmp, AgentJcode, AgentAgy:
 		return true
 	}
 	return false
@@ -78,6 +78,9 @@ type Payload struct {
 	// is the key the session is registered under.
 	Dialect        string
 	Event          string // hook_event_name
+	// RawEvent preserves the caller's native event name (e.g. Antigravity's
+	// PreInvocation / Stop / PreToolUse) so strict protojson output matches it.
+	RawEvent       string
 	SessionID      string
 	Cwd            string
 	TranscriptPath string
@@ -193,7 +196,7 @@ const maxStdin = 4 << 20
 func ParsePayload(agent string, r io.Reader) (Payload, error) {
 	agent = strings.ToLower(strings.TrimSpace(agent))
 	if !ValidAgent(agent) {
-		return Payload{}, fmt.Errorf("hookrelay: unsupported agent %q (use: claude | codex | omp | jcode | generic --agent <key>)", agent)
+		return Payload{}, fmt.Errorf("hookrelay: unsupported agent %q (use: claude | codex | omp | jcode | agy | generic --agent <key>)", agent)
 	}
 	return parseStdin(agent, "", r)
 }

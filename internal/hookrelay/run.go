@@ -475,9 +475,9 @@ func (r *runner) register(event string) (client.AgentSession, error) {
 	return a, err
 }
 
-// peerIdentity reads Claude Code's own session bookkeeping; a generic agent has none.
+// peerIdentity reads Claude Code's own session bookkeeping; generic / agy have none.
 func (r *runner) peerIdentity() (peerIdentity, string) {
-	if r.p.dialect() == DialectGeneric {
+	if r.p.dialect() == DialectGeneric || r.p.dialect() == AgentAgy {
 		return peerIdentity{}, ""
 	}
 	return readPeerIdentity(r.p.SessionID, r.opts.PeerSessionsDir)
@@ -934,7 +934,7 @@ func (r *runner) topicReminder(res Result, a client.AgentSession) Result {
 // CatchUpAgent reports whether the agent's SessionStart / UserPromptSubmit hook
 // output (hookSpecificOutput.additionalContext) is fed to the model.
 func CatchUpAgent(dialect string) bool {
-	return dialect == AgentClaude || dialect == AgentCodex || dialect == DialectGeneric
+	return dialect == AgentClaude || dialect == AgentCodex || dialect == AgentAgy || dialect == DialectGeneric
 }
 
 // deliverTerminal acks the terminal jobs among jobs (no relay turn involved) and
