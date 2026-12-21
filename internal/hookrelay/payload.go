@@ -29,6 +29,9 @@ const (
 	// AgentJcode is the jcode coding agent: shell hooks in config.toml [hooks]
 	// that carry their payload in JCODE_HOOK_* env vars (see ParseJcodePayload).
 	AgentJcode = "jcode"
+	// AgentAgy is Antigravity CLI (`agy`): camelCase protojson hooks configured as
+	// named hook groups in ~/.gemini/config/hooks.json or <repo>/.agents/hooks.json.
+	AgentAgy = "agy"
 	// DialectGeneric is the hook dialect of a self-built agent (`gofer hook generic
 	// --agent <key>`): stdin is the Claude-shaped JSON, but the session is registered
 	// under the agent's OWN gofer key (so resume / takeover find its templates), the

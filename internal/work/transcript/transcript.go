@@ -38,6 +38,7 @@ const (
 	DialectClaude = "claude"
 	DialectCodex  = "codex"
 	DialectOmp    = "omp"
+	DialectAgy    = "agy"
 	// DialectGeneric is the agent-neutral format a self-built agent can write: one JSON
 	// object per line, {"v":1,"type":"user|assistant|tool","ts":RFC3339,"text":…,
 	// "injected":bool,"name":…,"summary":…}.
@@ -48,7 +49,7 @@ const (
 // first, then the agent key's name, "" when neither says (Parse then sniffs).
 func Resolve(configured, agent string) string {
 	switch d := strings.ToLower(strings.TrimSpace(configured)); d {
-	case DialectClaude, DialectCodex, DialectOmp, DialectGeneric:
+	case DialectClaude, DialectCodex, DialectOmp, DialectAgy, DialectGeneric:
 		return d
 	}
 	return DialectFor(agent)
@@ -67,6 +68,8 @@ func DialectFor(agent string) string {
 		return DialectCodex
 	case strings.HasPrefix(a, "omp"):
 		return DialectOmp
+	case strings.HasPrefix(a, "agy"):
+		return DialectAgy
 	}
 	return ""
 }
@@ -139,6 +142,8 @@ func Parse(dialect string, raw []byte) []Turn {
 			turns = append(turns, parseCodex(o)...)
 		case DialectOmp:
 			turns = append(turns, parseOmp(o)...)
+		case DialectAgy:
+			turns = append(turns, parseAgy(o)...)
 		case DialectGeneric:
 			turns = append(turns, parseGeneric(o)...)
 		}
@@ -164,6 +169,14 @@ func sniff(o map[string]json.RawMessage) string {
 		}
 	case "message", "session":
 		return DialectOmp
+	case "USER_INPUT":
+		if str(o["source"]) == "USER_EXPLICIT" {
+			return DialectAgy
+		}
+	case "PLANNER_RESPONSE":
+		if src := str(o["source"]); src == "" || src == "MODEL" {
+			return DialectAgy
+		}
 	}
 	return ""
 }
@@ -209,7 +222,7 @@ func toolNote(name string, args json.RawMessage) string {
 	detail := ""
 	var m map[string]any
 	if len(args) > 0 && json.Unmarshal(args, &m) == nil {
-		for _, k := range []string{"command", "cmd", "file_path", "path", "pattern", "url", "description", "query", "code"} {
+		for _, k := range []string{"command", "cmd", "CommandLine", "file_path", "path", "Path", "pattern", "url", "description", "query", "code"} {
 			if v, ok := m[k]; ok {
 				detail = fmt.Sprint(v)
 				break
@@ -381,6 +394,49 @@ func parseOmp(o map[string]json.RawMessage) []Turn {
 		return textTurns(RoleAssistant, contentBlocks(msg.Content))
 	}
 	return nil
+}
+
+func parseAgy(o map[string]json.RawMessage) []Turn {
+	typ := str(o["type"])
+	src := str(o["source"])
+	switch {
+	case typ == "USER_INPUT" && src == "USER_EXPLICIT":
+		text := extractAgyUserText(str(o["content"]))
+		if text == "" || injected(text) {
+			return nil
+		}
+		return []Turn{{Role: RoleUser, Text: text}}
+	case typ == "PLANNER_RESPONSE" && (src == "" || src == "MODEL"):
+		var out []Turn
+		var calls []struct {
+			Name string          `json:"name"`
+			Args json.RawMessage `json:"args"`
+		}
+		if len(o["tool_calls"]) > 0 && json.Unmarshal(o["tool_calls"], &calls) == nil {
+			for _, tc := range calls {
+				out = append(out, Turn{Role: RoleTool, Text: toolNote(tc.Name, tc.Args)})
+			}
+		}
+		if content := strings.TrimSpace(str(o["content"])); content != "" {
+			out = append(out, Turn{Role: RoleAssistant, Text: content})
+		}
+		return out
+	}
+	return nil
+}
+
+// extractAgyUserText strips Antigravity's <USER_REQUEST>…</USER_REQUEST> wrapper and
+// trailing <ADDITIONAL_METADATA> / <USER_SETTINGS_CHANGE> blocks when present.
+func extractAgyUserText(raw string) string {
+	const openTag = "<USER_REQUEST>"
+	const closeTag = "</USER_REQUEST>"
+	if start := strings.Index(raw, openTag); start >= 0 {
+		rest := raw[start+len(openTag):]
+		if end := strings.Index(rest, closeTag); end >= 0 {
+			return strings.TrimSpace(rest[:end])
+		}
+	}
+	return strings.TrimSpace(raw)
 }
 
 // mergeAdjacent folds consecutive tool notes into one turn so a long tool burst does

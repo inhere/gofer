@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -57,7 +58,7 @@ func usageEvent(ev string) bool {
 // are not collected.
 func usageSupported(dialect string) bool {
 	switch dialect {
-	case AgentClaude, AgentCodex, AgentOmp, DialectGeneric:
+	case AgentClaude, AgentCodex, AgentOmp, AgentAgy, DialectGeneric:
 		return true
 	}
 	return false
@@ -379,6 +380,8 @@ func (c *usageCollector) scanFile(path string, sub bool, delta *rusage.SessionUs
 			c.codexLine(line, fs, &cumLast, &cumModel)
 		case AgentOmp:
 			c.ompLine(line, fs, sub, delta)
+		case AgentAgy:
+			c.agyLine(line, sub, delta)
 		default:
 			c.genericLine(line, sub, delta)
 		}
@@ -527,6 +530,53 @@ func (c *usageCollector) genericLine(line []byte, sub bool, delta *rusage.Sessio
 	if u := rusage.UsageFromObject(row.Usage, sourceFor(DialectGeneric)); u != nil {
 		addUsage(delta, sub, row.Model, *u)
 	}
+}
+
+// agyLine reads Antigravity's transcript.jsonl PLANNER_RESPONSE lines, which carry
+// token counters directly at top level (`input_tokens`, `cache_read_tokens`,
+// `output_tokens`) rather than under a nested `usage` object. Both tool-calling
+// steps and final-reply steps emit PLANNER_RESPONSE rows; step_index deduplicates
+// any repeated updates via claimUsage.
+func (c *usageCollector) agyLine(line []byte, sub bool, delta *rusage.SessionUsage) {
+	if len(line) == 0 || line[0] != '{' || !bytes.Contains(line, agyPlannerNeedle) {
+		return
+	}
+	var row struct {
+		StepIndex        *int   `json:"step_index"`
+		Source           string `json:"source"`
+		Type             string `json:"type"`
+		Model            string `json:"model"`
+		InputTokens      int64  `json:"input_tokens"`
+		OutputTokens     int64  `json:"output_tokens"`
+		CacheReadTokens  int64  `json:"cache_read_tokens"`
+		CacheWriteTokens int64  `json:"cache_write_tokens"`
+		TotalTokens      int64  `json:"total_tokens"`
+	}
+	if err := json.Unmarshal(line, &row); err != nil {
+		c.log("usage: bad agy line: %v", err)
+		return
+	}
+	if row.Type != "PLANNER_RESPONSE" || (row.Source != "" && row.Source != "MODEL") {
+		return
+	}
+	u := rusage.Usage{
+		InputTokens:      row.InputTokens,
+		OutputTokens:     row.OutputTokens,
+		CacheReadTokens:  row.CacheReadTokens,
+		CacheWriteTokens: row.CacheWriteTokens,
+		TotalTokens:      row.TotalTokens,
+		Source:           sourceFor(AgentAgy),
+	}
+	if u.TotalTokens == 0 {
+		u.TotalTokens = u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheWriteTokens
+	}
+	if u.IsZero() {
+		return
+	}
+	if row.StepIndex != nil {
+		u = c.claimUsage(fmt.Sprintf("step:%d", *row.StepIndex), u)
+	}
+	addUsage(delta, sub, row.Model, u)
 }
 
 // ompLine: `{"type":"message","id":…,"message":{"role":"assistant","model":…,"usage":{…}}}`,

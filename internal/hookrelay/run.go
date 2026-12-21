@@ -287,7 +287,7 @@ func (r *runner) postToolUse() Result {
 	r.resolvePendingPermission()
 	r.reportWebReply()
 	if r.opts.ProgressInterval > 0 && strings.TrimSpace(r.p.TranscriptPath) != "" && r.p.dialect() != DialectGeneric && r.progressDue() {
-		text, err := LastAssistantTextIn(r.lang(), r.p.TranscriptPath, r.opts.MaxMessage)
+		text, err := LastAssistantTextForDialectIn(r.lang(), r.p.dialect(), r.p.TranscriptPath, r.opts.MaxMessage)
 		if err == nil && strings.TrimSpace(text) != "" {
 			r.usageOnBeat = true
 			if _, ok := r.heartbeat(client.SessionHeartbeat{
@@ -1046,7 +1046,7 @@ func (r *runner) lastMessage() (msg string, needsReply bool) {
 	full := strings.TrimSpace(r.p.LastAssistantMessage)
 	if full == "" && r.p.TranscriptPath != "" && r.p.dialect() != DialectGeneric {
 		// maxBytes 0 = no truncation here; truncate happens after the marker split.
-		text, err := LastAssistantTextIn(r.lang(), r.p.TranscriptPath, 0)
+		text, err := LastAssistantTextForDialectIn(r.lang(), r.p.dialect(), r.p.TranscriptPath, 0)
 		if err != nil {
 			r.log("transcript read failed: %v", err)
 		} else {

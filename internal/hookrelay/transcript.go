@@ -31,12 +31,25 @@ func LastAssistantText(path string, maxBytes int) (string, error) {
 
 // LastAssistantTextIn is LastAssistantText with the truncation marker in lang.
 func LastAssistantTextIn(lang i18n.Lang, path string, maxBytes int) (string, error) {
+	return LastAssistantTextForDialectIn(lang, AgentClaude, path, maxBytes)
+}
+
+// LastAssistantTextForDialectIn reads the last non-empty assistant reply from a
+// session transcript according to dialect (AgentAgy or Claude-style JSONL).
+func LastAssistantTextForDialectIn(lang i18n.Lang, dialect, path string, maxBytes int) (string, error) {
 	lines, err := transcriptTailLines(path, transcriptTail)
 	if err != nil {
 		return "", err
 	}
 	for i := len(lines) - 1; i >= 0; i-- {
-		if text, ok := assistantTextOf(lines[i]); ok {
+		var text string
+		var ok bool
+		if dialect == AgentAgy {
+			text, ok = agyAssistantTextOf(lines[i])
+		} else {
+			text, ok = assistantTextOf(lines[i])
+		}
+		if ok {
 			return truncate(lang, text, maxBytes), nil
 		}
 	}
@@ -183,6 +196,30 @@ func assistantTextOf(line []byte) (string, bool) {
 		return "", false
 	}
 	return strings.Join(parts, "\n\n"), true
+}
+
+var agyPlannerNeedle = []byte("PLANNER_RESPONSE")
+
+// agyAssistantTextOf extracts the final assistant reply from one Antigravity
+// transcript.jsonl line (`source == "MODEL" && type == "PLANNER_RESPONSE"` with
+// non-empty `content`; tool-call-only steps have no content and are skipped).
+func agyAssistantTextOf(line []byte) (string, bool) {
+	if !bytes.Contains(line, agyPlannerNeedle) {
+		return "", false
+	}
+	var e struct {
+		Source  string `json:"source"`
+		Type    string `json:"type"`
+		Content string `json:"content"`
+	}
+	if json.Unmarshal(line, &e) != nil {
+		return "", false
+	}
+	if e.Type != "PLANNER_RESPONSE" || (e.Source != "" && e.Source != "MODEL") {
+		return "", false
+	}
+	text := strings.TrimSpace(e.Content)
+	return text, text != ""
 }
 
 // truncate cuts s to at most n bytes (n <= 0 = no limit) on a rune boundary.
