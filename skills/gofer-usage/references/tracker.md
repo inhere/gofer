@@ -205,7 +205,7 @@ SessionStart hook 调 `gofer repo prime --hook-json --agent <名>`；也可手�
 只想在会话开场注入全局 / 项目记忆（每台电脑一次）：
 
 ```bash
-gofer init hooks --prime-only --agent claude    # 或 codex / all（默认用户级，免 -p）
+gofer init hooks --prime-only --agent claude    # 或 codex / agy / all（默认用户级，免 -p）
 gofer init hooks --remove --prime-only --agent all
 ```
 

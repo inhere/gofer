@@ -11,6 +11,14 @@
 
 ## [未发布]
 
+### 新增
+
+- **原生支持 Antigravity CLI（`agy` / `agy-acp`，gofer-5fi3）**：
+  - 内置 `agy`（CLI，双模、stream-json + 轻量 `ProjectorAgy` 过滤 `ACTIVE` 逐 token 碎片并即时捕获 `conversation_id`、`--mode plan`、`--model`、`--add-dir`、`--conversation` 续接）与 `agy-acp`（ACP，只读模式 `plan`）模板，PATH 检测到 `agy` 时自动注入并共享 `session_family: agy`。
+  - 原生 hook 协议 `gofer hook agy`（camelCase 严格 protojson：`SessionStart`、`PreInvocation` 仅 `invocationNum == 0` 触发、`PostToolUse`、`Stop` 使用 `decision=continue` 与 `USER_CANCELED` 中断映射）及 `gofer init hooks --agent agy`（仅操作顶层 `"gofer"` 命名块，默认 `~/.gemini/config/hooks.json`，`-p` 写 `.agents/hooks.json`，`--agent all` 纳入 `agy`）。
+  - `gofer repo prime --hook-json --agent agy`：优先按 stdin `cwd` / `workspacePaths[0]` 定位仓库 tracker，输出严格 `injectSteps` 格式，在 gofer 派发的 job 内自动静默输出 `{}`。
+  - 新增 `transcript_dialect: agy`（支持工作项整理、hook 末条 `PLANNER_RESPONSE` 回复提取与会话增量 token 用量统计），并将 `ANTIGRAVITY_CONVERSATION_ID` 加入会话环境变量自动识别与 job 默认环境清洗名单。
+
 ## [0.235.0] - 2026-12-16
 
 ### 新增

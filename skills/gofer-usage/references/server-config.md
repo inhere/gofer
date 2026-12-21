@@ -243,7 +243,7 @@ agents:
     # ── 自研 agent 接入（均可选） ──
     # output_format: ndjson             # 按事件流读：stdout=最终答复、stderr=过程事件
     # ndjson_usage_path: usage          # ndjson 结果行里的用量对象(点路径)
-    # transcript_dialect: generic       # claude|codex|omp|generic; 会话记录方言
+    # transcript_dialect: generic       # claude|codex|omp|agy|generic; 会话记录方言
     # inject_process: [myagent]         # tmux 送话的前台进程名
     # inject_guard:                     # 往 tmux 窗格打字前的输入区识别(逐行 Go 正则，匹配窗格最后 30 行里的每个非空行)；内置 claude / codex 有默认规则，写了的列表整项替换该列表，没写的列表沿用内置
     #   selecting: ['❯ \d+\.']          # 选择/提问对话框(此时回车会替人作答)；最先判断
@@ -263,7 +263,7 @@ agents:
 🔴 **一个 key 两种模式**：`args` = 批处理，`interactive_args` = pty；两者都写就是双模（内置 claude / codex 模板已默认双模，但**自定义同名 agent 是整体覆盖**，要自己写 `interactive_args`）。写了 `interactive: true` 的 agent = 仅交互（`args` 即 pty argv），普通 `job run` 会被拒 `has no batch mode`；`interactive: true` 配 `{{prompt}}` 是配置错误，serve 启动即拒。
 
 - 投递配置的继承：内置 `suga` 的离线标记是 `session process is not online`；自己写的 `deliver_command` + `deliver_stdin` 与该 agent 的内置投递命令完全相同、且没写 `deliver_image_args` 时，继承内置的图片参数（web 附图可用）；命令不同则不继承，需自己写 `deliver_image_args`。
-- 从内置模板注入的 agent（本机 PATH 上装了对应 CLI 才注入，如 `claude-acp`）在 `agent list` / web 上标「内置」；同名声明整条覆盖模板。
+- 从内置模板注入的 agent（本机 PATH 上装了对应 CLI 才注入，如 `claude-acp`、`agy` / `agy-acp`）在 `agent list` / web 上标「内置」；同名声明整条覆盖模板。内置 `agy` 与 `agy-acp` 共享 `session_family: agy`，分别预设 `--mode plan`（只读）、`--model`、`--add-dir` 与流式 NDJSON 投影。
 - 会话文件扫描（`session_store_glob`）：在开跑后与终态前各扫一次，只认开跑后创建、且元数据里 `cwd` 等于执行目录的文件。内置：claude 用 `session_inject`，codex 扫 `~/.codex/sessions`，omp 扫 `~/.omp/agent/sessions`。CLI 自定了存储根时覆盖 glob。内置 `exit_keys` 需在目标环境确认能打出退出横幅。
 - 在 web 改项目或执行 `project add` 只会重写改动的顶级块，`agents:` 等未改动的块（含注释与 `interactive_args: []`）原样保留。
 
@@ -860,7 +860,7 @@ server:
 - **授权可以落库、按主体发**：一条授权 = 主体（`users` 全体用户类调用方 / `caller:<id>` 某个调用方 / `session:<sid>` 某个终端会话）+ 名称模式（`tunnel.*`、`job.*.others`、`*`），存数据库、立即生效。升级后行为不变（原来不检查的那组仍发给全体），能新加的是「单独发给某个调用方」（如只给容器里的会话约 `tunnel.open`）。接口：`GET/POST /v1/auth/grants`、`DELETE /v1/auth/grants/{id}`（撤销，行留着）、`POST /v1/auth/grants/{id}/activate`（恢复孤儿）、`POST /v1/auth/grants/{id}/renew`（把仍然生效的会话授权往后延，上限 24 小时）；只有**根管理员**能管理授权（`auth.manage` 是任何模式都匹配不到的保留权限），worker / job 凭据一律 403。
 - **网页管理**：根管理员在 web「设置 → 权限」里查看目录与审计、新增 / 撤销授权、恢复孤儿授权；不是根管理员或没有根管理员的部署，该页只读。
 - **撤销或到期会断开靠它的长连接**：隧道、attach 终端、SSE 日志流、`/v1/ws` 推送、托管转发在建连时按「调用方 id + 依赖的授权」登记，权限没了就被服务端断开（撤销与配置重载当场，到期与会话结束靠周期重判，最长 10 秒）；同一项权限另有来源的连接重新判定后保留。`/v1/ws` 的订阅也按读权限过滤：`job:<id>` / `jobs` 需要 `job.read.others`（自己的 job 除外），`sessions` 需要 `session.read.others`。
-- **会话主体（`session:<sid>`）**：只对那一个会话生效，有效期 1 / 4 / 24 小时（最长 24 小时；「到会话结束」也带上限）。生效条件是请求带了该会话 id、发起人是会话当前 owner、会话化身没变、会话没结束、授权未撤销未过期；会话结束 / 结束后被接管 / 删掉后重新登记都会换新化身，旧授权不再生效。到期前可以续期（`POST /v1/auth/grants/{id}/renew`，CLI `gofer auth grant renew <grant-id> --for 4h`），只把到期时间从「现在」往后挪、上限仍是 24 小时；已撤销 / 已过期 / 会话已结束 / 归属或化身变了的不能续期，要重新授权。CLI 请求的会话头来自环境：`$SUGA_SESSION_ID`（suga 会话）最优先，其次显式的 `$GOFER_SESSION_ID`，否则 `$CLAUDE_CODE_SESSION_ID` / `$CODEX_THREAD_ID` / `$CODEX_SESSION_ID` 去重后恰好一个才带，其余情况不带；这几个变量在 job 环境的禁止清单里（job 里的 `gofer` 不认会话）。怎么用、怎么排错见 [sessions-relay.md](sessions-relay.md)「会话授权」。
+- **会话主体（`session:<sid>`）**：只对那一个会话生效，有效期 1 / 4 / 24 小时（最长 24 小时；「到会话结束」也带上限）。生效条件是请求带了该会话 id、发起人是会话当前 owner、会话化身没变、会话没结束、授权未撤销未过期；会话结束 / 结束后被接管 / 删掉后重新登记都会换新化身，旧授权不再生效。到期前可以续期（`POST /v1/auth/grants/{id}/renew`，CLI `gofer auth grant renew <grant-id> --for 4h`），只把到期时间从「现在」往后挪、上限仍是 24 小时；已撤销 / 已过期 / 会话已结束 / 归属或化身变了的不能续期，要重新授权。CLI 请求的会话头来自环境：`$SUGA_SESSION_ID`（suga 会话）最优先，其次显式的 `$GOFER_SESSION_ID`，否则 `$CLAUDE_CODE_SESSION_ID` / `$CODEX_THREAD_ID` / `$CODEX_SESSION_ID` / `$ANTIGRAVITY_CONVERSATION_ID` 去重后恰好一个才带，其余情况不带；这几个变量在 job 环境的禁止清单里（job 里的 `gofer` 不认会话）。怎么用、怎么排错见 [sessions-relay.md](sessions-relay.md)「会话授权」。
 - **孤儿授权**：某个调用方从 `server.callers` 里删掉后，发给它的授权会被标为孤儿并停用；同一 id 以后重新出现也仍保持停用（换了人的同名 token 不该继承旧授权），要根管理员 `activate` 才恢复。授权缓存是版本号 + 5 秒 TTL：本进程写入立即生效，其他进程 5 秒内生效。
 - gofer 派出的 job 本来就不继承 server token，用的是只对该 job 有效的凭据；worker 连接用各自的 `server.workers.<id>` token。这里拆的是 job 之外直接连 server 的客户端。
 - 拆分防的是误操作：能在 server 本机 runner 上提交 `exec` 的调用方，仍等于能在主机上执行命令。

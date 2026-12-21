@@ -26,7 +26,7 @@
 
 ```bash
 gofer init hooks                         # 写用户级 ~/.claude/settings.json（默认 --agent claude、默认用户级）
-gofer init hooks --agent codex|omp|jcode|all   # all = 四个里「配置目录已存在」的才写，其余输出「跳过 <agent>：未发现 <dir>」；点名某个 agent 则照常创建目录
+gofer init hooks --agent codex|omp|jcode|agy|all   # all = 五个里「配置目录已存在」的才写，其余输出「跳过 <agent>：未发现 <dir>」；点名某个 agent 则照常创建目录
 gofer init hooks -p --agent all          # -p/--project：只写当前目录（项目级），不碰用户级
 gofer init hooks --remove [--agent X] [-o <项目目录>]
 gofer init hooks --prime-only --agent all   # 只装记忆注入（见 tracker.md）
@@ -38,6 +38,7 @@ gofer init hooks --prime-only --agent all   # 只装记忆注入（见 tracker.m
 | codex | `.codex/hooks.json`（默认 `~/.codex`，`-p` → 当前目录；codex 要在交互模式批准一次，`config.toml` 需开 hooks 功能，项目 `.codex/` 需 trust） | 是 |
 | omp | 扩展 `.omp/extensions/gofer-relay.ts`（默认 `~/.omp/agent/extensions/`，`-p` → 当前目录） | 是（回复作为新一轮消息送回） |
 | jcode | `~/.jcode/config.toml` 的 `[hooks]`（无项目级，不可用 `-p`；要放别处用 `-o <JCODE_HOME>`） | 否，只观察；要传话用 tmux 送话 |
+| agy（Antigravity CLI） | 顶层 `"gofer"` 命名组：用户级 `~/.gemini/config/hooks.json`，项目级 `.agents/hooks.json`（`-p`）；不影响同文件其他命名组 | 是（`Stop` 输出 `decision=continue`；`PreToolUse` 不支持上下文注入；无 `SessionEnd`，依赖 `offline_after_sec`） |
 | generic（自研） | 由 agent 自己调 `gofer hook generic --agent <key>` | 是 |
 
 - 幂等，只增删 gofer 自己的条目。jcode 每个事件只能配一条命令，已有用户命令时不覆盖并提示；omp 扩展文件带 gofer 标记，同名的非 gofer 文件拒绝覆盖（`--force` 才换）。
