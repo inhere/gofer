@@ -24,12 +24,22 @@ func trackerPrimeCommandFor(agent string) string {
 	return trackerPrimePrefix + " --agent " + agent
 }
 
-// InstallTrackerPrime merges only the tracker SessionStart command, leaving
-// every other hook alone.
+// InstallTrackerPrime merges only the tracker SessionStart command under root,
+// leaving every other hook alone.
 func InstallTrackerPrime(agent, root string) (bool, error) {
 	path, err := ConfigFileFor(agent, root)
 	if err != nil {
 		return false, err
+	}
+	return InstallTrackerPrimeAt(agent, path)
+}
+
+// InstallTrackerPrimeAt merges only the tracker SessionStart command into an
+// explicit hook config file path (needed when user-level and project-level
+// relative paths differ, such as agy's ~/.gemini/config/hooks.json vs .agents/hooks.json).
+func InstallTrackerPrimeAt(agent, path string) (bool, error) {
+	if agent == AgentAgy {
+		return installAgyTrackerPrime(path)
 	}
 	doc := map[string]any{}
 	raw, err := os.ReadFile(path)
@@ -77,13 +87,21 @@ func InstallTrackerPrime(agent, root string) (bool, error) {
 	return true, os.WriteFile(path, append(out, '\n'), 0o644)
 }
 
-// RemoveTrackerPrime removes only gofer's SessionStart memory command. Relay
-// hooks and foreign entries remain untouched, so --remove --prime-only is safe
+// RemoveTrackerPrime removes only gofer's SessionStart memory command under root.
+// Relay hooks and foreign entries remain untouched, so --remove --prime-only is safe
 // to use on a configuration that also has the full hook installation.
 func RemoveTrackerPrime(agent, root string) (bool, error) {
 	path, err := ConfigFileFor(agent, root)
 	if err != nil {
 		return false, err
+	}
+	return RemoveTrackerPrimeAt(agent, path)
+}
+
+// RemoveTrackerPrimeAt removes only gofer's SessionStart memory command from path.
+func RemoveTrackerPrimeAt(agent, path string) (bool, error) {
+	if agent == AgentAgy {
+		return removeAgyTrackerPrime(path)
 	}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -152,6 +170,14 @@ func HasTrackerPrime(agent, root string) bool {
 	if err != nil {
 		return false
 	}
+	return HasTrackerPrimeAt(agent, path)
+}
+
+// HasTrackerPrimeAt reports whether path contains gofer's SessionStart prime hook.
+func HasTrackerPrimeAt(agent, path string) bool {
+	if agent == AgentAgy {
+		return hasAgyTrackerPrime(path)
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return false
@@ -194,12 +220,15 @@ func TemplateFor(agent string) ([]byte, error) {
 		return hooks.CodexHooks, nil
 	case AgentOmp:
 		return hooks.OmpExtension, nil
+	case AgentAgy:
+		return hooks.AgyHooks, nil
 	}
 	return nil, fmt.Errorf("hookrelay: no hook template for agent %q", agent)
 }
 
 // ConfigFileFor returns the hook config file for agent under dir: Claude Code
-// reads hooks from <dir>/.claude/settings.json, Codex from <dir>/.codex/hooks.json.
+// reads hooks from <dir>/.claude/settings.json, Codex from <dir>/.codex/hooks.json,
+// Antigravity from <dir>/.agents/hooks.json.
 func ConfigFileFor(agent, dir string) (string, error) {
 	switch agent {
 	case AgentClaude:
@@ -212,14 +241,17 @@ func ConfigFileFor(agent, dir string) (string, error) {
 		// jcode has no project-level hook config: <dir> is a jcode home (JCODE_HOME)
 		// whose config.toml holds the [hooks] table.
 		return filepath.Join(dir, "config.toml"), nil
+	case AgentAgy:
+		return filepath.Join(dir, ".agents", "hooks.json"), nil
 	}
 	return "", fmt.Errorf("hookrelay: unsupported agent %q", agent)
 }
 
 // GlobalConfigFileFor returns the user-level hook config for agent given the
 // user's home directory: the same file ConfigFileFor names for Claude / Codex,
-// ~/.omp/agent/extensions/ for omp (PI_CODING_AGENT_DIR overrides ~/.omp/agent)
-// and ~/.jcode/config.toml for jcode (JCODE_HOME overrides ~/.jcode).
+// ~/.omp/agent/extensions/ for omp (PI_CODING_AGENT_DIR overrides ~/.omp/agent),
+// ~/.jcode/config.toml for jcode (JCODE_HOME overrides ~/.jcode), and
+// ~/.gemini/config/hooks.json for agy.
 func GlobalConfigFileFor(agent, home string) (string, error) {
 	switch agent {
 	case AgentOmp:
@@ -234,6 +266,8 @@ func GlobalConfigFileFor(agent, home string) (string, error) {
 			base = filepath.Join(home, ".jcode")
 		}
 		return filepath.Join(base, "config.toml"), nil
+	case AgentAgy:
+		return filepath.Join(home, ".gemini", "config", "hooks.json"), nil
 	}
 	return ConfigFileFor(agent, home)
 }
@@ -301,6 +335,8 @@ func hasRelayHooksAt(agent, path string) bool {
 			}
 		}
 		return false
+	case AgentAgy:
+		return hasAgyRelayHooksAt(path)
 	}
 	var doc map[string]any
 	if json.Unmarshal(raw, &doc) != nil {
@@ -328,6 +364,8 @@ func Install(agent, path string, remove, force bool) (InstallResult, error) {
 		return installOmp(path, remove, force)
 	case AgentJcode:
 		return installJcode(path, remove, force)
+	case AgentAgy:
+		return installAgy(path, remove, force)
 	}
 	tmpl, err := TemplateFor(agent)
 	if err != nil {
@@ -532,6 +570,11 @@ func PostInstallNotesIn(lang i18n.Lang, agent string) []string {
 			"cli.setup.hooks.hook_note_claude_wait",
 			"cli.setup.hooks.hook_note_claude_permission",
 			"cli.setup.hooks.hook_note_claude_question",
+		)
+	case AgentAgy:
+		return texts(
+			"cli.setup.hooks.hook_note_agy_scope",
+			"cli.setup.hooks.hook_note_agy_limits",
 		)
 	}
 	return nil

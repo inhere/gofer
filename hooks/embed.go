@@ -23,3 +23,9 @@ var CodexHooks []byte
 //
 //go:embed omp.gofer-relay.ts
 var OmpExtension []byte
+
+// AgyHooks is the named hook group fragment merged under top-level "gofer" in
+// Antigravity's ~/.gemini/config/hooks.json or <repo>/.agents/hooks.json.
+//
+//go:embed agy.hooks.json
+var AgyHooks []byte

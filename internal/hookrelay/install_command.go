@@ -141,8 +141,13 @@ func SessionRelayInstalled(root, home string) bool {
 			}
 		}
 	}
+	if root != "" {
+		if path, err := ConfigFileFor(AgentAgy, root); err == nil && hasRelayHooksAt(AgentAgy, path) {
+			return true
+		}
+	}
 	if home != "" {
-		for _, agent := range []string{AgentOmp, AgentJcode} {
+		for _, agent := range []string{AgentOmp, AgentJcode, AgentAgy} {
 			if path, err := GlobalConfigFileFor(agent, home); err == nil && hasRelayHooksAt(agent, path) {
 				return true
 			}

@@ -896,7 +896,7 @@ repo prime	help
 repo prime	examples	
 repo prime	flag agent	agent name for server memory injection
 repo prime	flag config	path to the gofer config file
-repo prime	flag hook-json	Claude SessionStart JSON output
+repo prime	flag hook-json	SessionStart JSON output (Claude/Codex hookSpecificOutput, or agy injectSteps with --agent agy)
 repo prime	flag keywords	comma-separated subsystems / languages / modules this session is about: the matching memories are injected in full and ranked first (default: $GOFER_PRIME_KEYWORDS)
 repo prime	flag session	session id whose own tasks are re-injected after a compact / resume (default: the SessionStart hook's session_id on stdin)
 repo prime	flag source	SessionStart source: compact | resume re-inject this session's own tasks; startup | clear do not (default: the hook's source on stdin)

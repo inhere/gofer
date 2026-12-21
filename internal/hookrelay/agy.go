@@ -1,10 +1,16 @@
 package hookrelay
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
+
+	"github.com/inhere/gofer/hooks"
 )
 
 type rawAgyToolCall struct {
@@ -204,4 +210,234 @@ func AgyResultJSON(rawEvent string, res Result) []byte {
 	default:
 		return []byte("{}")
 	}
+}
+
+const agyHookGroup = "gofer"
+
+// agyGroupedEvent reports whether an Antigravity hook event uses the
+// `[{"matcher": "...", "hooks": [...]}]` array form rather than flat handlers.
+func agyGroupedEvent(event string) bool {
+	return event == "PreToolUse" || event == "PostToolUse"
+}
+
+func stripOurAgyEntries(event string, entries []any) (kept []any, dropped int) {
+	if agyGroupedEvent(event) {
+		return stripOurs(entries)
+	}
+	for _, e := range entries {
+		m, ok := e.(map[string]any)
+		if ok && isOurCommand(m["command"]) {
+			dropped++
+			continue
+		}
+		kept = append(kept, e)
+	}
+	return kept, dropped
+}
+
+// installAgy merges gofer's embedded Antigravity hook group under the top-level
+// "gofer" key of path, leaving every other named hook group untouched.
+func installAgy(path string, remove, force bool) (InstallResult, error) {
+	var wantDoc map[string]any
+	if err := json.Unmarshal(hooks.AgyHooks, &wantDoc); err != nil {
+		return InstallResult{}, fmt.Errorf("hookrelay: embedded template for agy is invalid: %w", err)
+	}
+	wantGroup, _ := wantDoc[agyHookGroup].(map[string]any)
+
+	res := InstallResult{Path: path}
+	doc := map[string]any{}
+	raw, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if uerr := json.Unmarshal(raw, &doc); uerr != nil {
+				if !force {
+					return res, fmt.Errorf("%s is not valid JSON (%v); fix it or pass --force to replace it", path, uerr)
+				}
+				res.Notes = append(res.Notes, "existing file was not valid JSON and has been replaced (--force)")
+				doc = map[string]any{}
+			}
+		}
+	case errors.Is(err, os.ErrNotExist):
+		if remove {
+			res.Notes = append(res.Notes, "nothing to remove: file does not exist")
+			return res, nil
+		}
+		res.Created = true
+	default:
+		return res, fmt.Errorf("read %s: %w", path, err)
+	}
+
+	group, _ := doc[agyHookGroup].(map[string]any)
+	if group == nil {
+		group = map[string]any{}
+	}
+	for event, wantEntries := range wantGroup {
+		existing, _ := group[event].([]any)
+		kept, dropped := stripOurAgyEntries(event, existing)
+		if remove {
+			res.Removed += dropped
+		} else {
+			res.Replaced += dropped
+			wl, _ := wantEntries.([]any)
+			kept = append(kept, wl...)
+			res.Added += len(wl)
+		}
+		if len(kept) == 0 {
+			delete(group, event)
+		} else {
+			group[event] = kept
+		}
+	}
+	for event, entries := range group {
+		if _, inTemplate := wantGroup[event]; inTemplate {
+			continue
+		}
+		list, ok := entries.([]any)
+		if !ok {
+			continue
+		}
+		kept, dropped := stripOurAgyEntries(event, list)
+		if dropped > 0 {
+			res.Removed += dropped
+			if len(kept) == 0 {
+				delete(group, event)
+			} else {
+				group[event] = kept
+			}
+		}
+	}
+	if len(group) == 0 {
+		delete(doc, agyHookGroup)
+	} else {
+		doc[agyHookGroup] = group
+	}
+	if remove && len(doc) == 0 && !res.Created {
+		doc = map[string]any{}
+	}
+	out, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return res, fmt.Errorf("encode %s: %w", path, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return res, fmt.Errorf("mkdir for %s: %w", path, err)
+	}
+	if err := os.WriteFile(path, append(out, '\n'), 0o644); err != nil {
+		return res, fmt.Errorf("write %s: %w", path, err)
+	}
+	return res, nil
+}
+
+func hasAgyRelayHooksAt(path string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var doc map[string]any
+	if json.Unmarshal(raw, &doc) != nil {
+		return false
+	}
+	group, _ := doc[agyHookGroup].(map[string]any)
+	for event, entries := range group {
+		list, ok := entries.([]any)
+		if !ok {
+			continue
+		}
+		if _, dropped := stripOurAgyEntries(event, list); dropped > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func installAgyTrackerPrime(path string) (bool, error) {
+	doc, err := readHookDoc(path)
+	if err != nil {
+		return false, err
+	}
+	group, _ := doc[agyHookGroup].(map[string]any)
+	if group == nil {
+		group = map[string]any{}
+	}
+	entries, _ := group["SessionStart"].([]any)
+	wantCmd := trackerPrimeCommandFor(AgentAgy)
+	for _, entry := range entries {
+		item, _ := entry.(map[string]any)
+		if cmd, _ := item["command"].(string); cmd == wantCmd {
+			return false, nil
+		}
+	}
+	primeEntry := map[string]any{
+		"type":    "command",
+		"command": wantCmd,
+		"timeout": 10,
+	}
+	// Prepend so tracker prime runs before `gofer hook agy` on SessionStart.
+	group["SessionStart"] = append([]any{primeEntry}, entries...)
+	doc[agyHookGroup] = group
+	return true, writeHookDoc(path, doc)
+}
+
+func removeAgyTrackerPrime(path string) (bool, error) {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	doc := map[string]any{}
+	if len(bytes.TrimSpace(raw)) != 0 {
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return false, fmt.Errorf("invalid hook JSON %s: %w", path, err)
+		}
+	}
+	group, _ := doc[agyHookGroup].(map[string]any)
+	entries, _ := group["SessionStart"].([]any)
+	wantCmd := trackerPrimeCommandFor(AgentAgy)
+	kept := make([]any, 0, len(entries))
+	removed := false
+	for _, entry := range entries {
+		item, _ := entry.(map[string]any)
+		if cmd, _ := item["command"].(string); cmd == wantCmd || cmd == trackerPrimePrefix {
+			removed = true
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	if !removed {
+		return false, nil
+	}
+	if len(kept) == 0 {
+		delete(group, "SessionStart")
+	} else {
+		group["SessionStart"] = kept
+	}
+	if len(group) == 0 {
+		delete(doc, agyHookGroup)
+	} else {
+		doc[agyHookGroup] = group
+	}
+	return true, writeHookDoc(path, doc)
+}
+
+func hasAgyTrackerPrime(path string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var doc map[string]any
+	if json.Unmarshal(raw, &doc) != nil {
+		return false
+	}
+	group, _ := doc[agyHookGroup].(map[string]any)
+	entries, _ := group["SessionStart"].([]any)
+	wantCmd := trackerPrimeCommandFor(AgentAgy)
+	for _, entry := range entries {
+		item, _ := entry.(map[string]any)
+		if cmd, _ := item["command"].(string); cmd == wantCmd {
+			return true
+		}
+	}
+	return false
 }

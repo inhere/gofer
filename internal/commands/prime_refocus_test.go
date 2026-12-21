@@ -36,13 +36,17 @@ func TestPrimeRefocusSource(t *testing.T) {
 }
 
 func TestParsePrimeHookStdin(t *testing.T) {
-	sid, source := parsePrimeHookStdin([]byte(`{"session_id":"sess-1","source":"compact","hook_event_name":"SessionStart"}`))
-	if sid != "sess-1" || source != "compact" {
-		t.Fatalf("got sid=%q source=%q", sid, source)
+	sid, source, cwd := parsePrimeHookStdin([]byte(`{"session_id":"sess-1","source":"compact","cwd":"/proj","hook_event_name":"SessionStart"}`))
+	if sid != "sess-1" || source != "compact" || cwd != "/proj" {
+		t.Fatalf("got sid=%q source=%q cwd=%q", sid, source, cwd)
+	}
+	sidAgy, sourceAgy, cwdAgy := parsePrimeHookStdin([]byte(`{"conversationId":"cid-1","workspacePaths":["/repo/a"],"hookEventName":"SessionStart"}`))
+	if sidAgy != "cid-1" || sourceAgy != "" || cwdAgy != "/repo/a" {
+		t.Fatalf("agy got sid=%q source=%q cwd=%q", sidAgy, sourceAgy, cwdAgy)
 	}
 	for _, bad := range [][]byte{nil, []byte(""), []byte("not json")} {
-		if sid, source := parsePrimeHookStdin(bad); sid != "" || source != "" {
-			t.Fatalf("malformed stdin %q gave sid=%q source=%q", bad, sid, source)
+		if sid, source, cwd := parsePrimeHookStdin(bad); sid != "" || source != "" || cwd != "" {
+			t.Fatalf("malformed stdin %q gave sid=%q source=%q cwd=%q", bad, sid, source, cwd)
 		}
 	}
 }

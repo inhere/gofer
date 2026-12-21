@@ -1,0 +1,21 @@
+{
+  "gofer": {
+    "SessionStart": [
+      { "type": "command", "command": "gofer hook agy", "timeout": 10 }
+    ],
+    "PreInvocation": [
+      { "type": "command", "command": "gofer hook agy", "timeout": 10 }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          { "type": "command", "command": "gofer hook agy", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "type": "command", "command": "gofer hook agy --wait 7140", "timeout": 7200 }
+    ]
+  }
+}

@@ -137,8 +137,8 @@ func NewInitCmd(info buildinfo.Info) *gcli.Command {
 			c.AddArg("target", "what to scaffold: server (default) | worker | client | skill | hooks", false)
 			c.StrOpt(&initOpts.config, "output", "o", "", "output path (config file for server/worker; .env for client; single skills parent dir for skill; project dir for hooks — overrides the default)")
 			c.BoolOpt(&initOpts.force, "force", "f", false, "overwrite an existing config file or skill (hooks: replace an unparsable hook config)")
-			c.BoolOpt(&initOpts.project, "project", "p", false, "write to the current directory (project level): ./.gofer.yaml|worker.yaml|.env, ./.claude/skills + ./.agents/skills, the agents' project configs; without it each target goes to its user-global place (<config-dir>/config.yaml|worker.yaml|.env, ~/.claude/skills and ~/.agents/skills, ~/.claude, ~/.codex, ~/.omp/agent/extensions and ~/.jcode/config.toml)")
-			c.StrOpt(&initOpts.agent, "agent", "a", "claude", "hooks: which agent config to write: claude | codex | omp | jcode | all (all = the four, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, so -p is refused — use -o <JCODE_HOME dir>)")
+			c.BoolOpt(&initOpts.project, "project", "p", false, "write to the current directory (project level): ./.gofer.yaml|worker.yaml|.env, ./.claude/skills + ./.agents/skills, the agents' project configs; without it each target goes to its user-global place (<config-dir>/config.yaml|worker.yaml|.env, ~/.claude/skills and ~/.agents/skills, ~/.claude, ~/.codex, ~/.omp/agent/extensions, ~/.jcode/config.toml and ~/.gemini/config/hooks.json)")
+			c.StrOpt(&initOpts.agent, "agent", "a", "claude", "hooks: which agent config to write: claude | codex | omp | jcode | agy | all (all = the five, only for agents whose config dir already exists; skill: all = only existing .claude / .agents; jcode has no project level, so -p is refused — use -o <JCODE_HOME dir>)")
 			c.BoolOpt(&initOpts.remove, "remove", "", false, "hooks: remove gofer's hook entries instead of installing them")
 			c.BoolOpt(&initOpts.primeOnly, "prime-only", "", false, "hooks: install or remove only the memory injection (SessionStart prime + PreToolUse command memories)")
 			c.StrOpt(&initOpts.workspace, "workspace", "", "", "server: declare this directory as the `default` project in the generated file (created if missing); without it no default project is written and the built-in one (the default workspace: $GOFER_WORKSPACE, else ~/.gofer/workspace) is injected at runtime")
@@ -358,13 +358,15 @@ func runInitHooks(c *gcli.Command) error {
 		agents = []string{hookrelay.AgentOmp}
 	case hookrelay.AgentJcode:
 		agents = []string{hookrelay.AgentJcode}
+	case hookrelay.AgentAgy:
+		agents = []string{hookrelay.AgentAgy}
 	case "both":
 		agents = []string{hookrelay.AgentClaude, hookrelay.AgentCodex}
 	case "all":
-		agents = []string{hookrelay.AgentClaude, hookrelay.AgentCodex, hookrelay.AgentOmp, hookrelay.AgentJcode}
+		agents = []string{hookrelay.AgentClaude, hookrelay.AgentCodex, hookrelay.AgentOmp, hookrelay.AgentJcode, hookrelay.AgentAgy}
 		explicit = false
 	default:
-		return errorx.Failf(configExitErr, "unknown --agent %q (use: claude | codex | omp | jcode | all)", initOpts.agent)
+		return errorx.Failf(configExitErr, "unknown --agent %q (use: claude | codex | omp | jcode | agy | all)", initOpts.agent)
 	}
 	dir := initOpts.config
 	var err error
@@ -408,21 +410,25 @@ func runInitHooks(c *gcli.Command) error {
 				continue
 			}
 		}
-		jsonHooks := agent == hookrelay.AgentClaude || agent == hookrelay.AgentCodex
-		if initOpts.primeOnly && !jsonHooks {
+		primeHooks := agent == hookrelay.AgentClaude || agent == hookrelay.AgentCodex || agent == hookrelay.AgentAgy
+		cmdMemHooks := agent == hookrelay.AgentClaude || agent == hookrelay.AgentCodex
+		if initOpts.primeOnly && !primeHooks {
 			c.Printf("%s\n", cliText("cli.setup.hooks.skip_prime_only", "agent", agent))
 			continue
 		}
 		var res hookrelay.InstallResult
 		if initOpts.primeOnly {
 			if initOpts.remove {
-				changed, ierr := hookrelay.RemoveTrackerPrime(agent, dir)
+				changed, ierr := hookrelay.RemoveTrackerPrimeAt(agent, path)
 				if ierr != nil {
 					return errorx.Failf(configExitErr, "remove %s memory prime: %v", agent, ierr)
 				}
-				cmdChanged, ierr := hookrelay.RemoveCommandMemory(agent, dir)
-				if ierr != nil {
-					return errorx.Failf(configExitErr, "remove %s command memory hook: %v", agent, ierr)
+				var cmdChanged bool
+				if cmdMemHooks {
+					cmdChanged, ierr = hookrelay.RemoveCommandMemory(agent, dir)
+					if ierr != nil {
+						return errorx.Failf(configExitErr, "remove %s command memory hook: %v", agent, ierr)
+					}
 				}
 				res = hookrelay.InstallResult{Path: path}
 				if changed {
@@ -432,13 +438,16 @@ func runInitHooks(c *gcli.Command) error {
 					res.Removed++
 				}
 			} else {
-				changed, ierr := hookrelay.InstallTrackerPrime(agent, dir)
+				changed, ierr := hookrelay.InstallTrackerPrimeAt(agent, path)
 				if ierr != nil {
 					return errorx.Failf(configExitErr, "install %s memory prime: %v", agent, ierr)
 				}
-				cmdChanged, ierr := hookrelay.InstallCommandMemory(agent, dir)
-				if ierr != nil {
-					return errorx.Failf(configExitErr, "install %s command memory hook: %v", agent, ierr)
+				var cmdChanged bool
+				if cmdMemHooks {
+					cmdChanged, ierr = hookrelay.InstallCommandMemory(agent, dir)
+					if ierr != nil {
+						return errorx.Failf(configExitErr, "install %s command memory hook: %v", agent, ierr)
+					}
 				}
 				res = hookrelay.InstallResult{Path: path}
 				if changed {
@@ -454,8 +463,8 @@ func runInitHooks(c *gcli.Command) error {
 			if ierr != nil {
 				return errorx.Failf(configExitErr, "install %s hooks: %v", agent, ierr)
 			}
-			if !initOpts.remove && jsonHooks {
-				if _, ierr := hookrelay.InstallTrackerPrime(agent, dir); ierr != nil {
+			if !initOpts.remove && primeHooks {
+				if _, ierr := hookrelay.InstallTrackerPrimeAt(agent, path); ierr != nil {
 					return errorx.Failf(configExitErr, "install %s memory prime: %v", agent, ierr)
 				}
 			}
@@ -496,12 +505,18 @@ func runInitHooks(c *gcli.Command) error {
 }
 
 // hookAgentDir is the agent's own config directory behind a hook config file path:
-// .claude / .codex / the jcode home are the file's parent, omp's file sits one level
-// deeper (<agent dir>/extensions/<file>).
+// .claude / .codex / .agents / the jcode home are the file's parent, omp's file sits
+// one level deeper (<agent dir>/extensions/<file>), and agy's user-level config sits
+// under ~/.gemini/config/hooks.json (anchored at ~/.gemini).
 func hookAgentDir(path string) string {
 	d := filepath.Dir(path)
-	if filepath.Base(d) == "extensions" {
+	switch filepath.Base(d) {
+	case "extensions":
 		d = filepath.Dir(d)
+	case "config":
+		if filepath.Base(filepath.Dir(d)) == ".gemini" {
+			d = filepath.Dir(d)
+		}
 	}
 	return d
 }

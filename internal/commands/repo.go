@@ -91,42 +91,60 @@ func NewRepoCmd() *gcli.Command {
 					c.StrOpt(&primeKeywords, "keywords", "", "", "comma-separated subsystems / languages / modules this session is about: the matching memories are injected in full and ranked first (default: $GOFER_PRIME_KEYWORDS)")
 					c.StrOpt(&primeSession, "session", "", "", "session id whose own tasks are re-injected after a compact / resume (default: the SessionStart hook's session_id on stdin)")
 					c.StrOpt(&primeSource, "source", "", "", "SessionStart source: compact | resume re-inject this session's own tasks; startup | clear do not (default: the hook's source on stdin)")
-					c.BoolOpt(&asJSON, "hook-json", "", false, "Claude SessionStart JSON output")
+					c.BoolOpt(&asJSON, "hook-json", "", false, "SessionStart JSON output (Claude/Codex hookSpecificOutput, or agy injectSteps with --agent agy)")
 				},
 				Func: func(c *gcli.Command, _ []string) error {
-					s, err := tracker.Discover(".", "")
-					if err != nil && !strings.Contains(err.Error(), "no tracker found") {
-						return err
+					isAgyHook := asJSON && strings.EqualFold(strings.TrimSpace(primeAgent), hookrelay.AgentAgy)
+					if isAgyHook && hookInsideJob() {
+						return printTrackerJSON(c, map[string]any{})
 					}
-					if err != nil {
-						s = nil
-					}
+					primeRoot := "."
 					if asJSON {
-						// A SessionStart hook gets its payload on stdin (Claude Code and Codex both
-						// send session_id + source there), so prime reads it itself: the installed
-						// `gofer repo prime --hook-json` command needs no re-install and no shell
-						// quoting to pass the values. Flags win over stdin.
-						if sid, source := readPrimeHookStdin(os.Stdin); sid != "" || source != "" {
+						// A SessionStart hook gets its payload on stdin (Claude Code, Codex, and
+						// Antigravity all send session/conversation id; Antigravity also passes
+						// the workspace cwd because its hook process runs in hooks.json's dir).
+						// Flags win over stdin.
+						if sid, source, hookCwd := readPrimeHookStdin(os.Stdin); sid != "" || source != "" || hookCwd != "" {
 							if primeSession == "" {
 								primeSession = sid
 							}
 							if primeSource == "" {
 								primeSource = source
 							}
+							if hookCwd != "" && dirExists(hookCwd) {
+								primeRoot = hookCwd
+							}
 						}
 					}
-					body, err := primeWithServerContext(s, config.InputCfgFile, primeAgent, primeKeywordsFromFlag(primeKeywords))
+					s, err := tracker.Discover(primeRoot, "")
+					if err != nil && !strings.Contains(err.Error(), "no tracker found") {
+						if isAgyHook {
+							return printTrackerJSON(c, map[string]any{})
+						}
+						return err
+					}
 					if err != nil {
+						s = nil
+					}
+					body, err := primeWithServerContextAt(s, config.InputCfgFile, primeRoot, primeAgent, primeKeywordsFromFlag(primeKeywords))
+					if err != nil {
+						if isAgyHook {
+							return printTrackerJSON(c, map[string]any{})
+						}
 						if asJSON {
 							return printTrackerJSON(c, map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": "SessionStart", "additionalContext": ""}})
 						}
 						return err
 					}
-					if section := primeRefocusSection(s, config.InputCfgFile, primeSession, primeSource, tracker.PrimeMaxBytes-len(body)); section != "" {
+					if section := primeRefocusSectionAt(s, config.InputCfgFile, primeRoot, primeSession, primeSource, tracker.PrimeMaxBytes-len(body)); section != "" {
 						body = tracker.AppendPrimeSections(body, section)
 					}
-					if section := primeSynthesisSection(s, config.InputCfgFile, time.Now(), tracker.PrimeMaxBytes-len(body)); section != "" {
+					if section := primeSynthesisSectionAt(s, config.InputCfgFile, primeRoot, time.Now(), tracker.PrimeMaxBytes-len(body)); section != "" {
 						body += section
+					}
+					if isAgyHook {
+						c.Println(string(hookrelay.AgyInjectJSON(body)))
+						return nil
 					}
 					if asJSON {
 						return printTrackerJSON(c, map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": "SessionStart", "additionalContext": body}})
@@ -267,47 +285,75 @@ const primeHookStdinTimeout = 300 * time.Millisecond
 
 // readPrimeHookStdin reads the SessionStart payload when stdin is a pipe (a hook).
 // A terminal or an unreadable stdin yields empty values.
-func readPrimeHookStdin(f *os.File) (sid, source string) {
+func readPrimeHookStdin(f *os.File) (sid, source, cwd string) {
 	if f == nil {
-		return "", ""
+		return "", "", ""
 	}
 	fi, err := f.Stat()
 	if err != nil || fi.Mode()&os.ModeCharDevice != 0 {
-		return "", ""
+		return "", "", ""
 	}
-	type found struct{ sid, source string }
+	type found struct{ sid, source, cwd string }
 	ch := make(chan found, 1)
 	go func() {
 		data, _ := io.ReadAll(io.LimitReader(f, 1<<20))
-		sid, source := parsePrimeHookStdin(data)
-		ch <- found{sid: sid, source: source}
+		sid, source, cwd := parsePrimeHookStdin(data)
+		ch <- found{sid: sid, source: source, cwd: cwd}
 	}()
 	select {
 	case got := <-ch:
-		return got.sid, got.source
+		return got.sid, got.source, got.cwd
 	case <-time.After(primeHookStdinTimeout):
-		return "", ""
+		return "", "", ""
 	}
 }
 
-// parsePrimeHookStdin reads session_id and source out of a SessionStart hook's stdin
-// JSON (Claude Code and Codex both send them). Unknown or malformed input is "" —
-// prime then simply skips the re-injection.
-func parsePrimeHookStdin(data []byte) (sid, source string) {
+// parsePrimeHookStdin reads session/conversation id, source and cwd out of a
+// SessionStart hook's stdin JSON (supporting both Claude/Codex snake_case and
+// Antigravity camelCase). Unknown or malformed input yields empty strings.
+func parsePrimeHookStdin(data []byte) (sid, source, cwd string) {
 	var raw struct {
-		SessionID string `json:"session_id"`
-		Source    string `json:"source"`
+		SessionID      string   `json:"session_id"`
+		ConversationID string   `json:"conversationId"`
+		Source         string   `json:"source"`
+		Cwd            string   `json:"cwd"`
+		WorkspacePaths []string `json:"workspacePaths"`
 	}
 	if json.Unmarshal(data, &raw) != nil {
-		return "", ""
+		return "", "", ""
 	}
-	return strings.TrimSpace(raw.SessionID), strings.TrimSpace(raw.Source)
+	sid = strings.TrimSpace(raw.SessionID)
+	if sid == "" {
+		sid = strings.TrimSpace(raw.ConversationID)
+	}
+	cwd = strings.TrimSpace(raw.Cwd)
+	if cwd == "" {
+		for _, wp := range raw.WorkspacePaths {
+			if s := strings.TrimSpace(wp); s != "" {
+				cwd = s
+				break
+			}
+		}
+	}
+	return sid, strings.TrimSpace(raw.Source), cwd
+}
+
+func resolvePrimeRoot(root string) (string, error) {
+	root = strings.TrimSpace(root)
+	if root == "" || root == "." {
+		return os.Getwd()
+	}
+	return filepath.Abs(root)
 }
 
 // primeRefocusSection renders 「本会话当前任务」for a compact / resume, or "".
 // Server unreachable, an unknown source and a session with nothing in flight all
 // yield "" — the rest of the prime is never affected.
 func primeRefocusSection(s *tracker.Store, configPath, session, source string, budget int) string {
+	return primeRefocusSectionAt(s, configPath, "", session, source, budget)
+}
+
+func primeRefocusSectionAt(s *tracker.Store, configPath, primeRoot, session, source string, budget int) string {
 	enabled, resumed := primeRefocusSource(source)
 	if !enabled {
 		return ""
@@ -316,7 +362,7 @@ func primeRefocusSection(s *tracker.Store, configPath, session, source string, b
 	if session == "" {
 		return ""
 	}
-	root, err := os.Getwd()
+	root, err := resolvePrimeRoot(primeRoot)
 	if err != nil {
 		return ""
 	}
@@ -344,8 +390,7 @@ func primeRefocusSection(s *tracker.Store, configPath, session, source string, b
 		r.Mail = append(r.Mail, brief.RefocusMail{ID: m.ID, From: m.From, Subject: m.Subject})
 	}
 	r.Claims = refocusClaims(s, focus)
-	cwd, _ := os.Getwd()
-	return brief.RenderRefocusIn(deploymentLang(configPath, cwd, i18n.Resolve(i18n.FromEnvVar())), r, resumed, budget)
+	return brief.RenderRefocusIn(deploymentLang(configPath, root, i18n.Resolve(i18n.FromEnvVar())), r, resumed, budget)
 }
 
 // primeSynthesisSection renders the short reference to the project's latest successful daily
@@ -354,10 +399,14 @@ func primeRefocusSection(s *tracker.Store, configPath, session, source string, b
 // remaining budget all yield "": the rest of the prime is never affected, and a deployment
 // that never ran a synthesis sees no change.
 func primeSynthesisSection(s *tracker.Store, configPath string, now time.Time, budget int) string {
+	return primeSynthesisSectionAt(s, configPath, "", now, budget)
+}
+
+func primeSynthesisSectionAt(s *tracker.Store, configPath, primeRoot string, now time.Time, budget int) string {
 	if budget <= 0 {
 		return ""
 	}
-	root, err := os.Getwd()
+	root, err := resolvePrimeRoot(primeRoot)
 	if err != nil {
 		return ""
 	}
@@ -507,6 +556,10 @@ func managedBlockLanguage(root string) i18n.Lang {
 // the session is about (`repo prime --keywords`, else $GOFER_PRIME_KEYWORDS); nil keeps
 // the plain cwd-scoped material.
 func primeWithServerContext(s *tracker.Store, configPath, agentName string, keywords []string) (string, error) {
+	return primeWithServerContextAt(s, configPath, "", agentName, keywords)
+}
+
+func primeWithServerContextAt(s *tracker.Store, configPath, primeRoot, agentName string, keywords []string) (string, error) {
 	base := ""
 	primeCfg := tracker.PrimeConfig{}
 	// The prime is text gofer writes FOR an agent, so its language follows the
@@ -515,13 +568,13 @@ func primeWithServerContext(s *tracker.Store, configPath, agentName string, keyw
 	// deployment when no config is readable (i18n.FromEnvVar). An English-locale
 	// machine must not turn a zh-CN deployment's prime English.
 	primeLang := i18n.Resolve(i18n.FromEnvVar())
+	cwd, _ := resolvePrimeRoot(primeRoot)
 	if s != nil {
 		localCfg, err := s.ReadConfig()
 		if err != nil {
 			return "", err
 		}
 		primeCfg = localCfg.Prime
-		cwd, _ := os.Getwd()
 		lang := deploymentLang(configPath, cwd, primeLang)
 		primeLang = lang
 		opts := tracker.PrimeOptions{Cwd: cwd, Now: time.Now(), Language: lang, Keywords: keywords}
@@ -562,7 +615,7 @@ func primeWithServerContext(s *tracker.Store, configPath, agentName string, keyw
 		close(globalSynced)
 	}
 	fetch := func(ctx context.Context) (string, error) {
-		root, err := os.Getwd()
+		root, err := resolvePrimeRoot(primeRoot)
 		if err != nil {
 			return "", err
 		}
@@ -662,7 +715,7 @@ func primeWithServerContext(s *tracker.Store, configPath, agentName string, keyw
 		case <-globalSynced:
 		case <-ctx.Done():
 		}
-		if section := primeGlobalSection(globalStore, base, agentName, keywords, primeCfg, s, primeLang); section != "" {
+		if section := primeGlobalSectionAt(globalStore, base, cwd, agentName, keywords, primeCfg, s, primeLang); section != "" {
 			serverSection = section + serverSection
 		}
 	}
@@ -675,9 +728,9 @@ func primeWithServerContext(s *tracker.Store, configPath, agentName string, keyw
 // primeGlobalSyncTimeout bounds the global copy's sync inside the prime budget.
 const primeGlobalSyncTimeout = 1200 * time.Millisecond
 
-// primeGlobalSection renders the 「全局记忆」 section from the local copy. A copy that
+// primeGlobalSectionAt renders the 「全局记忆」 section from the local copy. A copy that
 // never synced and holds nothing asks the server (short timeout) instead.
-func primeGlobalSection(gs *tracker.Store, base, agentName string, keywords []string, primeCfg tracker.PrimeConfig, s *tracker.Store, lang i18n.Lang) string {
+func primeGlobalSectionAt(gs *tracker.Store, base, root, agentName string, keywords []string, primeCfg tracker.PrimeConfig, s *tracker.Store, lang i18n.Lang) string {
 	items, err := localGlobalMemoriesFrom(gs)
 	if errors.Is(err, tracker.ErrGlobalNotSynced) {
 		if cli, cerr := trackerClient(); cerr == nil {
@@ -692,8 +745,8 @@ func primeGlobalSection(gs *tracker.Store, base, agentName string, keywords []st
 	}
 	opts := tracker.ScopedPrimeOptions{AgentName: agentName, Now: time.Now(), Language: lang, SummaryLimit: primeCfg.SummaryLimit(), Budget: scopedPrimeBudget(base), LsHint: "gofer memory ls --global", Selection: tracker.KeywordsOnly(keywords)}
 	if s != nil {
-		if root, werr := os.Getwd(); werr == nil {
-			opts.CwdRel, opts.CwdKnown = s.CwdRel(root)
+		if r, werr := resolvePrimeRoot(root); werr == nil {
+			opts.CwdRel, opts.CwdKnown = s.CwdRel(r)
 		}
 	}
 	return tracker.RenderScopedPrimeSection(i18n.T(lang, "prime.memory.scoped_global_title"), items, opts)
