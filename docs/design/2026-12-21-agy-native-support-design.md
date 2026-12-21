@@ -195,3 +195,19 @@ agent.Resolve(cfg, detector)
 ## 结论与人工计划 Gate
 
 本设计 0.2 已获用户批准（2026-12-21）进入实施计划编写阶段；计划文档完成后仍须经人工计划批准方可开始代码实施。
+
+## 实施记录
+
+- **完成日期**：2026-12-21（issue `gofer-5fi3`）
+- **核心提交**：
+  - `004af276`：`docs(agent): add agy native support design and plan (gofer-5fi3)`
+  - `b7182603`：`feat(agent): add built-in agy/agy-acp templates, ProjectorAgy and session env isolation (gofer-5fi3)`
+  - `8499855d`：`feat(transcript): add agy transcript dialect, last reply and usage parsing (gofer-5fi3)`
+  - `fea2ac97`：`feat(hook): add native gofer hook agy protocol and strict protojson output (gofer-5fi3)`
+  - `f763fcd3`：`feat(hooks): add agy init hooks template, install/remove and repo prime support (gofer-5fi3)`
+  - `d4eb3a3d`：`docs(skill): document native agy/agy-acp support and changelog entry (gofer-5fi3)`
+- **验证摘要**：
+  - `go build ./...` 及 `linux` / `darwin` / `windows` 三平台 `go vet ./...` 全通过。
+  - 全量测试通过：`ndjsonfilter`、`agent`、`config`、`client`、`work/transcript`、`hookrelay`、`mcpserver`、`changelog`、`i18n`、`i18n/prompts`，以及 `internal/commands -shuffle=on`（含 CLI help golden 与 flag globals 检查）。
+  - SR1433 反向验证通过：临时破坏 `DefaultJobEnvDeny`（去掉 `ANTIGRAVITY_CONVERSATION_ID`）与 `AgyStopJSON`（`"continue"` 改为 `"block"`），对应测试均按预期 `FAIL`（非编译错误），还原后全绿。
+  - 本机编译产物 `gofer.exe` 实测通过：`agent detect` 识别内置 `agy` / `agy-acp` (`1.6.1`)、`init hooks --agent agy` 与 `--remove` 产出符合 Antigravity schema、`repo prime --hook-json --agent agy` 在非项目目录按 stdin `cwd` 正确发现仓库 tracker 并输出 `injectSteps`、`hook agy` 严格 protojson 输出通过。
