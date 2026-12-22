@@ -65,34 +65,40 @@ func snoozedOf(r jobstore.TodaySnooze, c Card) SnoozedCard {
 		UntilAt: r.UntilAt, UntilJobID: r.UntilJobID, ExpiresAt: c.ExpiresAt, CreatedAt: r.CreatedAt}
 }
 
-// Snooze takes a card out of the queue and records the today.action audit.
-func (s *Service) Snooze(in SnoozeInput, actor string) (SnoozedCard, error) {
+// ValidateSnooze validates a snooze request and returns the localized audit label.
+func (s *Service) ValidateSnooze(in *SnoozeInput) (string, error) {
 	in.CardKey, in.UntilJobID = strings.TrimSpace(in.CardKey), strings.TrimSpace(in.UntilJobID)
 	if in.CardKey == "" {
-		return SnoozedCard{}, fmt.Errorf("%w: card_key is required", ErrInvalidSnooze)
+		return "", fmt.Errorf("%w: card_key is required", ErrInvalidSnooze)
 	}
 	if (in.UntilAt > 0) == (in.UntilJobID != "") {
-		return SnoozedCard{}, fmt.Errorf("%w: give exactly one of until_at / until_job_id", ErrInvalidSnooze)
+		return "", fmt.Errorf("%w: give exactly one of until_at / until_job_id", ErrInvalidSnooze)
 	}
 	now := s.d.Now()
-	label := ""
 	if in.UntilAt > 0 {
 		if in.UntilAt <= now.Unix() || in.UntilAt > now.Unix()+MaxSnoozeSec {
-			return SnoozedCard{}, fmt.Errorf("%w: until_at must be in the next 30 days", ErrInvalidSnooze)
+			return "", fmt.Errorf("%w: until_at must be in the next 30 days", ErrInvalidSnooze)
 		}
-		label = i18n.T(s.lang(""), "today.snooze.until_time", "time", time.Unix(in.UntilAt, 0).In(now.Location()).Format("01-02 15:04"))
-	} else {
-		rec, ok, err := s.d.Store.GetJob(in.UntilJobID)
-		if err != nil {
-			return SnoozedCard{}, err
-		}
-		if !ok {
-			return SnoozedCard{}, fmt.Errorf("%w: job %s not found", ErrInvalidSnooze, in.UntilJobID)
-		}
-		if job.IsTerminal(rec.Status) {
-			return SnoozedCard{}, fmt.Errorf("%w: job %s already ended", ErrInvalidSnooze, in.UntilJobID)
-		}
-		label = i18n.T(s.lang(""), "today.snooze.until_job", "id", in.UntilJobID)
+		return i18n.T(s.lang(""), "today.snooze.until_time", "time", time.Unix(in.UntilAt, 0).In(now.Location()).Format("01-02 15:04")), nil
+	}
+	rec, ok, err := s.d.Store.GetJob(in.UntilJobID)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", fmt.Errorf("%w: job %s not found", ErrInvalidSnooze, in.UntilJobID)
+	}
+	if job.IsTerminal(rec.Status) {
+		return "", fmt.Errorf("%w: job %s already ended", ErrInvalidSnooze, in.UntilJobID)
+	}
+	return i18n.T(s.lang(""), "today.snooze.until_job", "id", in.UntilJobID), nil
+}
+
+// Snooze takes a card out of the queue and records the today.action audit.
+func (s *Service) Snooze(in SnoozeInput, actor string) (SnoozedCard, error) {
+	label, err := s.ValidateSnooze(&in)
+	if err != nil {
+		return SnoozedCard{}, err
 	}
 	cards, err := s.Decisions(true)
 	if err != nil {
@@ -102,6 +108,20 @@ func (s *Service) Snooze(in SnoozeInput, actor string) (SnoozedCard, error) {
 	if !ok {
 		return SnoozedCard{}, fmt.Errorf("%w: %s", ErrCardNotQueued, in.CardKey)
 	}
+	return s.saveSnooze(in, card, label, actor)
+}
+
+// SnoozeCard snoozes a caller-supplied card (such as an inbox-only waiting card not built by
+// Decisions) after validating the request.
+func (s *Service) SnoozeCard(in SnoozeInput, card Card, actor string) (SnoozedCard, error) {
+	label, err := s.ValidateSnooze(&in)
+	if err != nil {
+		return SnoozedCard{}, err
+	}
+	return s.saveSnooze(in, card, label, actor)
+}
+
+func (s *Service) saveSnooze(in SnoozeInput, card Card, label, actor string) (SnoozedCard, error) {
 	row, err := s.d.Store.UpsertTodaySnooze(jobstore.TodaySnooze{CardKey: card.Key, UntilAt: in.UntilAt,
 		UntilJobID: in.UntilJobID, ActivityAt: card.ActivityAt})
 	if err != nil {
@@ -164,6 +184,12 @@ func cardByKey(cards []Card, key string) (Card, bool) {
 // applySnoozes drops the actively snoozed cards from the queue, wakes the snoozes whose
 // rule fired (flagging the card), and cleans the rows whose card is gone.
 func (s *Service) applySnoozes(cards []Card, includeExec bool) ([]Card, []SnoozedCard, error) {
+	return s.ApplySnoozes(cards, includeExec, true)
+}
+
+// ApplySnoozes applies active snoozes to cards. Callers with a project-scoped slice pass
+// pruneGone=false so snoozes belonging to other projects are never deleted.
+func (s *Service) ApplySnoozes(cards []Card, includeExec, pruneGone bool) ([]Card, []SnoozedCard, error) {
 	rows, err := s.d.Store.ListTodaySnoozes()
 	if err != nil || len(rows) == 0 {
 		return cards, []SnoozedCard{}, err
@@ -179,6 +205,9 @@ func (s *Service) applySnoozes(cards []Card, includeExec bool) ([]Card, []Snooze
 	for _, r := range rows {
 		i, ok := idx[r.CardKey]
 		if !ok {
+			if !pruneGone {
+				continue
+			}
 			keep, err := s.hiddenExecReview(r.CardKey, includeExec)
 			if err != nil {
 				return nil, nil, err
@@ -191,7 +220,9 @@ func (s *Service) applySnoozes(cards []Card, includeExec bool) ([]Card, []Snooze
 		c := &cards[i]
 		if r.WokeAt > 0 {
 			if now-r.WokeAt > wokeMarkerSec {
-				gone = append(gone, r.CardKey)
+				if pruneGone {
+					gone = append(gone, r.CardKey)
+				}
 			} else {
 				c.Woke, c.WokeReason = true, r.WokeReason
 			}
@@ -211,8 +242,10 @@ func (s *Service) applySnoozes(cards []Card, includeExec bool) ([]Card, []Snooze
 		hidden[r.CardKey] = true
 		snoozed = append(snoozed, snoozedOf(r, *c))
 	}
-	if _, err := s.d.Store.DeleteTodaySnoozes(gone...); err != nil {
-		return nil, nil, err
+	if pruneGone && len(gone) > 0 {
+		if _, err := s.d.Store.DeleteTodaySnoozes(gone...); err != nil {
+			return nil, nil, err
+		}
 	}
 	if len(hidden) == 0 {
 		return cards, snoozed, nil

@@ -20,7 +20,7 @@ func (s *Server) waitingSubjectsFor(caller string) ([]inbox.Subject, error) {
 	if svc := s.teams(); svc != nil {
 		in.Team = svc
 	}
-	q := today.Query{Lang: in.Lang}
+	q := today.Query{Lang: in.Lang, DeferSnooze: true}
 	if cfg := s.serverCfg(); cfg != nil && caller != "" {
 		if ceil, ok := cfg.CallerCeiling(caller); ok && ceil != nil && len(ceil.Projects) > 0 {
 			in.Allow = func(project string) bool { return ceilingAllowsProject(ceil, project) }
@@ -35,7 +35,27 @@ func (s *Server) waitingSubjectsFor(caller string) ([]inbox.Subject, error) {
 		return nil, err
 	}
 	subjects, _, err := inbox.WaitingSubjects(in, resp.Cards)
-	return subjects, err
+	if err != nil || len(subjects) == 0 {
+		return subjects, err
+	}
+	visible, _, err := s.today.ApplySnoozes(inbox.Cards(subjects), false, false)
+	if err != nil {
+		return nil, err
+	}
+	if len(visible) == len(subjects) {
+		return subjects, nil
+	}
+	keep := make(map[string]struct{}, len(visible))
+	for _, c := range visible {
+		keep[c.Key] = struct{}{}
+	}
+	out := make([]inbox.Subject, 0, len(visible))
+	for _, sub := range subjects {
+		if _, ok := keep[sub.Card.Key]; ok {
+			out = append(out, sub)
+		}
+	}
+	return out, nil
 }
 
 // seatWaiting adapts the waiting judgement to seat.WaitingLookup: the category of every ref

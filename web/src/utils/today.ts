@@ -23,6 +23,7 @@ import {
 } from '../api/client'
 import { stageApprove, stageBack, stageDrop, stageFinish } from '../api/stage'
 import { acceptMergeSuggestion, dismissMergeSuggestion } from '../api/steward'
+import { postInboxState } from '../api/inbox'
 import { CAPTURE_BOX_LINK } from './capture'
 import { ENROLLMENTS_LINK } from './enrollments'
 import { flowLink } from './flows'
@@ -146,16 +147,18 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
 
 // actionLabel 是动作按钮上显示的文案：已知动作走 i18n（跟界面语言一致），未知的原样显示。
 export function actionLabel(a: Pick<TodayAction, 'id' | 'label'>): string {
-  const key = a.id === 'todo_done'
-    ? 'today.action.todoDone'
-    : a.id === 'todo_skip'
-      ? 'today.action.todoSkip'
-      // 观察期到期卡的两个新动作（服务端的动作名随语言变，按 id 对，不按 label）
-      : a.id === 'extend_watch'
-        ? 'today.action.extendWatch'
-        : a.id === 'finish_plan'
-          ? 'today.action.finishPlan'
-          : ACTION_LABEL_KEYS[`${a.id}:${a.label}`]
+  const key = a.id === 'clear'
+    ? 'today.action.clear'
+    : a.id === 'todo_done'
+      ? 'today.action.todoDone'
+      : a.id === 'todo_skip'
+        ? 'today.action.todoSkip'
+        // 观察期到期卡的两个新动作（服务端的动作名随语言变，按 id 对，不按 label）
+        : a.id === 'extend_watch'
+          ? 'today.action.extendWatch'
+          : a.id === 'finish_plan'
+            ? 'today.action.finishPlan'
+            : ACTION_LABEL_KEYS[`${a.id}:${a.label}`]
   return key ? t(key) : a.label
 }
 
@@ -324,7 +327,7 @@ function fpArg(fp: string): [string] | [] {
 
 // 把一次卡片操作映射为现有写接口调用。返回的函数同步发起第一个请求（keepalive 包装依赖这一点）。
 export function runCardAction(
-  card: Pick<TodayCard, 'kind' | 'refs'> & { fingerprint?: string },
+  card: Pick<TodayCard, 'kind' | 'refs'> & { key?: string; fingerprint?: string },
   a: TodayAction,
   text = '',
 ): () => Promise<unknown> {
@@ -417,6 +420,14 @@ export function runCardAction(
       // 设计 2026-11-12 §1：卡片上的唯一写操作是「启用」——沿用现有的启用接口
       // （POST /v1/schedules/{id}/enable，服务端同时清零连续失败数与暂停原因）。
       if (a.id === 'enable') return () => setScheduleEnabled(r.schedule_id ?? '', true, ...fpArg(fp))
+      break
+    case 'job.failed':
+      // 失败/超时 job 卡片的「清理」写个人收件箱状态（POST /v1/inbox/state action=clear），
+      // 让「待我决策」与 /inbox 同步隐藏该条目（源变化或手动恢复时再回来）。
+      if (a.id === 'clear') {
+        const key = card.key || (r.job_id ? `job.terminal:${r.job_id}` : '')
+        return () => postInboxState({ action: 'clear', keys: [key] })
+      }
       break
   }
   return () => Promise.resolve(null)

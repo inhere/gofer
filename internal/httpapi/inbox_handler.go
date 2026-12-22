@@ -170,11 +170,17 @@ func todayQueryForInbox(s *Server, c *rux.Context) (q today.Query) {
 // first.
 func (s *Server) currentInboxItems(c *rux.Context) ([]inbox.Item, int64, error) {
 	ic := s.inboxConfig()
-	resp, err := s.today.Today(todayQueryForInbox(s, c))
+	q := todayQueryForInbox(s, c)
+	q.DeferSnooze = true
+	resp, err := s.today.Today(q)
 	if err != nil {
 		return nil, 0, err
 	}
 	waiting, fyi, err := s.waitingFor(c, resp.Cards)
+	if err != nil {
+		return nil, 0, err
+	}
+	waiting, _, err = s.today.ApplySnoozes(waiting, q.IncludeExec, false)
 	if err != nil {
 		return nil, 0, err
 	}

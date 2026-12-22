@@ -28,6 +28,8 @@ export function cardActionBlock(
   action: Pick<TodayAction, 'id'> | null | undefined,
 ): string {
   if (!who || !card) return ''
+  // 清理个人收件箱状态（POST /v1/inbox/state）是 ReadSafe + Public，只读身份同样可用。
+  if (card.kind === 'job.failed' && action?.id === 'clear') return ''
   if (ceilingReadOnly(who.ceiling)) return ceilingReadOnlyNotice()
   if (who.kind !== 'user') return ''
   switch (card.kind) {

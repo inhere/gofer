@@ -78,3 +78,47 @@ func TestTodaySnoozeEndpoints(t *testing.T) {
 		t.Fatalf("after put back = %+v", got)
 	}
 }
+
+func TestTodaySnoozeJobFailedWaitingCard(t *testing.T) {
+	s := inboxTestServer(t, nil)
+	now := time.Now().Unix()
+	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-timeout", Status: job.StatusTimeout, Error: "job timed out", EndedAt: now})
+	const key = "job.terminal:j-timeout"
+
+	var sc map[string]any
+	todayCall(t, s, http.MethodPost, "/v1/today/snooze", "tok-alice", map[string]any{"card_key": key, "until_at": now + 3600}, http.StatusOK, &sc)
+	if sc["card_key"] != key || sc["kind"] != "job.failed" {
+		t.Fatalf("snooze = %v", sc)
+	}
+
+	var td todayResp
+	todayCall(t, s, http.MethodGet, "/v1/today", "tok-alice", nil, http.StatusOK, &td)
+	if len(td.Waiting) != 0 || td.Snoozed != 1 {
+		t.Fatalf("today after snooze = %+v", td)
+	}
+	if in := getInbox(t, s, "tok-alice", ""); len(in.Columns["action"]) != 0 {
+		t.Fatalf("inbox action must hide snoozed job.failed: %+v", in.Columns["action"])
+	}
+
+	// Background sweep must not prune snoozed waiting-only cards.
+	subs, err := s.waitingSubjectsFor("")
+	if err != nil {
+		t.Fatalf("waitingSubjectsFor: %v", err)
+	}
+	if len(subs) != 0 {
+		t.Fatalf("waitingSubjectsFor while snoozed = %+v, want empty", subs)
+	}
+	var list struct {
+		Snoozed []map[string]any `json:"snoozed"`
+	}
+	todayCall(t, s, http.MethodGet, "/v1/today/snoozed", "tok-alice", nil, http.StatusOK, &list)
+	if len(list.Snoozed) != 1 || list.Snoozed[0]["card_key"] != key {
+		t.Fatalf("snoozed list = %+v", list.Snoozed)
+	}
+
+	todayCall(t, s, http.MethodDelete, "/v1/today/snooze/"+url.PathEscape(key), "tok-alice", nil, http.StatusOK, nil)
+	todayCall(t, s, http.MethodGet, "/v1/today", "tok-alice", nil, http.StatusOK, &td)
+	if len(td.Waiting) != 1 || td.Waiting[0].Key != key || td.Snoozed != 0 {
+		t.Fatalf("today after unsnooze = %+v", td)
+	}
+}

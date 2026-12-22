@@ -37,6 +37,9 @@ describe('snooze menu', () => {
     expect(withJob[2]).toEqual({ id: 'job', label: '等相关 job 结束', until_job_id: 'j7' })
     expect(snoozeDoneLabel(withJob[2])).toBe('已稍后 · 等 job 结束')
     expect(snoozeDoneLabel(withJob[0])).toBe('已稍后 · 1 小时')
+
+    const failedJob = snoozeOptions(card({ kind: 'job.failed', key: 'job.terminal:j8', refs: { job_id: 'j8' } }), NOW)
+    expect(failedJob.map((o) => o.id)).toEqual(['hour', 'morning'])
   })
 
   it('hints wake-on-activity, and the timeout that still applies to expiring cards', () => {

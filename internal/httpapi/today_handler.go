@@ -43,7 +43,7 @@ func (s *Server) handleToday(c *rux.Context) {
 		}
 		since = parsed
 	}
-	respHolder := today.Query{Since: since, IncludeExec: queryBool(c, "include_exec"), Lang: s.requestLang(c)}
+	respHolder := today.Query{Since: since, IncludeExec: queryBool(c, "include_exec"), Lang: s.requestLang(c), DeferSnooze: true}
 	if s.ceilingActive(c) {
 		// gofer-7798 第二期: a caller whose ceiling bounds projects reads only the cards of its own —
 		// a card that names no project counts as outside (ceilingAllowsProject). The unrestricted
@@ -64,6 +64,17 @@ func (s *Server) handleToday(c *rux.Context) {
 		writeError(c, http.StatusInternalServerError, "build today failed", err.Error())
 		return
 	}
+	waiting, snoozed, err := s.today.ApplySnoozes(waiting, respHolder.IncludeExec, !s.ceilingActive(c))
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "build today failed", err.Error())
+		return
+	}
+	resp.Snoozed = len(snoozed)
+	waiting, err = s.filterClearedWaiting(c, waiting)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "read inbox state failed", err.Error())
+		return
+	}
 	resp.Waiting = waiting
 	ic := s.inboxConfig()
 	for i := range resp.Waiting {
@@ -74,6 +85,33 @@ func (s *Server) handleToday(c *rux.Context) {
 	}
 	s.scopeTodayStatus(c, &resp)
 	c.JSON(http.StatusOK, resp)
+}
+
+// filterClearedWaiting hides waiting cards the caller already cleared in their personal inbox
+// state (POST /v1/inbox/state action=clear) when the card's SourceRevision has not changed.
+func (s *Server) filterClearedWaiting(c *rux.Context, cards []today.Card) ([]today.Card, error) {
+	if len(cards) == 0 || callerKindFromCtx(c) != callerKindUser || s.jobs == nil || s.jobs.Meta() == nil || !s.inboxConfig().IsEnabled() {
+		return cards, nil
+	}
+	caller := strings.TrimSpace(callerFromCtx(c))
+	if caller == "" {
+		return cards, nil
+	}
+	states, err := s.jobs.Meta().ListInboxItemStates(caller)
+	if err != nil {
+		return nil, err
+	}
+	if len(states) == 0 {
+		return cards, nil
+	}
+	kept := make([]today.Card, 0, len(cards))
+	for _, card := range cards {
+		if st, exists := states[card.Key]; exists && st.ClearedAt != nil && st.SourceRevision == inbox.SourceRevision(card) {
+			continue
+		}
+		kept = append(kept, card)
+	}
+	return kept, nil
 }
 
 // scopeTodayStatus narrows today's status bar for a caller under a ceiling (gofer-7798 第二期,

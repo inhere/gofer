@@ -33,7 +33,32 @@ func (s *Server) handleTodaySnooze(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	out, err := s.today.Snooze(body, workBy(c))
+	if _, err := s.today.ValidateSnooze(&body); err != nil {
+		writeTodaySnoozeError(c, err)
+		return
+	}
+	q := todayQueryForInbox(s, c)
+	q.IncludeExec = true
+	q.DeferSnooze = true
+	resp, err := s.today.Today(q)
+	if err != nil {
+		writeTodaySnoozeError(c, err)
+		return
+	}
+	waiting, _, err := s.waitingFor(c, resp.Cards)
+	if err != nil {
+		writeTodaySnoozeError(c, err)
+		return
+	}
+	card, ok := findTodayCard(waiting, body.CardKey)
+	if !ok {
+		card, ok = findTodayCard(resp.Cards, body.CardKey)
+	}
+	if !ok {
+		writeTodaySnoozeError(c, today.ErrCardNotQueued)
+		return
+	}
+	out, err := s.today.SnoozeCard(body, card, workBy(c))
 	if err != nil {
 		writeTodaySnoozeError(c, err)
 		return
@@ -64,19 +89,33 @@ func (s *Server) handleTodaySnoozed(c *rux.Context) {
 	if !s.todayReady(c) {
 		return
 	}
-	var rows []today.SnoozedCard
-	var err error
-	if s.ceilingActive(c) {
-		// gofer-7798 第二期: a restricted caller lists only the snoozed cards of its own projects.
-		rows, err = s.today.SnoozedScopedIn(s.requestLang(c), queryBool(c, "include_exec"), s.scopeFilter(c))
-	} else {
-		rows, err = s.today.SnoozedScopedIn(s.requestLang(c), queryBool(c, "include_exec"), nil)
+	q := todayQueryForInbox(s, c)
+	q.DeferSnooze = true
+	resp, err := s.today.Today(q)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "list snoozed failed", err.Error())
+		return
 	}
+	waiting, _, err := s.waitingFor(c, resp.Cards)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "list snoozed failed", err.Error())
+		return
+	}
+	_, rows, err := s.today.ApplySnoozes(waiting, q.IncludeExec, !s.ceilingActive(c))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "list snoozed failed", err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, map[string]any{"snoozed": rows})
+}
+
+func findTodayCard(cards []today.Card, key string) (today.Card, bool) {
+	for _, card := range cards {
+		if card.Key == key {
+			return card, true
+		}
+	}
+	return today.Card{}, false
 }
 
 func writeTodaySnoozeError(c *rux.Context, err error) {

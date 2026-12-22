@@ -17,7 +17,10 @@ export function snoozeOptions(card: TodayCard, now = new Date()): SnoozeOption[]
     { id: 'hour', label: t('today.snooze.hour'), until_at: nowSec + 3600 },
     { id: 'morning', label: t('today.snooze.morning'), until_at: tomorrowNine(now) },
   ]
-  if (card.refs.job_id) out.push({ id: 'job', label: t('today.snooze.job'), until_job_id: card.refs.job_id })
+  // job.failed 对应的 job 已处于终态，不能选「等相关 job 结束」（服务端会 400 already ended）。
+  if (card.refs.job_id && card.kind !== 'job.failed') {
+    out.push({ id: 'job', label: t('today.snooze.job'), until_job_id: card.refs.job_id })
+  }
   return out
 }
 

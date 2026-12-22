@@ -25,6 +25,9 @@ describe('read-only identity cannot act on today cards', () => {
       ceilingReadOnlyNotice(),
     )
   })
+  it('clearing a job.failed card stays available under a read-only ceiling (personal inbox state is ReadSafe)', () => {
+    expect(cardActionBlock(readOnlyWho, { kind: 'job.failed' }, { id: 'clear' })).toBe('')
+  })
 })
 
 describe('a writable identity sees the actions its permissions allow', () => {

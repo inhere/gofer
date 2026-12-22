@@ -178,3 +178,63 @@ func TestSubmitStampsAgentSessionProvenance(t *testing.T) {
 		t.Errorf("a submit from a session must be stamped as the agent's: tags=%s", agent.TagsJSON)
 	}
 }
+
+// TestClearedWaitingCardHiddenFromTodayAndRestorable: clearing a job.failed card via
+// POST /v1/inbox/state hides it from GET /v1/today for that caller only, while seen leaves
+// it visible and restore (or a revision change) brings it back.
+func TestClearedWaitingCardHiddenFromTodayAndRestorable(t *testing.T) {
+	s := inboxTestServer(t, nil)
+	now := time.Now().Unix()
+	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom", EndedAt: now})
+	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-timeout", Status: "timeout", Error: "job timed out", EndedAt: now})
+
+	var before struct {
+		Waiting []struct {
+			Key     string `json:"key"`
+			Kind    string `json:"kind"`
+			Actions []struct {
+				ID string `json:"id"`
+			} `json:"actions"`
+		} `json:"waiting"`
+	}
+	todayCall(t, s, http.MethodGet, "/v1/today", "tok-alice", nil, http.StatusOK, &before)
+	if len(before.Waiting) != 2 {
+		t.Fatalf("before waiting = %+v, want 2 cards", before.Waiting)
+	}
+	for _, c := range before.Waiting {
+		hasClear, hasOpen := false, false
+		for _, a := range c.Actions {
+			if a.ID == "clear" {
+				hasClear = true
+			}
+			if a.ID == "open" {
+				hasOpen = true
+			}
+		}
+		if !hasClear || !hasOpen {
+			t.Fatalf("%s actions = %+v, want both clear and open", c.Key, c.Actions)
+		}
+	}
+
+	const keyTimeout = "job.terminal:j-timeout"
+	const keyFailed = "job.terminal:j-failed"
+	todayCall(t, s, http.MethodPost, "/v1/inbox/state", "tok-alice", map[string]any{"action": "seen", "keys": []string{keyFailed}}, http.StatusOK, nil)
+	todayCall(t, s, http.MethodPost, "/v1/inbox/state", "tok-alice", map[string]any{"action": "clear", "keys": []string{keyTimeout}}, http.StatusOK, nil)
+
+	var aliceAfter, bobAfter todayWaitingResp
+	todayCall(t, s, http.MethodGet, "/v1/today", "tok-alice", nil, http.StatusOK, &aliceAfter)
+	if got := keysSorted(aliceAfter.Waiting); !equalStrings(got, []string{keyFailed}) {
+		t.Fatalf("alice waiting after clear = %v, want [%s]", got, keyFailed)
+	}
+	todayCall(t, s, http.MethodGet, "/v1/today", "tok-bob", nil, http.StatusOK, &bobAfter)
+	if got := keysSorted(bobAfter.Waiting); !equalStrings(got, []string{keyFailed, keyTimeout}) {
+		t.Fatalf("bob waiting must not be affected by alice's clear: %v", got)
+	}
+
+	todayCall(t, s, http.MethodPost, "/v1/inbox/state", "tok-alice", map[string]any{"action": "restore", "keys": []string{keyTimeout}}, http.StatusOK, nil)
+	var restored todayWaitingResp
+	todayCall(t, s, http.MethodGet, "/v1/today", "tok-alice", nil, http.StatusOK, &restored)
+	if got := keysSorted(restored.Waiting); !equalStrings(got, []string{keyFailed, keyTimeout}) {
+		t.Fatalf("alice waiting after restore = %v, want both", got)
+	}
+}

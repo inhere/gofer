@@ -64,6 +64,17 @@ export const snoozedOpen = ref(false)
 export const actionError = ref('')
 export const handledTodayCount = ref(0)
 
+const actionDoneListeners = new Set<() => void>()
+
+export function onTodayActionDone(fn: () => void): () => void {
+  actionDoneListeners.add(fn)
+  return () => actionDoneListeners.delete(fn)
+}
+
+function notifyActionDone(): void {
+  actionDoneListeners.forEach((fn) => fn())
+}
+
 export const undoQueue = createUndoQueue(UNDO_MS)
 
 export const visibleCards = computed<TodayCard[]>(() =>
@@ -220,6 +231,7 @@ export function actOnCard(card: TodayCard, action: TodayAction, text = '', viaAd
       handledTodayCount.value++
       if (hiddenKeys.value.has(card.key)) committedKeys.set(card.key, refreshSeq)
       scheduleRefresh()
+      notifyActionDone()
     },
     onError: (e: unknown) => {
       unhide(card.key)
@@ -250,6 +262,7 @@ export function snoozeCard(card: TodayCard, opt: SnoozeOption): void {
     onDone: () => {
       if (hiddenKeys.value.has(card.key)) committedKeys.set(card.key, refreshSeq)
       scheduleRefresh(0)
+      notifyActionDone()
     },
     onError: (e: unknown) => {
       unhide(card.key)
@@ -264,6 +277,7 @@ export function snoozeCard(card: TodayCard, opt: SnoozeOption): void {
 export async function unsnoozeCard(cardKey: string): Promise<void> {
   await unsnoozeTodayCard(cardKey)
   await refreshToday()
+  notifyActionDone()
 }
 
 export async function loadHandledToday(): Promise<void> {

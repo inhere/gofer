@@ -73,11 +73,9 @@ func matchRule(kind, project string, cfg *config.InboxConfig) (config.InboxRule,
 	return config.InboxRule{}, custom
 }
 
-func NewItem(card today.Card, cfg *config.InboxConfig, state State) (Item, bool) {
-	column := Column(card, cfg)
-	if column == "" {
-		return Item{}, false
-	}
+// SourceRevision hashes the user-visible facts of a card so read / cleared state is bound to
+// the current content and resurfaces automatically when the source changes.
+func SourceRevision(card today.Card) string {
 	b, _ := json.Marshal(struct {
 		K        string
 		Kind     string
@@ -87,13 +85,21 @@ func NewItem(card today.Card, cfg *config.InboxConfig, state State) (Item, bool)
 		Actions  []today.Action
 	}{card.Key, card.Kind, card.Title, card.Summary, card.ActivityAt, card.Actions})
 	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+func NewItem(card today.Card, cfg *config.InboxConfig, state State) (Item, bool) {
+	column := Column(card, cfg)
+	if column == "" {
+		return Item{}, false
+	}
 	st := "unread"
 	if state.Cleared {
 		st = "cleared"
 	} else if state.Seen {
 		st = "seen"
 	}
-	return Item{Key: card.Key, Column: column, Kind: card.Kind, Title: card.Title, Summary: card.Summary, SourceRevision: hex.EncodeToString(h[:]), State: st, Actions: card.Actions, Refs: card.Refs, ProjectKey: card.ProjectKey, ActivityAt: card.ActivityAt, Waiting: card.Waiting, WaitingLabel: card.WaitingLabel, Fingerprint: card.Fingerprint,
+	return Item{Key: card.Key, Column: column, Kind: card.Kind, Title: card.Title, Summary: card.Summary, SourceRevision: SourceRevision(card), State: st, Actions: card.Actions, Refs: card.Refs, ProjectKey: card.ProjectKey, ActivityAt: card.ActivityAt, Waiting: card.Waiting, WaitingLabel: card.WaitingLabel, Fingerprint: card.Fingerprint,
 		DeliveryState: DeliveryStateOf(card.Kind, card.Key)}, true
 }
 

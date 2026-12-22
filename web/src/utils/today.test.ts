@@ -39,6 +39,12 @@ vi.mock('../api/steward', () => ({
     return Promise.resolve({})
   },
 }))
+vi.mock('../api/inbox', () => ({
+  postInboxState: (body: unknown) => {
+    calls.push(`postInboxState(${JSON.stringify(body)})`)
+    return Promise.resolve({ updated: 1, action: 'clear' })
+  },
+}))
 
 const {
   actionLabel,
@@ -308,6 +314,23 @@ describe('today helpers', () => {
     expect(actionLink(c, c.actions[1])).toBe('/schedules')
     // 服务端中文动作名对到本页 i18n（换成英文界面也能读）
     expect(actionLabel(c.actions[0])).toBe('启用')
+  })
+
+  it('clears a job.failed card through POST /v1/inbox/state', async () => {
+    calls.length = 0
+    const c = card({
+      kind: 'job.failed',
+      key: 'job.terminal:j-timeout',
+      refs: { job_id: 'j-timeout' },
+      actions: [
+        { id: 'clear', label: '清理' },
+        { id: 'open', label: '看详情', style: 'link', value: '/jobs/j-timeout' },
+      ],
+    })
+    await runCardAction(c, c.actions[0])()
+    expect(calls).toEqual(['postInboxState({"action":"clear","keys":["job.terminal:j-timeout"]})'])
+    expect(actionLabel(c.actions[0])).toBe('清理')
+    expect(doneLabel(c.actions[0])).toBe('已清理')
   })
 
   it('marks link actions: diff / open anywhere, and rotate on an expiring-token card', () => {

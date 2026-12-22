@@ -347,7 +347,10 @@ func TerminalCard(lang i18n.Lang, j jobstore.JobRecord, kind string) today.Card 
 	}
 	c := today.Card{Key: "job.terminal:" + j.ID, Kind: kind, Title: title, Summary: j.Error, ProjectKey: j.ProjectKey, ActivityAt: j.EndedAt, WaitingSince: j.EndedAt, Refs: today.Refs{JobID: j.ID}, Actions: []today.Action{}}
 	if kind == KindJobFailed {
-		c.Actions = []today.Action{{ID: "open", Label: i18n.T(lang, "today.action.details"), Style: "link", Value: "/jobs/" + j.ID}}
+		c.Actions = []today.Action{
+			{ID: "clear", Label: i18n.T(lang, "today.action.clear")},
+			{ID: "open", Label: i18n.T(lang, "today.action.details"), Style: "link", Value: "/jobs/" + j.ID},
+		}
 	}
 	return c
 }

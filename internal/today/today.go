@@ -177,6 +177,9 @@ type Query struct {
 	// Lang is the language of the generated text (a request's Accept-Language);
 	// "" = the server's language.
 	Lang i18n.Lang
+	// DeferSnooze leaves snooze filtering to the caller (httpapi applies snoozes once over
+	// the full waiting list, including inbox-only cards such as job.failed).
+	DeferSnooze bool
 }
 
 // Response is the GET /v1/today payload (design §2.1).
@@ -437,10 +440,13 @@ func (s *Service) Today(q Query) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
-	cards, snoozed, err := s.applySnoozes(cards, q.IncludeExec)
-	timer.Mark("snoozes")
-	if err != nil {
-		return Response{}, err
+	var snoozed []SnoozedCard
+	if !q.DeferSnooze {
+		cards, snoozed, err = s.applySnoozes(cards, q.IncludeExec)
+		timer.Mark("snoozes")
+		if err != nil {
+			return Response{}, err
+		}
 	}
 	cards, snoozed = filterScope(cards, snoozed, q.ProjectAllowed)
 	digest, err := s.digest(lang, now, q)

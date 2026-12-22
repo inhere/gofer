@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue'
 import { ApiError } from '../api/client'
 import { getInbox, postInboxState, type InboxColumn, type InboxResponse, type InboxStateAction } from '../api/inbox'
-import { REFRESH_DEBOUNCE_MS, TODAY_TOPICS, includeExec, setIncludeExec } from './today'
+import { REFRESH_DEBOUNCE_MS, TODAY_TOPICS, includeExec, onTodayActionDone, scheduleRefresh, setIncludeExec } from './today'
 import { applyStateLocally, inboxBadge, normalizeInbox, stateRequest } from '../utils/inbox'
 import { createLiveTopic, type LiveTopicHandle } from '../utils/useLiveTopic'
 
@@ -78,10 +78,12 @@ export function setInboxIncludeExec(on: boolean): void {
 }
 
 let handles: LiveTopicHandle[] = []
+let unsubTodayAction: (() => void) | null = null
 
 // 进入导航壳时启动（App 里与 startToday 同一处），重复调用无副作用。
 export function startInbox(): void {
   if (handles.length > 0) return
+  unsubTodayAction = onTodayActionDone(() => scheduleInboxRefresh(0))
   handles = TODAY_TOPICS.map((topic, i) =>
     createLiveTopic(topic, {
       fetch: () => scheduleInboxRefresh(),
@@ -96,6 +98,8 @@ export function startInbox(): void {
 export function stopInbox(): void {
   handles.forEach((h) => h.stop())
   handles = []
+  unsubTodayAction?.()
+  unsubTodayAction = null
   if (recheckTimer) clearTimeout(recheckTimer)
   recheckTimer = null
 }
@@ -114,6 +118,7 @@ export async function markInbox(
       inboxData.value = applyStateLocally(inboxData.value, action, { ...opts, showCleared: showCleared.value })
     }
     scheduleInboxRefresh(0)
+    if (action === 'clear' || action === 'restore') scheduleRefresh(0)
     return resp.updated
   } finally {
     inboxBusy.value = false
