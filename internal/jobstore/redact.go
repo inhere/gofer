@@ -380,15 +380,64 @@ func quoteIdent(name string) string { return `"` + strings.ReplaceAll(name, `"`,
 // most of a value without the whole literal; shorter overlaps are ordinary text.
 const minFragmentRunes = 12
 
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+// runeByteOffsets returns the starting byte offset of each rune in a valid UTF-8
+// string, plus len(s) as the trailing sentinel.
+func runeByteOffsets(s string) []int {
+	offs := make([]int, 0, len(s)+1)
+	for i := range s {
+		offs = append(offs, i)
+	}
+	return append(offs, len(s))
+}
+
+func fragmentFloor(nRunes int) int {
+	floor := nRunes / 2
+	if floor < minFragmentRunes {
+		return minFragmentRunes
+	}
+	return floor
+}
+
 // literalFragments returns the literal's leading and trailing pieces, longest
 // first, from len-1 down to max(minFragmentRunes, len/2) runes. Empty for a
 // literal too short to fragment meaningfully.
 func literalFragments(literal string) []string {
-	rs := []rune(literal)
-	floor := len(rs) / 2
-	if floor < minFragmentRunes {
-		floor = minFragmentRunes
+	if isASCII(literal) {
+		n := len(literal)
+		floor := fragmentFloor(n)
+		if n-1 < floor {
+			return nil
+		}
+		out := make([]string, 0, 2*(n-floor))
+		for k := n - 1; k >= floor; k-- {
+			out = append(out, literal[:k], literal[n-k:])
+		}
+		return out
 	}
+	if utf8.ValidString(literal) {
+		offs := runeByteOffsets(literal)
+		n := len(offs) - 1
+		floor := fragmentFloor(n)
+		if n-1 < floor {
+			return nil
+		}
+		out := make([]string, 0, 2*(n-floor))
+		for k := n - 1; k >= floor; k-- {
+			out = append(out, literal[:offs[k]], literal[offs[n-k]:])
+		}
+		return out
+	}
+	rs := []rune(literal)
+	floor := fragmentFloor(len(rs))
 	var out []string
 	for k := len(rs) - 1; k >= floor; k-- {
 		out = append(out, string(rs[:k]), string(rs[len(rs)-k:]))
@@ -399,16 +448,47 @@ func literalFragments(literal string) []string {
 func redactString(text string, literals []string, patterns []*regexp.Regexp) (string, int) {
 	count := 0
 	for _, literal := range literals {
-		count += strings.Count(text, literal)
-		text = strings.ReplaceAll(text, literal, redactReplacement)
+		if n := strings.Count(text, literal); n > 0 {
+			count += n
+			text = strings.ReplaceAll(text, literal, redactReplacement)
+		}
+		// Every prefix fragment starts with the shortest one and every suffix fragment ends
+		// with the shortest one, so a fragment can only match while the text holds its side's
+		// shortest piece. Slicing the original UTF-8 string avoids allocating O(L²) fragment
+		// copies, and checking both floor pieces up front skips the loop entirely on misses.
+		if isASCII(literal) {
+			nRunes := len(literal)
+			floor := fragmentFloor(nRunes)
+			if nRunes-1 < floor {
+				continue
+			}
+			preFloor, sufFloor := literal[:floor], literal[nRunes-floor:]
+			hasPre, hasSuf := strings.Contains(text, preFloor), strings.Contains(text, sufFloor)
+			if !hasPre && !hasSuf {
+				continue
+			}
+			for k := nRunes - 1; k >= floor && (hasPre || hasSuf); k-- {
+				if hasPre {
+					if n := strings.Count(text, literal[:k]); n > 0 {
+						count += n
+						text = strings.ReplaceAll(text, literal[:k], redactReplacement)
+						hasPre, hasSuf = strings.Contains(text, preFloor), strings.Contains(text, sufFloor)
+					}
+				}
+				if hasSuf {
+					if n := strings.Count(text, literal[nRunes-k:]); n > 0 {
+						count += n
+						text = strings.ReplaceAll(text, literal[nRunes-k:], redactReplacement)
+						hasPre, hasSuf = strings.Contains(text, preFloor), strings.Contains(text, sufFloor)
+					}
+				}
+			}
+			continue
+		}
 		frags := literalFragments(literal)
 		if len(frags) == 0 {
 			continue
 		}
-		// Every prefix fragment starts with the shortest one and every suffix fragment ends
-		// with the shortest one, so a fragment can only match while the text holds its side's
-		// shortest piece. The flags are recomputed after each replacement (it may create or
-		// destroy a piece), which keeps this identical to trying every fragment.
 		preFloor, sufFloor := frags[len(frags)-2], frags[len(frags)-1]
 		hasPre, hasSuf := strings.Contains(text, preFloor), strings.Contains(text, sufFloor)
 		for i, frag := range frags {
@@ -430,6 +510,9 @@ func redactString(text string, literals []string, patterns []*regexp.Regexp) (st
 	}
 	for _, pattern := range patterns {
 		matches := pattern.FindAllStringIndex(text, -1)
+		if len(matches) == 0 {
+			continue
+		}
 		count += len(matches)
 		text = pattern.ReplaceAllString(text, redactReplacement)
 	}
