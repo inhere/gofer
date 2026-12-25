@@ -176,7 +176,7 @@ func detectForbiddenOverlayKeys(key string, data []byte) []string {
 	var warns []string
 	for _, k := range forbiddenOverlayKeys {
 		if _, ok := raw[k]; ok {
-			warns = append(warns, fmt.Sprintf("project %q: overlay key %q is not allowed (准入/server 留全局, D2) — ignored", key, k))
+			warns = append(warns, fmt.Sprintf("project %q: overlay key %q is not allowed (admission and server keys stay global, D2) — ignored", key, k))
 		}
 	}
 	return warns

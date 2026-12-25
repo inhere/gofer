@@ -43,9 +43,6 @@ var guardAllExempt = map[string]Exempt{
 	"job/reviewhints.go": {Max: 1, Class: classProtocol, Why: "\"验证\" is a keyword matched against report headings (recognition, not output; the English words \"verif\" / \"verify\" sit beside it)"},
 	"job/rules.go":       {Max: 1, Class: classProtocol, Why: "rulesPromptHeader: fixed literal recognised structurally by the skills-manifest insertion and by older stored prompts; changing it breaks recognition"},
 
-	"mail/address.go": {Max: 1, Class: classResidue, Why: "agent:<名字>[@<项目>] inside an English address parse error: the placeholders are the address grammar as the docs and the CLI help spell it (ParseAddress has no language; the error is returned to the sender through err.Error())"},
-	"mail/service.go": {Max: 1, Class: classResidue, Why: "the term \"退信\" inside the English ErrNotAnswerable message (an error returned to the caller through err.Error(); sentinel + code is a separate migration)"},
-
 	"notify/catalog.go": {Max: 55, Class: classData, Why: "the event catalog is bilingual data: every entry carries its Zh and En text side by side (the console picks one by language), so the Chinese literals are one half of a translation table, not untranslated output"},
 
 	"sessionrelay/message.go": {Max: 1, Class: classProtocol, Why: "messengerSentMarkers[0]: the \"已发送\" receipt the zh messenger prompt asks the messenger agent to print; the receipt is read from the messenger job's STDOUT, one whole line after trimming its punctuation (an English messenger prints \"sent\"), so the literal is recognition, not output"},
@@ -62,10 +59,6 @@ var guardAllExempt = map[string]Exempt{
 	"jobstore/work_level.go":            {Max: 1, Class: classStored, Why: "the one-off UPDATE that classifies journal lines written by an older binary: its LIKE patterns match the Chinese text those binaries stored (\"状态：\", \"拆分出 \", \"已合并到 \", \"合并了 \"), so they must stay Chinese"},
 	"jobstore/work_dispatch_migrate.go": {Max: 1, Class: classStored, Why: "Chinese text inside a one-off UPDATE migration statement; historical data rewrite"},
 	"tracker/sync.go":                   {Max: 1, Class: classStored, Why: "the note a sync conflict writes into the merged issue / memory: it lands in the repository files two machines merge, so its text must be byte-identical whatever each machine's language is"},
-
-	// ---- not migrated: server display text (S3g: what is left is config-load diagnostics, which run before any language is known) -----------------------------------------------
-	"config/mail.go":    {Max: 1, Class: classDisplay, Why: "config validation error: English text carrying the agent:<名字> address-grammar placeholder; config validates before any language is known and every other config error is English (not migrated)"},
-	"config/overlay.go": {Max: 1, Class: classDisplay, Why: "config-load warning: English log line with a developer aside; config loads before any language is known (not migrated)"},
 }
 
 // TestNoNewChineseInGo is the tree-wide "no hardcoded Chinese" guard (design §7): it

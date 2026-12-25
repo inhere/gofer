@@ -100,7 +100,7 @@ func ParseAddress(raw string) (Address, error) {
 	case SchemeAgent:
 		name, project := splitAgentValue(value)
 		if name == "" {
-			return Address{}, fmt.Errorf("%w: agent: needs a configured agent name (agent:<名字>[@<项目>])", ErrInvalidAddress)
+			return Address{}, fmt.Errorf("%w: agent: needs a configured agent name (agent:<name>[@<project>])", ErrInvalidAddress)
 		}
 		// each:agent:<名字> stays a broadcast selector over the sessions that already exist
 		// (设计「不做」: a broadcast never starts a session), so its @<项目> is not meaningful.

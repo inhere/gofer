@@ -256,7 +256,7 @@ func (m MailConfig) validate() error {
 			return fmt.Errorf("mail.agents: an agent name cannot be blank")
 		}
 		if strings.ContainsAny(name, " \t@:") {
-			return fmt.Errorf("%s: an agent name cannot contain a space, '@' or ':' (it is written agent:<名字>) yet %q does", key, name)
+			return fmt.Errorf("%s: an agent name cannot contain a space, '@' or ':' (it is written agent:<name>) yet %q does", key, name)
 		}
 		if a.Identity() == "" {
 			return fmt.Errorf("%s.agent is required (the acp-agent to start)", key)
