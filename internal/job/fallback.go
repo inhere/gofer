@@ -334,6 +334,10 @@ func (s *Service) fallBack(snap JobResult, hit, nextAgent string) bool {
 	if !src.ExecShaped {
 		lang := s.config().LanguageFor(req.ProjectKey)
 		req.Prompt = fallbackPrompt(lang, src.Snapshot.Agent, hit, req.Prompt)
+		// gofer-pbrk: attach a deterministic, bounded handover snapshot of commits,
+		// modified files, and any previous summary so the taking-over agent starts with
+		// concrete progress rather than only the bare task book.
+		req.Prompt = appendFallbackHandover(lang, req.Prompt, snap)
 		// §R4: the taking-over agent also learns which tool call the failed run stopped
 		// inside (its structured record is the only trace of it), so it checks whether that
 		// action took effect instead of repeating it. Nothing to report leaves the prompt
