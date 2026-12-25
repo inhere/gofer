@@ -18,12 +18,15 @@
   - 原生 hook 协议 `gofer hook agy`（camelCase 严格 protojson：`SessionStart`、`PreInvocation` 仅 `invocationNum == 0` 触发、`PostToolUse`、`Stop` 使用 `decision=continue` 与 `USER_CANCELED` 中断映射）及 `gofer init hooks --agent agy`（仅操作顶层 `"gofer"` 命名块，默认 `~/.gemini/config/hooks.json`，`-p` 写 `.agents/hooks.json`，`--agent all` 纳入 `agy`）。
   - `gofer repo prime --hook-json --agent agy`：优先按 stdin `cwd` / `workspacePaths[0]` 定位仓库 tracker，输出严格 `injectSteps` 格式，在 gofer 派发的 job 内自动静默输出 `{}`。
   - 新增 `transcript_dialect: agy`（支持工作项整理、hook 末条 `PLANNER_RESPONSE` 回复提取与会话增量 token 用量统计），并将 `ANTIGRAVITY_CONVERSATION_ID` 加入会话环境变量自动识别与 job 默认环境清洗名单。
+- **容器内 `gofer init client` / `gofer worker init` 自动探测宿主机 server 地址（gofer-kv7e）**：在容器环境下依次探测 `host.docker.internal`、`gateway.docker.internal`、默认网关、`192.168.65.254`、`192.168.65.2` 的 `/health`，取首个可达地址作为默认 `GOFER_SERVER_ADDR` / `--server` 并提示（非容器环境零探测；访客 `join` 不探测）。
+- **换 agent 故障转移（fallback）注入确定性有上限交接上下文（gofer-pbrk）**：在原有供应商错误提示与未完成工具调用提示之外，由代码直接从失败 job 的结构化产出汇编交接块（最多 8 条提交、15 个未提交改动文件或 diff 统计、脱敏截断的上一轮汇报摘录），让接手的新 agent 直接基于已落盘进度继续。
 
 ### 修复
 
 - **「待我决策」中的失败/超时 job 卡片（`job.failed`）支持一键清理并与收件箱状态同步（gofer-2c6n）**：
   - `GET /v1/today` 现在会按个人收件箱状态过滤当前调用方已 `clear` 且 `source_revision` 未变化的 `waiting` 条目，`/inbox` 清理/恢复与「待我决策」队列实时保持一致。
   - `job.failed` 卡片新增「清理」动作（走 `POST /v1/inbox/state` `clear`，带撤销窗口，只读身份可用），并修复 `POST /v1/today/snooze` / `GET /v1/today/snoozed` 对 `waiting`-only 卡片返回 404 以及后台扫描误清其稍后记录的问题；`job.failed` 的稍后菜单不再展示已结束 job 的「等相关 job 结束」选项。
+- **收件箱终态任务查询改用窄列投影（gofer-9bhs）**：`inbox.TerminalCards` 改走 `jobstore.ListTerminalInboxJobs` 仅读取 16 个轻量列并在 SQL 层用 `NOT EXISTS` 过滤已有后续 job 的记录，避免每轮 `/v1/today`、`/v1/inbox` 与后台扫描读取几十个大 JSON 列和 N+1 查库；同时将 `agy`、`suga` 补入 `defaultInjectCommands`。
 
 ## [0.235.0] - 2026-12-16
 

@@ -88,7 +88,12 @@ func runWorkerInit(c *gcli.Command, info buildinfo.Info) error {
 		return errorx.Failf(configExitErr, "%v", err)
 	}
 	if strings.TrimSpace(workerInitOpts.server) == "" {
-		return errorx.Failf(configExitErr, "--server is required (the hub address, e.g. http://<server-ip>:8767)")
+		if detected, ok := probeContainerServer(); ok {
+			workerInitOpts.server = "http://" + detected
+			c.Printf("%s\n", cliText("cli.setup.init.container_server_detected", "addr", workerInitOpts.server))
+		} else {
+			return errorx.Failf(configExitErr, "--server is required (the hub address, e.g. http://<server-ip>:8767)")
+		}
 	}
 	token := strings.TrimSpace(workerInitOpts.token)
 	if workerInitOpts.tokenStdin {

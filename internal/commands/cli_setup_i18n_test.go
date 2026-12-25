@@ -37,7 +37,7 @@ var setupHelpRoots = []string{"init", "config", "worker", "project", "serve"}
 // setupMigratedFiles are the non-test files this step migrated: their string
 // literals must carry no Chinese, and every cliText key they use must exist.
 var setupMigratedFiles = []string{
-	"config.go", "init_workspace.go", "project.go", "stop.go", "serve.go",
+	"config.go", "config_validate.go", "init.go", "container_probe.go", "init_workspace.go", "project.go", "stop.go", "serve.go",
 	"worker.go", "worker_doctor.go", "worker_init.go", "version.go",
 }
 
