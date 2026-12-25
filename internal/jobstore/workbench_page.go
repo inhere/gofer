@@ -78,6 +78,24 @@ func workbenchThreadRowSQL(includeInternal bool) string {
 // ones); it is also idx_jobs_thread_updated's predicate, so keep the spelling identical.
 const workbenchThreadJobSQL = `(COALESCE(interactive,0)<>0 OR COALESCE(session_state_json,'')<>'')`
 
+// migrateWorkbenchCoverIndex creates covering partial indexes over the columns read by
+// workbenchSpecialSQL, workbenchWindowKeysSQL (the windowed updated_at >= floor branch),
+// and workbenchProbeSQL so SQLite answers them from the indexes alone without fetching
+// wide jobs table rows (request_json / rendered_command / result_json, gofer-3ppp).
+// Using the boolean expression `(COALESCE(session_state_json,'')<>'')` lets SQLite mark
+// the index COVERING without copying the JSON payload into the index.
+func (s *Store) migrateWorkbenchCoverIndex() error {
+	for _, stmt := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_jobs_thread_updated_cover ON jobs(updated_at, project_key, session_id, id, tags_json, interactive, (COALESCE(session_state_json,'')<>'')) WHERE ` + workbenchThreadJobSQL,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_live_cover ON jobs(updated_at, project_key, session_id, id, tags_json, interactive, (COALESCE(session_state_json,'')<>''), status) WHERE ` + workbenchNonTerminalSQL,
+	} {
+		if _, err := s.db.Exec(stmt); err != nil {
+			return fmt.Errorf("jobstore: migrate workbench covering index: %w", err)
+		}
+	}
+	return nil
+}
+
 // workbenchTidSQL is a job row's thread id.
 const workbenchTidSQL = `CASE WHEN COALESCE(session_id,'')<>'' THEN 's:' || session_id ELSE 'j:' || id END`
 

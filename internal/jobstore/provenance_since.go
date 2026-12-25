@@ -12,6 +12,9 @@ const provenanceSinceKey = "job_provenance_since"
 
 // markProvenanceSince stores the first-open time once; later opens keep it.
 func (s *Store) markProvenanceSince() error {
+	if err := s.migrateWorkbenchCoverIndex(); err != nil {
+		return err
+	}
 	if v, err := s.GetWorkKV(provenanceSinceKey); err != nil || v != "" {
 		return err
 	}

@@ -237,11 +237,12 @@ func TestWorkbenchPageQueryPlansAvoidTableScan(t *testing.T) {
 		}
 		assert.NoErr(t, rows.Err())
 		_ = rows.Close()
-		// The window rows and the probe must come from the thread-only partial index: a
-		// plain updated_at index still visits every batch job of the window.
+		// The window rows and the probe must come from the covering thread-only partial
+		// index: reading only updated_at still fetched wide jobs rows (gofer-3ppp).
 		if name == "window" || name == "probe" {
-			if !strings.Contains(strings.Join(plan, "\n"), "idx_jobs_thread_updated") {
-				t.Errorf("%s: idx_jobs_thread_updated not used:\n%s", name, strings.Join(plan, "\n"))
+			joined := strings.Join(plan, "\n")
+			if !strings.Contains(joined, "COVERING INDEX idx_jobs_thread_updated_cover") {
+				t.Errorf("%s: covering index idx_jobs_thread_updated_cover not used:\n%s", name, joined)
 			}
 		}
 		for _, d := range plan {
