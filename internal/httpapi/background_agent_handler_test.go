@@ -52,6 +52,15 @@ func TestBackgroundAgentsListShape(t *testing.T) {
 		if k.Policy.MaxRuns <= 0 || k.Policy.MaxContextRatio <= 0 {
 			t.Errorf("%s policy = %+v, want the defaults", k.Kind, k.Policy)
 		}
+		if k.Enabled == nil {
+			t.Errorf("%s enabled = nil, want configured bool", k.Kind)
+		}
+	}
+	if sum, ok := kindOf(v, bgagent.KindSummarizer); !ok || sum.Enabled == nil || !*sum.Enabled || sum.Agent == "" {
+		t.Errorf("summarizer = %+v, want enabled=true and default agent", sum)
+	}
+	if jc, ok := kindOf(v, bgagent.KindJobCheck); !ok || jc.Enabled == nil || *jc.Enabled {
+		t.Errorf("job_check = %+v, want enabled=false by default", jc)
 	}
 }
 

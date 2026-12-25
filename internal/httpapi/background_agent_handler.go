@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gookit/rux/v2"
 
@@ -42,18 +43,56 @@ func (s *Server) backgroundAgentsReady(c *rux.Context, what string) (*jobstore.S
 
 // backgroundKindStatus reads one kind. The summarizer asks its own service (its policy keeps
 // the legacy overrides and its day boundary is the server's local day); the other kinds use
-// the unified thresholds of server.background_agents.
+// the unified thresholds of server.background_agents. Configured enabled state, agent and
+// model are attached as additive fields so status views show them even before any session.
 func (s *Server) backgroundKindStatus(r *bgagent.Runner, kind string) (bgagent.KindStatus, error) {
-	if kind == bgagent.KindSummarizer && s.work != nil {
-		return s.work.BackgroundStatus()
-	}
-	var bg config.BackgroundAgentsConfig
+	var cfg *config.Config
 	if s.projects != nil {
-		if cfg := s.projects.Config(); cfg != nil {
+		cfg = s.projects.Config()
+	}
+	var (
+		ks  bgagent.KindStatus
+		err error
+	)
+	if kind == bgagent.KindSummarizer && s.work != nil {
+		ks, err = s.work.BackgroundStatus()
+	} else {
+		var bg config.BackgroundAgentsConfig
+		if cfg != nil {
 			bg = cfg.Server.BackgroundAgents
 		}
+		ks, err = r.Status(kind, bgagent.PolicyFromConfig(bg.Session))
 	}
-	return r.Status(kind, bgagent.PolicyFromConfig(bg.Session))
+	if err != nil {
+		return ks, err
+	}
+	applyBackgroundKindConfig(&ks, kind, cfg)
+	return ks, nil
+}
+
+func applyBackgroundKindConfig(ks *bgagent.KindStatus, kind string, cfg *config.Config) {
+	if cfg == nil {
+		return
+	}
+	switch kind {
+	case bgagent.KindSummarizer:
+		on := cfg.Work.SummarizeOn()
+		ks.Enabled = &on
+		ks.Agent = cfg.Work.SummarizerAgentName()
+		ks.Model = bgagent.ModelFromArgs(cfg.Work.SummarizerArgsOrDefault())
+	case bgagent.KindSteward:
+		on := cfg.Steward.Enabled
+		ks.Enabled = &on
+		ks.Agent = cfg.Steward.AgentName()
+	case bgagent.KindJobCheck:
+		on := cfg.Server.DeliveryCheck.Enabled
+		ks.Enabled = &on
+		ks.Agent = strings.TrimSpace(cfg.Server.DeliveryCheck.Agent)
+		ks.Model = strings.TrimSpace(cfg.Server.DeliveryCheck.Model)
+		if ks.Model == "" && len(cfg.Server.DeliveryCheck.Args) > 0 {
+			ks.Model = bgagent.ModelFromArgs(cfg.Server.DeliveryCheck.Args)
+		}
+	}
 }
 
 // handleBackgroundAgentsList: GET /v1/background-agents.

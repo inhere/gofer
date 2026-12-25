@@ -76,6 +76,7 @@ const NESTED_OR_NARROW = [
   // 设计 2026-11-14 §1/§5：审计与自检两个新设置子页
   './settings/Audit.vue',
   './settings/Health.vue',
+  './settings/BackgroundAgents.vue',
   './settings/Permissions.vue',
   './settings/Rules.vue',
   './settings/Tunnels.vue',

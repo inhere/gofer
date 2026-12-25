@@ -21,6 +21,7 @@
 - **容器内 `gofer init client` / `gofer worker init` 自动探测宿主机 server 地址（gofer-kv7e）**：在容器环境下依次探测 `host.docker.internal`、`gateway.docker.internal`、默认网关、`192.168.65.254`、`192.168.65.2` 的 `/health`，取首个可达地址作为默认 `GOFER_SERVER_ADDR` / `--server` 并提示（非容器环境零探测；访客 `join` 不探测）。
 - **换 agent 故障转移（fallback）注入确定性有上限交接上下文（gofer-pbrk）**：在原有供应商错误提示与未完成工具调用提示之外，由代码直接从失败 job 的结构化产出汇编交接块（最多 8 条提交、15 个未提交改动文件或 diff 统计、脱敏截断的上一轮汇报摘录），让接手的新 agent 直接基于已落盘进度继续。
 - **准备阶段 git 命令增加无输出停滞看门狗（gofer-0hnb）**：`git fetch`（带 `--progress`，空闲上限 60s）与 `git worktree add`（空闲上限 120s）启用无输出看门狗并设置 `GIT_TERMINAL_PROMPT=0`，命令长时间静默卡死时自动终止并在错误中保留末尾 4KB 输出，避免拖满整段 wall-clock 超时。
+- **Web 控制台新增「设置 → 后台 Agent」只读状态页（gofer-sxfk）**：按整理器（`summarizer`）、管家（`steward`）、交付核验（`job_check`）三类各展示一张卡片，呈现启用状态、配置的 agent 与模型（`GET /v1/background-agents` 新增向后兼容字段 `enabled`/`agent`/`model`）、轮换策略、今日运行与用量、活跃会话轮数与上下文占比（未上报窗口时显示「未知」而非 `0%`），并提供按 `settings.write` 鉴权的「新开会话」按钮。
 
 ### 修复
 

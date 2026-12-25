@@ -36,6 +36,8 @@ const sections: SettingsSection[] = [
   { to: '/settings/audit', key: 'settings.nav.audit' },
   // 设计 2026-11-14 §5：server 自检（各项状态、连续失败数、最后错误）。
   { to: '/settings/health', key: 'settings.nav.health' },
+  // gofer-sxfk：后台 agent 只读状态（整理器 / 管家 / 交付核验，含手动新开会话）。
+  { to: '/settings/background-agents', key: 'settings.nav.backgroundAgents' },
   // W2a：工作项的被动整理 / 请求超时 / 自动交接 / 每日摘要
   { to: '/settings/work', key: 'settings.nav.work' },
   // K5：扩展设置（数据库里的降噪阈值 / 排除名单 / 提示词覆盖）。

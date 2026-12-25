@@ -33,6 +33,7 @@ const sections = [
   'tunnels',
   'notifications',
   'permissions',
+  'background-agents',
   'work',
   'extensions',
   'skills',

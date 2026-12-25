@@ -508,9 +508,13 @@ type SessionStatus struct {
 	LastUsage      *runner.Usage
 }
 
-// KindStatus is the read model of one kind: its sessions, today's totals and the policy.
+// KindStatus is the read model of one kind: its configured state, active sessions, today's
+// totals and the policy.
 type KindStatus struct {
 	Kind     string
+	Enabled  *bool
+	Agent    string
+	Model    string
 	Sessions []SessionStatus
 	Today    jobstore.BackgroundDayStats
 	Policy   Policy

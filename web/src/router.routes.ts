@@ -185,6 +185,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'settings-health',
         component: () => import('./views/settings/Health.vue'),
       },
+      // gofer-sxfk：后台 agent 只读状态（整理器 / 管家 / 交付核验，含新开会话）。
+      {
+        path: 'background-agents',
+        name: 'settings-background-agents',
+        component: () => import('./views/settings/BackgroundAgents.vue'),
+      },
       {
         path: 'work',
         name: 'settings-work',

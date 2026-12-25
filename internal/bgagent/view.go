@@ -30,10 +30,14 @@ type View struct {
 	Kinds   []KindView `json:"kinds"`
 }
 
-// KindView is one kind: its active sessions (an empty list when there are none), today's
-// totals and the rotation policy that applies to it.
+// KindView is one kind: its configured enabled state / agent / model (when known from
+// server config), active sessions (an empty list when there are none), today's totals and
+// the rotation policy that applies to it.
 type KindView struct {
 	Kind     string        `json:"kind"`
+	Enabled  *bool         `json:"enabled,omitempty"`
+	Agent    string        `json:"agent,omitempty"`
+	Model    string        `json:"model,omitempty"`
 	Sessions []SessionView `json:"sessions"`
 	Today    TodayView     `json:"today"`
 	Policy   PolicyView    `json:"policy"`
@@ -95,6 +99,9 @@ type ResetView struct {
 func NewKindView(st KindStatus) KindView {
 	v := KindView{
 		Kind:     st.Kind,
+		Enabled:  st.Enabled,
+		Agent:    st.Agent,
+		Model:    st.Model,
 		Sessions: make([]SessionView, 0, len(st.Sessions)),
 		Today: TodayView{
 			Runs: st.Today.Runs, Blocked: st.Today.Blocked,
