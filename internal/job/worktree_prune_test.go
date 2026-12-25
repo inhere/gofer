@@ -29,6 +29,7 @@ func unreachableWorktree(t *testing.T, repo, head string) string {
 // checkout removes that one admin dir and leaves the registration whose directory is only
 // missing from THIS filesystem in `git worktree list`.
 func TestPruneWorktreeRegistrationKeepsUnreachableOnes(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	elsewhere := unreachableWorktree(t, repo, head)
 	target := filepath.Join(repo, filepath.FromSlash(worktreeSubdir), "job-gone")
@@ -56,6 +57,7 @@ func TestPruneWorktreeRegistrationKeepsUnreachableOnes(t *testing.T) {
 // candidate it had to skip as an error, or every cleanup inside a worktree would be answered
 // with "busy".
 func TestPruneWorktreeRegistrationFromLinkedWorktree(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	linked := filepath.Join(t.TempDir(), "linked")
 	gitOutIn(t, repo, "worktree", "add", "--detach", linked, head)
@@ -77,6 +79,7 @@ func TestPruneWorktreeRegistrationFromLinkedWorktree(t *testing.T) {
 // cleanup path that runs it in production: a `git worktree remove` failure for a checkout
 // whose directory is already gone drops that registration, and the unrelated one survives.
 func TestCheckoutRemovalKeepsUnreachableRegistrations(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	elsewhere := unreachableWorktree(t, repo, head)
 	target := filepath.Join(repo, filepath.FromSlash(worktreeSubdir), "job-busy")

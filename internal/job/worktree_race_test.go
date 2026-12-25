@@ -163,6 +163,7 @@ func TestRetryWorktreeAddStopsOnCanceledContext(t *testing.T) {
 // git's English wording, so git must not follow a Chinese machine locale (a macOS runner
 // with git translations answered 「已经存在」 under the zh_CN locale the tests pin).
 func TestGitOutEnvKeepsGitMessagesEnglish(t *testing.T) {
+	t.Parallel()
 	env := gitOutEnv()
 	last := ""
 	for _, kv := range env {

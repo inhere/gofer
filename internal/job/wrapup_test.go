@@ -89,6 +89,7 @@ func TestSugaNormalAnswerHasNoWrapUp(t *testing.T) {
 // TestWrapUpText: the human line names the ceiling and says the task may be unfinished;
 // an unknown reason is still shown.
 func TestWrapUpText(t *testing.T) {
+	t.Parallel()
 	if got := WrapUpText(ndjsonfilter.WrapUpMaxSteps); !strings.Contains(got, "步数上限") {
 		t.Fatalf("max_steps text = %q", got)
 	}

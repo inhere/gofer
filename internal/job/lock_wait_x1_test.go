@@ -13,6 +13,7 @@ import (
 )
 
 func TestDirLockWaitErrorShowsLockPaths(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := dirlockService(t, root, []string{"excl-guard", "marker", "3s"}, func(cfg *config.Config) {
 		cfg.Server.DirLockMaxWaitSec = intPtr(1)
@@ -50,6 +51,7 @@ func TestDirLockWaitErrorShowsLockPaths(t *testing.T) {
 }
 
 func TestLockWaitTaskFileAndResumeInheritance(t *testing.T) {
+	t.Parallel()
 	var req JobRequest
 	if err := yaml.Unmarshal([]byte("lock_wait_sec: 0\n"), &req); err != nil {
 		t.Fatal(err)
@@ -68,6 +70,7 @@ func TestLockWaitTaskFileAndResumeInheritance(t *testing.T) {
 }
 
 func TestLockWaitOverridesServerCap(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name       string
 		serverWait int
@@ -101,6 +104,7 @@ func TestLockWaitOverridesServerCap(t *testing.T) {
 }
 
 func TestLockWaitZeroRespectsServerSwitch(t *testing.T) {
+	t.Parallel()
 	zero := 0
 	for _, allowed := range []bool{false, true} {
 		t.Run(map[bool]string{false: "disabled", true: "enabled"}[allowed], func(t *testing.T) {

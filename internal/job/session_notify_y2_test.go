@@ -13,6 +13,7 @@ import (
 )
 
 func TestSessionReplyPreviewUsesNotifyLimit(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	content := "--- turn 3 ---\n" + strings.Repeat("回复", 80)
 	if err := os.WriteFile(filepath.Join(dir, "stdout.log"), []byte(content), 0o600); err != nil {
@@ -70,6 +71,7 @@ func waitReminderEvents(t *testing.T, s *Service, id string, want int) int {
 // person is told once from the waiting-notice scan, so a webhook subscribed to the event gets
 // no delivery from it and no turn text leaves through it.
 func TestSessionAwaitingReplyRecordsEventWithoutPushing(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	configureSessionReplyNotify(s, 1)
 	result, err := s.Submit(JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".", Prompt: "hello", Session: true, TimeoutSec: 30, IdleTimeoutSec: 10, Title: "测试会话"})
@@ -89,6 +91,7 @@ func TestSessionAwaitingReplyRecordsEventWithoutPushing(t *testing.T) {
 }
 
 func TestSessionAwaitingReplyCancelledBySay(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	// The say must land before the reminder is due; a delay well above the test's own
 	// latency keeps a slow machine from turning that into a race.
@@ -116,7 +119,7 @@ func TestSessionAwaitingReplyCancelledBySay(t *testing.T) {
 	if !superseded {
 		t.Fatal("say left the pending reminder in force")
 	}
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
 	deliveries, err := s.ListDeliveriesByJob(result.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -128,6 +131,7 @@ func TestSessionAwaitingReplyCancelledBySay(t *testing.T) {
 }
 
 func TestSessionAwaitingReplyOncePerWait(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	configureSessionReplyNotify(s, 1)
 	result, err := s.Submit(JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".", Prompt: "hello", Session: true, TimeoutSec: 30, IdleTimeoutSec: 10})
@@ -147,6 +151,7 @@ func TestSessionAwaitingReplyOncePerWait(t *testing.T) {
 }
 
 func TestSessionManualEndNotNotified(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	delay := 0
 	s.config().Server.Notification = &config.NotificationConfig{

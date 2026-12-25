@@ -11,6 +11,7 @@ import (
 // resume: the continuation is the same always-on session, so re-deriving the limits
 // from a source row that has none must carry Hosted with them.
 func TestResumeInheritsHosted(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	ac := s.config().Agents["acpbot"]
@@ -42,6 +43,7 @@ func TestResumeInheritsHosted(t *testing.T) {
 // session_state_json, so `job show` / the API can say the session is hosted after a
 // restart, not just while the row is in memory.
 func TestHostedSessionSurvivesReload(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	res, err := s.Submit(JobRequest{

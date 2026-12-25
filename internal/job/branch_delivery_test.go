@@ -18,6 +18,7 @@ import (
 // GIT-02: a worktree job of a project with delivery.mode merge is merged into the
 // main checkout once done, and the outcome is recorded on the job.
 func TestAutoDeliveryMergesDoneWorktreeJob(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	sha := payloadCommit(t, repo, "payload", "delivered.txt", "from the job\n")
 	s := newWorktreeService(t, repo, t.TempDir())
@@ -54,6 +55,7 @@ func TestAutoDeliveryMergesDoneWorktreeJob(t *testing.T) {
 
 // No delivery configured: nothing happens; a job without commits is skipped.
 func TestAutoDeliveryOnlyWhenAsked(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	j := submitAndWait(t, s, JobRequest{ProjectKey: "repo", Agent: "exec", Runner: "local",
@@ -75,6 +77,7 @@ func TestAutoDeliveryOnlyWhenAsked(t *testing.T) {
 }
 
 func TestPreviewDeliveryFieldsAndNoSideEffects(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	project := s.cfg.Load().Projects["repo"]
@@ -131,6 +134,7 @@ func TestPreviewDeliveryFieldsAndNoSideEffects(t *testing.T) {
 }
 
 func TestPreviewDeliveryPreconditions(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	if _, err := s.PreviewDelivery("missing", DeliverOptions{}); !errors.Is(err, ErrUnknownJob) {
@@ -152,6 +156,7 @@ func TestPreviewDeliveryPreconditions(t *testing.T) {
 }
 
 func TestRenderDeliveryBranchAndBody(t *testing.T) {
+	t.Parallel()
 	snap := JobResult{ID: "20261012-120000-abcd1234", Title: "Fix the Login bug!", Commits: []Commit{{SHA: "0123456789ab", Subject: "fix login"}},
 		Acceptance: "- login works", RequestJSON: `{"prompt":"fix login; token=sk-abcdefghijklmnopqrstuvwxyz0123"}`}
 	if got := renderDeliveryBranch("agent/{{short_id}}-{{slug}}", snap); got != "agent/abcd1234-fix-the-login-bug" {
@@ -182,6 +187,7 @@ func TestRenderDeliveryBranchAndBody(t *testing.T) {
 // The task section is what the submitter wrote: the injected rules frame (which may
 // name machines and addresses) and the appended work-contract sections stay out.
 func TestDeliveryBodyLeavesInjectedSectionsOut(t *testing.T) {
+	t.Parallel()
 	prompt := rulesPromptHeader + "\n\n### house-rules\n- host D:\\work on 10.0.0.5\n\n" + rulesPromptEnd + "\n\nImplement the preview." +
 		"\n\n" + zhSection(t, prompts.NameAcceptance, prompts.AcceptanceData{Acceptance: "- works"}) +
 		"\n\n" + zhSection(t, prompts.NameContract, prompts.ContractData{Scope: true, Knowledge: true})
@@ -201,6 +207,7 @@ func TestDeliveryBodyLeavesInjectedSectionsOut(t *testing.T) {
 // A worker delivery's outcome is the last stdout line of its internal job; a job that
 // died without one is a failed delivery naming it (GIT-02 T2).
 func TestRemoteDeliveryOutcome(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s, _ := newSkillService(t, root, nil)
 	ok := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "exec", Runner: "local", Cwd: ".", TimeoutSec: 30,

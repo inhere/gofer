@@ -12,6 +12,7 @@ import (
 // earlier run (a read-only view and its own timeline), the lists carry the run, and the run 1
 // fingerprint is refused by every write on run 2.
 func TestStageRunsOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfgWith(t, config.ServerConfig{Token: testToken}, nil)
 	var v1 stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-61", "template": "small", "project": "self", "title": "runs"}, http.StatusCreated, &v1)

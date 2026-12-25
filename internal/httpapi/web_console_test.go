@@ -42,6 +42,7 @@ func placeholderWebDir(t *testing.T) string {
 // and the build step, however often the handler is resolved (the router is rebuilt by
 // SetMetrics / SetPtyRelay); the handler still serves the placeholder page for GET /.
 func TestWebConsolePlaceholderWarns(t *testing.T) {
+	t.Parallel()
 	logged := &captureLog{}
 	s := &Server{webDir: placeholderWebDir(t)}
 
@@ -69,6 +70,7 @@ func TestWebConsolePlaceholderWarns(t *testing.T) {
 // TestWebConsoleRealBuildDoesNotWarn: a web_dir holding index.html is a real build, so the
 // startup log stays quiet.
 func TestWebConsoleRealBuildDoesNotWarn(t *testing.T) {
+	t.Parallel()
 	logged := &captureLog{}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(`<!doctype html><div id="app"></div>`), 0o600); err != nil {

@@ -11,6 +11,7 @@ import (
 // does not inherit the steward stamp by itself, so the resume asks for it, and gets the
 // steward marker (durable) and credential again. Without the option it is an ordinary job.
 func TestStewardResumeCarriesTheStewardStamp(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{EnvPrint: []string{"GOFER_STEWARD"}})
 	st := stewardSession(t, s, true)
 	if err := s.EndSession(st.ID); err != nil {

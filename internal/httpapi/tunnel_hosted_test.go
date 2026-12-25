@@ -26,6 +26,7 @@ func responseBody(t *testing.T, resp *http.Response) string {
 // TUN-05 fixed acceptance tests. They intentionally exercise the HTTP contract so
 // the first commit is a real red test against the pre-feature server.
 func TestServerHostedForwardStartStop(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Token: testToken})
 	s.SetTunnelPresets(openTestStore(t, t.TempDir()))
 	s.SetHostedForwarderDial(func(_ context.Context, _, _, _, _ string) (tunnel.DialResult, error) {
@@ -77,6 +78,7 @@ func TestServerHostedForwardStartStop(t *testing.T) {
 }
 
 func TestForwardAutostart(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Token: testToken})
 	s.SetTunnelPresets(openTestStore(t, t.TempDir()))
 	s.SetHostedForwarderDial(func(_ context.Context, _, _, _, _ string) (tunnel.DialResult, error) {

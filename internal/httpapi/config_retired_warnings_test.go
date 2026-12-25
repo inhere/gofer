@@ -7,6 +7,7 @@ import (
 
 // A clean config has no warnings key at all.
 func TestPutConfigNoWarningsWhenClean(t *testing.T) {
+	t.Parallel()
 	yamlText, _, _ := configWriteFixture(t)
 	s, _, _ := newConfigWriteTestServer(t, yamlText, nil)
 	resp := do(t, s, http.MethodPut, "/v1/config/server", adminToken, map[string]any{

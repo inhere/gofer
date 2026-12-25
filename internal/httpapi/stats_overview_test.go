@@ -13,6 +13,7 @@ import (
 // TestStatsOverviewEndpoint: GET /v1/stats/overview forwards range / tz to the overview
 // service, answers 400 on a bad range or tz, and serves the second call from the cache.
 func TestStatsOverviewEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	now := time.Now().Unix()
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{ID: "ov-1", ProjectKey: "self", Agent: "exec", Runner: "local",
@@ -67,6 +68,7 @@ func TestStatsOverviewEndpoint(t *testing.T) {
 // TestStatsBackfillEndpoint: POST /v1/stats/backfill computes the missing job_metrics
 // rows and a second call has nothing left to do.
 func TestStatsBackfillEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{ID: "bf-1", ProjectKey: "self", Agent: "exec", Runner: "local",
 		Status: job.StatusDone, ResultDir: t.TempDir(), StartedAt: 100, EndedAt: 160}); err != nil {

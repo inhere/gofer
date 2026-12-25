@@ -26,6 +26,7 @@ func flowStatus(t *testing.T, s *Server, id string) string {
 // A person marking the item done ends the flow in progress through the finish path, with the
 // reason in the journal; marking it dropped drops the flow.
 func TestPatchWorkStatusByAPersonEndsTheFlow(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 
 	done := startFlowOnNewItem(t, s, "gofer-sd1")
@@ -59,6 +60,7 @@ func TestPatchWorkStatusByAPersonEndsTheFlow(t *testing.T) {
 
 // A session's own status write does not end the flow: finish / drop are a person's.
 func TestPatchWorkStatusFromASessionLeavesTheFlow(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-settle-dddd", "/ws/a", "self")
 	id := startFlowOnNewItem(t, s, "gofer-sd4")
@@ -76,6 +78,7 @@ func TestPatchWorkStatusFromASessionLeavesTheFlow(t *testing.T) {
 // The server wires the mirror's closed-issue hook to the work service: a flow that finished
 // first and an issue that is closed afterwards (a repo sync) settle the item at once.
 func TestIssueClosedInTheMirrorSettlesAFinishedFlowsItem(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	id := startFlowOnNewItem(t, s, "gofer-sd5")
 	body, _ := json.Marshal(map[string]any{"id": "gofer-sd5", "title": "t", "status": "open"})

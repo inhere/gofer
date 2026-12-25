@@ -16,6 +16,7 @@ var newJobIDRe = regexp.MustCompile(`^job-\d{8}-\d{6}-[0-9a-f]{8}$`)
 // checks that read an id must accept both (see store.dateSubdir and
 // hookrelay.submittedJobRE).
 func TestGenJobIDCarriesKindPrefix(t *testing.T) {
+	t.Parallel()
 	s := &Service{nowFn: func() time.Time { return time.Date(2026, 10, 21, 21, 24, 12, 0, time.UTC) }}
 	got := s.genJobID()
 	if want := JobIDPrefix + "20261021-212412-"; !strings.HasPrefix(got, want) {

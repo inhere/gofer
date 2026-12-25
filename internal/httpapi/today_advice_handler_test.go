@@ -11,6 +11,7 @@ import (
 )
 
 func TestTodayAdviceEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	now := time.Now().Unix()
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{ID: "j-adv", ProjectKey: "self", Agent: "codex", Status: job.StatusNeedsReview,

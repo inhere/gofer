@@ -48,6 +48,7 @@ func initGitRepo(t *testing.T, dir string) string {
 // TestCaptureDiffGitRepo proves a tracked uncommitted change yields a non-empty
 // --stat summary AND a changes.diff dropped into resultDir containing the change.
 func TestCaptureDiffGitRepo(t *testing.T) {
+	t.Parallel()
 	repo := initGitRepo(t, t.TempDir())
 	resultDir := t.TempDir()
 
@@ -83,6 +84,7 @@ func TestCaptureDiffGitRepo(t *testing.T) {
 // patch-with-stat call is split without changing either public artifact: the
 // stored summary equals `git diff --stat`, and changes.diff equals `git diff`.
 func TestCaptureDiffSinglePassMatchesStat(t *testing.T) {
+	t.Parallel()
 	repo := initGitRepo(t, t.TempDir())
 	resultDir := t.TempDir()
 
@@ -115,6 +117,7 @@ func TestCaptureDiffSinglePassMatchesStat(t *testing.T) {
 // TestCaptureDiffNonGit proves a plain (non-git) directory yields "" and writes
 // no changes.diff.
 func TestCaptureDiffNonGit(t *testing.T) {
+	t.Parallel()
 	plain := t.TempDir()
 	resultDir := t.TempDir()
 
@@ -129,6 +132,7 @@ func TestCaptureDiffNonGit(t *testing.T) {
 // TestCaptureDiffCleanGitRepo proves a git repo with no uncommitted changes
 // yields an empty summary and no changes.diff (full diff is empty → not written).
 func TestCaptureDiffCleanGitRepo(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -174,6 +178,7 @@ func TestRunGitMissingBinary(t *testing.T) {
 // capBytes. We use `git rev-parse --is-inside-work-tree` (output "true\n", 5
 // bytes) capped to 2 bytes → "tr".
 func TestRunGitTruncatesOutput(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
 	}
@@ -219,6 +224,7 @@ func readChangesDiff(t *testing.T, dir string) string {
 
 // gofer-3nxa.6: a plain job's own commits (base..HEAD) join the diff as a committed section.
 func TestCaptureDiffCommittedOnly(t *testing.T) {
+	t.Parallel()
 	repo := initGitRepo(t, t.TempDir())
 	gitOutT(t, repo, "checkout", "--", "tracked.txt") // clean tree
 	base := gitOutT(t, repo, "rev-parse", "HEAD")
@@ -239,6 +245,7 @@ func TestCaptureDiffCommittedOnly(t *testing.T) {
 }
 
 func TestCaptureDiffCommittedAndUncommitted(t *testing.T) {
+	t.Parallel()
 	repo := initGitRepo(t, t.TempDir()) // tracked.txt modified, uncommitted
 	gitOutT(t, repo, "stash")
 	base := gitOutT(t, repo, "rev-parse", "HEAD")
@@ -259,6 +266,7 @@ func TestCaptureDiffCommittedAndUncommitted(t *testing.T) {
 
 // No base, base == HEAD (no commits) and a non-ancestor base all keep the old output.
 func TestCaptureDiffIgnoresBaseWithoutOwnCommits(t *testing.T) {
+	t.Parallel()
 	repo := initGitRepo(t, t.TempDir())
 	head := gitOutT(t, repo, "rev-parse", "HEAD")
 	want := captureDiff(repo, t.TempDir(), "")
@@ -284,6 +292,7 @@ func TestCaptureDiffIgnoresBaseWithoutOwnCommits(t *testing.T) {
 }
 
 func TestCaptureDiffNonGitWithBase(t *testing.T) {
+	t.Parallel()
 	if got := captureDiff(t.TempDir(), t.TempDir(), "abc123"); got != "" {
 		t.Fatalf("non-git = %q", got)
 	}
@@ -291,6 +300,7 @@ func TestCaptureDiffNonGitWithBase(t *testing.T) {
 
 // A truncated body gets a trailing name list so DiffFiles still sees every file.
 func TestJoinChangedFilesTruncation(t *testing.T) {
+	t.Parallel()
 	repo := initGitRepo(t, t.TempDir())
 	gitOutT(t, repo, "checkout", "--", "tracked.txt")
 	base := gitOutT(t, repo, "rev-parse", "HEAD")

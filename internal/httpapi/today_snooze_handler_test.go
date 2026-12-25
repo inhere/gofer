@@ -11,6 +11,7 @@ import (
 )
 
 func TestTodaySnoozeEndpoints(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	now := time.Now().Unix()
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{ID: "j-rev", ProjectKey: "p", Agent: "codex", Status: job.StatusNeedsReview,
@@ -80,6 +81,7 @@ func TestTodaySnoozeEndpoints(t *testing.T) {
 }
 
 func TestTodaySnoozeJobFailedWaitingCard(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	now := time.Now().Unix()
 	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-timeout", Status: job.StatusTimeout, Error: "job timed out", EndedAt: now})

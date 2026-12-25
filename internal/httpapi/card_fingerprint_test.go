@@ -29,6 +29,7 @@ func expectStale(t *testing.T, s *Server, method, path string, body map[string]a
 // The flow routes take an optional `expect`: the view's fingerprint executes, an old one is a
 // 409 stale_card that describes the flow now and writes nothing, none keeps the old behaviour.
 func TestStageActionsCheckTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v struct {
 		stageViewBody
@@ -68,6 +69,7 @@ func TestStageActionsCheckTheCardFingerprint(t *testing.T) {
 
 // PATCH /v1/todos/{id} with `expect` is refused once the todo moved (status, job, update time).
 func TestTodoPatchChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	if err := meta.InsertPlan(jobstorePlan("plan-fp")); err != nil {

@@ -10,6 +10,7 @@ import (
 // session from ONE prefetched lookup — a session that sits in a seat shows it, one that sits in
 // none does not.
 func TestSessionListCarriesSeatsOfTheWholePage(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{
 		"project_key": "p1", "name": "dev", "purpose": "pr review", "charter": "@docs/charter.md",
@@ -57,6 +58,7 @@ func TestSessionListCarriesSeatsOfTheWholePage(t *testing.T) {
 // TestBindAnswerReportsTheCharterMessage: binding an acp seat whose job has ended says nothing (the
 // restart carries the charter), so the bind answer carries neither charter_sent nor charter_error.
 func TestBindAnswerReportsTheCharterMessage(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	x := seedEndedACPSeat(t, s, "plain")
 	status, resp := seatReq(t, s, ceilTokPlain, "", "POST", "/v1/seats/"+x.ID+"/bind", map[string]any{"ref": "acp-old-plain", "replace": true})

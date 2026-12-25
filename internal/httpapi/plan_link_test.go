@@ -17,6 +17,7 @@ type planCreateFlowBody struct {
 }
 
 func TestCreatePlanLinksToTheFlowOfItsIssue(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-5abc", "template": "feature", "project": "self", "title": "t"}, http.StatusCreated, &v)

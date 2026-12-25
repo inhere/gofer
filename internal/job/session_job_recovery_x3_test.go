@@ -41,6 +41,7 @@ func seedRecoverableSession(t *testing.T, s *Service, root, id, status string) {
 }
 
 func TestSessionJobRecoversWithSessionLoad(t *testing.T) {
+	t.Parallel()
 	for _, status := range []string{StatusAwaitingInput, StatusRunning} {
 		t.Run(status, func(t *testing.T) {
 			root := t.TempDir()
@@ -96,6 +97,7 @@ func waitSessionTurn(t *testing.T, s *Service, id string, turn int) {
 }
 
 func TestSessionJobFailsWhenSessionLoadUnsupported(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{RefuseLoad: true})
 	seedRecoverableSession(t, s, root, "no-load-session", StatusAwaitingInput)
@@ -117,6 +119,7 @@ func TestSessionJobFailsWhenSessionLoadUnsupported(t *testing.T) {
 }
 
 func TestSessionJobReleasesResourcesAfterRecoveryFailure(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{RefuseLoad: true})
 	seedRecoverableSession(t, s, root, "release-on-fail", StatusAwaitingInput)
@@ -142,6 +145,7 @@ func TestSessionJobReleasesResourcesAfterRecoveryFailure(t *testing.T) {
 }
 
 func TestSessionJobRejectsPeerRunner(t *testing.T) {
+	t.Parallel()
 	s := newWorkerTestService(t, t.TempDir(), &stubWorkerRunner{})
 	_, err := s.Submit(JobRequest{ProjectKey: "self", Agent: "exec", Runner: "peer", Cmd: []string{"echo", "hi"}, Session: true})
 	if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "持续会话目前仅支持本机 runner") {

@@ -19,6 +19,7 @@ import (
 // invite link, send with an attachment, receive the owner's reply over the websocket, download the
 // owner's attachment, trade the token for a one-time view ticket, leave.
 func TestGuestClientAgainstTheRealServer(t *testing.T) {
+	t.Parallel()
 	e := newGuestEnv(t)
 	ts := httptest.NewServer(e.s.Handler())
 	defer ts.Close()
@@ -61,7 +62,7 @@ func TestGuestClientAgainstTheRealServer(t *testing.T) {
 	}
 	ofID := of.json(t)["id"].(string)
 	go func() {
-		time.Sleep(200 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 		e.do("POST", "/v1/guest-groups/"+gid+"/reply", gTokAlice, map[string]any{"member": "tom", "text": "got them", "files": []string{ofID}})
 	}()
 	got, err := s.Wait(ctx, 20*time.Second)
@@ -106,6 +107,7 @@ func TestGuestClientAgainstTheRealServer(t *testing.T) {
 
 // TestGuestClientWaitEndsWhenTheGroupCloses: a waiting client hears the close as ErrGone.
 func TestGuestClientWaitEndsWhenTheGroupCloses(t *testing.T) {
+	t.Parallel()
 	e := newGuestEnv(t)
 	ts := httptest.NewServer(e.s.Handler())
 	defer ts.Close()
@@ -118,7 +120,7 @@ func TestGuestClientWaitEndsWhenTheGroupCloses(t *testing.T) {
 	}
 	s, _ := c.Open("")
 	go func() {
-		time.Sleep(200 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 		e.do("POST", "/v1/guest-groups/"+gid+"/close", gTokAlice, map[string]any{})
 	}()
 	if _, err := s.Wait(ctx, 20*time.Second); !isGone(err) {
@@ -135,6 +137,7 @@ func isGone(err error) bool {
 // one, the fragment is wiped before anything else, an invite token only opens a form, the member
 // token has a key of its own, and nothing is rendered as markup.
 func TestGuestPageScriptHandlesTokensSafely(t *testing.T) {
+	t.Parallel()
 	e := newGuestEnv(t)
 	js := string(page.JS)
 	if r := e.do("GET", "/g/guest.js", ""); r.body != js {

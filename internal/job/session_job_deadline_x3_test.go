@@ -37,6 +37,7 @@ func waitSessionStatus(t *testing.T, s *Service, id, status string, timeout time
 }
 
 func TestSessionJobTimeoutAppliesPerTurn(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	// The per-turn budget must cover a whole turn on a loaded machine (1s did not, 3s
 	// still left only a 200ms margin over the wait below); the scaled wait below then
@@ -70,6 +71,7 @@ func TestSessionJobTimeoutAppliesPerTurn(t *testing.T) {
 }
 
 func TestSessionJobIdleTimeoutEndsAwaitingInput(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	first, err := s.Submit(JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".", Prompt: "first", Session: true, TimeoutSec: 20, IdleTimeoutSec: 1})
 	if err != nil {
@@ -83,6 +85,7 @@ func TestSessionJobIdleTimeoutEndsAwaitingInput(t *testing.T) {
 }
 
 func TestSessionJobHoldsLockAndAgentSlotWhileAwaitingInput(t *testing.T) {
+	t.Parallel()
 	t.Run("agent slot", func(t *testing.T) {
 		s := newACPServiceAgent(t, t.TempDir(), acptest.Options{}, nil, func(ac *config.AgentConfig) { ac.MaxConcurrent = 1 })
 		assertSessionBlocksNextJob(t, s, StatusQueued, false)
@@ -119,6 +122,7 @@ func assertSessionBlocksNextJob(t *testing.T, s *Service, blockedStatus string, 
 }
 
 func TestSessionJobTurnTimeoutFails(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{Slow: true})
 	first, err := s.Submit(JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".", Prompt: "slow", Session: true, TimeoutSec: 1, IdleTimeoutSec: 10})
 	if err != nil {
@@ -131,6 +135,7 @@ func TestSessionJobTurnTimeoutFails(t *testing.T) {
 }
 
 func TestSessionJobMaxSessionTimeout(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	// No initial prompt: the session opens straight into awaiting input, so the 1s
 	// budget is not spent on a first turn (a loaded machine ran out of it there and

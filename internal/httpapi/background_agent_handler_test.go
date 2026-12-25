@@ -32,6 +32,7 @@ func kindOf(v bgagent.View, kind string) (bgagent.KindView, bool) {
 // TestBackgroundAgentsListShape: a fresh server answers every kind with an empty session
 // list (not null, no invented session), the version field, and a policy.
 func TestBackgroundAgentsListShape(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodGet, "/v1/background-agents", testToken, nil)
 	if resp.StatusCode != http.StatusOK {
@@ -67,6 +68,7 @@ func TestBackgroundAgentsListShape(t *testing.T) {
 // TestBackgroundAgentsListShowsSessions: a recorded session shows with its context, an
 // unknown context is null, other kinds stay empty.
 func TestBackgroundAgentsListShowsSessions(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	seedBackgroundSession(t, s, bgagent.KindSteward, "p1", "sess-1", 30, 100)
 	seedBackgroundSession(t, s, bgagent.KindSteward, "p2", "sess-2", 0, 0)
@@ -100,6 +102,7 @@ func TestBackgroundAgentsListShowsSessions(t *testing.T) {
 // TestBackgroundAgentSessionReset: the reset ends the kind's active sessions, answers with the
 // card as it reads afterwards, audits, and leaves other kinds alone.
 func TestBackgroundAgentSessionReset(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	seedBackgroundSession(t, s, bgagent.KindSteward, "p1", "sess-1", 30, 100)
 	seedBackgroundSession(t, s, bgagent.KindSummarizer, "p1", "sess-2", 30, 100)
@@ -132,6 +135,7 @@ func TestBackgroundAgentSessionReset(t *testing.T) {
 }
 
 func TestBackgroundAgentSessionResetUnknownKind(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodPost, "/v1/background-agents/nope/session/reset", testToken, nil)
 	if resp.StatusCode != http.StatusNotFound {
@@ -143,6 +147,7 @@ func TestBackgroundAgentSessionResetUnknownKind(t *testing.T) {
 // settings.write (not seeded to a plain caller), and a caller with a project ceiling is
 // refused both, even with every permission.
 func TestBackgroundAgentsPermissionsAndCeiling(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	if st, body := ceilReq(t, s, ceilTokPlain, http.MethodPost, "/v1/background-agents/steward/session/reset", nil); st != http.StatusForbidden {
 		t.Fatalf("reset without settings.write = %d (%s), want 403", st, body)

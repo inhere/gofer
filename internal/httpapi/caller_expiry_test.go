@@ -43,6 +43,7 @@ func storedRow(t *testing.T, s *Server, id string) jobstore.StoredCaller {
 // expiry on it is a 401 and auth_audit gets request.denied reason=token_expired; the root
 // administrator is unaffected.
 func TestCallerTokenExpiryRefusesWith401AndAudits(t *testing.T) {
+	t.Parallel()
 	s, clock, token := expiryFixture(t, "1d")
 	if got := storedRow(t, s, "ci").ExpiresAt; got != clock.Unix()+86400 {
 		t.Fatalf("expires_at = %d, want now+1d", got)
@@ -79,6 +80,7 @@ func TestCallerTokenExpiryRefusesWith401AndAudits(t *testing.T) {
 // TestCallerTokenNeverExpiresByDefault: no expires (or never) leaves the token valid however
 // far the clock moves.
 func TestCallerTokenNeverExpiresByDefault(t *testing.T) {
+	t.Parallel()
 	for _, expires := range []string{"", "never"} {
 		s, clock, token := expiryFixture(t, expires)
 		if got := storedRow(t, s, "ci").ExpiresAt; got != 0 {
@@ -94,6 +96,7 @@ func TestCallerTokenNeverExpiresByDefault(t *testing.T) {
 // TestCallerRotateKeepsOrReplacesExpiry: a rotation without expires keeps the old expiry, with
 // one it replaces it, `never` clears it; the new token is live and the old one dead.
 func TestCallerRotateKeepsOrReplacesExpiry(t *testing.T) {
+	t.Parallel()
 	s, clock, token := expiryFixture(t, "30d")
 	want := clock.Unix() + 30*86400
 	rotate := func(body any) config.CallerChange {
@@ -128,6 +131,7 @@ func TestCallerRotateKeepsOrReplacesExpiry(t *testing.T) {
 
 // TestCallerExpiresValueIsValidated: a bad or past value is a 400 and nothing is created.
 func TestCallerExpiresValueIsValidated(t *testing.T) {
+	t.Parallel()
 	s, _, _ := callerAdminServer(t)
 	s.authClock = func() time.Time { return time.Unix(1_900_000_000, 0) }
 	for _, bad := range []string{"soon", "0d", "-3d", "2001-01-01"} {
@@ -146,6 +150,7 @@ func TestCallerExpiresValueIsValidated(t *testing.T) {
 // TestCallerLastUsedIsBatchedAndStamped: authenticating does not write the database; the stamp
 // lands when the batch is flushed, carries the request time, and an expired token never stamps.
 func TestCallerLastUsedIsBatchedAndStamped(t *testing.T) {
+	t.Parallel()
 	s, clock, token := expiryFixture(t, "1d")
 	do(t, s, http.MethodGet, "/v1/projects", token, nil)
 	if got := storedRow(t, s, "ci").LastUsedAt; got != 0 {
@@ -180,6 +185,7 @@ func TestCallerLastUsedIsBatchedAndStamped(t *testing.T) {
 // TestCallerUsageTrackerFlushesOnTimerAndDrain: the timer writes the batch by itself, and
 // Drain writes what is left.
 func TestCallerUsageTrackerFlushesOnTimerAndDrain(t *testing.T) {
+	t.Parallel()
 	sink := &fakeUsageSink{got: make(chan map[string]int64, 4)}
 	now := time.Unix(100, 0)
 	u := newCallerUsage(func() usageSink { return sink }, 20*time.Millisecond, func() time.Time { return now })
@@ -218,6 +224,7 @@ func (f *fakeUsageSink) TouchCallersUsed(m map[string]int64) error { f.got <- m;
 // TestExpiringTokenCardOnlyForCallerAdmin: the 「等我」 list of a person who can manage callers
 // carries the card from 7 days before the expiry; another caller's list does not.
 func TestExpiringTokenCardOnlyForCallerAdmin(t *testing.T) {
+	t.Parallel()
 	s, clock, _ := expiryFixture(t, "3d")
 	read := func(tok string) string {
 		resp := do(t, s, http.MethodGet, "/v1/inbox", tok, nil)

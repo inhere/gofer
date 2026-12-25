@@ -20,6 +20,7 @@ import (
 // the removal is refused (even with force), names the live job, deletes nothing, and
 // goes through once that job is finished.
 func TestRemoveWorktreeRefusedWhileJobRuns(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeService(t, repo, state)
@@ -82,6 +83,7 @@ func TestRemoveWorktreeRefusedWhileJobRuns(t *testing.T) {
 // gone — is the failure this replaces); the answer is ErrWorktreeBusy, which the HTTP
 // layer serves as a 409 with the reason.
 func TestRemoveWorktreeBusyCheckoutIsRefused(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	path := filepath.Join(repo, filepath.FromSlash(worktreeSubdir), "wt-busy")
 	gitOutIn(t, repo, "worktree", "add", "--detach", path, "HEAD")

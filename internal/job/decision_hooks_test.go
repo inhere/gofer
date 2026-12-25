@@ -52,6 +52,7 @@ func readHookInput(t *testing.T, path string) submitHookInput {
 }
 
 func TestDecisionHookDeniesSubmit(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	capture := filepath.Join(t.TempDir(), "in.json")
@@ -74,6 +75,7 @@ func TestDecisionHookDeniesSubmit(t *testing.T) {
 }
 
 func TestDecisionHookPatchTightensSubmit(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	second := filepath.Join(t.TempDir(), "second.json")
@@ -105,6 +107,7 @@ func TestDecisionHookPatchTightensSubmit(t *testing.T) {
 
 // Anything but a conservative answer is a failed run, handled by on_error.
 func TestDecisionHookFailuresFollowOnError(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	for name, hook := range map[string]config.DecisionHookConfig{
@@ -136,6 +139,7 @@ func TestDecisionHookFailuresFollowOnError(t *testing.T) {
 // A hook may turn a job into a held one; the approval runs exactly that job without
 // asking the hooks again.
 func TestDecisionHookHoldsAndApprovalSkipsHooks(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	setDecisionHooks(s, decideHook(t, "gate", `{"decision":"allow","patch":{"hold":true,"hold_reason":"needs a human","tags_add":["gated"]}}`, ""))
@@ -159,6 +163,7 @@ func TestDecisionHookHoldsAndApprovalSkipsHooks(t *testing.T) {
 
 // gofer's own internal jobs only reach include_internal hooks.
 func TestDecisionHookSkipsInternalJobs(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	deny := decideHook(t, "strict", `{"decision":"deny","reason":"no"}`, "")
@@ -184,6 +189,7 @@ func TestDecisionHookSkipsInternalJobs(t *testing.T) {
 // job.deliver: a refusal fails the delivery (recorded, nothing merged); the hook is
 // shown the plan and the job's commits.
 func TestDecisionHookDeniesDelivery(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	sha := payloadCommit(t, repo, "payload", "delivered.txt", "from the job\n")
 	s := newWorktreeService(t, repo, t.TempDir())
@@ -218,6 +224,7 @@ func TestDecisionHookDeniesDelivery(t *testing.T) {
 }
 
 func TestDecisionHookRewritesDeliveryPlan(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	setDecisionHooks(s,
@@ -246,6 +253,7 @@ func TestDecisionHookRewritesDeliveryPlan(t *testing.T) {
 }
 
 func TestTryDecisionHook(t *testing.T) {
+	t.Parallel()
 	capture := filepath.Join(t.TempDir(), "in.json")
 	cfg := &config.Config{Server: config.ServerConfig{DecisionHooks: []config.DecisionHookConfig{
 		decideHook(t, "ok", `{"decision":"allow","patch":{"review":true}}`, capture, config.DecisionPointSubmit, config.DecisionPointDeliver),

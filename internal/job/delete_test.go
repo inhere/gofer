@@ -15,6 +15,7 @@ import (
 // A job is durable as terminal a moment before finish evicts it; a delete landing in
 // that window must not leave Get answering from the in-memory entry.
 func TestDeleteJobEvictsFinishedEntry(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	const id = "delete-window"
@@ -87,6 +88,7 @@ func startFinishingJob(t *testing.T) (*Service, string, func()) {
 // while the row is still running. A DELETE in that window was refused "not terminal";
 // it now waits for the finish and succeeds.
 func TestDeleteJobWaitsOutFinishWindow(t *testing.T) {
+	t.Parallel()
 	s, id, release := startFinishingJob(t)
 	errc := make(chan error, 1)
 	go func() { errc <- s.DeleteJob(id, "alice") }()

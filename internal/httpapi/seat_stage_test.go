@@ -34,6 +34,7 @@ func seatRosterByName(t *testing.T, s *Server) map[string]seatView {
 // on a flow in progress carries `stage` (the same brief the session view gives), a seat whose
 // session has no flow in progress does not, and neither does a vacant seat.
 func TestSeatRosterShowsTheFlowStep(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	onFlow := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "flow"}, 200)

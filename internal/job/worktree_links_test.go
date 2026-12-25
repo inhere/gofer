@@ -14,6 +14,7 @@ import (
 // templates are rendered with {name} (from --worktree-name) and {job_id}, so a job can
 // land in a readable checkout instead of the historical job-id path.
 func TestWorktreeLayoutTemplatesAndName(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeServiceWithProject(t, repo, state, func(p *config.ProjectConfig) {
@@ -44,6 +45,7 @@ func TestWorktreeLayoutTemplatesAndName(t *testing.T) {
 // TestWorktreeBranchFlagOverridesTemplate proves --branch wins over the project's
 // worktree.branch template.
 func TestWorktreeBranchFlagOverridesTemplate(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeServiceWithProject(t, repo, state, func(p *config.ProjectConfig) {
@@ -66,6 +68,7 @@ func TestWorktreeBranchFlagOverridesTemplate(t *testing.T) {
 // or branch: two jobs in one checkout would fight over one index — exactly what
 // --worktree exists to prevent.
 func TestWorktreeSameNameRefused(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeServiceWithProject(t, repo, state, func(p *config.ProjectConfig) {
@@ -93,6 +96,7 @@ func TestWorktreeSameNameRefused(t *testing.T) {
 // TestWorktreeRejectsUnsafeName proves a --worktree-name that cannot be a path is
 // refused at submit, before anything is created.
 func TestWorktreeRejectsUnsafeName(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeService(t, repo, state)
@@ -111,6 +115,7 @@ func TestWorktreeRejectsUnsafeName(t *testing.T) {
 // (its contents readable from the job's cwd), and removing the worktree unlinks it
 // without touching the main copy.
 func TestWorktreeLinksCreatedAndCleanupKeepsMainCheckout(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	writeRepoFile(t, repo, "web/node_modules/marker.txt", "dependency bytes\n")
 	writeRepoFile(t, repo, ".gitignore", "tmp/\nweb/node_modules/\n")
@@ -157,6 +162,7 @@ func TestWorktreeLinksCreatedAndCleanupKeepsMainCheckout(t *testing.T) {
 // nothing else: the target keeps its files, and a real directory by the same
 // project-relative name is left for git to handle.
 func TestRemoveWorktreeLinksOnlyUnlinks(t *testing.T) {
+	t.Parallel()
 	main := t.TempDir()
 	target := filepath.Join(main, "web", "node_modules")
 	if err := os.MkdirAll(target, 0o755); err != nil {
@@ -199,6 +205,7 @@ func TestRemoveWorktreeLinksOnlyUnlinks(t *testing.T) {
 // leftover junction would be handed to `git worktree remove --force`, which can delete
 // through it into the main checkout.
 func TestWorktreeLinksRecordedAndCleanupAfterConfigDrop(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	writeRepoFile(t, repo, "web/node_modules/marker.txt", "dependency bytes\n")
 	writeRepoFile(t, repo, ".gitignore", "tmp/\nweb/node_modules/\n")
@@ -252,6 +259,7 @@ func TestWorktreeLinksRecordedAndCleanupAfterConfigDrop(t *testing.T) {
 // link it finds at the checkout's top level, including one the recorded list never
 // mentioned — the second line of defence against a recursive delete through a junction.
 func TestSweepWorktreeLinksUnlinksLeftovers(t *testing.T) {
+	t.Parallel()
 	main := t.TempDir()
 	target := filepath.Join(main, "node_modules")
 	if err := os.MkdirAll(target, 0o755); err != nil {

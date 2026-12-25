@@ -131,6 +131,7 @@ func TestWorktreeAddTimeoutComesFromProjectConfig(t *testing.T) {
 // that used to accumulate under .worktrees/), and cleanupFailedWorktreeAdd removes it
 // together with the registration.
 func TestCleanupRemovesLockedHalfCreatedWorktree(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	path := filepath.Join(repo, ".worktrees", "job-locked")
 	gitOutIn(t, repo, "worktree", "add", "--detach", path, head)

@@ -25,6 +25,7 @@ func newWorkWith(t *testing.T, s *Server, title, status string) string {
 }
 
 func TestWorkItemDeletePermissions(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	id := newWorkWith(t, s, "to delete", "dropped")
 
@@ -54,6 +55,7 @@ func TestWorkItemDeletePermissions(t *testing.T) {
 }
 
 func TestWorkItemDeleteRefusesOpenItem(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	id := newWorkWith(t, s, "still open", "")
 	workCall(t, s, http.MethodDelete, "/v1/work-items/"+id, testToken, nil, 400)
@@ -61,6 +63,7 @@ func TestWorkItemDeleteRefusesOpenItem(t *testing.T) {
 }
 
 func TestWorkItemBatchDelete(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	d1 := newWorkWith(t, s, "d1", "dropped")
 	d2 := newWorkWith(t, s, "d2", "dropped")

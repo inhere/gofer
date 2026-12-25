@@ -6,6 +6,7 @@ import (
 )
 
 func TestCheckResultParserContract(t *testing.T) {
+	t.Parallel()
 	for _, raw := range []string{
 		`{"schema":"job-check-result/v1","verdict":"pass","items":[],"summary":"ok"}`,
 		`{"schema":"job-check-result/v1","verdict":"fail","items":[{"id":"a","requirement":"r","passed":false,"evidence":"missing"}],"summary":"no"}`,
@@ -39,6 +40,7 @@ func TestCheckResultParserContract(t *testing.T) {
 }
 
 func TestCheckInputParserContract(t *testing.T) {
+	t.Parallel()
 	ok := `{"schema":"job-check/v1","requirements":"r","report_tail":"t","commits":[],"diff_summary":{"files":1,"insertions":2,"deletions":0}}`
 	if in, err := ParseCheckInput([]byte(ok)); err != nil || in.DiffSummary.Files != 1 {
 		t.Fatalf("parse input: %+v %v", in, err)
@@ -57,6 +59,7 @@ func TestCheckInputParserContract(t *testing.T) {
 }
 
 func TestCheckPromptLimit(t *testing.T) {
+	t.Parallel()
 	if got, err := NormalizeCheckPrompt("  ok \n"); err != nil || got != "ok" {
 		t.Fatalf("normalize = %q %v", got, err)
 	}
@@ -69,6 +72,7 @@ func TestCheckPromptLimit(t *testing.T) {
 }
 
 func TestNormalizeCheckPromptSource(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		source, prompt, want string
 		bad                  bool
@@ -88,6 +92,7 @@ func TestNormalizeCheckPromptSource(t *testing.T) {
 }
 
 func TestDeliveryCheckEventDetailJSON(t *testing.T) {
+	t.Parallel()
 	if EventDeliveryCheckFailed != "job.delivery_check.failed" || EventDeliveryCheckAutoResumed != "job.delivery_check.auto_resumed" {
 		t.Fatal("event names drifted")
 	}

@@ -10,6 +10,7 @@ import (
 // — the web prefix — and never a piece of the messenger's own instruction. A Windows
 // pipe address carries no "] ", so it cannot move that marker.
 func TestMessengerOriginalMessageCutsTheAddressPrompt(t *testing.T) {
+	t.Parallel()
 	pipe := `\\.\pipe\LOCAL\cc-msg-0123456789abcdef0123456789abcdef`
 	prompt := "please forward this to the session \"proj-4d\" and write with uds:" + pipe +
 		" exactly; fall back only when the tool returns success:false\n[from web, alice] the original text"

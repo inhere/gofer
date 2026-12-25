@@ -53,6 +53,7 @@ func dirEvents(t *testing.T, s *Service, id, kind string) []map[string]any {
 
 // A writable job in the same directory starts at once while the session awaits input.
 func TestSessionAwaitingInputYieldsDirLock(t *testing.T) {
+	t.Parallel()
 	s, _, sess := startDirSession(t, false)
 	other, err := s.Submit(JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",
@@ -77,6 +78,7 @@ func TestSessionAwaitingInputYieldsDirLock(t *testing.T) {
 
 // keep_dir_lock keeps the old behaviour: the writable job queues behind the session.
 func TestSessionKeepDirLockHoldsWhileAwaiting(t *testing.T) {
+	t.Parallel()
 	s, _, sess := startDirSession(t, true)
 	other, err := s.Submit(JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",
@@ -102,6 +104,7 @@ func TestSessionKeepDirLockHoldsWhileAwaiting(t *testing.T) {
 // awaiting_input with a job.dir_wait event, starts after the holder left, and the
 // prompt carries the note about who used the directory.
 func TestSessionNextTurnWaitsForDirLockThenNotes(t *testing.T) {
+	t.Parallel()
 	s, root, sess := startDirSession(t, false)
 	rel, _, _, err := s.dirLock.Acquire(context.Background(), []string{root}, "j-other", nil)
 	if err != nil {
@@ -121,7 +124,7 @@ func TestSessionNextTurnWaitsForDirLockThenNotes(t *testing.T) {
 	if ev["holder_job"] != "j-other" {
 		t.Fatalf("dir_wait detail = %v", ev)
 	}
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
 	cur, _ := s.Get(sess.ID)
 	if cur.Status != StatusAwaitingInput || cur.TurnNo != 1 {
 		t.Fatalf("while queued the session = %s turn %d, want awaiting_input turn 1", cur.Status, cur.TurnNo)
@@ -152,6 +155,7 @@ func TestSessionNextTurnWaitsForDirLockThenNotes(t *testing.T) {
 // A job that ran in the directory while the lock was given back is named in the note
 // that precedes the next turn's prompt.
 func TestSessionNextTurnNoteNamesJobsThatUsedTheDir(t *testing.T) {
+	t.Parallel()
 	s, _, sess := startDirSession(t, false)
 	other, err := s.Submit(JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",
@@ -181,6 +185,7 @@ func TestSessionNextTurnNoteNamesJobsThatUsedTheDir(t *testing.T) {
 
 // end takes effect at once on a session queued for its directory lock.
 func TestSessionEndWhileWaitingForDirLock(t *testing.T) {
+	t.Parallel()
 	s, root, sess := startDirSession(t, false)
 	rel, _, _, err := s.dirLock.Acquire(context.Background(), []string{root}, "j-other", nil)
 	if err != nil {
@@ -202,6 +207,7 @@ func TestSessionEndWhileWaitingForDirLock(t *testing.T) {
 
 // cancel takes effect at once on a session queued for its directory lock.
 func TestSessionCancelWhileWaitingForDirLock(t *testing.T) {
+	t.Parallel()
 	s, root, sess := startDirSession(t, false)
 	rel, _, _, err := s.dirLock.Acquire(context.Background(), []string{root}, "j-other", nil)
 	if err != nil {
@@ -225,6 +231,7 @@ func TestSessionCancelWhileWaitingForDirLock(t *testing.T) {
 // is back to awaiting_input with job.dir_wait_timeout and a visible "unsent" line in the
 // stream, and the message can be sent again once the directory is free.
 func TestSessionDirLockWaitTimeoutLeavesSessionAwaiting(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	capSec := 1

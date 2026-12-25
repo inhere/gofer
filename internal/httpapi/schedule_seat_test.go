@@ -18,6 +18,7 @@ func seatScheduleBody(target, project string) map[string]any {
 
 // A schedule may target an existing, live seat of the caller; the view shows the target.
 func TestScheduleTargetSeatCreateAndView(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "desk"}, 200)
@@ -46,6 +47,7 @@ func TestScheduleTargetSeatCreateAndView(t *testing.T) {
 }
 
 func TestScheduleTargetSeatRefusals(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "desk"}, 200)
@@ -81,6 +83,7 @@ func TestScheduleTargetSeatRefusals(t *testing.T) {
 
 // Someone else's seat needs seat.manage.others, the rule of the seat routes themselves.
 func TestScheduleTargetSeatOfAnotherCaller(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1") // the seat is owned by another caller
 	s.setDBGrants(grantsFor([]string{"job.submit"}))
@@ -95,6 +98,7 @@ func TestScheduleTargetSeatOfAnotherCaller(t *testing.T) {
 }
 
 func TestScheduleTargetSeatPatch(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	a := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "a"}, 200)
@@ -122,6 +126,7 @@ func TestScheduleTargetSeatPatch(t *testing.T) {
 // A run-now of a seat schedule goes through the injected seat service: with no session in the
 // seat the result is offline, and no job is submitted.
 func TestScheduleTargetSeatRunNowUsesTheSeatService(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "desk"}, 200)

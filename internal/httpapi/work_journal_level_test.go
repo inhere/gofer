@@ -6,6 +6,7 @@ import (
 )
 
 func TestWorkJournalLevelAndHealth(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-lane-1", "/ws/a", "p1")
 	id := workCall(t, s, http.MethodPost, "/v1/work-items", testToken,

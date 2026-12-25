@@ -29,6 +29,7 @@ func mustStale(t *testing.T, s *Server, token, method, path string, body map[str
 // A held job's approval and rejection take the card's fingerprint: a card that was read before
 // the row moved on writes nothing, and the CLI's plain call keeps working.
 func TestHeldJobActionsCheckTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newHoldHTTPServer(t)
 	held := submitHeld(t, s, "tok-alice")
 	rec, ok, err := s.jobs.Meta().GetJob(held.ID)
@@ -63,6 +64,7 @@ func TestHeldJobActionsCheckTheCardFingerprint(t *testing.T) {
 // A plan's resume / pause / PATCH carry the card's fingerprint: a plan that moved on since the
 // card was read is refused and left alone.
 func TestPlanActionsCheckTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	if err := meta.InsertPlan(jobstorePlan("plan-fp")); err != nil {
@@ -107,6 +109,7 @@ func TestPlanActionsCheckTheCardFingerprint(t *testing.T) {
 // A schedule a person re-enables from its 「等我」 card takes the card's fingerprint: a
 // schedule that moved on since is refused and stays disabled.
 func TestScheduleEnableChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	rec := jobstore.ScheduleRecord{
@@ -149,6 +152,7 @@ func TestScheduleEnableChecksTheCardFingerprint(t *testing.T) {
 // A plan question (a plain gofer_ask_human decision) takes the card's fingerprint: an answer
 // from a card that was read before the decision was answered elsewhere is refused.
 func TestDecisionAnswerChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	now := meta.UnixNow()
@@ -187,6 +191,7 @@ func TestDecisionAnswerChecksTheCardFingerprint(t *testing.T) {
 
 // A terminal permission prompt takes the card's fingerprint.
 func TestPermissionAnswerChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	if code := statusOf(t, s, http.MethodPost, "/v1/sessions", testToken,
 		map[string]any{"session_id": "sid-fp", "agent": "claude"}); code != http.StatusOK {
@@ -213,6 +218,7 @@ func TestPermissionAnswerChecksTheCardFingerprint(t *testing.T) {
 // A relay card's 「已读」 takes the turns' fingerprint: a turn the card no longer stands for
 // (answered elsewhere) is refused, and no expect keeps the old call.
 func TestRelayAckChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	if code := statusOf(t, s, http.MethodPost, "/v1/sessions", testToken,
 		map[string]any{"session_id": "sid-ack", "agent": "claude"}); code != http.StatusOK {
@@ -259,6 +265,7 @@ func TestRelayAckChecksTheCardFingerprint(t *testing.T) {
 // A relay card's reply answers the session's newest open turn, so it takes the same mark: a
 // card a newer turn moved past writes nothing.
 func TestRelaySayChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	if code := statusOf(t, s, http.MethodPost, "/v1/sessions", testToken,
 		map[string]any{"session_id": "sid-say", "agent": "claude"}); code != http.StatusOK {
@@ -299,6 +306,7 @@ func TestRelaySayChecksTheCardFingerprint(t *testing.T) {
 
 // The interaction answer takes the card's fingerprint.
 func TestInteractionAnswerChecksTheCardFingerprint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	if err := meta.UpsertInteraction(jobstore.InteractionRecord{
@@ -322,6 +330,7 @@ func TestInteractionAnswerChecksTheCardFingerprint(t *testing.T) {
 // GuardPlanFingerprint and ErrStaleCard are the shared pieces the handlers rely on: an empty
 // expect is never a condition and an unknown row is left to the write itself.
 func TestPlanFingerprintGuardIsOptOut(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	if err := meta.InsertPlan(jobstorePlan("plan-guard")); err != nil {

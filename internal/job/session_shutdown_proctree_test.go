@@ -14,6 +14,7 @@ import (
 )
 
 func TestSessionJobShutdownKillsAgentProcessTree(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	opts := acptest.Options{GrandchildPidFile: pidFile, GrandchildHold: time.Minute}
@@ -53,6 +54,7 @@ func TestSessionJobShutdownKillsAgentProcessTree(t *testing.T) {
 }
 
 func TestSessionJobTerminalPathsKillAgentProcessTree(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"end", "cancel", "idle", "max_session", "agent_exit"} {
 		t.Run(path, func(t *testing.T) {
 			root := t.TempDir()

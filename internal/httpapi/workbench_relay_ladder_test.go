@@ -14,6 +14,7 @@ import (
 // A workbench turn to a terminal session uses the drawer's delivery ladder: a RUNNING
 // session (no open turn) with a tmux pane is typed into, and the response says how.
 func TestWorkbenchRelayTurnUsesDeliveryLadder(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	inj := &fakeInjector{res: sessionrelay.InjectResult{JobID: "job-wb-inject"}}
 	f.s.relay.SetInjector(inj)
@@ -31,6 +32,7 @@ func TestWorkbenchRelayTurnUsesDeliveryLadder(t *testing.T) {
 // With images, the file is placed, the message goes out the ladder carrying the absolute
 // path, the attachment is bound to the audit row, and the session history shows it.
 func TestWorkbenchRelayTurnWithAttachmentsOnLadder(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	inj := &fakeInjector{res: sessionrelay.InjectResult{JobID: "job-wb-inject2"}}
 	f.s.relay.SetInjector(inj)
@@ -76,6 +78,7 @@ func TestWorkbenchRelayTurnWithAttachmentsOnLadder(t *testing.T) {
 
 // A session that cannot be reached fails BEFORE any file is placed, with a human reason.
 func TestWorkbenchRelayTurnUndeliverableSendsAndPlacesNothing(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	inj := &fakeInjector{}
 	f.s.relay.SetInjector(inj)
@@ -129,6 +132,7 @@ func (*recordingMessenger) MessengerJob(string) (bool, string, int, string, stri
 // the files are placed, the one-line image paths ride in the forwarded text, the attachment is
 // bound to the outbox message, and the drawer's outbox history shows it.
 func TestWorkbenchRelayTurnViaMessengerWithAttachments(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	msgr := &recordingMessenger{}
 	f.s.relay.SetMessenger(msgr)

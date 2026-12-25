@@ -14,6 +14,7 @@ import (
 // A person ends the flow where it stands: the step is kept in the journal with the reason, the
 // flow is done, and the item is closed once its issue is closed too.
 func TestStageFinishIsAPersonsOwnEnd(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-7", "template": "feature", "project": "self"}, http.StatusCreated, &v)
@@ -40,6 +41,7 @@ func TestStageFinishIsAPersonsOwnEnd(t *testing.T) {
 
 // The caller rule is approve's: a session's own request and a job credential are both refused.
 func TestStageFinishIsRefusedInsideASessionAndForAJob(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-stage-cccc", "/ws/a", "self")
 	var v stageViewBody
@@ -67,6 +69,7 @@ func TestStageFinishIsRefusedInsideASessionAndForAJob(t *testing.T) {
 // The flow's view says the flow outlived its issue (the console's flow bar offers its two ways
 // out from it).
 func TestStageViewReportsAClosedIssue(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-9", "template": "feature", "project": "self"}, http.StatusCreated, &v)
@@ -98,6 +101,7 @@ func TestStageViewReportsAClosedIssue(t *testing.T) {
 // A work item marked done outside the flow (before a person's status write ended the flow with
 // it) leaves the flow open: its view says so, and the console offers the same two exits.
 func TestStageViewReportsAClosedItem(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-8", "template": "feature", "project": "self"}, http.StatusCreated, &v)

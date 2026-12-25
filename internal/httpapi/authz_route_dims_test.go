@@ -41,6 +41,7 @@ var reviewedMutatingGET = map[string]string{
 // TestEveryRouteDeclaresScope: the coverage rule of the project-scope dimension — no
 // declaration may leave scope unset, and a scope that names an argument must carry it.
 func TestEveryRouteDeclaresScope(t *testing.T) {
+	t.Parallel()
 	var missing, noArg []string
 	for key, decl := range routeDecls {
 		switch decl.scope.kind {
@@ -76,6 +77,7 @@ func TestEveryRouteDeclaresScope(t *testing.T) {
 // override must differ from that default (a redundant one is noise), and every override is
 // on the reviewed lists above, in both directions.
 func TestRouteReadWriteClass(t *testing.T) {
+	t.Parallel()
 	for key, decl := range routeDecls {
 		method, _, _ := strings.Cut(key, " ")
 		want := rwWrite

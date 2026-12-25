@@ -10,6 +10,7 @@ import (
 )
 
 func TestFollowUpUnknownAndNotLiveStatuses(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, "tok", false)
 	resp := do(t, s, http.MethodGet, "/v1/jobs/missing/follow-ups", "tok", nil)
 	if resp.StatusCode != http.StatusNotFound {

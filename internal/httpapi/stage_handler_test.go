@@ -80,6 +80,7 @@ func stageCall(t *testing.T, s *Server, method, path string, body any, want int,
 }
 
 func TestStageFlowOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 
 	var v stageViewBody
@@ -150,6 +151,7 @@ func TestStageFlowOverHTTP(t *testing.T) {
 }
 
 func TestStageDoneVerifiedOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-31", "template": "small", "project": "self"}, http.StatusCreated, &v)
@@ -185,6 +187,7 @@ func TestStageDoneVerifiedOverHTTP(t *testing.T) {
 }
 
 func TestStageDropAndErrors(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	stageCall(t, s, http.MethodGet, "/v1/work-items/w-nope/stage", nil, http.StatusNotFound, nil)
 	stageCall(t, s, http.MethodPost, "/v1/work-items/w-nope/stage/done", nil, http.StatusNotFound, nil)
@@ -206,6 +209,7 @@ func TestStageDropAndErrors(t *testing.T) {
 }
 
 func TestStageApproveIsOnlyForAPerson(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-stage-aaaa", "/ws/a", "self")
 	var v stageViewBody
@@ -256,6 +260,7 @@ func TestStageApproveIsOnlyForAPerson(t *testing.T) {
 }
 
 func TestStageStartBindsTheCallingSession(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-stage-bbbb", "/ws/a", "self")
 	resp := stageDo(t, s, http.MethodPost, "/v1/work-items/stage", testToken,
@@ -282,6 +287,7 @@ func TestStageStartBindsTheCallingSession(t *testing.T) {
 }
 
 func TestWorkLinksCarryDocRoles(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	it := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "docs", "project_key": "self"}, 200)
 	path := "/v1/work-items/" + it.ID + "/links"
@@ -307,6 +313,7 @@ func TestWorkLinksCarryDocRoles(t *testing.T) {
 // of one project, and a job credential reaches only its OWN project's flow — start / done /
 // back / blocked inside it, nothing on another project's item.
 func TestStageOpenListAndJobScope(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfgWith(t, config.ServerConfig{Token: testToken}, func(cfg *config.Config) {
 		self := cfg.Projects["self"]
 		cfg.Projects["other"] = self

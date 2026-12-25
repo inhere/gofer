@@ -45,6 +45,7 @@ func evalCall(t *testing.T, s *Server, token, sid string, body any, want int) st
 // terminal session sitting in it. A member's job, another job, a person's token and a person's
 // token naming a member session are refused (403).
 func TestTeamEvalAuthz(t *testing.T) {
+	t.Parallel()
 	s, jobTok, memberTok, otherTok := leaderWorld(t)
 	ok := map[string]any{"outcome": "dispatched", "reason": "sent the task"}
 
@@ -88,6 +89,7 @@ func TestTeamEvalAuthz(t *testing.T) {
 // After idle the leader's turn takes no team letter: POST /v1/mail answers 409 with a readable
 // message; a member and a person are not bound.
 func TestTeamIdleThenLetterIs409(t *testing.T) {
+	t.Parallel()
 	s, _, _, _ := leaderWorld(t)
 	send := func(token, sid, to string) (int, string) {
 		return seatReq(t, s, token, sid, http.MethodPost, "/v1/mail", map[string]any{"to": to, "body": "work", "project": "p1"})
@@ -109,6 +111,7 @@ func TestTeamIdleThenLetterIs409(t *testing.T) {
 // its turn; the Stop heartbeat closes it, and a turn without an eval is recorded as missing. A
 // member's session and every other event carry nothing.
 func TestLeaderSessionHeartbeatCarriesTheBlock(t *testing.T) {
+	t.Parallel()
 	s, _, _, _ := leaderWorld(t)
 	beat := func(sid, event string) map[string]any {
 		status, resp := seatReq(t, s, ceilTokPlain, "", http.MethodPost, "/v1/sessions/"+sid+"/heartbeat", map[string]any{"event": event})
@@ -153,6 +156,7 @@ func TestLeaderSessionHeartbeatCarriesTheBlock(t *testing.T) {
 // The leader cannot finish a work item: `stage done` from the session sitting in the leader seat
 // is refused when the next step is done; earlier steps pass, and a person's done is untouched.
 func TestLeaderStageDoneRefusedIntoTheFinalStep(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	ids := map[string]string{}
 	for _, n := range []string{"lead", "a"} {

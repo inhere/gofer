@@ -12,6 +12,7 @@ import (
 // it may touch must be exactly the mail delivered to the session it currently is —
 // anything else stays refused by the job-credential rule.
 func TestResidentSessionMayTouchOnlyItsOwnMail(t *testing.T) {
+	t.Parallel()
 	e := mailEnvWithAgent(t)
 	st := e.s.jobs.Meta()
 	org := mail.Origin{Kind: jobstore.MailKindSession, ID: e.sA, Caller: "alice"}

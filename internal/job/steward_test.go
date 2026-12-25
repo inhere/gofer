@@ -37,6 +37,7 @@ func envLine(log, name string) string {
 // The steward job carries the steward credential kind, the steward marker env and an
 // injected gofer MCP server; an ordinary session job gets none of the three.
 func TestStewardJobGetsStewardCredentialAndMCP(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{EnvPrint: []string{EnvJobToken, "GOFER_STEWARD", "GOFER_JOB_ID"}})
 
 	st := stewardSession(t, s, true)
@@ -81,6 +82,7 @@ func TestStewardJobGetsStewardCredentialAndMCP(t *testing.T) {
 // A mail-resident session recovered after a restart keeps its MCP and reply allowance: the
 // marker is restored from mail_resident_agents, never from request_json.
 func TestRecoveredMailResidentSessionKeepsMCPAndReplyMarker(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{EnvPrint: []string{EnvJobToken, "GOFER_MAIL_RESIDENT"}})
 	seedRecoverableSession(t, s, root, "recover-mail-resident", StatusAwaitingInput)
@@ -118,6 +120,7 @@ func TestRecoveredMailResidentSessionKeepsMCPAndReplyMarker(t *testing.T) {
 
 // The marker is server-set: a JSON body can never carry it.
 func TestStewardMarkerIsNotOnTheWire(t *testing.T) {
+	t.Parallel()
 	var req JobRequest
 	if err := json.Unmarshal([]byte(`{"project_key":"p","agent":"a","steward":true}`), &req); err != nil {
 		t.Fatal(err)
@@ -130,6 +133,7 @@ func TestStewardMarkerIsNotOnTheWire(t *testing.T) {
 // A steward session recovered after a restart keeps its credential kind and MCP: the
 // marker is read back from its durable row, not from request_json.
 func TestRecoveredStewardSessionKeepsCredentialAndMCP(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{EnvPrint: []string{EnvJobToken, "GOFER_STEWARD"}})
 	seedRecoverableSession(t, s, root, "recover-steward", StatusAwaitingInput)

@@ -51,6 +51,7 @@ func startNeedsReplySession(t *testing.T, tail string) (*Service, JobResult) {
 }
 
 func TestSessionTurnWithMarkerIsRecordedAndHidden(t *testing.T) {
+	t.Parallel()
 	s, cur := startNeedsReplySession(t, "\n"+needsreply.Marker)
 	evs := awaitingEvents(t, s, cur.ID)
 	if got := evs[len(evs)-1]["needs_reply"]; got != true {
@@ -68,6 +69,7 @@ func TestSessionTurnWithMarkerIsRecordedAndHidden(t *testing.T) {
 }
 
 func TestSessionTurnWithoutMarkerIsNotRecorded(t *testing.T) {
+	t.Parallel()
 	s, cur := startNeedsReplySession(t, "")
 	evs := awaitingEvents(t, s, cur.ID)
 	if _, has := evs[len(evs)-1]["needs_reply"]; has {
@@ -76,6 +78,7 @@ func TestSessionTurnWithoutMarkerIsNotRecorded(t *testing.T) {
 }
 
 func TestSessionConventionIsGivenOnceToTheFirstTurn(t *testing.T) {
+	t.Parallel()
 	s, cur := startNeedsReplySession(t, "")
 	if err := s.SaySession(cur.ID, "second message"); err != nil {
 		t.Fatal(err)

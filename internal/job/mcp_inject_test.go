@@ -35,6 +35,7 @@ func mcpTestSpecs() map[string]config.MCPServerConfig {
 }
 
 func TestBuildMCPInjectionACP(t *testing.T) {
+	t.Parallel()
 	specs := mcpTestSpecs()
 	specs["db"] = func(s config.MCPServerConfig) config.MCPServerConfig {
 		s.Args = append(s.Args, "{{env:DB_URL}}")
@@ -61,6 +62,7 @@ func TestBuildMCPInjectionACP(t *testing.T) {
 }
 
 func TestBuildMCPInjectionClaudeJSON(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	inj, err := buildMCPInjection(config.MCPFormatClaudeJSON, []string{"db", "api"}, mcpTestSpecs(), dir,
 		mcpLookup(map[string]string{"SRC_DB_URL": mcpSentinel, "SRC_API_AUTH": mcpSentinel}))
@@ -92,6 +94,7 @@ func TestBuildMCPInjectionClaudeJSON(t *testing.T) {
 }
 
 func TestBuildMCPInjectionCodex(t *testing.T) {
+	t.Parallel()
 	inj, err := buildMCPInjection(config.MCPFormatCodexConfig, []string{"db", "api"}, mcpTestSpecs(), t.TempDir(),
 		mcpLookup(map[string]string{"SRC_DB_URL": mcpSentinel, "SRC_API_AUTH": mcpSentinel}))
 	if err != nil {
@@ -121,6 +124,7 @@ func TestBuildMCPInjectionCodex(t *testing.T) {
 }
 
 func TestBuildMCPInjectionErrors(t *testing.T) {
+	t.Parallel()
 	specs := mcpTestSpecs()
 	lookup := mcpLookup(map[string]string{"SRC_DB_URL": "v"})
 	if _, err := buildMCPInjection(config.MCPFormatACP, []string{"api"}, specs, t.TempDir(), lookup); err == nil || !strings.Contains(err.Error(), "SRC_API_AUTH") {
@@ -144,6 +148,7 @@ func TestBuildMCPInjectionErrors(t *testing.T) {
 }
 
 func TestSpliceMCPArgs(t *testing.T) {
+	t.Parallel()
 	argv := []string{"claude", "--resume", "sid", agent.MCPArgsPlaceholder, "-p", "next"}
 	if got := agent.SpliceMCPArgs(argv, []string{"--mcp-config", "/r/mcp.json"}); !slices.Equal(got, []string{"claude", "--resume", "sid", "--mcp-config", "/r/mcp.json", "-p", "next"}) {
 		t.Fatalf("splice = %v", got)
@@ -258,6 +263,7 @@ func TestResumeReinjectsMCP(t *testing.T) {
 }
 
 func TestMergeACPMCPAgentEntryWins(t *testing.T) {
+	t.Parallel()
 	own := []runner.ACPMCPServer{{Name: "docs", Command: "mine"}}
 	reg := []runner.ACPMCPServer{{Name: "docs", Command: "registry"}, {Name: "db", Command: "db"}}
 	got := mergeACPMCP(own, reg)

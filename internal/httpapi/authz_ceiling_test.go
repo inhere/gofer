@@ -340,6 +340,7 @@ var ceilingStateCases = []struct {
 //   - passes the ceiling for a record inside (the handler then answers whatever it answers);
 //   - gets the existing 403 for an in-scope record it lacks the permission for.
 func TestCeilingThreeStatePerResourceKind(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -469,6 +470,7 @@ var bodyProjectKeys = []string{
 // an out-of-scope project in the body is a 404 for the restricted caller even though it holds
 // every permission, while the unrestricted caller is not stopped by it.
 func TestBodyProjectHandlersCheckScope(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	out := seedCeilingWorld(t, s, "p2")
 	grantAll(s)
@@ -514,6 +516,7 @@ func TestBodyProjectHandlersCheckScope(t *testing.T) {
 // TestCeilingSecondaryBodyReferences: ids a body names besides the route's own resource are
 // judged too (a restricted caller cannot pull a foreign record in through a body).
 func TestCeilingSecondaryBodyReferences(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -556,6 +559,7 @@ func TestCeilingSecondaryBodyReferences(t *testing.T) {
 // a 404 (the worker kind's writes a 403), every NoProject write a 403, and no Filter list
 // reveals a p2 record.
 func TestCeilingReverseMatrix(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -617,6 +621,7 @@ func TestCeilingReverseMatrix(t *testing.T) {
 // TestCeilingFilterListsKeepInScopeRows: the lists answer for the caller's own projects and
 // only those (the reverse matrix proves the absence, this the presence).
 func TestCeilingFilterListsKeepInScopeRows(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -670,6 +675,7 @@ func TestCeilingFilterListsKeepInScopeRows(t *testing.T) {
 // ReadSafe ones excepted) before any resource is looked up, and the reads and the ReadSafe
 // writes are not stopped by the ceiling.
 func TestCeilingReadOnlyMatrix(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	grantAll(s)
@@ -731,6 +737,7 @@ func TestCeilingReadOnlyMatrix(t *testing.T) {
 // TestCeilingLeavesUnrestrictedCallersAlone: the same requests that are 404 / 403 for the
 // restricted caller are not stopped by any ceiling for a caller without one.
 func TestCeilingLeavesUnrestrictedCallersAlone(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	out := seedCeilingWorld(t, s, "p2")
 	grantAll(s)

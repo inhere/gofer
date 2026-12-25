@@ -18,6 +18,7 @@ import (
 // The add is held mid-checkout by a smudge filter that blocks on a fifo, so the sweep runs
 // at a precisely known point; the add must still finish with every file in place.
 func TestSweepKeepsCheckoutBeingCreated(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("the mid-checkout pause needs a fifo")
 	}

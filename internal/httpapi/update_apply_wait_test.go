@@ -349,6 +349,7 @@ func TestUpdateApplyWaitCancelledByAdmin(t *testing.T) {
 // apply was still waiting for idle must not leave those jobs parked — the wait died with
 // its process, so it releases them and fails that apply with a reason.
 func TestUpdateApplyResumeReleasesJobsTheDeadUpdateParked(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	c, _ := releaseMirror(t)
 	s.SetUpdateChecker(c)

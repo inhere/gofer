@@ -11,6 +11,7 @@ import (
 // TestSessionFocusListsOwnWork is the compact / resume re-injection source: one call
 // answers what this session supervises.
 func TestSessionFocusListsOwnWork(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-a", CallerID: "alice"})
 
@@ -69,6 +70,7 @@ func TestSessionFocusListsOwnWork(t *testing.T) {
 // A session that is not the caller's needs session.read.others, like every other
 // session read.
 func TestSessionFocusOtherSessionDenied(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-a", CallerID: "alice"})
 
@@ -82,6 +84,7 @@ func TestSessionFocusOtherSessionDenied(t *testing.T) {
 // next item (the opening focus's口径), an expired one is marked due, and a plain plan
 // keeps listing the item to pick up.
 func TestSessionFocusPlanWatch(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-a", CallerID: "alice"})
 	meta := s.jobs.Meta()

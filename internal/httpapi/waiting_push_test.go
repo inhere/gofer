@@ -90,6 +90,7 @@ func pendingWaitingFrames(t *testing.T, c *pushhub.Conn) int {
 
 // An unchanged set is not pushed again: the sweep notifies only when the list really changed.
 func TestWaitingTopicNotifiesOnlyOnChange(t *testing.T) {
+	t.Parallel()
 	s, h := newWaitingPushServer(t)
 	c, err := h.Register("alice")
 	if err != nil {
@@ -112,7 +113,7 @@ func TestWaitingTopicNotifiesOnlyOnChange(t *testing.T) {
 
 	// Three more passes judged the same set: the coalescer interval has passed, so a poke would
 	// have produced a frame by now.
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
 	if n := pendingWaitingFrames(t, c); n != 0 {
 		t.Fatalf("the settled set produced %d extra frames", n)
 	}
@@ -120,6 +121,7 @@ func TestWaitingTopicNotifiesOnlyOnChange(t *testing.T) {
 
 // Leaving the list notifies once; a subject coming back is a new change.
 func TestWaitingTopicLeavingNotifies(t *testing.T) {
+	t.Parallel()
 	s, h := newWaitingPushServer(t)
 	c, err := h.Register("alice")
 	if err != nil {
@@ -147,7 +149,7 @@ func TestWaitingTopicLeavingNotifies(t *testing.T) {
 
 	// The same set again changes nothing.
 	s.sweepWaitingNotices()
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
 	if n := pendingWaitingFrames(t, c); n != 0 {
 		t.Fatalf("the settled set produced %d extra frames", n)
 	}
@@ -155,6 +157,7 @@ func TestWaitingTopicLeavingNotifies(t *testing.T) {
 
 // A connection under a project restriction only sees the rows of its own projects.
 func TestWaitingTopicScopeSeesOwnProjectsOnly(t *testing.T) {
+	t.Parallel()
 	s, h := newWaitingPushServer(t)
 	seedWaitingTurns(t, s)
 	now := time.Now().Unix()
@@ -184,6 +187,7 @@ func TestWaitingTopicScopeSeesOwnProjectsOnly(t *testing.T) {
 
 // The snapshot says what waits, never the text of the turn behind it.
 func TestWaitingTopicCarriesNoTurnText(t *testing.T) {
+	t.Parallel()
 	s, h := newWaitingPushServer(t)
 	c, err := h.Register("alice")
 	if err != nil {

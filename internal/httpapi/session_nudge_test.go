@@ -15,6 +15,7 @@ func nudgeBody(kind string, sec int64, text string) map[string]any {
 }
 
 func TestSessionNudgeAPILifecycle(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
@@ -98,6 +99,7 @@ func TestSessionNudgeAPILifecycle(t *testing.T) {
 }
 
 func TestSessionNudgePermissions(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}, {ID: "bob", Token: "tok-bob"}},
 		Workers: map[string]config.WorkerAuthConfig{"worker-1": {Token: "tok-worker"}},

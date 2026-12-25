@@ -11,6 +11,7 @@ import (
 )
 
 func TestSecretScanOwnerScopeAndAdmin(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Callers: []config.CallerConfig{
 		{ID: "alice", Token: "tok-alice"},
 		{ID: "bob", Token: "tok-bob"},

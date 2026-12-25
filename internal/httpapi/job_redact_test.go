@@ -8,6 +8,7 @@ import (
 )
 
 func TestJobRedactOwnerOrAdminOnly(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: "tok-alice"},

@@ -46,6 +46,7 @@ func (e *mailEnv) claim(t *testing.T, tok, sid string, body map[string]any) (int
 }
 
 func TestSessionMailClaimConfirmAndPendingCount(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	old := e.putMail(t, e.sA, false, "old")
@@ -107,6 +108,7 @@ func TestSessionMailClaimConfirmAndPendingCount(t *testing.T) {
 func jsonID(id int64) string { b, _ := json.Marshal(id); return string(b) }
 
 func TestSessionMailClaimLimits(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	for i := 0; i < 7; i++ {
@@ -150,6 +152,7 @@ func TestSessionMailClaimLimits(t *testing.T) {
 // An abandoned claim (the hook died before confirming) returns to pending when its lease
 // ran out and is then claimable again.
 func TestSessionMailLeaseExpiryReturnsClaim(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	id := e.putMail(t, e.sA, false, "lost")
@@ -172,6 +175,7 @@ func TestSessionMailLeaseExpiryReturnsClaim(t *testing.T) {
 }
 
 func TestSessionMailRoutePermissionCells(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.putMail(t, e.sA, false, "x")
 	claimPath := "/v1/sessions/" + e.sA + "/mail/claim"
@@ -216,6 +220,7 @@ func (e *mailEnv) openTurn(t *testing.T) string {
 }
 
 func TestSessionMailCompleteTurnClosesTurnAndConfirms(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	id := e.putMail(t, e.sA, false, "for the stop")
@@ -239,6 +244,7 @@ func TestSessionMailCompleteTurnClosesTurnAndConfirms(t *testing.T) {
 }
 
 func TestSessionMailCompleteTurnNothingPendingLeavesTurnOpen(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	turn := e.openTurn(t)
@@ -254,6 +260,7 @@ func TestSessionMailCompleteTurnNothingPendingLeavesTurnOpen(t *testing.T) {
 // The web reply and the letter race for the same open turn: exactly one wins, and the loser
 // leaves no trace (a letter that lost stays pending; an answer that lost is not accepted).
 func TestSessionMailWebReplyVersusLetterOnlyOneWins(t *testing.T) {
+	t.Parallel()
 	for i := 0; i < 10; i++ {
 		e := newMailEnv(t)
 		e.grant()
@@ -290,6 +297,7 @@ func TestSessionMailWebReplyVersusLetterOnlyOneWins(t *testing.T) {
 // TestSessionMailClaimUsesTheConfiguredLease: the hook's claims take `mail.claim_lease_sec`
 // (the deliverer's setting), not a constant.
 func TestSessionMailClaimUsesTheConfiguredLease(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	if got := e.s.mailClaimLease(); got != time.Duration(config.DefaultMailClaimLeaseSec)*time.Second {
 		t.Fatalf("default lease = %s", got)

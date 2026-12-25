@@ -206,6 +206,7 @@ func (e *enrollEnv) list() enrollListResp {
 }
 
 func TestEnrollRoutesAreDeclared(t *testing.T) {
+	t.Parallel()
 	registered := registeredRouteKeys(t, newRouteTableServer(t))
 	anon := map[string]string{
 		"POST /v1/worker-enroll":              "none",
@@ -236,6 +237,7 @@ func TestEnrollRoutesAreDeclared(t *testing.T) {
 // The feature switch is checked before anything reads the database: with the store
 // closed, a disabled server still answers its documented 404.
 func TestEnrollDisabledIs404WithoutDB(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, false)
 	_ = e.store.Close()
 	want := `{"error":"not found","detail":"worker enrollment is disabled on this server"}`
@@ -261,6 +263,7 @@ func TestEnrollDisabledIs404WithoutDB(t *testing.T) {
 }
 
 func TestEnrollListReportsEnabledFlag(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, false)
 	if l := e.list(); l.Enabled || l.PendingCount != 0 || l.Items == nil {
 		t.Fatalf("disabled list = %+v", l)
@@ -272,6 +275,7 @@ func TestEnrollListReportsEnabledFlag(t *testing.T) {
 }
 
 func TestEnrollBadRequests(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	mut := func(f func(m map[string]any)) map[string]any {
 		m := validEnrollBody()
@@ -336,6 +340,7 @@ func TestEnrollBadRequests(t *testing.T) {
 }
 
 func TestEnrollSourceAddress(t *testing.T) {
+	t.Parallel()
 	pfx := func(s ...string) []netip.Prefix {
 		var out []netip.Prefix
 		for _, v := range s {
@@ -369,6 +374,7 @@ func TestEnrollSourceAddress(t *testing.T) {
 }
 
 func TestEnrollSourceRecordedFromConnectionNotHeader(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	rec := e.do(enrollReq{method: http.MethodPost, path: "/v1/worker-enroll", remote: "198.51.100.7:5555", xff: "203.0.113.9", body: validEnrollBody()})
 	if rec.Code != http.StatusCreated {
@@ -389,6 +395,7 @@ func TestEnrollSourceRecordedFromConnectionNotHeader(t *testing.T) {
 }
 
 func TestEnrollUnknownIDAndWrongSecretAreIndistinguishable(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	id, _ := e.request("198.51.100.1:1")
 	unknown := e.poll("we_doesnotexist", enrollSecret1, 0)
@@ -411,6 +418,7 @@ func TestEnrollUnknownIDAndWrongSecretAreIndistinguishable(t *testing.T) {
 }
 
 func TestEnrollAdminRoutesRefuseNonPeopleAndMissingPermission(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	id, code := e.request("198.51.100.1:1")
 	jobToken := seedJobToken(t, e.s, "job-enroll", jobstore.JobCredentialMember, "")
@@ -579,6 +587,7 @@ func TestEnrollEndToEndAndTokenConfinement(t *testing.T) {
 }
 
 func TestEnrollRejectWithBlockThenRateLimited(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	id, _ := e.request("198.51.100.9:1")
 	rej := e.do(enrollReq{method: http.MethodPost, path: "/v1/worker-enrollments/" + id + "/reject", token: enrollAdminTok,
@@ -603,6 +612,7 @@ func TestEnrollRejectWithBlockThenRateLimited(t *testing.T) {
 }
 
 func TestEnrollPerSourceRateLimit(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	for i := 0; i < 3; i++ {
 		e.request("198.51.100.20:1")
@@ -613,6 +623,7 @@ func TestEnrollPerSourceRateLimit(t *testing.T) {
 }
 
 func TestEnrollAcceptDuplicateWorkerIs409(t *testing.T) {
+	t.Parallel()
 	e := newEnrollEnv(t, true)
 	e.tokens["gpu1"] = "gw_existing"
 	id, code := e.request("198.51.100.1:1")
@@ -666,6 +677,7 @@ func TestEnrollLongPoll(t *testing.T) {
 }
 
 func TestEnrollWaitIsCapped(t *testing.T) {
+	t.Parallel()
 	// The cap is applied before the loop; a pending poll with wait=0 returns at once.
 	e := newEnrollEnv(t, true)
 	id, _ := e.request("198.51.100.1:1")

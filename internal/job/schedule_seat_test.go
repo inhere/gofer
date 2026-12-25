@@ -43,6 +43,7 @@ func seatSchedule(t *testing.T, s *Service, id string, mutate func(*jobstore.Sch
 // A due seat schedule hands its text to the deliverer (as the schedule's creator) instead of
 // submitting a job, and the outcome is stored on the schedule.
 func TestSeatScheduleTimerDeliversTextInsteadOfSubmitting(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	sd := &fakeSeatDeliverer{res: SeatDeliverResult{Outcome: jobstore.ScheduleResultDelivered}}
 	s.ScheduleDispatcher().SetSeatDeliverer(sd)
@@ -65,6 +66,7 @@ func TestSeatScheduleTimerDeliversTextInsteadOfSubmitting(t *testing.T) {
 // An offline seat is not a failure: the run counts, the streak is untouched, the result and an
 // event say what happened.
 func TestSeatScheduleOfflineRecordsResultAndEvent(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	s.ScheduleDispatcher().SetSeatDeliverer(&fakeSeatDeliverer{res: SeatDeliverResult{Outcome: jobstore.ScheduleResultOffline}})
 	rec := seatSchedule(t, s, "sch-off", nil)
@@ -84,6 +86,7 @@ func TestSeatScheduleOfflineRecordsResultAndEvent(t *testing.T) {
 
 // Refused deliveries use the ordinary failure streak: at max_failures the schedule is paused.
 func TestSeatScheduleConsecutiveFailuresPause(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	s.ScheduleDispatcher().SetSeatDeliverer(&fakeSeatDeliverer{err: errors.New("seat is archived")})
 	rec := seatSchedule(t, s, "sch-fail", nil)
@@ -103,6 +106,7 @@ func TestSeatScheduleConsecutiveFailuresPause(t *testing.T) {
 
 // A server without the seat service fails the run instead of dropping it silently.
 func TestSeatScheduleWithoutDelivererFails(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := seatSchedule(t, s, "sch-none", nil)
 	if _, err := s.ScheduleDispatcher().FireTimer(nil, rec); !errors.Is(err, ErrSeatDeliveryUnavailable) {

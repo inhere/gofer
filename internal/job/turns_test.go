@@ -79,6 +79,7 @@ func TestJobSugaWritesMaskedTurnsFile(t *testing.T) {
 
 // An agent without a registered turn dialect (omp) writes no turns.jsonl.
 func TestJobOMPWritesNoTurnsFile(t *testing.T) {
+	t.Parallel()
 	s, _ := newTurnsService(t, "omp", ndjsonSample())
 	final := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "omp", Runner: "local", Prompt: "go", Cwd: ".", TimeoutSec: 30})
 	if final.Status != StatusDone {

@@ -34,6 +34,7 @@ func gatedEnroll(t *testing.T, withPending bool) *enrollEnv {
 }
 
 func TestWSEnrollmentTopicNeedsWorkerManage(t *testing.T) {
+	t.Parallel()
 	e := gatedEnroll(t, false)
 	srv := httptest.NewServer(e.s.Handler())
 	t.Cleanup(srv.Close)
@@ -109,6 +110,7 @@ func waitSubscribers(t *testing.T, e *enrollEnv, n int) {
 }
 
 func TestWSEnrollmentTopicPermsAreRedeclared(t *testing.T) {
+	t.Parallel()
 	e := gatedEnroll(t, false)
 	if got := e.s.wsTopicPerms(nil, "root", "", pushhub.TopicWorkerEnrollments); len(got) != 1 || got[0] != authz.PermWorkerManage {
 		t.Fatalf("perms = %v", got)
@@ -116,6 +118,7 @@ func TestWSEnrollmentTopicPermsAreRedeclared(t *testing.T) {
 }
 
 func TestWSDefaultConnectionHasNoEnrollmentTopic(t *testing.T) {
+	t.Parallel()
 	e := gatedEnroll(t, false)
 	srv := httptest.NewServer(e.s.Handler())
 	t.Cleanup(srv.Close)
@@ -137,6 +140,7 @@ func TestWSDefaultConnectionHasNoEnrollmentTopic(t *testing.T) {
 // top-bar count read GET /v1/worker-enrollments themselves, and the today payload carries
 // neither a `decisions` queue nor an enrollment card for anybody.
 func TestTodayCarriesNoEnrollCard(t *testing.T) {
+	t.Parallel()
 	e := gatedEnroll(t, true)
 	rows, err := e.store.ListWorkerEnrollmentsAdmin(0)
 	if err != nil || len(rows) != 1 {

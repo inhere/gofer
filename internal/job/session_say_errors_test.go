@@ -84,6 +84,7 @@ func addRemoteSaySession(t *testing.T, s *Service, id, status string, turn int) 
 // plus the exact message) and adds a reason the receipt path can branch on — the
 // "retry later" three from the "the session is gone" two (design 2026-11-03 T2).
 func TestSayRefusalReasonsAreDistinguishable(t *testing.T) {
+	t.Parallel()
 	s, sender := remoteSayService(t, 0)
 
 	cases := []struct {
@@ -181,6 +182,7 @@ func TestSayRefusalReasonsAreDistinguishable(t *testing.T) {
 // loser is refused instead of having its frame dropped by the worker with nobody
 // noticing (the send is deliberately slow here to keep the window wide open).
 func TestRemoteSayReservesBeforeSending(t *testing.T) {
+	t.Parallel()
 	s, sender := remoteSayService(t, 50*time.Millisecond)
 	addRemoteSaySession(t, s, "say-race", StatusAwaitingInput, 1)
 
@@ -220,6 +222,7 @@ func TestRemoteSayReservesBeforeSending(t *testing.T) {
 // the caller can retry immediately — but a failure the worker answered by ENDING the
 // session keeps it (the session is gone; a retry must not look merely queued).
 func TestRemoteSayRollsBackOnSendFailure(t *testing.T) {
+	t.Parallel()
 	s, sender := remoteSayService(t, 0)
 	entry := addRemoteSaySession(t, s, "say-fail", StatusAwaitingInput, 1)
 	sender.err = errors.New("worker frame lost")
@@ -258,6 +261,7 @@ func TestRemoteSayRollsBackOnSendFailure(t *testing.T) {
 // owns the slot and no turn has started since — a re-send after the worker consumed
 // the batch, or after a new batch took the slot, sends nothing.
 func TestResendSessionSayReusesBatchCommandID(t *testing.T) {
+	t.Parallel()
 	s, sender := remoteSayService(t, 0)
 	addRemoteSaySession(t, s, "say-resend", StatusAwaitingInput, 1)
 
@@ -313,6 +317,7 @@ func TestResendSessionSayReusesBatchCommandID(t *testing.T) {
 // after a turn started without the pending flag being cleared (the worker may have
 // consumed it) — the guard is the turn number, not only the pending flag.
 func TestResendSessionSayNeedsUnchangedTurn(t *testing.T) {
+	t.Parallel()
 	s, sender := remoteSayService(t, 0)
 	entry := addRemoteSaySession(t, s, "say-turn", StatusAwaitingInput, 1)
 	if err := s.SaySession("say-turn", "hello"); err != nil {
@@ -346,6 +351,7 @@ func (s *Service) entryForTest(t *testing.T, id string) *jobEntry {
 // where the clock does not advance between them (Windows CI once gave a second say
 // batch its predecessor's id, and the worker would have dropped it as seen).
 func TestSessionCommandIDsAreUniqueWithinOneClockTick(t *testing.T) {
+	t.Parallel()
 	seen := make(map[string]bool)
 	for i := 0; i < 10000; i++ {
 		id := sessionCommandID("say-unique")

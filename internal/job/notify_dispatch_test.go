@@ -68,6 +68,7 @@ func TestNotifyWaitingEndToEnd(t *testing.T) {
 // with no `events` filter (default job triggers) is NOT notified, a project
 // filter is honoured, and notify_enabled=false silences the project.
 func TestNotifyEventSubscriptionRules(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	msg := notify.Message{Title: "t", Text: "x"}
 
@@ -106,6 +107,7 @@ func TestNotifyEventSubscriptionRules(t *testing.T) {
 // TestJobEventRendersForIMKind proves a job-event delivery to an IM webhook is
 // re-rendered as a bot message instead of the machine `{event, job}` contract.
 func TestJobEventRendersForIMKind(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newNotifyService(t, root, []config.WebhookConfig{{
 		URL: "https://hooks.example.com/gofer", Kind: "feishu",
@@ -134,6 +136,7 @@ func TestJobEventRendersForIMKind(t *testing.T) {
 // TestWebURLWithoutBase proves notifications degrade to link-less when
 // server.web_base_url is unset (the server cannot invent its public address).
 func TestWebURLWithoutBase(t *testing.T) {
+	t.Parallel()
 	s := newNotifyService(t, t.TempDir(), nil, nil)
 	assert.Eq(t, "", s.webURL("/sessions?sid=x"))
 	s.config().Server.WebBaseURL = "https://x.example.com/"
@@ -143,6 +146,7 @@ func TestWebURLWithoutBase(t *testing.T) {
 // TestNotifySessionNudgePausedIsOptIn: the nudge-paused event reaches only a webhook
 // that lists it (it is not a default trigger).
 func TestNotifySessionNudgePausedIsOptIn(t *testing.T) {
+	t.Parallel()
 	def := newNotifyService(t, t.TempDir(), []config.WebhookConfig{{URL: "https://hooks.example.com/a"}}, nil)
 	def.NotifySessionNudgePaused("sid-1", "self", "t", "ng-1", "3 次连续送达失败")
 	assert.Eq(t, 0, def.DeliverDue(context.Background()))

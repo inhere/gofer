@@ -28,6 +28,7 @@ func TestCheckJobMailAddress(t *testing.T) {
 // the job's own project and caller through (found in the 3a trial: POST /v1/mail answered 403).
 // Another project's seat stays refused.
 func TestJobCredentialMailsSeatsOfItsProject(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	ids := map[string]string{}

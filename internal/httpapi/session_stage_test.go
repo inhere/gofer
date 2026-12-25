@@ -47,6 +47,7 @@ func sessionStageOf(t *testing.T, s *Server, method, path string, body any) (*st
 // stands: {enabled} before any flow, the step once started, the blocked reason (cut to the
 // byte budget) when blocked — and the list stays free of it (one query per session).
 func TestSessionViewCarriesTheStageBrief(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-stg-aaaa", "/ws/a", "self")
 

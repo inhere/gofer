@@ -36,6 +36,7 @@ func lockFileForDelete(t *testing.T, path string) {
 // leftover path as a warning — never a bare 500 that also leaves the branch behind
 // (gofer-6zmd).
 func TestRemoveWorktreeLeftoverDirIsAWarning(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	const branch = "gofer/leftover"
 	path := filepath.Join(repo, filepath.FromSlash(worktreeSubdir), "wt-leftover")

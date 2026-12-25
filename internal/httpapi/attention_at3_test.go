@@ -10,6 +10,7 @@ import (
 // The home page's new shape (design 2026-11-01 §4.3): the 「等我」 list, what is running, and no
 // card made of a model's tidy-up suggestion. There is no legacy `decisions` superset any more.
 func TestTodayShapeWaitingRunningAndNoSuggestionCards(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-run-1", "/ws/a", "p1")
 	registerSessionInProject(t, s, "sess-run-2", "/ws/a", "p1")
@@ -52,6 +53,7 @@ func TestTodayShapeWaitingRunningAndNoSuggestionCards(t *testing.T) {
 }
 
 func TestArchiveAutoWorkItemsRoute(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	mk := func(title, origin string) string {
 		w, err := s.work.Store().CreateWorkItem(jobstore.WorkItemInput{Title: title, Source: origin, By: "system"})

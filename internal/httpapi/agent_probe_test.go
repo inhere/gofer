@@ -108,6 +108,7 @@ func TestAgentProbeOnProjectWithoutAllowlist(t *testing.T) {
 }
 
 func TestFirstLineCutsOnRuneBoundary(t *testing.T) {
+	t.Parallel()
 	// 199 ASCII bytes then a 3-byte rune straddling the 200-byte limit.
 	got := firstLine(strings.Repeat("a", 199) + "中文结尾")
 	if !utf8.ValidString(got) || strings.ContainsRune(got, utf8.RuneError) {

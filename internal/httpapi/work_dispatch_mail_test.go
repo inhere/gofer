@@ -42,6 +42,7 @@ func startSession(t *testing.T, s *Server, token, sid string) {
 }
 
 func TestWorkDispatchToSessionSendsMail(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	startSession(t, s, testToken, "disp-ok")
 	id := newCaptured(t, s, "把导出做成异步")
@@ -90,6 +91,7 @@ func TestWorkDispatchToSessionSendsMail(t *testing.T) {
 }
 
 func TestWorkDispatchToSessionRefusalsKeepCaptured(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	id := newCaptured(t, s, "送不出去的想法")
 
@@ -126,6 +128,7 @@ func TestWorkDispatchToSessionRefusalsKeepCaptured(t *testing.T) {
 // TestWorkDispatchToSessionPermissionKeepsCaptured: dispatching to ANOTHER caller's session needs
 // session.reply.others, exactly like POST /v1/mail; without it the item stays in the box.
 func TestWorkDispatchToSessionPermissionKeepsCaptured(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-alice-1", CallerID: "alice"})
 	id := captureItem(t, s, "tok-alice", "别人的会话", "")
@@ -147,6 +150,7 @@ func TestWorkDispatchToSessionPermissionKeepsCaptured(t *testing.T) {
 // TestWorkDispatchToSessionRateLimitKeepsCaptured: the send limits are the mailbox's own — the
 // 11th dispatch of the same caller in a minute is a 429 and that item stays captured.
 func TestWorkDispatchToSessionRateLimitKeepsCaptured(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	startSession(t, s, testToken, "disp-rate")
 	ids := make([]string, 0, 10)
@@ -177,6 +181,7 @@ func TestWorkDispatchToSessionRateLimitKeepsCaptured(t *testing.T) {
 // TestWorkDispatchMailWriteback: the whole second-phase chain — dispatch, delivery, reply — lands
 // in the item's journal through the store's letter transitions.
 func TestWorkDispatchMailWriteback(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	startSession(t, s, testToken, "disp-fb")
 	id := newCaptured(t, s, "回写看看")

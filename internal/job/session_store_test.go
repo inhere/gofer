@@ -18,6 +18,7 @@ import (
 )
 
 func TestSessionStoreScanFallback(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	cwd := filepath.Join(root, "work")
 	other := filepath.Join(root, "other")
@@ -49,6 +50,7 @@ func TestSessionStoreScanFallback(t *testing.T) {
 // (os.Getwd), so a job whose cwd goes through a symlink (macOS /var ->
 // /private/var, a symlinked checkout) must still match its session file.
 func TestSessionStoreScanMatchesSymlinkedCwd(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	real := filepath.Join(root, "real")
 	if err := os.MkdirAll(real, 0o700); err != nil {
@@ -76,6 +78,7 @@ func TestSessionStoreScanMatchesSymlinkedCwd(t *testing.T) {
 }
 
 func TestSessionStoreScanFallbackRunningJob(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	sessionPath := filepath.Join(root, "session-123e4567-e89b-42d3-a456-426614174000.jsonl")
 	cfg := &config.Config{
@@ -126,6 +129,7 @@ func TestSessionStoreScanFallbackRunningJob(t *testing.T) {
 }
 
 func TestSessionStoreCandidateYieldsToPtyBanner(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newCodexCaptureService(t, root, "")
 	resultDir := t.TempDir()
@@ -141,6 +145,7 @@ func TestSessionStoreCandidateYieldsToPtyBanner(t *testing.T) {
 }
 
 func TestInteractiveWithoutSessionRecoveryKeepsEmpty(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	sessionPath := filepath.Join(root, "session-123e4567-e89b-42d3-a456-426614174000.jsonl")
 	cfg := &config.Config{

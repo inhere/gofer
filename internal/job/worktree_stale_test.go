@@ -18,6 +18,7 @@ import (
 // path's cleanup (unlink, `worktree remove --force`, `worktree prune`), while a checkout
 // whose job row is still non-terminal is kept. A finished row's checkout goes.
 func TestSweepStaleTempCheckouts(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	root := filepath.Join(repo, filepath.FromSlash(worktreeSubdir))
@@ -72,6 +73,7 @@ func TestSweepStaleTempCheckouts(t *testing.T) {
 }
 
 func TestSweepStaleTempCheckoutsRecognizesLegacyDefault(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	path := filepath.Join(repo, filepath.FromSlash(legacyWorktreeSubdir), "legacy-job")
@@ -97,6 +99,7 @@ func TestSweepStaleTempCheckoutsRecognizesLegacyDefault(t *testing.T) {
 // worktree.dir template, read the job id back out of the dir name, and leave a branch
 // checkout alone (that is a `--worktree` deliverable, not a throwaway `ref:` checkout).
 func TestSweepStaleTempCheckoutsUsesProjectWorktreeDir(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeServiceWithProject(t, repo, t.TempDir(), func(p *config.ProjectConfig) {
 		p.Worktree = &config.ProjectWorktree{Dir: ".worktrees/job-{job_id}"}
@@ -167,6 +170,7 @@ func TestSweepStaleTempCheckoutsUsesProjectWorktreeDir(t *testing.T) {
 // to the repository it was cut from) and a plain cwd is any directory inside that checkout.
 // The project-root scan keeps working, and a nested checkout a live job owns is never touched.
 func TestSweepStaleTempCheckoutsNestedRepo(t *testing.T) {
+	t.Parallel()
 	outer, outerHead := gitRepo(t)
 	// nested returns a git repository inside the project checkout, with one commit.
 	nested := func(name string) (string, string) {
@@ -245,6 +249,7 @@ func TestSweepStaleTempCheckoutsNestedRepo(t *testing.T) {
 // (the project's node_modules equivalent). Removing the checkout must unlink it, not walk
 // into its target — the external directory and its contents survive.
 func TestSweepStaleTempCheckoutsDoesNotFollowLinks(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	root := filepath.Join(repo, filepath.FromSlash(worktreeSubdir))
@@ -282,6 +287,7 @@ func TestSweepStaleTempCheckoutsDoesNotFollowLinks(t *testing.T) {
 // next sweep. Simulated by a checkout dir git never registered (a half-created one) inside
 // a fresh temporary ref — the removal must still complete, synchronously.
 func TestCleanupTempWorktreeRetriesLockedDirectory(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	root := filepath.Join(repo, filepath.FromSlash(worktreeSubdir))
@@ -307,6 +313,7 @@ func TestCleanupTempWorktreeRetriesLockedDirectory(t *testing.T) {
 // (2026-10-23). Only a finished job's row, or — row pruned — a gofer-generated job id,
 // makes a detached checkout sweepable.
 func TestSweepStaleTempCheckoutsKeepsForeignNames(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeServiceWithProject(t, repo, t.TempDir(), func(p *config.ProjectConfig) {
 		p.Worktree = &config.ProjectWorktree{Dir: ".worktrees/{name}"}
@@ -342,6 +349,7 @@ func TestSweepStaleTempCheckoutsKeepsForeignNames(t *testing.T) {
 // who created it, and a sweep by anyone else leaves it alone — while the creating service's
 // own sweep still reclaims it once its job is over.
 func TestSweepSkipsCheckoutOfAnotherServiceLiveJob(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	hub := newWorktreeService(t, repo, t.TempDir())
 	worker := newWorktreeService(t, repo, t.TempDir())

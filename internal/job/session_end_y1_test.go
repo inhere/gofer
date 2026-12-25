@@ -12,6 +12,7 @@ import (
 )
 
 func TestSessionEndDuringShutdownRecordsDone(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{Delay: 800 * time.Millisecond})
 	created := submitSmokeSession(t, s, 30)
 	waitSessionStatus(t, s, created.ID, StatusRunning, 5*time.Second)
@@ -36,6 +37,7 @@ func TestSessionEndDuringShutdownRecordsDone(t *testing.T) {
 }
 
 func TestSessionEndCompletesPromptly(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{
 		GrandchildPidFile: filepath.Join(t.TempDir(), "child.pid"),

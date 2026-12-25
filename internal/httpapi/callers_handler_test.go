@@ -104,6 +104,7 @@ func ceilingCase(projects ...string) *config.CallerCeiling {
 // rotated one wins at once, disabling it is a 401 immediately, enabling it works again — all
 // without touching the configuration file or restarting anything.
 func TestCallerAdminLifecycleIsLiveWithoutReload(t *testing.T) {
+	t.Parallel()
 	s, cr, cfgPath := callerAdminServer(t)
 	before, err := os.ReadFile(cfgPath)
 	assert.NoErr(t, err)
@@ -186,6 +187,7 @@ func TestCallerAdminLifecycleIsLiveWithoutReload(t *testing.T) {
 // be rebuilt from the caller ROWS, and an implementation that only reacts to a config diff would
 // leave the token working.
 func TestCallerAdminDisableThroughCoreIsImmediate(t *testing.T) {
+	t.Parallel()
 	s, cr, _ := callerAdminServer(t)
 	created, status := addCaller(t, s, map[string]any{"id": "ci", "no_ceiling": true})
 	assert.Eq(t, http.StatusCreated, status)
@@ -213,6 +215,7 @@ func TestCallerAdminDisableThroughCoreIsImmediate(t *testing.T) {
 // expiry was listed as `active` although the token gets a 401. The state is derived in ONE
 // place (core's storedCallerView), so the HTTP list, the CLI list and the console agree.
 func TestCallerAdminListShowsExpiredState(t *testing.T) {
+	t.Parallel()
 	s, cr, _ := callerAdminServer(t)
 	created, status := addCaller(t, s, map[string]any{
 		"id": "old", "ceiling": map[string]any{"projects": []string{"self"}},
@@ -293,6 +296,7 @@ func TestCallerAdminOnlyRootMayManage(t *testing.T) {
 // TestCallerAdminWriteRules is the refusal table: the two forms of the ceiling, the ids that may
 // not be reused, and the file caller this API may not rotate or switch.
 func TestCallerAdminWriteRules(t *testing.T) {
+	t.Parallel()
 	s, cr, _ := callerAdminServer(t)
 	// A worker binding and a stored caller the configuration file takes over.
 	_ = cr // the store is reached through the routes below
@@ -337,6 +341,7 @@ func TestCallerAdminWriteRules(t *testing.T) {
 // API may change on it, and it goes through the ordinary config write transaction (D12) — the
 // file really changes, and the audit line names the caller.
 func TestCallerAdminFileCallerCeilingWritesTheFile(t *testing.T) {
+	t.Parallel()
 	s, cr, cfgPath := callerAdminServer(t)
 	before, err := os.ReadFile(cfgPath)
 	assert.NoErr(t, err)
@@ -362,6 +367,7 @@ func TestCallerAdminFileCallerCeilingWritesTheFile(t *testing.T) {
 //	file entry removed → reload; enable → 409 naming the ROTATION (the D10 rule)
 //	rotate, enable → the new token works at once, the pre-takeover token stays 401
 func TestCallerAdminEnableAfterTakeoverNeedsRotation(t *testing.T) {
+	t.Parallel()
 	s, cr, cfgPath := callerAdminServer(t)
 	created, status := addCaller(t, s, map[string]any{
 		"id": "taken", "ceiling": map[string]any{"projects": []string{"self"}},
@@ -425,6 +431,7 @@ func TestCallerAdminEnableAfterTakeoverNeedsRotation(t *testing.T) {
 // enabling, must make the caller usable at once — the caller write re-merges from the rows, so no
 // reload is needed.
 func TestCallerAdminWorkerIDRemovalUnblocksTheCaller(t *testing.T) {
+	t.Parallel()
 	s, cr, cfgPath := callerAdminServer(t)
 	created, status := addCaller(t, s, map[string]any{
 		"id": "w-ci", "ceiling": map[string]any{"projects": []string{"self"}},
@@ -470,6 +477,7 @@ func TestCallerAdminWorkerIDRemovalUnblocksTheCaller(t *testing.T) {
 // TestCallerAdminConcurrentAddSameID: two adds of one id race; exactly one wins (the caller
 // transaction serialises them, and the id is never reused).
 func TestCallerAdminConcurrentAddSameID(t *testing.T) {
+	t.Parallel()
 	s, _, _ := callerAdminServer(t)
 	var wg sync.WaitGroup
 	statuses := make([]int, 2)

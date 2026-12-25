@@ -3,6 +3,7 @@ package job
 import "testing"
 
 func TestPendingFollowUpGateUsesQueueOrder(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	if _, err := s.Meta().AddFollowUp("job-gate", "first", "caller", false); err != nil {
 		t.Fatal(err)

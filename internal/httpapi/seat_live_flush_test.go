@@ -41,6 +41,7 @@ func (m *liveMessenger) sent() int {
 // back sends it at once — through the real state-write entry (POST /v1/sessions/{sid}/heartbeat),
 // exactly once, and nothing for a session that sits in no seat.
 func TestSeatPendingFlushedTheMomentTheSessionComesBack(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	msgr := &liveMessenger{}

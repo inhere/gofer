@@ -10,6 +10,7 @@ import (
 
 // An explicit "topic": "" clears the stored topic (the key is present); an omitted topic is kept.
 func TestPatchSessionTopicEmptyStringClears(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-c", CallerID: "alice"})
 

@@ -17,6 +17,7 @@ import (
 // is closed as stale (not left pending), the transcript carries the note the timeline
 // shows, and the session can be talked to and ended afterwards.
 func TestSessionStuckOnQuestionRecoversAfterServeRestart(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	seedRecoverableSession(t, s, root, "stuck-ask", StatusPendingInteraction)
@@ -60,6 +61,7 @@ func TestSessionStuckOnQuestionRecoversAfterServeRestart(t *testing.T) {
 // no session state to reload would hang forever (end 409, cancel a no-op); the restart
 // fails it as interrupted and closes its question.
 func TestNonSessionPendingInteractionFailsAsOrphan(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	now := time.Now().Unix()

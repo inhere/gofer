@@ -12,6 +12,7 @@ import (
 // TestSubmitNotifyTargetRejectionCarriesCode: a submit refused only for its notify
 // target answers 400 with the stable code the CLI branches on; other 400s carry none.
 func TestSubmitNotifyTargetRejectionCarriesCode(t *testing.T) {
+	t.Parallel()
 	srv := newTestServer(t, "tok", false)
 	post := func(body map[string]any) (int, map[string]any) {
 		resp := do(t, srv, http.MethodPost, "/v1/jobs", "tok", body)

@@ -33,6 +33,7 @@ diff --git a/web/src/app.ts b/web/src/app.ts
 `
 
 func TestDeletionHotspotsThresholdSortAndLimit(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	// Two files over the threshold, ordered by deleted lines; one below it.
 	for i, name := range []string{"a/few.go", "b/many.go", "c/most.go"} {
@@ -76,6 +77,7 @@ func TestDeletionHotspotsThresholdSortAndLimit(t *testing.T) {
 }
 
 func TestRemovedCommentsSkipMovedOnesAndReportOldLine(t *testing.T) {
+	t.Parallel()
 	got := BuildReviewHints(sampleDiff, "").RemovedComments
 	if len(got) != 3 {
 		t.Fatalf("want 3 removed comments, got %d: %+v", len(got), got)
@@ -98,6 +100,7 @@ func TestRemovedCommentsSkipMovedOnesAndReportOldLine(t *testing.T) {
 }
 
 func TestRemovedCommentsCap(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("diff --git a/x.go b/x.go\n@@ -1,1 +1,1 @@\n")
 	for i := 0; i < reviewRemovedCommentLimit+5; i++ {
@@ -109,6 +112,7 @@ func TestRemovedCommentsCap(t *testing.T) {
 }
 
 func TestDeletionHotspotsCarriesNetAndHeavyFlag(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	// A pure deletion: 30 lost, 0 gained → heavy, net -30.
 	b.WriteString(diffFor("gone/old.go", 30, 0))
@@ -147,6 +151,7 @@ func diffFor(path string, deleted, added int) string {
 }
 
 func TestDeletionHotspotsRenameUsesNewPathAndSkipsBinary(t *testing.T) {
+	t.Parallel()
 	// A rename with heavy editing: git prints the old and the new path in the header
 	// and "rename from/to" lines; the hotspot must name the new path.
 	diff := `diff --git a/pkg/old_name.go b/pkg/new_name.go
@@ -182,6 +187,7 @@ literal 12
 }
 
 func TestVerifyLinesShapesOrderAndCap(t *testing.T) {
+	t.Parallel()
 	report := `## 验证
 ok  	github.com/inhere/gofer/internal/job	1.2s
 FAIL	github.com/inhere/gofer/internal/web	0.3s
@@ -226,6 +232,7 @@ ok  	github.com/inhere/gofer/internal/job	1.2s
 }
 
 func TestReportVerifyExtractsBlocksUnderVerifyHeading(t *testing.T) {
+	t.Parallel()
 	report := `## 验收标准
 - [ ] 测试通过
 
@@ -276,6 +283,7 @@ job.go:12: stale comment
 }
 
 func TestReportVerifyCapsBlocksAndKeepsTail(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	for i := 0; i < reviewReportVerifyLimit+2; i++ {
 		b.WriteString("## 验证 " + string(rune('a'+i)) + "\n")
@@ -296,6 +304,7 @@ func TestReportVerifyCapsBlocksAndKeepsTail(t *testing.T) {
 }
 
 func TestReportVerifyUnterminatedFenceStillYieldsBlock(t *testing.T) {
+	t.Parallel()
 	report := "## 验证\n```\ngo vet ./...\nvet=0\n"
 	got := BuildReviewHints("", report).ReportVerify
 	if len(got) != 1 || !strings.Contains(got[0].Text, "vet=0") {
@@ -304,6 +313,7 @@ func TestReportVerifyUnterminatedFenceStillYieldsBlock(t *testing.T) {
 }
 
 func TestBuildReviewHintsEmptyInputs(t *testing.T) {
+	t.Parallel()
 	got := BuildReviewHints("", "")
 	if len(got.DeletionHotspots) != 0 || len(got.RemovedComments) != 0 || len(got.VerifyLines) != 0 ||
 		len(got.ReportVerify) != 0 {

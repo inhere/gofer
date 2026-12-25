@@ -7,6 +7,7 @@ import (
 )
 
 func TestMessengerMetaPersistsTargetMessageAndChannel(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(JobRequest{MessengerMeta: &MessengerMeta{
 		TargetSession: "claude-main", Message: "请继续检查", Channel: "resident",
 	}})

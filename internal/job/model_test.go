@@ -12,6 +12,7 @@ import (
 )
 
 func TestCheckModel(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"", "opus", "claude-opus-4-1", "gpt-5.1-codex", "anthropic/claude-3.5"} {
 		if err := CheckModel(ok); err != nil {
 			t.Fatalf("CheckModel(%q) = %v, want nil", ok, err)

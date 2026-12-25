@@ -10,6 +10,7 @@ import (
 )
 
 func TestWorkCaptureLongBodyAPI(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	text := "我的想法\n\n" + strings.Repeat("中文正文", 400)
 	d := workCall(t, s, http.MethodPost, "/v1/work-items/capture", testToken,

@@ -14,6 +14,7 @@ import (
 // carries the group id and the addressee table, GET /v1/mail/{id} carries the group summary, and
 // the refusals are the design's (urgent, a job credential, no recipient, one bad recipient).
 func TestMailBroadcastHTTP(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 
@@ -98,6 +99,7 @@ func TestMailBroadcastHTTP(t *testing.T) {
 // TestMailBroadcastExplicitRefusalIsWhole: an explicitly named recipient alice may not mail
 // refuses the whole broadcast (no copy stored for the one she may reach).
 func TestMailBroadcastExplicitRefusalIsWhole(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant() // no session.reply.others: bob's session is not reachable
 	status, body := e.req(t, mailTokAlice, "", "POST", "/v1/mail", map[string]any{
@@ -117,6 +119,7 @@ func TestMailBroadcastExplicitRefusalIsWhole(t *testing.T) {
 // TestMailBroadcastGroupTableDeliveredAndReplied: GET /v1/mail/{id} says per copy when it was
 // delivered and whether it was answered (设计 2026-10-22「D3」).
 func TestMailBroadcastGroupTableDeliveredAndReplied(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	status, body := e.req(t, mailTokAlice, "", "POST", "/v1/mail", map[string]any{

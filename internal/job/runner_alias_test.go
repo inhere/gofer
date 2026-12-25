@@ -38,6 +38,7 @@ func newAliasService(t *testing.T, allowed []string) (*Service, string) {
 // `400 invalid request: runner "server" is not allowed in project`, because only the
 // CLI translated the alias.
 func TestSubmitAcceptsBuiltinRunnerAlias(t *testing.T) {
+	t.Parallel()
 	s, _ := newAliasService(t, []string{"local"})
 
 	final := submitAndWait(t, s, JobRequest{
@@ -58,6 +59,7 @@ func TestSubmitAcceptsBuiltinRunnerAlias(t *testing.T) {
 // may use either. The reverse (a project listing "local" admitting a "server"
 // request) is covered by TestSubmitAcceptsBuiltinRunnerAlias.
 func TestAllowedRunnersAcceptsAliasSpelling(t *testing.T) {
+	t.Parallel()
 	s, _ := newAliasService(t, []string{config.BuiltinLocalRunnerAlias})
 
 	for _, spelling := range []string{config.BuiltinLocalRunnerAlias, config.BuiltinLocalRunner} {
@@ -76,6 +78,7 @@ func TestAllowedRunnersAcceptsAliasSpelling(t *testing.T) {
 // step or a cron job that names the built-in runner as "server" must not be rejected
 // by the gate that is supposed to be the SAME gate as a normal submit's.
 func TestValidateAcceptsBuiltinRunnerAlias(t *testing.T) {
+	t.Parallel()
 	s, _ := newAliasService(t, []string{"local"})
 	cfg := s.Config()
 
@@ -89,6 +92,7 @@ func TestValidateAcceptsBuiltinRunnerAlias(t *testing.T) {
 // too, and it must match the canonical value rows are stored under — otherwise
 // `job ls --runner server` answers "no jobs" for the very jobs that ran on it.
 func TestListJobsAcceptsBuiltinRunnerAlias(t *testing.T) {
+	t.Parallel()
 	s, _ := newAliasService(t, []string{"local"})
 
 	submitAndWait(t, s, JobRequest{

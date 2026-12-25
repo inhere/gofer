@@ -252,6 +252,7 @@ func seedRecoverableSessionOf(t *testing.T, s *Service, root, id, status, caller
 // normally even though its owner was disabled in the meantime. The jobs it submits do go through
 // admission, and there the disabled owner is refused.
 func TestRecoveredSessionOfDisabledCallerKeepsRunning(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	// The operator disables the session's owner while the server is down.

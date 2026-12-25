@@ -42,6 +42,7 @@ func countJobs(t *testing.T, s *Server) int {
 // no job is created and the rejection is not recorded; a plain reject (no resume) still
 // works with job.review alone, and with both permissions the resume goes through.
 func TestRejectResumeRequiresJobSubmit(t *testing.T) {
+	t.Parallel()
 	// Not parallel: setDBGrants swaps the server's grant cache.
 	s := permissionOnlyServer(t)
 	s.setDBGrants(grantsFor([]string{authz.PermJobSubmit}))
@@ -82,6 +83,7 @@ func TestRejectResumeRequiresJobSubmit(t *testing.T) {
 // TestRejectWithoutResumeNeedsOnlyJobReview: the job.submit requirement is only for the
 // resume; a plain reject stays a pure review decision.
 func TestRejectWithoutResumeNeedsOnlyJobReview(t *testing.T) {
+	t.Parallel()
 	s := permissionOnlyServer(t)
 	s.setDBGrants(grantsFor([]string{authz.PermJobSubmit}))
 	first := submitReviewJob(t, s, "tok-alice")
@@ -108,6 +110,7 @@ func TestRejectWithoutResumeNeedsOnlyJobReview(t *testing.T) {
 // who speaks into someone else's session job gets exactly one well-formed 403 body (the
 // old code wrote the permission-denied body and then a second error body behind it).
 func TestSessionJobDeniedWritesSingleResponse(t *testing.T) {
+	t.Parallel()
 	s := permissionOnlyServer(t)
 	now := time.Now().Unix()
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{

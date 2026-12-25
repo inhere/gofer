@@ -26,6 +26,7 @@ type stageBriefBody struct {
 // TestStageBriefOverHTTP: the task book of the current step, in the request's language, with
 // the gate's items and the flow's fingerprint; another step is 409 and an ended flow 409 too.
 func TestStageBriefOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-41", "template": "small", "project": "self", "title": "brief"}, http.StatusCreated, &v)
@@ -73,6 +74,7 @@ func TestStageBriefOverHTTP(t *testing.T) {
 // TestStageBriefVerifyCarriesTheWorkflow: on the verify step the answer names the run the gate
 // counts (template and variables), so a console can start it without building the arguments.
 func TestStageBriefVerifyCarriesTheWorkflow(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfgWith(t, config.ServerConfig{Token: testToken}, func(cfg *config.Config) {
 		p := cfg.Projects["self"]
 		p.Stage = &config.ProjectStage{VerifyCmd: "make check"}

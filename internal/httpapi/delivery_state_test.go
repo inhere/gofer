@@ -16,6 +16,7 @@ import (
 // the shared vocabulary. A run that found nobody is queued, one that went out is sent — the
 // difference the design (§R2) is about (HR-03: queued must not read as delivered).
 func TestSeatScheduleViewCarriesDeliveryState(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "desk"}, 200)
@@ -70,6 +71,7 @@ func getSchedule(t *testing.T, s *Server, id string) scheduleView {
 // TestTeamRouteAndTimelineCarryDeliveryState: the routing ledger and the timeline speak the
 // shared vocabulary too, while `outcome` / `state` keep their own words.
 func TestTeamRouteAndTimelineCarryDeliveryState(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	for _, n := range []string{"lead", "a"} {
@@ -159,6 +161,7 @@ func getTimeline(t *testing.T, s *Server, teamID string) []teamTimelineItem {
 // TestOutboxMessageCarriesDeliveryState: the session outbox maps its own statuses onto the
 // shared vocabulary and only the answered own turn reaches consumed.
 func TestOutboxMessageCarriesDeliveryState(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
@@ -190,6 +193,7 @@ func TestOutboxMessageCarriesDeliveryState(t *testing.T) {
 // TestInboxItemCarriesDeliveryState: a 「等我」 card about a text that did not reach its
 // recipient says so in the shared vocabulary; every other card leaves the field out.
 func TestInboxItemCarriesDeliveryState(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-fail", Status: "failed", ExitCode: 1, Error: "boom"})
 	body := getInbox(t, s, "tok-alice", "")

@@ -119,6 +119,7 @@ func TestOnTerminalHooksRunOnAcceptReject(t *testing.T) {
 // TestWaitTerminalHooksWaitsForSlowHook: WaitTerminalHooks returns only once a
 // running hook has returned, and gives up after its timeout otherwise.
 func TestWaitTerminalHooksWaitsForSlowHook(t *testing.T) {
+	t.Parallel()
 	s := &Service{}
 	release := make(chan struct{})
 	s.OnTerminal(func(JobResult) { <-release })

@@ -51,6 +51,7 @@ func withDesktop(t *testing.T, s *Service, events []string) *desktopRecorder {
 // job page as the click target. job.terminal is not a default desktop event, so running
 // and finishing the job adds nothing.
 func TestDesktopNotifiesApprover(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newNotifyService(t, root, nil, nil)
 	rec := withDesktop(t, s, nil)
@@ -95,6 +96,7 @@ func TestDesktopNotifiesApprover(t *testing.T) {
 // no dedicated IM shape, so it renders as the job headline with the job page as the
 // click target.
 func TestDesktopNotifiesNeedsReview(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newNotifyService(t, root, nil, nil)
 	rec := withDesktop(t, s, nil)
@@ -121,6 +123,7 @@ func TestDesktopNotifiesNeedsReview(t *testing.T) {
 
 // TestDesktopProjectsFilter: the channel's projects filter keeps a project out.
 func TestDesktopProjectsFilter(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newNotifyService(t, root, nil, nil)
 	rec := withDesktop(t, s, nil)

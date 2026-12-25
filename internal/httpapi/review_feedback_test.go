@@ -49,6 +49,7 @@ func reviewAt(t *testing.T, st *jobstore.Store, id string) {
 // flow's record (declared like stage back) that moves nothing; without an unresolved
 // annotation it is refused with 409.
 func TestStageReviewFeedbackOverHTTP(t *testing.T) {
+	t.Parallel()
 	s, repo := annServer(t)
 	st := s.jobs.Meta()
 	item, err := st.CreateWorkItem(jobstore.WorkItemInput{Title: "docs to review", ProjectKey: "self", By: "human:a"})
@@ -115,6 +116,7 @@ func TestStageReviewFeedbackOverHTTP(t *testing.T) {
 // TestStageReviewFeedbackPermissions: a job credential reaches the route only inside its own
 // project, as for stage back; an unknown item is 404 and a finished flow 409.
 func TestStageReviewFeedbackPermissions(t *testing.T) {
+	t.Parallel()
 	s, _ := annServer(t)
 	st := s.jobs.Meta()
 	item, err := st.CreateWorkItem(jobstore.WorkItemInput{Title: "docs", ProjectKey: "self", By: "human:a"})
@@ -148,6 +150,7 @@ func TestStageReviewFeedbackPermissions(t *testing.T) {
 // TestStageFeedbackBodyIsStable guards the answer's shape: the run-time field names are what
 // the console and `gofer stage feedback --json` read.
 func TestStageFeedbackBodyIsStable(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(feedbackBody{Round: 2, Count: 3, SentTo: "job", Target: "job-1", Step: "review", StepIndex: 1})
 	if err != nil {
 		t.Fatal(err)

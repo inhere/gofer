@@ -12,6 +12,7 @@ import (
 // refused at submit time and leaves no checkout behind; a normal subdirectory runs
 // inside the checkout.
 func TestRefJobCwdIsContainedToProjectRoot(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeService(t, repo, state)

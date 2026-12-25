@@ -27,6 +27,7 @@ type ceilingWrite struct {
 // TestCeilingMemoryWrites: project-scope memory writes only for in-scope projects, any other
 // scope only with global_memory.
 func TestCeilingMemoryWrites(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	seedCeilingWorld(t, s, "p1")
 	seedCeilingWorld(t, s, "p2")
@@ -97,6 +98,7 @@ func trackerWrites(tid, issue string) []ceilingWrite {
 // TestCeilingTrackerWrites: tracker writes only for repos of in-scope projects, the global
 // memory tracker only with global_memory.
 func TestCeilingTrackerWrites(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -144,6 +146,7 @@ func TestCeilingTrackerWrites(t *testing.T) {
 // restricted gets the same ruling on the write routes SEC-01 opens, and nothing of what
 // SEC-01 closes opens.
 func TestCeilingJobCredentialMemoryAndTrackerWrites(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -205,6 +208,7 @@ func TestCeilingJobCredentialMemoryAndTrackerWrites(t *testing.T) {
 // TestCeilingJobListPagesAfterTheProjectFilter: a ceiling naming one literal project is
 // pushed into the job query, so a page is not emptied by newer jobs of other projects.
 func TestCeilingJobListPagesAfterTheProjectFilter(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	seedCeilingWorld(t, s, "p2")

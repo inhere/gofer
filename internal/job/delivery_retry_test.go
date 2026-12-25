@@ -25,6 +25,7 @@ func deliveryMergeProject(t *testing.T, s *Service) {
 // A delivery refused because another job still worked in its worktree is retried by
 // itself the moment that job ends.
 func TestAutoDeliveryRetriedWhenWorktreeFreesUp(t *testing.T) {
+	t.Parallel()
 	s, repo, j := mergeFixture(t)
 	s.WaitTerminalHooks(10 * time.Second)
 	deliveryMergeProject(t, s)
@@ -67,6 +68,7 @@ func TestAutoDeliveryRetriedWhenWorktreeFreesUp(t *testing.T) {
 // The automatic retries stop after deliveryRetryMaxAttempts refusals: the failure stays
 // final and names the retries it gave up on.
 func TestAutoDeliveryRetriesGiveUpAfterMax(t *testing.T) {
+	t.Parallel()
 	s, repo, j := mergeFixture(t)
 	s.WaitTerminalHooks(10 * time.Second)
 	deliveryMergeProject(t, s)

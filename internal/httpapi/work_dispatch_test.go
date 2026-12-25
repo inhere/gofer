@@ -64,6 +64,7 @@ func journalText(t *testing.T, s *Server, id string) string {
 }
 
 func TestWorkDispatchToTodo(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	id := newCaptured(t, s, "做成 todo 的想法")
 	resp := dispatch(t, s, testToken, id, map[string]any{"to": "todo"})
@@ -94,6 +95,7 @@ func TestWorkDispatchToTodo(t *testing.T) {
 }
 
 func TestWorkDispatchArchiveDropAndNotCaptured(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	a := newCaptured(t, s, "归档我")
 	resp := dispatch(t, s, testToken, a, map[string]any{"to": "archive"})
@@ -161,6 +163,7 @@ func submitDispatchJob(t *testing.T, s *Server, title string) job.JobResult {
 }
 
 func TestWorkDispatchToJobWritesTheOutcomeBack(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 
 	// Linked right after the submit: whether the job is still running or already ended, the
@@ -214,6 +217,7 @@ func TestWorkDispatchToJobWritesTheOutcomeBack(t *testing.T) {
 }
 
 func TestWorkDispatchRefusesWorkerAndJobCredential(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	id := captureItem(t, s, "tok-alice", "谁都不能代分派", "")
 	jobTok := seedJobToken(t, s, "job-disp", jobstore.JobCredentialMember, "")

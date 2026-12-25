@@ -122,6 +122,7 @@ func wantSkipped(t *testing.T, s *Service, srcID, entry string) {
 }
 
 func TestContinuationAfterCleanupRefused(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.cleanup(t, e.source(t))
 	before := e.jobCount(t)
@@ -134,6 +135,7 @@ func TestContinuationAfterCleanupRefused(t *testing.T) {
 }
 
 func TestContinuationLeftoverDirWithoutGitRefused(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.source(t)
 	// The registration is gone and the directory could not be deleted: no .git inside,
@@ -151,6 +153,7 @@ func TestContinuationLeftoverDirWithoutGitRefused(t *testing.T) {
 }
 
 func TestContinuationBranchRefDeletedRefused(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.source(t)
 	gitOutIn(t, e.repo, "update-ref", "-d", "refs/heads/"+src.WorktreeBranch)
@@ -160,6 +163,7 @@ func TestContinuationBranchRefDeletedRefused(t *testing.T) {
 }
 
 func TestContinuationDetachedHeadStillInherits(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.source(t)
 	gitOutIn(t, src.WorktreePath, "checkout", "--detach")
@@ -176,6 +180,7 @@ func TestContinuationDetachedHeadStillInherits(t *testing.T) {
 }
 
 func TestContinuationWorktreeOutsideProject(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.source(t)
 	// A cwd outside the worktree (the project root fell back from a worktree that is
@@ -194,6 +199,7 @@ func TestContinuationWorktreeOutsideProject(t *testing.T) {
 }
 
 func TestContinuationAutoResumeSkipped(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.cleanup(t, e.source(t))
 	if e.s.autoResume(src, "rate limit") {
@@ -207,6 +213,7 @@ func TestContinuationAutoResumeSkipped(t *testing.T) {
 }
 
 func TestContinuationUncommittedResumeSkipped(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.cleanup(t, e.source(t))
 	src.UncommittedCount, src.UncommittedFiles = 1, []string{"a.txt"}
@@ -218,6 +225,7 @@ func TestContinuationUncommittedResumeSkipped(t *testing.T) {
 }
 
 func TestContinuationFollowUpSkipped(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.cleanup(t, e.source(t))
 	if _, err := e.s.Meta().AddFollowUp(src.ID, "one more thing", "caller", false); err != nil {
@@ -233,6 +241,7 @@ func TestContinuationFollowUpSkipped(t *testing.T) {
 }
 
 func TestContinuationFallbackSkippedAndInherits(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	// Usable worktree: the takeover runs in it and its row records the path, so the
 	// merge / remove checks see it.
@@ -261,6 +270,7 @@ func TestContinuationFallbackSkippedAndInherits(t *testing.T) {
 // A delivery-check continuation that the guard refuses comes back as an error carrying
 // the reason; execute parks the job with it (parkAfterFailedCheckResume, unchanged).
 func TestContinuationDeliveryCheckResumeRefused(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.cleanup(t, e.source(t))
 	err := e.s.resumeAfterCheck(src, checkDecision{})
@@ -271,6 +281,7 @@ func TestContinuationDeliveryCheckResumeRefused(t *testing.T) {
 }
 
 func TestContinuationHoldUpgradeKeepsWorktree(t *testing.T) {
+	t.Parallel()
 	// A continuation held before the upgrade stored only inherit_worktree.
 	var h heldInternals
 	if err := json.Unmarshal([]byte(`{"inherit_worktree":true}`), &h); err != nil {
@@ -291,6 +302,7 @@ func TestContinuationHoldUpgradeKeepsWorktree(t *testing.T) {
 }
 
 func TestContinuationFailureDecisionClass(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	err := &ContinuationWorktreeError{Reason: reasonWorktreeGone, Path: "/x"}
 	dec := e.s.failureDecision(JobResult{Error: err.Error(), SessionID: "s", Agent: "ra"})
@@ -302,6 +314,7 @@ func TestContinuationFailureDecisionClass(t *testing.T) {
 // A worktree-gone failure is never scheduled for retry; the same failure without that
 // class is (so the assertion discriminates).
 func TestContinuationRetrySkippedForWorktreeGone(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	reqJSON, _ := json.Marshal(JobRequest{ProjectKey: "self", Agent: "exec", Runner: "local",
 		Cmd: []string{e.bin, "exit", "7"}, Cwd: ".", TimeoutSec: 30,
@@ -345,6 +358,7 @@ func (e *guardEnv) seedRetry(t *testing.T, src JobResult, req JobRequest) jobsto
 // ran in a worktree) is refused once that worktree is gone; a retry of a first
 // --worktree job still creates a new worktree (unchanged).
 func TestContinuationRetryRefusedAfterCleanup(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, nil)
 	src := e.cleanup(t, e.source(t))
 	rec := e.seedRetry(t, src, JobRequest{ProjectKey: "self", Agent: "exec", Runner: "local",
@@ -387,6 +401,7 @@ func TestContinuationRetryRefusedAfterCleanup(t *testing.T) {
 // The worktree is deleted after the continuation was submitted and before it ran: the
 // pre-run recheck fails it as worktree-gone, no agent starts and nothing takes it over.
 func TestContinuationWorktreeDeletedWhileQueued(t *testing.T) {
+	t.Parallel()
 	e := newGuardEnv(t, func(cfg *config.Config) {
 		p := cfg.Projects["self"]
 		p.MaxConcurrentJobs = 1
@@ -451,6 +466,7 @@ func todoContinueGone(t *testing.T) (*Service, string) {
 // ordinary dispatch (a fresh job, the reason on the todo) instead of being refused at
 // submit time by the guard.
 func TestContinuationTodoGoneWorktreeFallsBackToOrdinaryDispatch(t *testing.T) {
+	t.Parallel()
 	s, _ := todoContinueGone(t)
 	d, err := s.DispatchTodo(contSucc, "")
 	if err != nil {
@@ -471,6 +487,7 @@ func TestContinuationTodoGoneWorktreeFallsBackToOrdinaryDispatch(t *testing.T) {
 // The same predecessor with a plan bound to a supervising session: the explicit dispatch
 // also runs the ordinary job (no 409 — the continuation was never attempted).
 func TestContinuationTodoGoneWorktreeBoundPlanDispatchesOrdinary(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	if _, err := s.Meta().UpsertAgentSession(jobstore.AgentSession{
 		SessionID: "sup-1", Agent: "suag", ProjectKey: "self", Runner: "local", Cwd: root, CallerID: "caller-a",
@@ -536,6 +553,7 @@ func liveJobIn(t *testing.T, s *Service, j JobResult, id, status string) jobstor
 }
 
 func TestMergeWorktreeRefusedWhileContinuationLive(t *testing.T) {
+	t.Parallel()
 	s, repo, j := mergeFixture(t)
 	cont := liveJobIn(t, s, j, "cont-live", StatusQueued)
 	_, err := s.MergeWorktree(j.ID, MergeOptions{Cleanup: true})
@@ -563,6 +581,7 @@ func TestMergeWorktreeRefusedWhileContinuationLive(t *testing.T) {
 }
 
 func TestMergeWorktreeRefusedWhileMergedJobRuns(t *testing.T) {
+	t.Parallel()
 	s, repo, j := mergeFixture(t)
 	j.Status = StatusRunning
 	if err := s.persist(j); err != nil {
@@ -601,6 +620,7 @@ func TestMergeWorktreeCleanupSkippedWhenContinuationStarts(t *testing.T) {
 }
 
 func TestContinuationWorktreeErrorText(t *testing.T) {
+	t.Parallel()
 	t.Run("with path", func(t *testing.T) {
 		e := &ContinuationWorktreeError{Reason: reasonWorktreeGone, Path: "/w/x"}
 		assert.Eq(t, "continuation worktree gone (worktree_gone): /w/x; the work is not continued in the main checkout, start a new job instead", e.Error())

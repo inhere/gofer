@@ -109,6 +109,7 @@ func seedResidentJob(t *testing.T, s *Server, id, caller, status string) {
 // someone else's session; a timer wakeup (which resumes, not speaks) and a finished
 // resident job keep the old rule.
 func TestWakeupEventOnLiveResidentNeedsManageOthers(t *testing.T) {
+	t.Parallel()
 	// Not parallel: setDBGrants swaps the server's grant cache.
 	s := permissionOnlyServer(t)
 	seedResidentJob(t, s, "live-session", "bob", job.StatusAwaitingInput)

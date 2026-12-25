@@ -64,6 +64,7 @@ func registerSeatSession(t *testing.T, s *Server, sid, project, caller string) {
 }
 
 func TestSeatLifecycleOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	a := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "dev", "purpose": "pr review", "charter": "be careful"}, 200)
 	if a.ID == "" || a.State != "none" || a.CharterBy != "user" {
@@ -109,6 +110,7 @@ func TestSeatLifecycleOverHTTP(t *testing.T) {
 // A seat's history is its owner's (and seat.manage.others holders'): every binding and every
 // purpose / charter revision, oldest first; an unknown seat is 404.
 func TestSeatHistoryOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "dev", "purpose": "v1", "charter": "be careful"}, 200)
 	seatJSON(t, s, ceilTokPlain, "", "PATCH", "/v1/seats/"+x.ID, map[string]any{"purpose": "v2", "charter": "be faster"}, 200)
@@ -146,6 +148,7 @@ func TestSeatHistoryOverHTTP(t *testing.T) {
 }
 
 func TestSeatListFollowsCeilingAndPermission(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -169,6 +172,7 @@ func TestSeatListFollowsCeilingAndPermission(t *testing.T) {
 }
 
 func TestSeatOfAnotherCallerNeedsPermission(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1") // owned by another caller
 	s.setDBGrants(nil)
@@ -190,6 +194,7 @@ func TestSeatOfAnotherCallerNeedsPermission(t *testing.T) {
 }
 
 func TestSeatCharterByTracksTheWriter(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "dev", "charter": "v1"}, 200)
 	registerSeatSession(t, s, "sess-w", "p1", "plain")
@@ -218,6 +223,7 @@ func TestSeatCharterByTracksTheWriter(t *testing.T) {
 }
 
 func TestSeatCandidatesOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": "dev"}, 200)
 	registerSeatSession(t, s, "sess-c", "p1", "plain")
@@ -258,6 +264,7 @@ func jobCount(t *testing.T, s *Server) int {
 }
 
 func TestSeatOpenPlanIsReadOnly(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	x := seedEndedACPSeat(t, s, "plain")
@@ -278,6 +285,7 @@ func TestSeatOpenPlanIsReadOnly(t *testing.T) {
 }
 
 func TestSeatRestartNeedsJobSubmit(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	plain := seedEndedACPSeat(t, s, "plain")
 	ro := seedEndedACPSeat(t, s, "ro")
@@ -317,6 +325,7 @@ func TestSeatRestartNeedsJobSubmit(t *testing.T) {
 // A terminal session turn that asked for a reply, has been open past the grace period and is
 // not supervised reads as waiting on the seat; one still inside the grace period does not.
 func TestSeatStatusShowsWaitingForMe(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	seatFor := func(name, sid string, askedAgo int64) seatView {
 		a := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": name}, 200)

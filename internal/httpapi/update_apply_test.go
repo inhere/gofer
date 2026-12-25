@@ -86,6 +86,7 @@ func getApply(t *testing.T, s *Server) updateResponse {
 
 // A plain `gofer serve` cannot replace itself: apply is refused, managed=false.
 func TestUpdateApplyNeedsManagedServer(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newUpgradeServer(t, nil)
 	c, _ := releaseMirror(t)
 	s.SetUpdateChecker(c)

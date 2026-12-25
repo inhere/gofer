@@ -105,6 +105,7 @@ func TestScheduleContextOffAddsNothing(t *testing.T) {
 
 // An exec job's argv is not a prompt: it gets the environment variables but no section.
 func TestScheduleContextExecJobHasEnvNoSection(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	rec := healthSchedule(t, s, "sch-exec", []string{"sh", "-c", `printf %s "$GOFER_SCHEDULE_ID/$GOFER_SCHEDULE_RUN"`},
@@ -161,6 +162,7 @@ func TestScheduleContextManualRunWording(t *testing.T) {
 // The previous run's reply: the last assistant turn of turns.jsonl wins over stdout, is cut
 // to 2KB on a character boundary, and an unreadable result dir gives nothing.
 func TestPreviousReplyTail(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if got := previousReplyTail(dir); got != "" {
 		t.Fatalf("empty dir reply = %q", got)
@@ -240,6 +242,7 @@ func TestScheduleContextMaskingAndFence(t *testing.T) {
 }
 
 func TestScheduleFence(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in   []string
 		want string
@@ -257,6 +260,7 @@ func TestScheduleFence(t *testing.T) {
 // A held (approval) scheduled run keeps its schedule link through approval, so overlap and
 // the failure streak still see it.
 func TestScheduleHeldRunKeepsLinkThroughApproval(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-hold", []string{"go", "version"}, nil)
 	var req JobRequest

@@ -118,6 +118,7 @@ func (f *attFixture) req(t *testing.T, token, method, path string) (*http.Respon
 }
 
 func TestAttachmentUploadAcceptsImagesByMagicBytes(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	data := testPNG(t, 40, 30)
 
@@ -155,6 +156,7 @@ func TestAttachmentUploadAcceptsImagesByMagicBytes(t *testing.T) {
 }
 
 func TestAttachmentUploadTooLarge(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	f.lim.MaxBytes = 2048
 	big := append(testPNG(t, 8, 8), bytes.Repeat([]byte{0}, 4096)...)
@@ -172,6 +174,7 @@ func TestAttachmentUploadTooLarge(t *testing.T) {
 }
 
 func TestAttachmentUploadStreamedBodyOverTheCap(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	f.lim.MaxBytes = 2048
 	var buf bytes.Buffer
@@ -191,6 +194,7 @@ func TestAttachmentUploadStreamedBodyOverTheCap(t *testing.T) {
 }
 
 func TestAttachmentHourlyLimit(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	f.lim.HourlyPerCaller = 2
 	f.uploadPNG(t, attTokAlice)
@@ -207,6 +211,7 @@ func TestAttachmentHourlyLimit(t *testing.T) {
 }
 
 func TestAttachmentUnsentIsTheUploadersAlone(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	id := f.uploadPNG(t, attTokAlice)
 
@@ -247,6 +252,7 @@ func TestAttachmentUnsentIsTheUploadersAlone(t *testing.T) {
 }
 
 func TestAttachmentThumbnail(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	status, body, _ := f.upload(t, attTokAlice, "file", "wide.png", "image/png", testPNG(t, 900, 450))
 	if status != http.StatusCreated {
@@ -284,6 +290,7 @@ func (f *attFixture) bindToJob(t *testing.T, attID, jobID, owner string) string 
 }
 
 func TestAttachmentSentFollowsThreadVisibility(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	id := f.uploadPNG(t, attTokAlice)
 	f.bindToJob(t, id, "att-job-1", "bob") // alice uploaded, bob owns the thread
@@ -313,6 +320,7 @@ func TestAttachmentSentFollowsThreadVisibility(t *testing.T) {
 }
 
 func TestAttachmentSentFailsClosedOnUnknownThread(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	f.s.setDBGrants(grantsFor(allPermissionNames()))
 	id := f.uploadPNG(t, attTokAlice)
@@ -339,6 +347,7 @@ func (d *denyAllAccess) MayReadThread(_ *rux.Context, threadID string) bool {
 }
 
 func TestAttachmentThreadAccessHookOverridesDefault(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	id := f.uploadPNG(t, attTokAlice)
 	thread := f.bindToJob(t, id, "att-job-2", "bob")
@@ -358,6 +367,7 @@ func TestAttachmentThreadAccessHookOverridesDefault(t *testing.T) {
 }
 
 func TestAttachmentDeleteRules(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	id := f.uploadPNG(t, attTokAlice)
 	rel := filepath.Join(f.svc.Root(), time.Now().UTC().Format("20060102"), id)
@@ -394,6 +404,7 @@ func TestAttachmentDeleteRules(t *testing.T) {
 }
 
 func TestAttachmentRoutesUnwired(t *testing.T) {
+	t.Parallel()
 	f := newAttFixture(t)
 	f.s.SetAttachments(nil)
 	if resp, _ := f.req(t, attTokAlice, http.MethodGet, "/v1/attachments/anything-0000000000000"); resp.StatusCode != http.StatusServiceUnavailable {
@@ -407,6 +418,7 @@ func TestAttachmentRoutesUnwired(t *testing.T) {
 // A job credential belongs to an agent, not to a person: it can neither upload nor read nor
 // delete attachments, whatever its owner may do.
 func TestAttachmentRefusesJobCredentials(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	in := seedCeilingWorld(t, s, "p1")
@@ -438,6 +450,7 @@ func TestAttachmentRefusesJobCredentials(t *testing.T) {
 // Ceilinged callers (project-restricted, even read-only) can upload their own files; what they
 // can READ of a sent attachment is bounded by the project of its thread.
 func TestAttachmentCeilingedCallers(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	in := seedCeilingWorld(t, s, "p1")
@@ -472,6 +485,7 @@ func TestAttachmentCeilingedCallers(t *testing.T) {
 }
 
 func TestAttachmentRoutesAreDeclared(t *testing.T) {
+	t.Parallel()
 	for key, want := range map[string]string{
 		"POST /v1/attachments":        "NoProject",
 		"GET /v1/attachments/{id}":    "Resource(attachment)",

@@ -27,6 +27,7 @@ func teamSendCall(t *testing.T, s *Server, token, sid string, body any, want int
 // A member writes to its leader and the leader writes to a member: both go through team routing
 // (the source tag, hop and rule come from the router, not from the tool).
 func TestTeamSendRoutesThroughTeamRouting(t *testing.T) {
+	t.Parallel()
 	s, leadTok, memberTok, _ := leaderWorld(t)
 
 	up := teamSendCall(t, s, memberTok, "", map[string]any{"recipient": "leader", "text": "done: A"}, 200)
@@ -53,6 +54,7 @@ func TestTeamSendRoutesThroughTeamRouting(t *testing.T) {
 // team, a person's token and a recipient that is not a member are all refused with 403, and the
 // leader / member specific misuse is a 400.
 func TestTeamSendScope(t *testing.T) {
+	t.Parallel()
 	s, leadTok, memberTok, otherTok := leaderWorld(t)
 	ok := map[string]any{"recipient": "leader", "text": "x"}
 
@@ -71,6 +73,7 @@ func TestTeamSendScope(t *testing.T) {
 
 // A seat bound AFTER the job started counts: the team is read at the call, not at job start.
 func TestTeamSendSeatBoundLate(t *testing.T) {
+	t.Parallel()
 	s, _, _, otherTok := leaderWorld(t)
 	teamSendCall(t, s, otherTok, "", map[string]any{"recipient": "leader", "text": "x"}, 403)
 
@@ -93,6 +96,7 @@ func TestTeamSendSeatBoundLate(t *testing.T) {
 
 // gofer_team_eval is the existing endpoint: a member's credential is refused.
 func TestTeamEvalFromMemberIs403(t *testing.T) {
+	t.Parallel()
 	s, _, memberTok, _ := leaderWorld(t)
 	evalCall(t, s, memberTok, "", map[string]any{"outcome": "dispatched"}, 403)
 }

@@ -185,6 +185,7 @@ func TestRunnerMessengerAgentsCachesAndRefreshes(t *testing.T) {
 }
 
 func TestRunnerMessengerAgentsErrors(t *testing.T) {
+	t.Parallel()
 	runnersCfg := map[string]config.RunnerConfig{
 		"peer": {Type: "peer-http", BaseURL: "http://x"},
 		"old":  {Type: "worker", WorkerID: "w-old"},
@@ -249,6 +250,7 @@ func (r *listingRunner) Run(_ context.Context, req runnerpkg.Request) runnerpkg.
 }
 
 func TestRunnerMessengerAgentsWorkerDispatchesListOp(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	runnersCfg := map[string]config.RunnerConfig{"r1": {Type: "worker", WorkerID: "w1"}}
 	cfg := &config.Config{

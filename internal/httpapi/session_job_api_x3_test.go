@@ -59,6 +59,7 @@ func waitACPSession(t *testing.T, s *Server, id string, turn int) job.JobResult 
 }
 
 func TestSessionJobHTTPSTurnAndEnd(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	created := do(t, s, http.MethodPost, "/v1/jobs", testToken, job.JobRequest{
 		ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"},
@@ -102,6 +103,7 @@ func TestSessionJobHTTPSTurnAndEnd(t *testing.T) {
 }
 
 func TestSessionJobSayEndCallerScope(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodPost, "/v1/jobs/no-such-session/say", testToken, map[string]string{"message": "next"})
 	if resp.StatusCode != http.StatusNotFound {
@@ -138,6 +140,7 @@ func TestSessionJobSayEndCallerScope(t *testing.T) {
 }
 
 func TestJobDetailShowsAwaitingInputAndLockPath(t *testing.T) {
+	t.Parallel()
 	s := newACPSessionServer(t)
 	resp := do(t, s, http.MethodPost, "/v1/jobs", testToken, job.JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Prompt: "first", Session: true,
@@ -169,6 +172,7 @@ func TestJobDetailShowsAwaitingInputAndLockPath(t *testing.T) {
 }
 
 func TestNewJobSessionModeSubmitsSessionFlag(t *testing.T) {
+	t.Parallel()
 	s := newACPSessionServer(t)
 	resp := do(t, s, http.MethodPost, "/v1/jobs", testToken, job.JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Session: true,
@@ -183,6 +187,7 @@ func TestNewJobSessionModeSubmitsSessionFlag(t *testing.T) {
 }
 
 func TestJobDetailEndReleasesLock(t *testing.T) {
+	t.Parallel()
 	s := newACPSessionServer(t)
 	resp := do(t, s, http.MethodPost, "/v1/jobs", testToken, job.JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Session: true,

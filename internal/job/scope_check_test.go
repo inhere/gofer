@@ -8,6 +8,7 @@ import (
 
 // The cases below are mirrored in web/src/utils/scope.test.ts.
 func TestScopeMatch(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		glob, file string
 		want       bool
@@ -37,6 +38,7 @@ func TestScopeMatch(t *testing.T) {
 }
 
 func TestDiffFilesAndOutOfScope(t *testing.T) {
+	t.Parallel()
 	diff := "=== committed (abc..HEAD) ===\n" +
 		"diff --git a/internal/job/submit.go b/internal/job/submit.go\n" +
 		"index 1..2 100644\n--- a/internal/job/submit.go\n+++ b/internal/job/submit.go\n@@ -1 +1 @@\n-a\n+b\n" +
@@ -58,6 +60,7 @@ func TestDiffFilesAndOutOfScope(t *testing.T) {
 }
 
 func TestDiffFilesChangedFilesList(t *testing.T) {
+	t.Parallel()
 	diff := "diff --git a/a.go b/a.go\n+x\n\n=== changed files ===\na.go\nb/c.go\n"
 	if got := DiffFiles(diff); !reflect.DeepEqual(got, []string{"a.go", "b/c.go"}) {
 		t.Fatalf("DiffFiles = %q", got)
@@ -65,6 +68,7 @@ func TestDiffFilesChangedFilesList(t *testing.T) {
 }
 
 func TestScopeLockPaths(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		scope  []string
@@ -100,6 +104,7 @@ func TestScopeLockPaths(t *testing.T) {
 // Whatever a glob matches must lie inside the lock prefix derived from it, otherwise a
 // job could write a covered file without holding the lock.
 func TestScopeLockPathsCoversScopeMatch(t *testing.T) {
+	t.Parallel()
 	globs := []string{
 		"internal/job/**", "internal/job/*.go", "internal/job", "internal/job*", "./docs/*.md",
 		"docs/**/x.md", "src/?.ts", "src/a?/**", "web/src/*.vue", "a.b", "a/b/c.go", "**/*.md", "*.md",

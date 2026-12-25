@@ -117,6 +117,7 @@ func TestHandleProjectDoc_NotLocal409(t *testing.T) {
 }
 
 func TestHandleProjectDoc_CeilingHidesProject(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	root := s.projects.Config().Storage.Root

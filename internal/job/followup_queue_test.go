@@ -46,6 +46,7 @@ func waitFollowUpDone(t *testing.T, s *Service, id int64) jobstore.FollowUpRecor
 }
 
 func TestFollowUpProcessMergesAndClaimsOnce(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	src := seedFollowUpSource(t, s, root, false)
 	first, err := s.Meta().AddFollowUp(src.ID, "first", "caller", false)
@@ -84,6 +85,7 @@ func TestFollowUpProcessMergesAndClaimsOnce(t *testing.T) {
 }
 
 func TestFollowUpReviewEachContinuationCarriesReview(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	src := seedFollowUpSource(t, s, root, false)
 	item, err := s.Meta().AddFollowUp(src.ID, "review this", "caller", true)
@@ -102,6 +104,7 @@ func TestFollowUpReviewEachContinuationCarriesReview(t *testing.T) {
 }
 
 func TestFollowUpFailureKeepsQueueAndDropPreventsExecution(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	src := seedFollowUpSource(t, s, root, false)
 	failed := src

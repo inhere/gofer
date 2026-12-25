@@ -3,6 +3,7 @@ package job
 import "testing"
 
 func TestStampSessionResume(t *testing.T) {
+	t.Parallel()
 	var req JobRequest
 	if StampSessionResume(&req, false, "s1", "j1") || req.SessionID != "" {
 		t.Fatal("an agent that cannot load a session must start fresh")

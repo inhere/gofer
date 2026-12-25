@@ -56,6 +56,7 @@ func seedAgentJob(t *testing.T, s *Server, rec jobstore.JobRecord) {
 // action column and the badge number (total_unread) are the same list, and everything that is
 // not a structured waiting fact (work items, a failure of an agent-submitted job) is not in it.
 func TestWaitingListIsOneSource(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	now := time.Now().Unix()
 	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-held", Status: "awaiting_approval", EndedAt: 0})
@@ -108,6 +109,7 @@ func TestWaitingListIsOneSource(t *testing.T) {
 // TestWaitingListHonoursCallerScope: a caller whose ceiling bounds projects sees only the
 // waiting items of those projects, in the home list and in the inbox alike.
 func TestWaitingListHonoursCallerScope(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: "tok-alice"},
@@ -147,6 +149,7 @@ func equalStrings(a, b []string) bool {
 // session (the CLI's X-Gofer-Session-Id) is stamped as the agent's, so job.HumanSubmitted
 // separates it from the person's own submit. The job is held so nothing runs.
 func TestSubmitStampsAgentSessionProvenance(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	submit := func(withSession bool) jobstore.JobRecord {
 		body, _ := json.Marshal(map[string]any{"project_key": "self", "agent": "exec", "cmd": []string{"true"}, "hold": true, "channel": "cli", "runner": "local"})
@@ -183,6 +186,7 @@ func TestSubmitStampsAgentSessionProvenance(t *testing.T) {
 // POST /v1/inbox/state hides it from GET /v1/today for that caller only, while seen leaves
 // it visible and restore (or a revision change) brings it back.
 func TestClearedWaitingCardHiddenFromTodayAndRestorable(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	now := time.Now().Unix()
 	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom", EndedAt: now})

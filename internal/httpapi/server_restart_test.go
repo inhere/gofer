@@ -27,6 +27,7 @@ func serverRestartState(t *testing.T, s *Server) *ServerRestartState {
 // A restart is refused by a server that cannot replace itself (a foreground `gofer
 // serve`); the same answer greys the console's button out.
 func TestServerRestartNeedsManagedServer(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.SetUpdateApply(t.TempDir(), nil)
 

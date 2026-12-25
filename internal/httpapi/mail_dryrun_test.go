@@ -12,6 +12,7 @@ import (
 // write (and how many a selector would skip), without storing one (gofer-ndy5; G056: the flag
 // rides the existing route).
 func TestMailBroadcastDryRunStoresNothing(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 

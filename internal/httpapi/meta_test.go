@@ -77,6 +77,7 @@ func getMeta(t *testing.T, s *Server) metaResp {
 }
 
 func TestMetaIncludesNavigationHiddenSetting(t *testing.T) {
+	t.Parallel()
 	s := newMetaServer(t, nil)
 	s.SetSettings(settings.NewService(s.jobs.Meta()))
 	if _, _, err := s.Settings().Set(settings.KeyWebNavHidden, []string{"nav.mail", "nav.renamed"}, "test"); err != nil {
@@ -89,6 +90,7 @@ func TestMetaIncludesNavigationHiddenSetting(t *testing.T) {
 }
 
 func TestMetaSettingsReadFailureFallsBackToEmpty(t *testing.T) {
+	t.Parallel()
 	s := newMetaServer(t, nil)
 	s.SetSettings(settings.NewService(s.jobs.Meta()))
 	if err := s.jobs.Meta().Close(); err != nil {

@@ -14,6 +14,7 @@ import (
 // says so once, and ending the item detaches the session — whose next turn then reads that it is on
 // no work item (once).
 func TestWorkItemStopsFollowingTheSessionOnceItsIssueIsClosed(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.SetTrackerStore(s.jobs.Meta())
 	registerSessionInProject(t, s, "sess-life-aaaa", "/ws/a", "self")

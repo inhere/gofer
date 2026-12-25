@@ -36,6 +36,7 @@ func readAudit(t *testing.T, s *Server, query string) auditPage {
 // TestAdminAuditRecordsWriteNotRead: a successful write and a refused write are recorded
 // with the route template, target and status; a read is not.
 func TestAdminAuditRecordsWriteNotRead(t *testing.T) {
+	t.Parallel()
 	s := authTestServer(t)
 	if resp := do(t, s, http.MethodGet, "/v1/auth/grants", "tok-root", nil); resp.StatusCode != http.StatusOK {
 		t.Fatalf("read = %d", resp.StatusCode)
@@ -67,6 +68,7 @@ func TestAdminAuditRecordsWriteNotRead(t *testing.T) {
 // TestAdminAuditRecordsTargetAndQueryKeysOnly: path parameters become `name=value`; the
 // query contributes its key names, never its values; no body text reaches the table.
 func TestAdminAuditRecordsTargetAndQueryKeysOnly(t *testing.T) {
+	t.Parallel()
 	s := authTestServer(t)
 	resp := do(t, s, http.MethodDelete, "/v1/auth/grants/g-none?zeta=SECRETVALUE&alpha=2", "tok-root", map[string]any{"note": "SECRETBODY"})
 	if resp.StatusCode == http.StatusOK {
@@ -99,6 +101,7 @@ func TestAdminAuditRecordsTargetAndQueryKeysOnly(t *testing.T) {
 
 // TestAdminAuditNoAuditRoutesAreNotRecorded: a heartbeat (NoAudit) leaves no line.
 func TestAdminAuditNoAuditRoutesAreNotRecorded(t *testing.T) {
+	t.Parallel()
 	s := authTestServer(t)
 	do(t, s, http.MethodPost, "/v1/sessions/sess-x/heartbeat", "tok-root", map[string]any{})
 	if page := readAudit(t, s, ""); page.Count != 0 {
@@ -109,6 +112,7 @@ func TestAdminAuditNoAuditRoutesAreNotRecorded(t *testing.T) {
 // TestAdminAuditReadNeedsPermission: audit.read is required; a plain caller is refused, a
 // holder of the grant reads, a job credential never does.
 func TestAdminAuditReadNeedsPermission(t *testing.T) {
+	t.Parallel()
 	s := authTestServer(t)
 	if resp := do(t, s, http.MethodGet, "/v1/audit", "tok-alice", nil); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("plain caller = %d, want 403", resp.StatusCode)
@@ -121,6 +125,7 @@ func TestAdminAuditReadNeedsPermission(t *testing.T) {
 
 // TestAdminAuditFilterAndCursor: the caller / route / status filters and the cursor pages.
 func TestAdminAuditFilterAndCursor(t *testing.T) {
+	t.Parallel()
 	s := authTestServer(t)
 	for i := 0; i < 3; i++ {
 		do(t, s, http.MethodPost, "/v1/auth/grants", "tok-root", map[string]any{"subject": "caller:alice", "pattern": authz.PermTunnelOpen})
@@ -178,6 +183,7 @@ func (f *fakeAuditSink) total() int {
 
 // TestAuditRecorderDropsWhenFullAndCounts: a full queue drops the new entry and counts it.
 func TestAuditRecorderDropsWhenFullAndCounts(t *testing.T) {
+	t.Parallel()
 	sink := &fakeAuditSink{}
 	var dropped int
 	var mu sync.Mutex
@@ -212,6 +218,7 @@ func TestAuditRecorderDropsWhenFullAndCounts(t *testing.T) {
 // TestAuditRecorderCloseDrains: close writes what is queued, in batches of at most
 // auditBatchMax, and a later entry is dropped (the server is shutting down).
 func TestAuditRecorderCloseDrains(t *testing.T) {
+	t.Parallel()
 	sink := &fakeAuditSink{}
 	dropped := 0
 	r := newAuditRecorder(func() auditSink { return sink }, func() { dropped++ })
@@ -240,6 +247,7 @@ func TestAuditRecorderCloseDrains(t *testing.T) {
 // TestAuditRecorderFlushesWithinASecond: a lone entry is written by the timer, without a
 // close.
 func TestAuditRecorderFlushesWithinASecond(t *testing.T) {
+	t.Parallel()
 	sink := &fakeAuditSink{}
 	r := newAuditRecorder(func() auditSink { return sink }, nil)
 	r.add(jobstore.AdminAuditEntry{Route: "POST /x"})
@@ -257,6 +265,7 @@ func TestAuditRecorderFlushesWithinASecond(t *testing.T) {
 // route with no administrative meaning (a worker's own handshake or upload, a heartbeat, a
 // log append). Adding to the list needs a reviewed reason here.
 func TestNoAuditExemptionList(t *testing.T) {
+	t.Parallel()
 	want := map[string]string{
 		"GET /v1/workers/connect":           "worker's own long-lived handshake (reconnects on its own)",
 		"GET /v1/workers/tunnel-connect":    "worker's own tunnel data-plane handshake",
@@ -303,6 +312,7 @@ func auditRows(t *testing.T, s *Server) []jobstore.AdminAuditEntry {
 // (bad token, expired caller token), by the job-credential whitelist or by the rate limit is
 // recorded exactly once, with the refusal reason; a read with a bad token is not recorded.
 func TestAdminAuditRecordsRequestsRefusedByGroupMiddleware(t *testing.T) {
+	t.Parallel()
 	t.Run("bad token write", func(t *testing.T) {
 		s := authTestServer(t)
 		if resp := do(t, s, http.MethodPost, "/v1/auth/grants", "tok-wrong", map[string]any{"subject": "caller:alice", "pattern": authz.PermTunnelOpen}); resp.StatusCode != http.StatusUnauthorized {

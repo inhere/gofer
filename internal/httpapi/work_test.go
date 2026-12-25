@@ -126,6 +126,7 @@ func explicitItem(t *testing.T, s *Server, sid, title string) string {
 }
 
 func TestWorkItemsPromptsNeverCreateOneAndTheFirstReportDoes(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-w1-aaaa", "/ws/a", "p1")
 	for _, p := range []string{"ws: 修登录页", "ws: 另一个问题", "继续", "提交 + push"} {
@@ -190,6 +191,7 @@ func TestWorkItemsPromptsNeverCreateOneAndTheFirstReportDoes(t *testing.T) {
 }
 
 func TestWorkItemsStatusFollowsSessionAndHumanWins(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-w2", "/ws/a", "p1")
 	id := workCall(t, s, http.MethodPost, "/v1/work-items", testToken,
@@ -220,6 +222,7 @@ func TestWorkItemsStatusFollowsSessionAndHumanWins(t *testing.T) {
 }
 
 func TestWorkItemsPatchRevConflictAndNotFound(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "买设备", "project_key": "self"}, 200)
 	if w.ID == "" || w.Rev != 1 {
@@ -249,6 +252,7 @@ func TestWorkItemsPatchRevConflictAndNotFound(t *testing.T) {
 }
 
 func TestWorkItemsJournalLinksSessionsMergeSplit(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-m1", "/ws/a", "p1")
 	registerSessionInProject(t, s, "sess-m2", "/ws/a", "p1")
@@ -321,6 +325,7 @@ func TestWorkItemsJournalLinksSessionsMergeSplit(t *testing.T) {
 }
 
 func TestWorkItemsReportAndJobCredential(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "t"}, 200)
 	r := workCall(t, s, http.MethodPost, "/v1/work-items/"+w.ID+"/report", testToken, map[string]any{
@@ -350,12 +355,14 @@ func TestWorkItemsReportAndJobCredential(t *testing.T) {
 }
 
 func TestWorkItemsWorkerTokenRefused(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Token: testToken, Workers: map[string]config.WorkerAuthConfig{"w1": {Token: "w-token"}}})
 	workCall(t, s, http.MethodGet, "/v1/work-items", "w-token", nil, 403)
 	workCall(t, s, http.MethodPost, "/v1/work-items", "w-token", map[string]any{"title": "x"}, 403)
 }
 
 func TestWorkItemsReportRequestOnlyReachesRunningSessions(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-rr1", "/ws/a", "p1")
 	id := explicitItem(t, s, "sess-rr1", "ws: t2")
@@ -391,6 +398,7 @@ func TestWorkItemsReportRequestOnlyReachesRunningSessions(t *testing.T) {
 }
 
 func TestWorkItemsDueAndDigestEndpoints(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "回访"}, 200)
 	workCall(t, s, http.MethodPatch, "/v1/work-items/"+w.ID, testToken, map[string]any{"remind_at": 1}, 200)
@@ -418,6 +426,7 @@ func TestWorkItemsDueAndDigestEndpoints(t *testing.T) {
 }
 
 func TestWorkPushTopicIsValid(t *testing.T) {
+	t.Parallel()
 	if !pushhub.ValidTopic(pushhub.TopicWork) || pushhub.TopicWork != "work" {
 		t.Fatal("work topic must be a valid global topic")
 	}
@@ -426,6 +435,7 @@ func TestWorkPushTopicIsValid(t *testing.T) {
 // A real hook heartbeat (not announced by the store) moves the work item through the
 // relay's work hook, without an explicit sync and without waiting for the sweep.
 func TestWorkItemsFollowHookHeartbeatsLive(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	stop := make(chan struct{})
 	defer close(stop)

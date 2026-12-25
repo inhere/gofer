@@ -26,6 +26,7 @@ func captureReq(t *testing.T, s *Server, token, sid string, body any) *http.Resp
 }
 
 func TestWorkCaptureRoute(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 
 	// A person: captured, human, the given kind and project; no session header = no source.
@@ -111,6 +112,7 @@ type targetsOut struct {
 }
 
 func TestWorkDispatchTargetsTopThreeAndFiltering(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seed := func(sid, caller, topic string, ls int64) {
 		seedTopicSession(t, s, jobstore.AgentSession{SessionID: sid, CallerID: caller, LastSeenAt: ls})

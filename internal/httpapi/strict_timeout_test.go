@@ -13,6 +13,7 @@ import (
 // strict_timeout turns the silent clamp into a 400 that names the limit and its config key;
 // without it the response reports the clamp and where the limit came from.
 func TestSubmitStrictTimeoutAndClampSource(t *testing.T) {
+	t.Parallel()
 	s := newWorkbenchTestServer(t, config.ServerConfig{Token: testToken, MaxJobTimeoutSec: 100})
 	body := map[string]any{"project_key": "self", "agent": "exec", "runner": "local", "cmd": testcmd.Cmd(t, "env-print"), "timeout_sec": 500, "strict_timeout": true}
 

@@ -329,6 +329,7 @@ func TestJobEnvDropsConfigDir(t *testing.T) {
 // one that issued it, so the directory of the gofer executable RUNNING the job goes
 // first on PATH, and GOFER_BIN names that file outright.
 func TestJobPathPrefersServingBinary(t *testing.T) {
+	t.Parallel()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatalf("os.Executable: %v", err)
@@ -421,6 +422,7 @@ func TestJobEnvAllowlistPerProject(t *testing.T) {
 // TestJobTokenIssuedAndRevoked: the credential works while the job runs, dies with it,
 // falls back to its own expiry when nothing revokes it, and the store keeps a hash.
 func TestJobTokenIssuedAndRevoked(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 
@@ -606,6 +608,7 @@ func TestDefaultJobEnvDenyStripsSessionVariables(t *testing.T) {
 // TestSelfProgramResolvesBareGofer: the web tracker sync submits `gofer repo sync`; the
 // bare name must become the gofer running the job (Windows refuses a cwd-relative hit).
 func TestSelfProgramResolvesBareGofer(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{EnvJobBin: "/opt/gofer/gofer"}
 	if got := selfProgram("gofer", env); got != "/opt/gofer/gofer" {
 		t.Fatalf("selfProgram(gofer) = %q", got)

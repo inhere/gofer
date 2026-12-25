@@ -87,6 +87,7 @@ func jsonRequest(t *testing.T, method, path, token string, body any) *http.Reque
 }
 
 func TestPatchSessionTopicSourceAndPermissions(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-a", CallerID: "alice"})
 
@@ -156,6 +157,7 @@ func TestPatchSessionTopicSourceAndPermissions(t *testing.T) {
 }
 
 func TestPatchSessionTopicRejections(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-a", CallerID: "alice"})
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "sess-ended", CallerID: "alice", State: jobstore.SessionEnded})
@@ -195,6 +197,7 @@ func TestPatchSessionTopicRejections(t *testing.T) {
 
 // 主题为空时视图返回推断值（last_cwd 相对项目根 + peer_name），标 inferred，且不落库。
 func TestSessionViewInferredTopicIsNotStored(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	// A session running in the container: its cwd is on the container side of the project.
 	seedTopicSession(t, s, jobstore.AgentSession{
@@ -252,6 +255,7 @@ func findSessions(t *testing.T, s *Server, token, query string) []sessionFindVie
 
 // 先过滤后截断：他人的会话比上限多，也不能挤掉调用方自己的命中。
 func TestFindFiltersBeforeLimit(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	// alice's own match sorts last (id order on equal rank); bob owns more matches than the limit.
 	seedTopicSession(t, s, jobstore.AgentSession{SessionID: "zz-alice-own", CallerID: "alice", State: jobstore.SessionRunning})
@@ -291,6 +295,7 @@ func ids(v []sessionFindView) []string {
 }
 
 func TestFindHitsOfflineAndDeliverableStates(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	for sid, st := range map[string]string{
 		"s-run": jobstore.SessionRunning, "s-off": jobstore.SessionOffline,
@@ -339,6 +344,7 @@ func TestFindHitsOfflineAndDeliverableStates(t *testing.T) {
 // The register and heartbeat answers carry the topic (the SessionStart hook decides on them
 // whether to remind the agent): inferred while nothing is set, the real one after.
 func TestRegisterAndHeartbeatAnswersCarryTopic(t *testing.T) {
+	t.Parallel()
 	s := topicServer(t)
 	resp := do(t, s, http.MethodPost, "/v1/sessions", "tok-alice", map[string]any{
 		"session_id": "sess-reg", "agent": "claude", "project_key": "self", "cwd": topicCtrRoot + "/docs", "peer_name": "reg-peer",

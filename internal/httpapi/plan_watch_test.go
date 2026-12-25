@@ -112,6 +112,7 @@ func TestPlanPauseWatchRoundTrip(t *testing.T) {
 // card in the action column (attention class); a not-yet-due one is not; each of the three
 // card actions — resume, extend (pause with days), end (PATCH status done) — takes it away.
 func TestInboxPlanWatchDueCardActions(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	meta := s.jobs.Meta()
 	now := time.Now().Unix()

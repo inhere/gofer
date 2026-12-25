@@ -7,6 +7,7 @@ import (
 
 // The cases below are mirrored in web/src/utils/findings.test.ts.
 func TestParseFindings(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		report string

@@ -88,6 +88,7 @@ func seedWaitingTurns(t *testing.T, s *Server) {
 }
 
 func TestWaitingNoticeScanTellsEachSubjectOnce(t *testing.T) {
+	t.Parallel()
 	s, push := newWaitNoticeServer(t)
 	seedWaitingTurns(t, s)
 	for i := 0; i < 3; i++ {
@@ -111,6 +112,7 @@ func TestWaitingNoticeScanTellsEachSubjectOnce(t *testing.T) {
 
 // A seat's name is what the person knows the session by.
 func TestWaitingNoticeNamesTheSeat(t *testing.T) {
+	t.Parallel()
 	s, push := newWaitNoticeServer(t)
 	seedWaitingTurns(t, s)
 	x, err := s.jobs.Meta().CreateSeat(jobstore.Seat{CallerID: "plain", ProjectKey: "p1", Name: "评审席", Kind: jobstore.SeatKindTerminal})
@@ -131,6 +133,7 @@ func TestWaitingNoticeNamesTheSeat(t *testing.T) {
 // The notice names who waits for what; the text of the turn reaches no channel: not the
 // webhook delivery, not the push notice.
 func TestWaitingNoticeCarriesNoTurnText(t *testing.T) {
+	t.Parallel()
 	s, push := newWaitNoticeServer(t)
 	seedWaitingTurns(t, s)
 	s.sweepWaitingNotices()
@@ -158,6 +161,7 @@ func TestWaitingNoticeCarriesNoTurnText(t *testing.T) {
 
 // Answering ends the stay: nothing is told again, and a later turn is a new entry.
 func TestWaitingNoticeLeaveAndReenter(t *testing.T) {
+	t.Parallel()
 	s, push := newWaitNoticeServer(t)
 	seedWaitingTurns(t, s)
 	s.sweepWaitingNotices()
@@ -187,6 +191,7 @@ func TestWaitingNoticeLeaveAndReenter(t *testing.T) {
 // A turn is not 「等我」 while its owner has jobs running (they supervise the session): the
 // notice is sent when the supervision ends and the turn is still unanswered.
 func TestWaitingNoticeSupervisionEndsThenNotifies(t *testing.T) {
+	t.Parallel()
 	s, push := newWaitNoticeServer(t)
 	seedWaitingTurns(t, s)
 	now := time.Now().Unix()

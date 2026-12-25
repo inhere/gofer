@@ -8,6 +8,7 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 	"github.com/inhere/gofer/internal/testutil/testcmd"
+	"github.com/inhere/gofer/internal/testutil/wait"
 )
 
 func TestRunCmdWithIdleWatchdog(t *testing.T) {
@@ -15,29 +16,33 @@ func TestRunCmdWithIdleWatchdog(t *testing.T) {
 	bin := testcmd.Path(t)
 
 	t.Run("terminates silent command after idle window", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), wait.Timeout(t, 5*time.Second))
 		defer cancel()
 		start := time.Now()
 		_, _, err := runCmdWithIdleWatchdog(ctx, t.TempDir(), nil, 150*time.Millisecond, bin, "sleep", "5s")
 		elapsed := time.Since(start)
 		assert.Err(t, err)
 		assert.Contains(t, err.Error(), "stalled: no output for 150ms")
-		assert.True(t, elapsed < 3*time.Second, "expected watchdog to kill well before 5s sleep, took %s", elapsed)
+		assert.True(t, elapsed < wait.Timeout(t, 3*time.Second), "expected watchdog to kill well before 5s sleep, took %s", elapsed)
 	})
 
 	t.Run("active output resets idle timer until normal exit", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), wait.Timeout(t, 10*time.Second))
 		defer cancel()
-		// 6 lines spaced 45ms apart (~270ms total) must survive a 160ms idle window.
-		out, _, err := runCmdWithIdleWatchdog(ctx, t.TempDir(), nil, 160*time.Millisecond, bin, "stdout-lines", "step", "6", "45ms")
+		// 8 lines spaced 150ms apart (~1.05s total) must survive a 600ms idle window:
+		// total duration > idle window proves output resets the timer, while 600ms leaves
+		// headroom for process startup under heavy parallel / -race load.
+		idle := wait.Timeout(t, 600*time.Millisecond)
+		step := idle / 4
+		out, _, err := runCmdWithIdleWatchdog(ctx, t.TempDir(), nil, idle, bin, "stdout-lines", "step", "8", step.String())
 		assert.NoErr(t, err)
 		assert.Contains(t, out, "step")
 	})
 
 	t.Run("preserves stderr tail on non-zero exit", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), wait.Timeout(t, 5*time.Second))
 		defer cancel()
-		_, tail, err := runCmdWithIdleWatchdog(ctx, t.TempDir(), nil, time.Second, bin, "stderr-exit", "1", "fatal: remote hung up")
+		_, tail, err := runCmdWithIdleWatchdog(ctx, t.TempDir(), nil, wait.Timeout(t, time.Second), bin, "stderr-exit", "1", "fatal: remote hung up")
 		assert.Err(t, err)
 		assert.Contains(t, tail, "fatal: remote hung up")
 	})

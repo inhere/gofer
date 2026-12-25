@@ -77,6 +77,7 @@ func (f *wbAttFixture) turn(t *testing.T, thread string, body any) (int, map[str
 }
 
 func TestWorkbenchTurnAttachmentsRelayFileDeliveryAndHistory(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	id := f.save(t, "default")
 
@@ -135,6 +136,7 @@ func TestWorkbenchTurnAttachmentsRelayFileDeliveryAndHistory(t *testing.T) {
 }
 
 func TestWorkbenchTurnAttachmentValidation(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 1)
 	mine, other := f.save(t, "default"), f.save(t, "someone-else")
 	extra := f.save(t, "default")
@@ -152,6 +154,7 @@ func TestWorkbenchTurnAttachmentValidation(t *testing.T) {
 }
 
 func TestWorkbenchTurnAttachmentsRefusedForAgentWithoutImages(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	if _, err := f.s.jobs.Meta().UpsertAgentSession(jobstore.AgentSession{
 		SessionID: "relay-suga", Agent: "suga", ProjectKey: "self", Runner: "local", CallerID: "default",
@@ -171,6 +174,7 @@ func TestWorkbenchTurnAttachmentsRefusedForAgentWithoutImages(t *testing.T) {
 }
 
 func TestWorkbenchThreadsReportAttachmentCapability(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	if _, err := f.s.jobs.Meta().UpsertAgentSession(jobstore.AgentSession{
 		SessionID: "relay-suga2", Agent: "suga", ProjectKey: "self", Runner: "local", CallerID: "default",
@@ -206,6 +210,7 @@ func TestWorkbenchThreadsReportAttachmentCapability(t *testing.T) {
 // The job conversation list joins the n-th user message of a job to the attachments bound to
 // its n-th prompt.
 func TestJobMessagesCarryPromptAttachments(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	seedWorkbenchJob(t, f.s, jobstore.JobRecord{ID: "conv-job", Agent: "cli", SessionID: "conv-sid", Status: job.StatusDone, StartedAt: f.now - 50}, "conv", "hello")
 	id := f.save(t, "default")
@@ -238,6 +243,7 @@ func TestJobMessagesCarryPromptAttachments(t *testing.T) {
 // promptAttachments is the closure the ACP stream uses: it returns the views of the matching
 // prompt only, and marks an expired attachment.
 func TestPromptAttachmentsClosure(t *testing.T) {
+	t.Parallel()
 	f := newWBAttFixture(t, 0)
 	a, b := f.save(t, "default"), f.save(t, "default")
 	meta := f.s.jobs.Meta()

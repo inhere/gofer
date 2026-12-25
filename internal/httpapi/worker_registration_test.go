@@ -24,6 +24,7 @@ func (w *registrationWriter) ReloadConfigReport() (config.ReloadResult, error) {
 }
 
 func TestRegisterWorkerConflict(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{Server: config.ServerConfig{
 		Token:   "user-token",
 		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
@@ -38,6 +39,7 @@ func TestRegisterWorkerConflict(t *testing.T) {
 }
 
 func TestRegisterWorkerSavesOnlyDeclaredKeys(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{Server: config.ServerConfig{
 		Token:   "user-token",
 		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
@@ -69,6 +71,7 @@ func TestRegisterWorkerSavesOnlyDeclaredKeys(t *testing.T) {
 }
 
 func TestRegisterWorkerKeepsImplicitLocalRunner(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{Server: config.ServerConfig{
 		Token:   "user-token",
 		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
@@ -87,6 +90,7 @@ func TestRegisterWorkerKeepsImplicitLocalRunner(t *testing.T) {
 }
 
 func TestRemoveWorkerDisconnects(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{Server: config.ServerConfig{
 		Token:   "user-token",
 		Callers: []config.CallerConfig{{ID: "admin", Token: "admin-token", CanAdmin: true}},
@@ -122,6 +126,7 @@ func newRegistrationServer(t *testing.T, cfg *config.Config) *Server {
 
 // "server" / "local" name the built-in runner, so they can never be a worker id.
 func TestRegisterWorkerRejectsReservedID(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{"server", "local", "Server", " LOCAL "} {
 		cfg := &config.Config{Server: config.ServerConfig{
 			Token:   "user-token",

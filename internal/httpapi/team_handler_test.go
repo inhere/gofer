@@ -24,6 +24,7 @@ func teamJSON(t *testing.T, s *Server, token, method, path string, body any, wan
 }
 
 func TestTeamLifecycleOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	for _, n := range []string{"lead", "a", "b"} {
 		seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": n}, 200)
@@ -85,6 +86,7 @@ func TestTeamLifecycleOverHTTP(t *testing.T) {
 }
 
 func TestTeamListFollowsCeilingAndPermission(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -120,6 +122,7 @@ func TestTeamListFollowsCeilingAndPermission(t *testing.T) {
 // The timeline answers the owner with the merged list and pages by next_before; a caller outside
 // the team's scope is refused by the route (TestTeamListFollowsCeilingAndPermission).
 func TestTeamTimelineOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	for _, n := range []string{"lead", "a"} {
 		seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{"project_key": "p1", "name": n}, 200)

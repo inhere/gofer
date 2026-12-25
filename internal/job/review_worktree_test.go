@@ -51,6 +51,7 @@ func newPickService(t *testing.T, repo, state string) *Service {
 // once accepted. gofer-iy68: while it awaits review its delivery can be previewed,
 // and the preview describes the original task, not the rework note.
 func TestRejectResumeKeepsWorktreeAndDelivers(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	first := payloadCommit(t, repo, "p1", "one.txt", "one\n")
 	second := payloadCommit(t, repo, "p2", "two.txt", "two\n")

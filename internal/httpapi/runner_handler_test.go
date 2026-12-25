@@ -50,6 +50,7 @@ func newRunnersServer(t *testing.T, runnersCfg map[string]config.RunnerConfig, p
 }
 
 func TestWorkerViewAndProjectsExposePolicyState(t *testing.T) {
+	t.Parallel()
 	status := WorkerStatus{Connected: true, Projects: []string{"alpha"}, PolicyPending: true, PolicyRev: 7, AppliedRev: 6, PolicyRejected: []PolicyRejection{{Key: "bad", Reason: "path_outside_roots"}}, PolicyDegraded: []PolicyDegrade{{Key: "slow", Gate: "exec"}}}
 	s := newRunnersServer(t, nil, nil, fakeWorkers{"w1": status})
 	resp := do(t, s, http.MethodGet, "/v1/workers/w1", testToken, nil)
@@ -331,6 +332,7 @@ func TestListRunnersLocalFirstAndStable(t *testing.T) {
 // protocol_version / policy_rev, so `gofer worker show` printed v0 and rev 0 for a
 // connected v13 worker with an applied policy.
 func TestWorkerViewSerializesSnakeCase(t *testing.T) {
+	t.Parallel()
 	b, err := json.Marshal(WorkerStatus{Connected: true, ProtocolVersion: 13, PolicyRev: 2, AppliedRev: 2, GoferVersion: "0.88.0"})
 	if err != nil {
 		t.Fatal(err)
@@ -346,6 +348,7 @@ func TestWorkerViewSerializesSnakeCase(t *testing.T) {
 // top-level tools in .capabilities, and a worker row carries the worker's reported
 // tools in both .worker and .capabilities; GET /v1/workers/{id} serializes them too.
 func TestListRunnersExposeTools(t *testing.T) {
+	t.Parallel()
 	runnersCfg := map[string]config.RunnerConfig{"r1": {Type: "worker", WorkerID: "w1"}}
 	workerTools := []config.Tool{{Name: "ffmpeg", Desc: "transcoder"}, {Name: "sim", Bin: "/opt/sim"}}
 	workers := fakeWorkers{"w1": {Connected: true, Tools: workerTools}}

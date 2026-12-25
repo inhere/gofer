@@ -174,6 +174,7 @@ func TestEventsBestEffortDoesNotAffectTerminal(t *testing.T) {
 // which machine ran the job. The built-in runner reads as its public spelling
 // `server`; unknown fields drop their segment instead of leaving " · ".
 func TestJobHeadlineTextNamesTheRunner(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   JobResult

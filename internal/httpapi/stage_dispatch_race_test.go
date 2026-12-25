@@ -59,6 +59,7 @@ func waitJobCancelled(t *testing.T, s *Server, id string) {
 // fingerprint check and the link write (here: a level change advances the revision). The link
 // write re-checks, the answer is 409 stale, nothing is linked and the submitted job is cancelled.
 func TestStageDispatchStaleAfterSubmitCancelsTheJob(t *testing.T) {
+	t.Parallel()
 	s := sleepDispatchServer(t)
 	id := startDispatchFlow(t, s, "feature")
 	expect := briefExpect(t, s, id)
@@ -84,6 +85,7 @@ func TestStageDispatchStaleAfterSubmitCancelsTheJob(t *testing.T) {
 // written (the work item is gone): the job is cancelled rather than left running unlinked, and
 // the error says so.
 func TestStageDispatchLinkFailureCancelsTheJob(t *testing.T) {
+	t.Parallel()
 	s := sleepDispatchServer(t)
 	id := startDispatchFlow(t, s, "feature")
 	s.afterStageDispatchSubmit = func(workItemID string) {

@@ -44,6 +44,7 @@ func (f *FakeTeamNoter) counts() (began, ended int) {
 // A local resident session on a leader seat takes the team block in front of every turn (before
 // the stage line and the person's text) and the end of each turn is reported once.
 func TestLocalSessionTurnsCarryTheTeamBlock(t *testing.T) {
+	t.Parallel()
 	const block = "[gofer · team] TEAM-BLOCK-LINE\n\n"
 	s := newACPService(t, t.TempDir(), acptest.Options{EchoPrompt: true})
 	noter := &FakeTeamNoter{Block: block}
@@ -92,6 +93,7 @@ func TestLocalSessionTurnsCarryTheTeamBlock(t *testing.T) {
 
 // No team noter (the worker's own service) or one that knows no leader: no change at all.
 func TestSessionWithoutTeamNotesGetsNoBlock(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{EchoPrompt: true})
 	s.SetTeamNotes(&FakeTeamNoter{})
 	j, err := s.Submit(JobRequest{

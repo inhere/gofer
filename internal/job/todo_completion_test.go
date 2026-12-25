@@ -63,6 +63,7 @@ func advanceEvents(t *testing.T, s *Service) int {
 // finished worktree job leaves the todo doing with a "awaiting merge" note and does not
 // advance the plan; `worktree merge` (no --todo-done) then completes it and advances.
 func TestMergeModeDeliveryNoneWaitsForWorktreeMerge(t *testing.T) {
+	t.Parallel()
 	s, j, _ := mergePlanWorktreeJob(t, "", true)
 	if j.Status != StatusDone || j.CommitsAhead != 1 {
 		t.Fatalf("job = %s ahead=%d", j.Status, j.CommitsAhead)
@@ -89,6 +90,7 @@ func TestMergeModeDeliveryNoneWaitsForWorktreeMerge(t *testing.T) {
 // TestJobModeWorktreeMergeNeedsTodoDoneFlag: the default `job` mode is unchanged: the
 // todo is done when the job is, and `worktree merge` without --todo-done touches nothing.
 func TestJobModeWorktreeMergeNeedsTodoDoneFlag(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	j := todoWorktreeJob(t, s, "jm.txt") // todo-w of a default-mode plan, reset to doing
@@ -103,6 +105,7 @@ func TestJobModeWorktreeMergeNeedsTodoDoneFlag(t *testing.T) {
 // TestMergeModeDeliveryMergeCompletesOnMerged: delivery merge — the todo is doing until
 // the delivery lands as merged, then done and the plan advances once.
 func TestMergeModeDeliveryMergeCompletesOnMerged(t *testing.T) {
+	t.Parallel()
 	s, j, _ := mergePlanWorktreeJob(t, "merge", true)
 	got, _ := s.Get(j.ID)
 	if got.Delivery == nil || got.Delivery.State != delivery.StateMerged {
@@ -126,6 +129,7 @@ func TestMergeModeDeliveryMergeCompletesOnMerged(t *testing.T) {
 // TestMergeModeDeliveryNotMergedKeepsDoing: failed / pending / pushed / PR deliveries do
 // not complete the todo; failed and pushed / PR say why, pending says nothing.
 func TestMergeModeDeliveryNotMergedKeepsDoing(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		res      DeliveryResult
@@ -162,6 +166,7 @@ func TestMergeModeDeliveryNotMergedKeepsDoing(t *testing.T) {
 // TestMergeModeNoCommitsAndNonWorktreeComplete: nothing to deliver (CommitsAhead 0) and a
 // job that is not a worktree job complete at job end, like the default mode.
 func TestMergeModeNoCommitsAndNonWorktreeComplete(t *testing.T) {
+	t.Parallel()
 	s, j, _ := mergePlanWorktreeJob(t, "", false)
 	if j.CommitsAhead != 0 {
 		t.Fatalf("ahead = %d", j.CommitsAhead)
@@ -187,6 +192,7 @@ func TestMergeModeNoCommitsAndNonWorktreeComplete(t *testing.T) {
 // TestTodoCompletionDecisions pins the decision table for the cases a unit can build
 // without running a job: remote worker worktrees, a continuation in flight, job mode.
 func TestTodoCompletionDecisions(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	s.cfg.Load().Runners = map[string]config.RunnerConfig{"w1": {Type: "worker"}}
 	merge := jobstore.Plan{PlanID: "p", CompleteOn: jobstore.PlanCompleteOnMerge}
@@ -217,6 +223,7 @@ func TestTodoCompletionDecisions(t *testing.T) {
 // TestMergeModeContinuedJobDoesNotCompleteOnMergedDelivery: a job whose row names a
 // continuation does not complete its todo through its own merged delivery (F1).
 func TestMergeModeContinuedJobDoesNotCompleteOnMergedDelivery(t *testing.T) {
+	t.Parallel()
 	s, j, _ := mergePlanWorktreeJob(t, "", true)
 	cur, _ := s.Get(j.ID)
 	cur.AutoResumedBy = "job-continuation"
@@ -235,6 +242,7 @@ func TestMergeModeContinuedJobDoesNotCompleteOnMergedDelivery(t *testing.T) {
 // so the todo is not done at the first job's end (both plan modes); the continuation's
 // own ending decides.
 func TestUncommittedResumeDoesNotCompleteTodo(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	uncommittedGit(t, repo, "init")
 	uncommittedWrite(t, repo, "base.txt", "base")
@@ -269,6 +277,7 @@ func TestUncommittedResumeDoesNotCompleteTodo(t *testing.T) {
 // TestRemoveWorktreeNotesDiscardedMergeTodo: `worktree rm` of a pending merge-mode todo's
 // worktree keeps the todo doing and records that it was discarded unmerged.
 func TestRemoveWorktreeNotesDiscardedMergeTodo(t *testing.T) {
+	t.Parallel()
 	s, j, _ := mergePlanWorktreeJob(t, "", true)
 	if _, err := s.RemoveWorktree(j.ID, true, true); err != nil {
 		t.Fatalf("RemoveWorktree: %v", err)
@@ -282,6 +291,7 @@ func TestRemoveWorktreeNotesDiscardedMergeTodo(t *testing.T) {
 // TestTodoCompleteFailedEvent: when the todo write fails after the deliverable landed,
 // the job carries a todo.complete_failed event (the attention card reads it).
 func TestTodoCompleteFailedEvent(t *testing.T) {
+	t.Parallel()
 	s, j, _ := mergePlanWorktreeJob(t, "", true)
 	s.todoCompleteFailed(j.ID, "todo-m", errTest("disk full"))
 	evs, err := s.ListJobEvents(j.ID, 0)
@@ -326,6 +336,7 @@ func (r *tightenOnFirstRun) Run(ctx context.Context, req runner.Request) runner.
 // continuation could not be submitted. The first job's todo must not stay doing forever:
 // it is judged once, with no continuation pending, and (default job mode) completes.
 func TestResumeSubmitFailureStillJudgesTodo(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	uncommittedGit(t, repo, "init")
 	uncommittedWrite(t, repo, "base.txt", "base")

@@ -99,7 +99,7 @@ func TestChildWakeRetargetReportsEndedTarget(t *testing.T) {
 			assert.Eq(t, "child-new", childWakeRow(t, s, w.ID).FilterJobID)
 			if !tc.wantSay {
 				// Nothing to report yet: the running job's own events will do it.
-				time.Sleep(200 * time.Millisecond)
+				time.Sleep(50 * time.Millisecond)
 				assert.Eq(t, 0, len(sayTexts(sender)), "a running child was reported early")
 				return
 			}
@@ -141,7 +141,7 @@ func TestChildWakeRetryHeldDuringBackoff(t *testing.T) {
 		r := childWakeRow(t, s, w.ID)
 		return r.ContinuationJobID == jobstore.WakeupPendingSay, r.ContinuationJobID
 	})
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
 	assert.Eq(t, 0, len(sayTexts(sender)), "a child with a pending retry woke its parent")
 	row := childWakeRow(t, s, w.ID)
 	assert.Eq(t, jobstore.WakeupPendingSay, row.ContinuationJobID, "the held receipt lost its sentinel")

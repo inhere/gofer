@@ -8,6 +8,7 @@ import (
 )
 
 func TestJobDeleteHTTPRemovesRecordKeepsAudit(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}}})
 	created, status := createJob(t, s, "tok-alice")
 	if status != http.StatusOK {

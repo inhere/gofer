@@ -68,6 +68,7 @@ func sessionReplies(t *testing.T, c *client.Client, sid string) []client.Session
 // reports that answer — the web conversation (the session outbox) then shows the
 // session's words verbatim as its reply, not a retelling.
 func TestWebMessageReplyReachesWebVerbatim(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	msgr := &promptMessenger{}
 	s.relay.SetMessenger(msgr)

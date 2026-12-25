@@ -52,6 +52,7 @@ func insertLetterToBob(t *testing.T, s *Server, body string) jobstore.Mail {
 // TestSecretScanReportHasMailSection: the report's mail section shows the caller's own letters
 // (either side), keeps the secret out of the answer, and an administrator sees every letter.
 func TestSecretScanReportHasMailSection(t *testing.T) {
+	t.Parallel()
 	s := mailSecretServer(t)
 	mine := insertLetterToBob(t, s, "the token is "+httpMailSecret)
 	// A letter carol sent to alice's session: alice is its recipient.
@@ -100,6 +101,7 @@ func TestSecretScanReportHasMailSection(t *testing.T) {
 // TestMailRedactRoutePermissions: the letter's two sides or an administrator may redact; anybody
 // else is refused, and the answer carries counts only.
 func TestMailRedactRoutePermissions(t *testing.T) {
+	t.Parallel()
 	s := mailSecretServer(t)
 	m := insertLetterToBob(t, s, "the token is "+httpMailSecret)
 	path := "/v1/mail/" + itoaInt(m.ID) + "/redact"

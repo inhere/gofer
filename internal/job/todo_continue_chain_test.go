@@ -36,6 +36,7 @@ func setChainLimit(s *Service, limit *int) {
 // TestTodoContinueChainLimitConfig: condition 8 reads the project's continue_max_chain:
 // the default is 3, 0 means unlimited, explicit values move the limit.
 func TestTodoContinueChainLimitConfig(t *testing.T) {
+	t.Parallel()
 	ptr := func(n int) *int { return &n }
 	cases := []struct {
 		name  string
@@ -78,6 +79,7 @@ func TestTodoContinueChainLimitConfig(t *testing.T) {
 // TestTodoContinueChainNotCountedForSameTodo: automatic continuations and rework keep
 // the TodoID along resumed_from and do not add to the chain length.
 func TestTodoContinueChainNotCountedForSameTodo(t *testing.T) {
+	t.Parallel()
 	s, _ := newContinueService(t)
 	seedContinuePlan(t, s, nil)
 	seedContJob(t, s, "j-a", "x-a", "sess-p", StatusDone, 10, nil)

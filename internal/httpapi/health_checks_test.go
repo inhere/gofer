@@ -28,6 +28,7 @@ func readJSONBody(t *testing.T, resp *http.Response) map[string]any {
 // TestHealthChecksEndpointListsItems: GET /v1/health/checks returns every configured item
 // with its counters, and a caller only needs to be logged in (design 2026-11-14 §5).
 func TestHealthChecksEndpointListsItems(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	stub := &failingProbe{err: errors.New("disk full")}
 	runner := healthcheck.New(3,
@@ -75,6 +76,7 @@ func TestHealthChecksEndpointListsItems(t *testing.T) {
 // TestHealthDegradedBit: /health stays public and says only whether some item is failing,
 // while /v1/stats names the failing items.
 func TestHealthDegradedBit(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	stub := &failingProbe{err: errors.New("boom")}
 	runner := healthcheck.New(3, healthcheck.Check{Name: healthcheck.CheckStorage, Probe: stub.probe})
@@ -119,6 +121,7 @@ func TestHealthDegradedBit(t *testing.T) {
 // TestHealthDegradedWithoutRunner: a server that wired no self-check (tests, mcp) still
 // answers both endpoints, as healthy and with an empty item list.
 func TestHealthDegradedWithoutRunner(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	body := readJSONBody(t, do(t, s, http.MethodGet, "/health", "", nil))
 	if body["degraded"] != false {

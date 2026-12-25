@@ -14,6 +14,7 @@ import (
 // push itself wakes the work service, so the item is closed within the debounce rather than at
 // the next 30s sweep (a container's `gofer issue close` only reaches the mirror this way).
 func TestTrackerPushOfTheLastClosedIssueClosesAFinishedFlowsItem(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	stop := make(chan struct{})
 	defer close(stop)

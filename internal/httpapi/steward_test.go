@@ -168,6 +168,7 @@ func stewardTokenOf(t *testing.T, s *Server, jobID string) string {
 }
 
 func TestStewardAskStartsASessionAndAnswersFromTheDatabase(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "换门禁设备", "next_step": "周三去现场"}, 200)
 
@@ -221,6 +222,7 @@ func TestStewardAskStartsASessionAndAnswersFromTheDatabase(t *testing.T) {
 }
 
 func TestStewardAskRefusedWhenDisabledOrWithoutAgent(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	cfg := s.projects.Config()
 	cfg.Steward.Enabled = false
@@ -243,6 +245,7 @@ func TestStewardAskRefusedWhenDisabledOrWithoutAgent(t *testing.T) {
 }
 
 func TestStewardAgentSwitchEndsTheOldSessionAndRebuildsOnTheNewAgent(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "设备报修"}, 200)
 	// An in-flight request and a note: both must be recalled by the new agent's prime.
@@ -294,6 +297,7 @@ func TestStewardAgentSwitchEndsTheOldSessionAndRebuildsOnTheNewAgent(t *testing.
 // What the steward's own credential can and cannot do, end to end: the token comes out of
 // the real session's environment, the routes are the real ones.
 func TestStewardCredentialIsConfinedByTheServer(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "管家只能整理"}, 200)
 	other := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "另一件"}, 200)
@@ -456,6 +460,7 @@ func TestStewardCredentialIsConfinedByTheServer(t *testing.T) {
 // The other credential kinds are not widened by the steward: a member job still cannot ask
 // a session to report, and cannot reach the steward's write routes.
 func TestMemberAndLeaderCredentialsCannotUseTheStewardSurface(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "x"}, 200)
 	member := seedJobToken(t, s, "member-1", jobstore.JobCredentialMember, "")
@@ -473,6 +478,7 @@ func TestMemberAndLeaderCredentialsCannotUseTheStewardSurface(t *testing.T) {
 }
 
 func TestStewardNotesRESTVersionsAndConflict(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	put := func(body string, version int, want int) {
 		t.Helper()
@@ -523,6 +529,7 @@ func TestStewardNotesRESTVersionsAndConflict(t *testing.T) {
 }
 
 func TestMergeSuggestionsRESTAreAPersonsToConfirm(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	a := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "登录修复"}, 200)
 	b := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "登录问题"}, 200)
@@ -603,6 +610,7 @@ func TestSessionTailEndpointIsReadOnlyAndBounded(t *testing.T) {
 }
 
 func TestPutConfigStewardWritesHotAppliesAndEndsTheSessionOnAgentSwitch(t *testing.T) {
+	t.Parallel()
 	yamlText, _, _ := configWriteFixture(t)
 	s, cr, cfgPath := newConfigWriteTestServer(t, yamlText, fixedDetector{"claude": true, "mytool": true})
 	s.Steward().SetConfigFn(func() (config.StewardConfig, config.WorkConfig) { c := cr.Config(); return c.Steward, c.Work })
@@ -654,6 +662,7 @@ func TestPutConfigStewardWritesHotAppliesAndEndsTheSessionOnAgentSwitch(t *testi
 }
 
 func TestStewardReviewSummaryStaysOutOfTheDigest(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "待巡检的事"}, 200)
 	resp := do(t, s, http.MethodPost, "/v1/steward/review", testToken, map[string]any{"force": true})
@@ -702,6 +711,7 @@ func TestStewardReviewSummaryStaysOutOfTheDigest(t *testing.T) {
 }
 
 func TestStewardEndpointsRefuseWorkerTokensAndAnonymous(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	resp := do(t, s, http.MethodGet, "/v1/steward", "", nil)
 	resp.Body.Close()
@@ -713,6 +723,7 @@ func TestStewardEndpointsRefuseWorkerTokensAndAnonymous(t *testing.T) {
 // OBS-13: the steward is on but no webhook subscribes to work.digest -> a warning on
 // GET /v1/steward; adding a default-events webhook clears it.
 func TestStewardStatusWarnsWithoutDigestSubscriber(t *testing.T) {
+	t.Parallel()
 	s := newStewardServer(t)
 	st := stewardStatus(t, s)
 	if len(st.Warnings) != 1 || !strings.Contains(st.Warnings[0], "work.digest") {

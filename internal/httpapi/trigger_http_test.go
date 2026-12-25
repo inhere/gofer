@@ -427,6 +427,7 @@ func TestTriggerReadRoutes(t *testing.T) {
 // TestTriggerWithoutEngineIsNotFound: a server that has no trigger engine answers invoke
 // with the same 404 and lists nothing.
 func TestTriggerWithoutEngineIsNotFound(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newConfigWriteTestServer(t, triggerHTTPFixture(t), agent.NoopDetector{})
 	resp, raw := invokeTrigger(t, s, "push", `{}`, nil)
 	if resp.StatusCode != http.StatusNotFound || errCode(t, raw) != "trigger_not_found" {

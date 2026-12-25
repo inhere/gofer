@@ -66,6 +66,7 @@ func curlJSON(t *testing.T, method, url, token string, v any) (int, string) {
 // refused → a member cannot cite another member's file → the visitor's long poll gets the reply →
 // closing ends the poll with 410.
 func TestGuestEndToEnd(t *testing.T) {
+	t.Parallel()
 	e := newGuestEnv(t)
 	clk := &guestClock{t: time.Now()}
 	e.s.SetGuest(guest.New(guest.Config{Store: e.s.jobs.Meta(), Mailer: e.s.mail, Dir: t.TempDir(), Now: clk.now}), e.cfg.get)

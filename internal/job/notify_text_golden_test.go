@@ -106,6 +106,7 @@ func describeNotify(m notify.Message) string {
 }
 
 func TestJobNotifyTextGolden(t *testing.T) {
+	t.Parallel()
 	for _, lang := range i18n.Supported() {
 		t.Run(string(lang), func(t *testing.T) {
 			update := os.Getenv("GOFER_GOLDEN_UPDATE") != ""
@@ -140,6 +141,7 @@ func TestJobNotifyTextGolden(t *testing.T) {
 // language; a server-wide notice (no project) uses the server's. The renderer's own
 // words (default link label, truncation marker) follow the same language.
 func TestNotifyLanguageFollowsProjectThenServer(t *testing.T) {
+	t.Parallel()
 	s := newNotifyService(t, t.TempDir(), []config.WebhookConfig{{
 		URL: "https://hooks.example.com/gofer", Kind: "feishu",
 		Events: []string{EventSessionAttention, notify.EventUpdateAvailable, "x.custom"},
@@ -188,6 +190,7 @@ func TestNotifyLanguageFollowsProjectThenServer(t *testing.T) {
 // TestJobEventDeliveryFollowsProjectLanguage: the delivery sweeper rebuilds a job event's
 // IM message at post time; its link label follows the job's project language.
 func TestJobEventDeliveryFollowsProjectLanguage(t *testing.T) {
+	t.Parallel()
 	for lang, want := range map[string]string{"en": "View job: https://gofer.example.com/jobs/", "zh-CN": "查看 job：https://gofer.example.com/jobs/"} {
 		t.Run(lang, func(t *testing.T) {
 			s := newNotifyService(t, t.TempDir(), []config.WebhookConfig{{URL: "https://hooks.example.com/gofer", Kind: "feishu"}}, nil)

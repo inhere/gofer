@@ -11,6 +11,7 @@ import (
 )
 
 func TestCheckFromSession(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"", "0d7c1f8e-1a2b-4c3d-9e8f-001122334455", "sess_abc"} {
 		if err := CheckFromSession(ok); err != nil {
 			t.Fatalf("CheckFromSession(%q) = %v, want nil", ok, err)

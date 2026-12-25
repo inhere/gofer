@@ -10,6 +10,7 @@ import (
 )
 
 func TestMemoryCandidateEndpoints(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	_, err := meta.AddMemoryCandidates("job-k1", "self", []string{"lesson one", "lesson two"}, nil)

@@ -7,6 +7,7 @@ import (
 )
 
 func TestResidentMessengerUsesStreamJSONAndScrubsClaudeEnv(t *testing.T) {
+	t.Parallel()
 	source := readSessionMessengerSource(t)
 	for _, want := range []string{"--input-format", "stream-json", "--output-format", "stream-json", "CLAUDE", `"type":`, "json:\"type\""} {
 		if !strings.Contains(source, want) {

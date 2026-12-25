@@ -138,6 +138,7 @@ func wantPermission(t *testing.T, what string, status int, body, perm string) {
 
 // TestMailSendPermissionCells: POST /v1/mail, cell by cell of the design table.
 func TestMailSendPermissionCells(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	send := func(tok, to string) (int, string) {
 		return e.req(t, tok, "", "POST", "/v1/mail", map[string]any{"to": to, "body": "hello"})
@@ -185,6 +186,7 @@ func TestMailSendPermissionCells(t *testing.T) {
 // TestMailSendOthersIsNarrow (gofer-ci2n): a caller holding ONLY mail.send.others may send one
 // plain letter to one explicit session of another caller, and nothing else of their mail.
 func TestMailSendOthersIsNarrow(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	// session.read.others only lets the topic: lookup see bob's session; it grants no sending.
 	e.grant(authz.PermMailSendOthers, authz.PermSessionReadOthers)
@@ -236,6 +238,7 @@ func TestMailSendOthersIsNarrow(t *testing.T) {
 // take a letter — a one-off run, or an ended job — and the send is refused with what to do
 // instead, instead of a letter that waits for a delivery nobody will make.
 func TestMailSendToOneOffOrEndedJobIsRefused(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	st := e.s.jobs.Meta()
@@ -265,6 +268,7 @@ func TestMailSendToOneOffOrEndedJobIsRefused(t *testing.T) {
 // session.read.others (an invisible session is not even a candidate), and the unique hit is
 // then judged like an explicit address.
 func TestMailSearchAddressesJudgeTheResolvedRecipient(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	send := func() (int, string) {
 		return e.req(t, mailTokAlice, "", "POST", "/v1/mail", map[string]any{"to": "topic:billing", "body": "hi"})
@@ -292,6 +296,7 @@ func TestMailSearchAddressesJudgeTheResolvedRecipient(t *testing.T) {
 // TestMailJobCredentialTargets: a job credential mails only its job's source session, its
 // plan's supervisor session and its caller (or only the caller when it has no source session).
 func TestMailJobCredentialTargets(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant(authz.PermSessionReplyOthers, authz.PermJobManageOthers) // a credential is not governed by permissions
 	send := func(tok, to string) (int, string) {
@@ -342,6 +347,7 @@ func (e *mailEnv) letter(t *testing.T, in jobstore.MailInput) int64 {
 
 // TestMailReadReplyAckCancelCells: GET / reply / ack / cancel on one letter, cell by cell.
 func TestMailReadReplyAckCancelCells(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	toSession := func() int64 { // alice's session mail from bob (sender bob, recipient alice's session)
@@ -417,6 +423,7 @@ func TestMailReadReplyAckCancelCells(t *testing.T) {
 // TestMailJobCredentialSeesOnlyItsJobsLetters: reads, answers and withdrawals of a job
 // credential are limited to the letters of its own job; readdress is closed.
 func TestMailJobCredentialSeesOnlyItsJobsLetters(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	mine := e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "alice",
@@ -450,6 +457,7 @@ func TestMailJobCredentialSeesOnlyItsJobsLetters(t *testing.T) {
 // TestMailListFilter: GET /v1/mail is the filter form — own letters need nothing, another
 // caller's appear only with the recipient type's .others permission.
 func TestMailListFilter(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	own := e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "alice", ToAddress: "session:" + e.sB, ToKind: jobstore.MailKindSession, ToID: e.sB})
@@ -486,6 +494,7 @@ func TestMailListFilter(t *testing.T) {
 // TestMailReaddress: a held letter is handed to a new address (judged against the NEW
 // recipient); a letter that is not held cannot be.
 func TestMailReaddress(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	status, body := e.req(t, mailTokAlice, "", "POST", "/v1/mail", map[string]any{"to": "topic:nothing-matches", "body": "lost letter"})
@@ -515,6 +524,7 @@ func TestMailReaddress(t *testing.T) {
 // server checked it exists, is live and is the caller's own; without it the letter is from the
 // caller.
 func TestMailOriginDerivation(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	send := func(sid string) (int, string) {
@@ -537,6 +547,7 @@ func TestMailOriginDerivation(t *testing.T) {
 
 // TestMailErrorStatuses: the mailbox's errors map to 429 / 413 / 400 / 404.
 func TestMailErrorStatuses(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	post := func(body map[string]any) int {
@@ -578,6 +589,7 @@ func TestMailErrorStatuses(t *testing.T) {
 // TestMailCeiling: a caller restricted to p1 mails sessions of p1, never p2 (404), and sees only
 // letters with an end inside its projects.
 func TestMailCeiling(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant(authz.PermSessionReplyOthers, authz.PermSessionReadOthers, authz.PermJobManageOthers)
 	send := func(to string) (int, string) {
@@ -615,6 +627,7 @@ func TestMailCeiling(t *testing.T) {
 // serve injects (core's instance) is the one the routes send through — its limits apply to
 // HTTP sends, and Mail() hands the same pointer back.
 func TestServerUsesTheInjectedMailbox(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	shared := mail.NewService(e.s.jobs.Meta(), e.s.relay)
@@ -640,6 +653,7 @@ func TestServerUsesTheInjectedMailbox(t *testing.T) {
 // TestMailSessionAddressPrefix: a session:<prefix> address resolves like --session: a unique
 // prefix delivers to the full id, several matches are 409 naming full ids, none is 404.
 func TestMailSessionAddressPrefix(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	send := func(to string) (int, string) {

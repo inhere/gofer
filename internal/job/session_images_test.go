@@ -10,6 +10,7 @@ import (
 )
 
 func TestSaySessionBlocksSendsImagesAfterText(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{ImageCapable: true, RecordBlocks: true})
 	created := submitSmokeSession(t, s, 20)
 	waitSessionTurn(t, s, created.ID, 1)
@@ -46,6 +47,7 @@ func TestSaySessionBlocksSendsImagesAfterText(t *testing.T) {
 }
 
 func TestSaySessionBlocksNotSupported(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{RecordBlocks: true})
 	created := submitSmokeSession(t, s, 20)
 	waitSessionTurn(t, s, created.ID, 1)
@@ -72,6 +74,7 @@ func TestSaySessionBlocksNotSupported(t *testing.T) {
 }
 
 func TestSessionAcceptsImagesUnknownJob(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	if _, err := s.SessionAcceptsImages("nope"); !errors.Is(err, ErrJobNotFound) {
 		t.Fatalf("err = %v, want ErrJobNotFound", err)
@@ -108,6 +111,7 @@ func newRemoteImageSession(t *testing.T, sender WorkerSelector, images bool) (*S
 }
 
 func TestRemoteSessionSaySessionBlocks(t *testing.T) {
+	t.Parallel()
 	imgs := []ImageInput{{Mime: "image/png", Data: []byte{1}}}
 
 	t.Run("worker reported image support", func(t *testing.T) {

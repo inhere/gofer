@@ -18,6 +18,7 @@ import (
 )
 
 func TestParseKnowledge(t *testing.T) {
+	t.Parallel()
 	report := "## 结果\nok\n\n## 发现但不碰\n- a.go：坏味道\n\n## 可复用经验\n\n- 改 schema 先跑迁移测试\n- Go 与 TS 两份解析器要同步\n  （共用一组用例）\n\n## 验收\n- 满足\n"
 	want := []string{"改 schema 先跑迁移测试", "Go 与 TS 两份解析器要同步 （共用一组用例）"}
 	if got := ParseKnowledge(report); !reflect.DeepEqual(got, want) {
@@ -68,6 +69,7 @@ func knowledgeServiceIn(t *testing.T, root, mode string) (*Service, string) {
 const knowledgeReport = "done\n\n## 可复用经验\n- lesson one\n- lesson two\n"
 
 func TestKnowledgeCaptureOnFinish(t *testing.T) {
+	t.Parallel()
 	t.Run("on: the delivery's items become pending candidates, once", func(t *testing.T) {
 		s, _ := knowledgeService(t, "on")
 		final := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "echo", Runner: "local", Prompt: knowledgeReport, Cwd: ".", TimeoutSec: 30})
@@ -104,6 +106,7 @@ func TestKnowledgeCaptureOnFinish(t *testing.T) {
 }
 
 func TestAcceptRejectMemoryCandidate(t *testing.T) {
+	t.Parallel()
 	s, _ := knowledgeService(t, "on")
 	if _, err := s.meta.AddMemoryCandidates("job-1", "self", []string{"lesson one", "lesson two", "lesson three"}, nil); err != nil {
 		t.Fatal(err)
@@ -176,6 +179,7 @@ func TestAcceptRejectMemoryCandidate(t *testing.T) {
 // the lesson does not reach the jobs of the other checkouts (gofer-opv5). A job at the
 // root of the tracker's own repository stays workspace-wide.
 func TestKnowledgeCaptureScopesCandidates(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, dir := range []string{
 		filepath.Join(root, ".gofer", "tracker"),  // the workspace tracker
@@ -207,6 +211,7 @@ func TestKnowledgeCaptureScopesCandidates(t *testing.T) {
 // TestAcceptMemoryCandidateInheritsScope: the accepted memory carries the candidate's
 // scope, except in the global scope, where memories belong to no repository.
 func TestAcceptMemoryCandidateInheritsScope(t *testing.T) {
+	t.Parallel()
 	s, _ := knowledgeService(t, "on")
 	add := func(text string) int64 {
 		t.Helper()

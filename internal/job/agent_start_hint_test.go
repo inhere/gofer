@@ -14,6 +14,7 @@ import (
 // `init` / `config validate` print. An agent without a known hint keeps the
 // original error untouched.
 func TestMissingAgentExecutableCarriesInstallHint(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	cfg := &config.Config{
 		Storage: config.StorageConfig{Root: root},
@@ -60,6 +61,7 @@ func TestMissingAgentExecutableCarriesInstallHint(t *testing.T) {
 }
 
 func TestIsExecutableNotFound(t *testing.T) {
+	t.Parallel()
 	if !isExecutableNotFound(&exec.Error{Name: "codex", Err: exec.ErrNotFound}) {
 		t.Fatal("exec.Error wrapping ErrNotFound must count as executable not found")
 	}

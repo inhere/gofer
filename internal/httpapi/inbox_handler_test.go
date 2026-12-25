@@ -79,6 +79,7 @@ func getInbox(t *testing.T, s *Server, token, query string) inboxRespBody {
 // a user cancel, a failure already continued or a continuation with an auto-resume leave the
 // inbox altogether (the follow-up carries the decision, nobody needs telling).
 func TestInboxTerminalJobColumns(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-done", Status: "done"})
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom"})
@@ -121,6 +122,7 @@ func TestInboxTerminalJobColumns(t *testing.T) {
 
 // The top-bar badge counts only the "action" column; fyi unread stays in unread.fyi.
 func TestInboxTotalUnreadCountsActionOnly(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-done", Status: "done"})
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom"})
@@ -135,6 +137,7 @@ func TestInboxTotalUnreadCountsActionOnly(t *testing.T) {
 
 // An explicit rule list is honoured for the job.failed kind too.
 func TestInboxCustomRuleMovesFailedJob(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, &config.InboxConfig{Rules: []config.InboxRule{
 		{ID: "all-fyi", Column: "fyi", Kinds: []string{"job.failed", "job.terminal"}, Priority: 10},
 	}})
@@ -149,6 +152,7 @@ func TestInboxCustomRuleMovesFailedJob(t *testing.T) {
 }
 
 func TestInboxDisabledAnswersNotFound(t *testing.T) {
+	t.Parallel()
 	off := false
 	s := inboxTestServer(t, &config.InboxConfig{Enabled: &off})
 	todayCall(t, s, http.MethodGet, "/v1/inbox", "tok-alice", nil, http.StatusNotFound, nil)
@@ -160,6 +164,7 @@ func TestInboxDisabledAnswersNotFound(t *testing.T) {
 }
 
 func TestInboxRefusesWorkerAndJobCredentials(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	jobToken := seedJobToken(t, s, "job-inbox", jobstore.JobCredentialMember, "")
 	for _, tok := range []string{"tok-w1", jobToken} {
@@ -170,6 +175,7 @@ func TestInboxRefusesWorkerAndJobCredentials(t *testing.T) {
 }
 
 func TestInboxStateIsPerCallerAndRevisionBound(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom"})
 	const key = "job.terminal:j-failed"
@@ -217,6 +223,7 @@ func TestInboxStateIsPerCallerAndRevisionBound(t *testing.T) {
 // A batch naming a key that is not in the caller's inbox is refused as a whole:
 // nothing is written, so the response and the stored state agree.
 func TestInboxStateBatchWithUnknownKeyWritesNothing(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom"})
 	const key = "job.terminal:j-failed"
@@ -238,6 +245,7 @@ func TestInboxStateBatchWithUnknownKeyWritesNothing(t *testing.T) {
 // Without keys, seen / clear act on every current item (optionally one column): the bulk
 // "mark all read" and "clear all" buttons, including items the caller never touched before.
 func TestInboxStateBulkWithoutKeys(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-done", Status: "done"})
 	seedInboxJob(t, s, jobstore.JobRecord{ID: "j-failed", Status: "failed", Error: "boom"})
@@ -260,6 +268,7 @@ func TestInboxStateBulkWithoutKeys(t *testing.T) {
 // GET /v1/inbox/rules: the directory reflects server.inbox.rules, rules_version on
 // /v1/inbox tracks it, and workers are refused.
 func TestInboxRulesDirectory(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	var def inbox.RuleDirectory
 	todayCall(t, s, http.MethodGet, "/v1/inbox/rules", "tok-alice", nil, http.StatusOK, &def)

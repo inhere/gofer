@@ -59,6 +59,7 @@ func jobCredentialRoutes(t *testing.T) []string {
 // TestJobCredentialCeilingMatrix: a job whose ceiling owner is restricted to p1 reads and
 // writes nothing of p2 through its credential, across the whole job-credential route set.
 func TestJobCredentialCeilingMatrix(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -114,6 +115,7 @@ func TestJobCredentialCeilingMatrix(t *testing.T) {
 // TestJobCredentialInScopeAndUnrestricted: the restricted job still reads its own project; a
 // job of an unrestricted owner (or of no recorded owner) is unchanged.
 func TestJobCredentialInScopeAndUnrestricted(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -149,6 +151,7 @@ func TestJobCredentialInScopeAndUnrestricted(t *testing.T) {
 // TestJobCredentialWithoutJobRowIsRefused: a credential whose job row is gone cannot be
 // attributed to an owner, so it is refused (fail closed) on every route.
 func TestJobCredentialWithoutJobRowIsRefused(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	seedCeilingWorld(t, s, "p1")
 	grantAll(s)

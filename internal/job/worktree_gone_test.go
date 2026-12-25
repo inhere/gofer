@@ -36,6 +36,7 @@ func leftoverWorktreeJob(t *testing.T) (*Service, JobResult, string) {
 // TestWorktreeStatusLeftoverDirectoryIsGone: a folder that is no longer the branch's
 // checkout reads as state=gone with no live state probed.
 func TestWorktreeStatusLeftoverDirectoryIsGone(t *testing.T) {
+	t.Parallel()
 	s, j, _ := leftoverWorktreeJob(t)
 	st, err := s.WorktreeStatus(j.ID)
 	if err != nil {
@@ -57,6 +58,7 @@ func TestWorktreeStatusLeftoverDirectoryIsGone(t *testing.T) {
 
 // TestWorktreeStatusLiveCheckoutHasNoState: a real checkout keeps exists=true.
 func TestWorktreeStatusLiveCheckoutHasNoState(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	j := submitAndWait(t, s, JobRequest{
@@ -73,6 +75,7 @@ func TestWorktreeStatusLiveCheckoutHasNoState(t *testing.T) {
 // sweep never deletes a folder git does not see as the branch's checkout, and leaves
 // the git worktree registration alone.
 func TestRetireWorktreeKeepsLeftoverDirectoryAndRegistration(t *testing.T) {
+	t.Parallel()
 	s, j, repo := leftoverWorktreeJob(t)
 	// The scenario that matters: nothing untracked to make the probe say "dirty", so
 	// only the checkout check can keep the folder (here git resolves it to the main

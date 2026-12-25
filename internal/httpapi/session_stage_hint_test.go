@@ -72,6 +72,7 @@ func heartbeatStage(t *testing.T, s *Server, sid, title string) *stagenote.Brief
 // heartbeat) carries the hint about a committed design doc whose issue has no flow — once per
 // issue.
 func TestSessionTurnCarriesTheDocHintOnce(t *testing.T) {
+	t.Parallel()
 	s, repo := newHintServer(t)
 	hintDoc(t, repo, "docs/design/2026-01-01-x-design.md", "gofer-941")
 
@@ -88,6 +89,7 @@ func TestSessionTurnCarriesTheDocHintOnce(t *testing.T) {
 // TestSessionReadNeverCarriesTheDocHint: GET /v1/sessions/{sid} is what the web reads; it stays
 // free of the hint (and of git) and never uses the session's chance up.
 func TestSessionReadNeverCarriesTheDocHint(t *testing.T) {
+	t.Parallel()
 	s, repo := newHintServer(t)
 	hintDoc(t, repo, "docs/design/a.md", "gofer-941")
 	hintDoc(t, repo, "docs/design/b.md", "gofer-942")
@@ -107,6 +109,7 @@ func TestSessionReadNeverCarriesTheDocHint(t *testing.T) {
 
 // TestSessionTurnHintSkipsAFlowedIssue: once the issue has a flow, the hint is gone.
 func TestSessionTurnHintSkipsAFlowedIssue(t *testing.T) {
+	t.Parallel()
 	s, repo := newHintServer(t)
 	hintDoc(t, repo, "docs/design/x.md", "gofer-941")
 	registerSessionInProject(t, s, "sess-hint-cccc", repo, "self")

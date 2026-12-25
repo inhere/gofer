@@ -64,6 +64,7 @@ func TestAuthCatalogFollowsRequestLanguage(t *testing.T) {
 // TestSettingsListFollowsRequestLanguage: the settings page's descriptions are in the
 // request language (zh-CN is the text the registry had before it moved into the catalog).
 func TestSettingsListFollowsRequestLanguage(t *testing.T) {
+	t.Parallel()
 	s := settingsTestServer(t)
 	get := func(path, lang string) []settingsItemDesc {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

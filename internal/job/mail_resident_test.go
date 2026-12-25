@@ -11,6 +11,7 @@ import (
 // mailbox tools work without an operator wiring them up) and its run carries the marker
 // the approval gate auto-allows a letter's answer on.
 func TestMailResidentRunGetsTheGoferMCP(t *testing.T) {
+	t.Parallel()
 	runReq := runner.Request{
 		Env: map[string]string{EnvJobToken: "tok-1", EnvJobBin: `C:\gofer\gofer.exe`, EnvServerAddr: "http://127.0.0.1:7777"},
 		// The agent definition lists a same-named server without a credential: it must be
@@ -71,6 +72,7 @@ func TestMailResidentRunGetsTheGoferMCP(t *testing.T) {
 // usable gofer MCP, so the session starts without one rather than with a half-working one,
 // and the gate allowance is not switched on.
 func TestMailResidentRunWithoutACredentialInjectsNothing(t *testing.T) {
+	t.Parallel()
 	runReq := runner.Request{Env: map[string]string{}, ACP: &runner.ACPRequest{}}
 	applyMailResidentRun(&runReq)
 	if len(runReq.ACP.MCPServers) != 0 {

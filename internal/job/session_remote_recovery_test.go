@@ -8,6 +8,7 @@ import (
 )
 
 func TestRemoteSessionTurnEventsReplayedOnReconnect(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newWorkerTestService(t, root, &stubWorkerRunner{})
 	result := JobResult{
@@ -77,6 +78,7 @@ func assertReplayedSessionEvent(t *testing.T, events []jobstore.JobEvent, eventT
 // the worker's report must put it back to awaiting_input, or the console treats it
 // as busy and refuses input until the idle timeout ends it.
 func TestRemoteSessionTurnZeroRestoredAfterAdoption(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newWorkerTestService(t, root, &stubWorkerRunner{})
 	session := JobResult{

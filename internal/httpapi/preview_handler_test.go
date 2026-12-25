@@ -58,6 +58,7 @@ func runningJob(t *testing.T, s *Server, id, owner string) {
 }
 
 func TestPreviewRoutesRefuseCallerWhoCannotSeeTheJob(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	runningJob(t, s, "job-bob", "bob")
 	lease, _, err := s.preview.Create(t.Context(), "job-bob", "bob", "127.0.0.1", appPort, 60, true)
@@ -89,6 +90,7 @@ func TestPreviewRoutesRefuseCallerWhoCannotSeeTheJob(t *testing.T) {
 }
 
 func TestPreviewOwnerLifecycle(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	runningJob(t, s, "job-bob", "bob")
 	runningJob(t, s, "job-bob2", "bob")
@@ -153,6 +155,7 @@ func TestPreviewOwnerLifecycle(t *testing.T) {
 }
 
 func TestPreviewCreateRejectsNonRunningAndDisabled(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	now := time.Now().Unix()
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{
@@ -182,6 +185,7 @@ func TestPreviewCreateRejectsNonRunningAndDisabled(t *testing.T) {
 
 // A job reaching a terminal state closes its previews through the hook the server registers.
 func TestPreviewClosedWhenJobEnds(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	res, err := s.jobs.Submit(job.JobRequest{
 		ProjectKey: "self", Agent: "exec", Runner: "local",
@@ -222,6 +226,7 @@ func previewPortBlock() int {
 }
 
 func TestPreviewListDecodesInTheClient(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	runningJob(t, s, "job-bob", "bob")
 	lease, _, err := s.preview.Create(t.Context(), "job-bob", "bob", "127.0.0.1", appPort, 60, true)
@@ -240,6 +245,7 @@ func TestPreviewListDecodesInTheClient(t *testing.T) {
 // Changing a lease: your own needs only read access to the job; someone else's needs the
 // job's owner or job.manage.others.
 func TestPreviewRevokeAndRenewPermissions(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	s.setDBGrants(grantsFor([]string{authz.PermJobReadOthers}))
 	runningJob(t, s, "job-bob", "bob")
@@ -295,6 +301,7 @@ func TestPreviewRevokeAndRenewPermissions(t *testing.T) {
 }
 
 func TestPreviewRevokeAndRenewRefuseCallerWhoCannotSeeTheJob(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	runningJob(t, s, "job-bob", "bob")
 	lease, _, err := s.preview.Create(t.Context(), "job-bob", "bob", "127.0.0.1", appPort, 600, true)
@@ -312,6 +319,7 @@ func TestPreviewRevokeAndRenewRefuseCallerWhoCannotSeeTheJob(t *testing.T) {
 }
 
 func TestPreviewRenewMovesExpiry(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	runningJob(t, s, "job-bob", "bob")
 	var created struct {
@@ -350,6 +358,7 @@ func errorCode(t *testing.T, resp *http.Response) (code string, params map[strin
 // The refusals a client branches on carry stable codes, so the console (err.<code>) and the
 // MCP tools render them in their own language.
 func TestPreviewRefusalsCarryErrorCodes(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	now := time.Now().Unix()
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{
@@ -424,6 +433,7 @@ func TestPreviewRefusalsCarryErrorCodes(t *testing.T) {
 // A job credential is not on the preview routes' whitelist: an agent inside a job cannot
 // open a bearer URL for itself (the MCP tools surface this refusal as is).
 func TestPreviewRoutesRefuseJobCredential(t *testing.T) {
+	t.Parallel()
 	s, appPort := previewServer(t)
 	tok := seedCredentialJob(t, s, "cred-job", "self", "bob")
 	for _, tc := range []struct {

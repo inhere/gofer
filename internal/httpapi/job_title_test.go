@@ -10,6 +10,7 @@ import (
 )
 
 func TestPatchJobTitle(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	created, status := createJob(t, s, testToken)
 	if status != http.StatusOK {

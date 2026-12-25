@@ -38,6 +38,7 @@ func newObserveServer(t *testing.T) (*Server, *settings.Service) {
 }
 
 func TestProactiveStewardReviewOnlyRecordsItsWrites(t *testing.T) {
+	t.Parallel()
 	s, set := newObserveServer(t)
 	stewTok := seedJobToken(t, s, "job-obs-steward", jobstore.JobCredentialSteward, "")
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "待巡检的事", "goal": "原目标"}, 200)

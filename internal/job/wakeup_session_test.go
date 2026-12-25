@@ -178,6 +178,7 @@ func TestWakeupSessionMergesChildren(t *testing.T) {
 // pass later ("a person just spoke", "the worker is away", "the server is draining")
 // keeps the receipt pending — it is never dropped and never reported as failed.
 func TestWakeupSessionKeepsPendingOnRetryableErrors(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		setup func(t *testing.T, s *Service, sender *recordingSessionSender, parent *jobEntry)

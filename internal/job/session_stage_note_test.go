@@ -32,6 +32,7 @@ func (f *fakeStageNoter) TurnNote(_ i18n.Lang, sids ...string) string {
 // first, unlike the needs-reply convention), after that convention and right before the
 // person's text, once per turn.
 func TestLocalSessionTurnsCarryTheStageLine(t *testing.T) {
+	t.Parallel()
 	const line = "[gofer · 流程] STAGE-NOTE-LINE"
 	s := newACPService(t, t.TempDir(), acptest.Options{EchoPrompt: true})
 	noter := &fakeStageNoter{line: line}
@@ -77,6 +78,7 @@ func TestLocalSessionTurnsCarryTheStageLine(t *testing.T) {
 // A turn gofer itself opened with the stage line (the remind level's "continue" turn) carries
 // that one line only: the per-turn line would repeat the same step (gofer-o37a).
 func TestRemindTurnCarriesOneStageLine(t *testing.T) {
+	t.Parallel()
 	const line = "[gofer · 流程] STAGE-NOTE-LINE"
 	s := newACPService(t, t.TempDir(), acptest.Options{EchoPrompt: true})
 	s.SetStageNotes(&fakeStageNoter{line: line})
@@ -110,6 +112,7 @@ func TestRemindTurnCarriesOneStageLine(t *testing.T) {
 
 // With no noter injected (the worker's own service) a session turn gets no stage line.
 func TestSessionWithoutStageNotesGetsNoLine(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{EchoPrompt: true})
 	j, err := s.Submit(JobRequest{
 		ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".",

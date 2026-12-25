@@ -8,6 +8,7 @@ import (
 // TestOpenTurnNeedsReply goes through the real route: the flag in the request is
 // stored on the turn and shown in the view; an absent flag reads false.
 func TestOpenTurnNeedsReply(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
 		"session_id": "sid-nr", "agent": "claude", "event": "SessionStart",

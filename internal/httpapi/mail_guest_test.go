@@ -38,6 +38,7 @@ func listIDs(t *testing.T, body string) map[int64]bool {
 }
 
 func TestGuestLetterVisibleToOwnerAndRootOnly(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	// Everybody holds the "others" permissions: they must not open this door.
 	e.grant(authz.PermSessionReplyOthers, authz.PermJobReadOthers, authz.PermSessionReadOthers)
@@ -90,6 +91,7 @@ func TestGuestLetterVisibleToOwnerAndRootOnly(t *testing.T) {
 }
 
 func TestGuestLetterCannotBeAnsweredWithMailReply(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant(authz.PermSessionReplyOthers)
 	id := guestLetterFor(t, e, "alice", e.sA)
@@ -105,6 +107,7 @@ func TestGuestLetterCannotBeAnsweredWithMailReply(t *testing.T) {
 }
 
 func TestGuestLetterVisibleToRoot(t *testing.T) {
+	t.Parallel()
 	s := recordingServerWith(t, config.ServerConfig{Callers: []config.CallerConfig{
 		{ID: "alice", Token: mailTokAlice},
 		{ID: "root", Token: "tok-m-root", CanAdmin: true},

@@ -11,6 +11,7 @@ import (
 )
 
 func TestWorkDispatchToIssue(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.SetTrackerStore(s.jobs.Meta())
 	meta := s.jobs.Meta()

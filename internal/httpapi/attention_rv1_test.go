@@ -26,6 +26,7 @@ func seedRelayTurn(t *testing.T, s *Server, sid string, needsReply bool, askedAg
 // enough one is 「等我」; /v1/today waiting, the inbox action column and total_unread agree,
 // and the job hold is still there.
 func TestWaitingCountEqualsListRV1(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedAgentJob(t, s, jobstore.JobRecord{ID: "j-held", Status: "awaiting_approval"})
 	seedRelayTurn(t, s, "s-ok", true, 900)
@@ -74,6 +75,7 @@ func TestWaitingCountEqualsListRV1(t *testing.T) {
 // TestRelayWaitingAckRV1 exercises the HTTP ack path end to end: a qualifying relay
 // turn is listed in today, then disappears after the user marks it read.
 func TestRelayWaitingAckRV1(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	seedRelayTurn(t, s, "s-ack", true, 900)
 

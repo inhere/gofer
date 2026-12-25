@@ -38,6 +38,7 @@ func readJobChangesDiff(t *testing.T, res JobResult) string {
 // commit list, done line, diff and scope check contain b.txt only; the branch base of
 // the worktree is the predecessor's.
 func TestContinuationBaselineWorktree(t *testing.T) {
+	t.Parallel()
 	for _, leftover := range []bool{false, true} {
 		name := "predecessor left nothing"
 		if leftover {
@@ -117,6 +118,7 @@ func TestContinuationBaselineWorktree(t *testing.T) {
 // TestContinuationBaselineCommittedLeftover: a leftover the continuation commits IS its
 // work: the commit is on its list and the file in its diff.
 func TestContinuationBaselineCommittedLeftover(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	shaA := payloadCommit(t, repo, "pa", "a.txt", "from the predecessor\n")
 	s := newWorktreeService(t, repo, t.TempDir())
@@ -142,6 +144,7 @@ func TestContinuationBaselineCommittedLeftover(t *testing.T) {
 // TestContinuationBaselinePlainCheckout: without a worktree the baseline is a
 // predecessor's end commit too, and it wins over the commit captured at start.
 func TestContinuationBaselinePlainCheckout(t *testing.T) {
+	t.Parallel()
 	repo, init := gitRepo(t)
 	shaA := payloadCommit(t, repo, "pa", "a.txt", "from the predecessor\n")
 	shaB := payloadCommit(t, repo, "pb", "b.txt", "from the continuation\n")
@@ -187,6 +190,7 @@ func TestContinuationBaselinePlainCheckout(t *testing.T) {
 
 // TestBaselineSHAIsValidated: the value ends up in git arguments, so only a commit id passes.
 func TestBaselineSHAIsValidated(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	for _, bad := range []string{"--output=x", "HEAD", "main..HEAD", "abc", "zzzzzzzz"} {
@@ -201,6 +205,7 @@ func TestBaselineSHAIsValidated(t *testing.T) {
 // TestBaselineSHAHoldRoundTrip: a held request keeps its baseline through the park and
 // the approval.
 func TestBaselineSHAHoldRoundTrip(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newHoldService(t, root, nil)
 	sha := strings.Repeat("ab", 20)
@@ -228,6 +233,7 @@ func TestBaselineSHAHoldRoundTrip(t *testing.T) {
 // continuation reject --resume makes) measures from the worktree base as before: no
 // baseline, WorktreeBaseSHA carried over.
 func TestNormalResumeKeepsWorktreeBase(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	first := payloadCommit(t, repo, "p1", "one.txt", "one\n")
 	second := payloadCommit(t, repo, "p2", "two.txt", "two\n")
@@ -259,6 +265,7 @@ func TestNormalResumeKeepsWorktreeBase(t *testing.T) {
 // TestTodoContinuationRequestSetsBaseline: the request the decision builds carries the
 // predecessor's end point — its worktree head, else its newest commit.
 func TestTodoContinuationRequestSetsBaseline(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	initGitRepo(t, root)
 	head := gitOutIn(t, root, "rev-parse", "HEAD")
@@ -288,6 +295,7 @@ func TestTodoContinuationRequestSetsBaseline(t *testing.T) {
 // family) and the predecessor left an unmerged worktree branch: the item's new worktree
 // starts at that branch, and continue_note says so.
 func TestFallbackWorktreeBasedOnPredecessorBranch(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	initGitRepo(t, root)
 	gitOutIn(t, root, "config", "user.email", "t@t")
@@ -345,6 +353,7 @@ func TestFallbackWorktreeBasedOnPredecessorBranch(t *testing.T) {
 // TestFallbackWorktreeBaseOnlyWhenUnmerged: nothing is based on a branch that is merged
 // already, or when the item does not run in a worktree.
 func TestFallbackWorktreeBaseOnlyWhenUnmerged(t *testing.T) {
+	t.Parallel()
 	s, root := newContinueService(t)
 	initGitRepo(t, root)
 	seedContinuePlan(t, s, func(td *jobstore.PlanTodo) { td.Assignee = "cx" })

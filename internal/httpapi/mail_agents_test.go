@@ -25,6 +25,7 @@ func mailEnvWithAgent(t *testing.T) *mailEnv {
 }
 
 func TestMailAgentsListing(t *testing.T) {
+	t.Parallel()
 	e := mailEnvWithAgent(t)
 	status, body := e.req(t, mailTokBob, "", "GET", "/v1/mail/agents", nil)
 	if status != http.StatusOK {
@@ -51,6 +52,7 @@ func TestMailAgentsListing(t *testing.T) {
 }
 
 func TestMailAgentEndWithoutASession(t *testing.T) {
+	t.Parallel()
 	e := mailEnvWithAgent(t)
 	status, body := e.req(t, mailTokBob, "", "POST", "/v1/mail/agents/suga/end?project=p1", map[string]any{})
 	if status != http.StatusNotFound {
@@ -59,6 +61,7 @@ func TestMailAgentEndWithoutASession(t *testing.T) {
 }
 
 func TestMailAgentSendRespectsTheCallerCeiling(t *testing.T) {
+	t.Parallel()
 	e := mailEnvWithAgent(t)
 	e.grant(authz.PermJobSubmit)
 	// carol's ceiling is project p1: a resident session in p2 is refused before anything is
@@ -79,6 +82,7 @@ func TestMailAgentSendRespectsTheCallerCeiling(t *testing.T) {
 	}
 }
 func TestMailAgentSendNeedsJobSubmit(t *testing.T) {
+	t.Parallel()
 	e := mailEnvWithAgent(t)
 	// No permissions at all: the agent address refuses before anything is stored.
 	e.grant()

@@ -12,6 +12,7 @@ import (
 // credential and every user-class caller are refused; a second report is a 409; the report
 // is then visible on GET /v1/jobs/{id}.
 func TestSubmitJobResult(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	tokA := seedCredentialJob(t, s, "res-job-a", "p1", "plain")

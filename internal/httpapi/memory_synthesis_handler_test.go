@@ -94,6 +94,7 @@ func TestMemorySynthesisReadEndpoints(t *testing.T) {
 
 // A job credential may read the metadata (and the result) but never the material snapshot.
 func TestMemorySynthesisDetailHidesSnapshotFromJobCredential(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	if err := s.jobs.Meta().InsertMemorySynthesisRun(jobstore.MemorySynthesisRun{ID: "ms-1", ProjectKey: "self", Day: "2026-10-28",
 		Status: "succeeded", InputDigest: "d", MaterialSchema: "daily-memory-materials.v1", StartedAt: 1,

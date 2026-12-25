@@ -13,6 +13,7 @@ import (
 // TestMessengerJobsHiddenByDefault keeps delivery bookkeeping out of ordinary
 // job lists while preserving an explicit --all escape hatch for operators.
 func TestMessengerJobsHiddenByDefault(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	visible := submitAndWait(t, s, JobRequest{ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"}, Cwd: ".", TimeoutSec: 30})

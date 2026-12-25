@@ -23,6 +23,7 @@ func submitSmokeSession(t *testing.T, s *Service, idle int) JobResult {
 }
 
 func TestInteractiveACPSessionThreeTurns(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	created := submitSmokeSession(t, s, 20)
 	waitSessionTurn(t, s, created.ID, 1)
@@ -59,6 +60,7 @@ func TestInteractiveACPSessionThreeTurns(t *testing.T) {
 }
 
 func TestInteractiveACPSessionIdleTimeout(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	created := submitSmokeSession(t, s, 1)
 	final, ok := s.WaitFor(created.ID, 5*time.Second)
@@ -68,6 +70,7 @@ func TestInteractiveACPSessionIdleTimeout(t *testing.T) {
 }
 
 func TestInteractiveACPSessionCancel(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	created := submitSmokeSession(t, s, 20)
 	waitSessionTurn(t, s, created.ID, 1)
@@ -84,6 +87,7 @@ func TestInteractiveACPSessionCancel(t *testing.T) {
 }
 
 func TestInteractiveACPSessionRecovery(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	seedRecoverableSession(t, s, root, "smoke-recovered", StatusAwaitingInput)

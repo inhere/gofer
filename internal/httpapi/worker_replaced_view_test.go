@@ -11,6 +11,7 @@ import (
 // TestWorkerViewShowsLastReplaced: GET /v1/workers/{id} carries the newest
 // worker.replaced observation, and nothing for a worker that was never replaced.
 func TestWorkerViewShowsLastReplaced(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newUpgradeServer(t, map[string]WorkerStatus{"w1": connectedWorker("linux", "amd64", 16)})
 	var view struct {
 		LastReplaced *workerReplacedView `json:"last_replaced"`
@@ -46,6 +47,7 @@ func TestWorkerViewShowsLastReplaced(t *testing.T) {
 // TestReplacedWarningAgesOut: a two-processes warning is shown for a day after its
 // last event; an older one (the duplicate process is gone) is not shown any more.
 func TestReplacedWarningAgesOut(t *testing.T) {
+	t.Parallel()
 	now := time.Unix(1_800_000_000, 0)
 	if !replacedIsRecent(now.Add(-time.Hour).Unix(), now) {
 		t.Fatal("an hour-old conflict must still be shown")

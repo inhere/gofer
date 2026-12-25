@@ -83,6 +83,7 @@ func TestSubmitMissingRunnerBeatsCeiling(t *testing.T) {
 // the same worktree again; once the worktree is gone the rerun is refused with the
 // continuation guard's error (HTTP 409) instead of running in the leftover directory.
 func TestRebuildContinuationRefusesGoneWorktree(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	first := submitAndWait(t, s, JobRequest{

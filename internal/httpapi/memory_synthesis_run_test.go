@@ -73,6 +73,7 @@ func decodeSynthRun(t *testing.T, body string) synthRunResp {
 // POST /v1/memory-syntheses/run drives the real wiring: it runs, reuses an unchanged day,
 // re-runs on force, and the run (with its result) is readable through the read routes.
 func TestRunMemorySynthesisEndpointRunsReusesAndForces(t *testing.T) {
+	t.Parallel()
 	r := synthServer(t, true, synthAnswer)
 	grantAll(r.s)
 
@@ -126,6 +127,7 @@ func TestRunMemorySynthesisEndpointRunsReusesAndForces(t *testing.T) {
 // Explicit runs are not held by daily_limit (default 1: force stays usable) but by the
 // manual ceiling; past it the answer is outcome "limited" with no run, not an HTTP error.
 func TestRunMemorySynthesisEndpointManualCeiling(t *testing.T) {
+	t.Parallel()
 	r := synthServer(t, true, synthAnswer)
 	grantAll(r.s)
 	for i := 0; i < config.DefaultSynthesisManualRuns; i++ {
@@ -142,6 +144,7 @@ func TestRunMemorySynthesisEndpointManualCeiling(t *testing.T) {
 
 // A model answer that cannot be parsed is a recorded failed run with the reason, not an HTTP error.
 func TestRunMemorySynthesisEndpointRecordsFailure(t *testing.T) {
+	t.Parallel()
 	r := synthServer(t, true, "no json here")
 	grantAll(r.s)
 	status, body := r.post(t, ceilTokPlain, map[string]any{"project": "p1"})
@@ -152,6 +155,7 @@ func TestRunMemorySynthesisEndpointRecordsFailure(t *testing.T) {
 }
 
 func TestRunMemorySynthesisEndpointRefusals(t *testing.T) {
+	t.Parallel()
 	t.Run("disabled", func(t *testing.T) {
 		r := synthServer(t, false, synthAnswer)
 		grantAll(r.s)

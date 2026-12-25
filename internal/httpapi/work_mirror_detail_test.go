@@ -14,6 +14,7 @@ import (
 // hold one of them, the sentence that says which repository has to sync. A mirrored issue
 // leaves no hint.
 func TestWorkDetailIssueMirrorHint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	w, err := s.jobs.Meta().CreateWorkItem(jobstore.WorkItemInput{Title: "镜像里没有", Source: jobstore.WorkOriginHuman})
 	if err != nil {

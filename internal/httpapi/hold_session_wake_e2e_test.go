@@ -23,6 +23,7 @@ import (
 // it runs and ends, and the Stop wait returns within seconds carrying the job-end notice,
 // without anybody replying on the web.
 func TestHeldJobFromSessionWakesTheStopWait(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)

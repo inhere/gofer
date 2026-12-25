@@ -74,6 +74,7 @@ func briefExpect(t *testing.T, s *Server, id string) string {
 // project; the job is linked under the step's name, the journal and the history say so, and a
 // second dispatch is refused only while the first job is unfinished.
 func TestStageDispatchToJob(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{})
 	id := startDispatchFlow(t, s, "feature")
 	path := "/v1/work-items/" + id + "/stage/dispatch"
@@ -118,6 +119,7 @@ func TestStageDispatchToJob(t *testing.T) {
 // TestStageDispatchUnfinishedNeedsAgain: an unfinished dispatch job of the step is 409 naming
 // the job; again=true hands the step out anyway.
 func TestStageDispatchUnfinishedNeedsAgain(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{})
 	id := startDispatchFlow(t, s, "small")
 	now := time.Now().Unix()
@@ -155,6 +157,7 @@ func TestStageDispatchUnfinishedNeedsAgain(t *testing.T) {
 // TestStageDispatchRefusals: a stale fingerprint, another step, an ended flow, verify / done
 // and a review step handed to a session are all refused before anything is submitted.
 func TestStageDispatchRefusals(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{})
 	id := startDispatchFlow(t, s, "small")
 	path := "/v1/work-items/" + id + "/stage/dispatch"
@@ -186,6 +189,7 @@ func TestStageDispatchRefusals(t *testing.T) {
 // TestStageDispatchReview: the review step goes to a job only, and the job is linked as a
 // review round (the role the review gate reads).
 func TestStageDispatchReview(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{})
 	id := startDispatchFlow(t, s, "feature")
 	// Put the flow on its review step (the design gate needs a document this fixture lacks).
@@ -216,6 +220,7 @@ func TestStageDispatchReview(t *testing.T) {
 // TestStageDispatchWorktreeOnlyOnDoing: worktree is honoured on the doing step and forced off
 // on the document steps.
 func TestStageDispatchWorktreeOnlyOnDoing(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{})
 	feat := startDispatchFlow(t, s, "feature")
 	body := dispatchBody("design", "")
@@ -230,6 +235,7 @@ func TestStageDispatchWorktreeOnlyOnDoing(t *testing.T) {
 // TestStageDispatchRunsThroughAdmission: the job goes through the same admission as POST /v1/jobs:
 // a runner the project does not allow is refused and nothing is linked.
 func TestStageDispatchRunsThroughAdmission(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{})
 	id := startDispatchFlow(t, s, "small")
 	body := dispatchBody("doing", "")
@@ -255,6 +261,7 @@ func TestStageDispatchRunsThroughAdmission(t *testing.T) {
 // TestStageDispatchNeedsJobSubmit: a caller without job.submit is 403 and, holding it, submits
 // as itself (the job's caller is the person, not the server).
 func TestStageDispatchNeedsJobSubmit(t *testing.T) {
+	t.Parallel()
 	s := dispatchServer(t, config.ServerConfig{
 		Callers: []config.CallerConfig{{ID: "alice", Token: "tok-alice"}},
 	})
@@ -287,6 +294,7 @@ func TestStageDispatchNeedsJobSubmit(t *testing.T) {
 // TestStageDispatchToSession: the text goes to the session as a letter, the session is attached to
 // the work item and the journal names it; an unknown session is 404 and nothing is recorded.
 func TestStageDispatchToSession(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	startSession(t, s, testToken, "stage-disp")
 	id := startDispatchFlow(t, s, "small")
@@ -329,6 +337,7 @@ func TestStageDispatchToSession(t *testing.T) {
 
 // TestStageDispatchHistoryLine: the journal line parses back into a dispatch event.
 func TestStageDispatchHistoryLine(t *testing.T) {
+	t.Parallel()
 	e := stage.ParseHistoryLine(jobstore.StageJournalLine{Text: "stage dispatch: plan job j-1", By: "human:a"})
 	if e.Kind != stage.HistDispatch || e.Step != "plan" || e.Job != "j-1" || e.By != "human:a" {
 		t.Fatalf("event = %+v", e)

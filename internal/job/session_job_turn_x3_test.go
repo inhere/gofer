@@ -43,6 +43,7 @@ func startTwoTurnSession(t *testing.T) (*Service, JobResult) {
 }
 
 func TestACPSessionRunnerKeepsProcessAcrossTurns(t *testing.T) {
+	t.Parallel()
 	s, first := startTwoTurnSession(t)
 	ops, ok := any(s).(sessionJobOps)
 	if !ok {
@@ -74,6 +75,7 @@ func TestACPSessionRunnerKeepsProcessAcrossTurns(t *testing.T) {
 }
 
 func TestACPSessionRunnerSeparatesTurnOutput(t *testing.T) {
+	t.Parallel()
 	s, first := startTwoTurnSession(t)
 	if first.TurnNo != 1 {
 		t.Fatalf("first turn number=%d", first.TurnNo)
@@ -86,6 +88,7 @@ func TestACPSessionRunnerSeparatesTurnOutput(t *testing.T) {
 }
 
 func TestSessionJobSayAndEndDriveSameSession(t *testing.T) {
+	t.Parallel()
 	s, first := startTwoTurnSession(t)
 	ops, ok := any(s).(sessionJobOps)
 	if !ok {

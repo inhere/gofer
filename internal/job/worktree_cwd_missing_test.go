@@ -18,6 +18,7 @@ import (
 // The repository is located from the nearest EXISTING ancestor instead and the sub-path is
 // created inside the new checkout — the same thing the `ref:` path does (mapCwd).
 func TestWorktreeMissingCwdRunsInMappedSubdir(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeService(t, repo, state)
@@ -50,6 +51,7 @@ func TestWorktreeMissingCwdRunsInMappedSubdir(t *testing.T) {
 // has no such directory, so a `git rev-parse` from the cwd fails while the job itself is
 // perfectly runnable — the worktree checkouts the base commit, where the directory is.
 func TestWorktreeCwdOnlyInBaseCommitRunsInCheckout(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	base := payloadCommit(t, repo, "with-sub", "sub/tracked.txt", "from the base commit\n")
 	if isDir(filepath.Join(repo, "sub")) {
@@ -84,6 +86,7 @@ func TestWorktreeCwdOnlyInBaseCommitRunsInCheckout(t *testing.T) {
 // `ref:` case and this one share the helper), and must not silently answer for a path
 // outside any checkout.
 func TestGitTopLevelWalksToExistingAncestor(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	missing := filepath.Join(repo, "not", "there", "yet")
 

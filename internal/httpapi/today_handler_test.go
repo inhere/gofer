@@ -58,6 +58,7 @@ func todayCall(t *testing.T, s *Server, method, path, token string, body any, wa
 }
 
 func TestTodayEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	// A work item that "needs me" is not a waiting fact; a job in needs_review is.
 	w := workCall(t, s, http.MethodPost, "/v1/work-items", testToken, map[string]any{"title": "等我拍板"}, 200)
@@ -87,6 +88,7 @@ func TestTodayEndpoint(t *testing.T) {
 }
 
 func TestTodayActionsAndHandled(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	todayCall(t, s, http.MethodPost, "/v1/today/actions", testToken, map[string]any{"card_key": "work:w1"}, 400, nil)
 	var h map[string]any
@@ -114,6 +116,7 @@ func TestTodayActionsAndHandled(t *testing.T) {
 }
 
 func TestTodayWorkerTokenRefused(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Token: testToken, Workers: map[string]config.WorkerAuthConfig{"w1": {Token: "w-token"}}})
 	todayCall(t, s, http.MethodGet, "/v1/today", "w-token", nil, 403, nil)
 	// The registered-but-disconnected worker is an offline runner alert.

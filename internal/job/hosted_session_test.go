@@ -11,6 +11,7 @@ import (
 // A hosted session has no idle timeout and no maximum length; Submit refuses the flag
 // without a persistent session or next to an explicit limit.
 func TestSubmitHostedSession(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newACPService(t, root, acptest.Options{})
 	base := JobRequest{ProjectKey: "self", Agent: "acpbot", Runner: "local", Cwd: ".", Prompt: "hi", TimeoutSec: 60}

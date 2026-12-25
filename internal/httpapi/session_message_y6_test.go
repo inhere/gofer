@@ -18,6 +18,7 @@ func (*y6Messenger) MessengerJob(string) (bool, string, int, string, string, err
 }
 
 func TestSessionMessageViaRelayWhenWaiting(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	register := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
@@ -36,6 +37,7 @@ func TestSessionMessageViaRelayWhenWaiting(t *testing.T) {
 }
 
 func TestSessionMessageViaMessengerJob(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
@@ -52,6 +54,7 @@ func TestSessionMessageViaMessengerJob(t *testing.T) {
 }
 
 func TestSessionMessageWithoutProjectExplains(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
@@ -74,6 +77,7 @@ func TestSessionMessageWithoutProjectExplains(t *testing.T) {
 }
 
 func TestSessionMessageOrderedPerSession(t *testing.T) {
+	t.Parallel()
 	// The server must serialize messages for one session; the implementation test
 	// uses the outbox order as the durable observable.
 	s := newTestServer(t, testToken, false)
@@ -95,6 +99,7 @@ func TestSessionMessageOrderedPerSession(t *testing.T) {
 }
 
 func TestSessionMessageFailureReported(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
 		"session_id": "msg-fail", "agent": "claude", "event": "SessionStart",
@@ -110,6 +115,7 @@ func TestSessionMessageFailureReported(t *testing.T) {
 // The Claude Code session name (and where it came from) round-trips through
 // register and heartbeat into the session view, and a rename wins.
 func TestSessionPeerNameSourceRoundTrip(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{
 		"session_id": "peer-src", "agent": "claude", "event": "SessionStart",
@@ -143,6 +149,7 @@ func TestSessionPeerNameSourceRoundTrip(t *testing.T) {
 // auto session becomes on (the next stops wait for the web) until the person types in
 // the terminal; an explicit off is left alone.
 func TestSessionMessageFollowsTheWeb(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	mode := func(sid string) string {

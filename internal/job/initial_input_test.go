@@ -3,6 +3,7 @@ package job
 import "testing"
 
 func TestInteractiveInitialInputUsesPromptAsSubmittedText(t *testing.T) {
+	t.Parallel()
 	if got := interactiveInitialInput("hello"); got != "hello\r" {
 		t.Fatalf("interactiveInitialInput = %q, want %q", got, "hello\r")
 	}

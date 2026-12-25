@@ -77,6 +77,7 @@ func TestJobNdjsonRawSidecarMasksGrantedSecrets(t *testing.T) {
 // held-back-tail masker, so a value split across two writes of the child's stdout is
 // still masked, and Close flushes what was held back.
 func TestNdjsonRawMaskerMasksValueSplitAcrossWrites(t *testing.T) {
+	t.Parallel()
 	var out nopCloseBuffer
 	raw := newSecretMasker(&out, []string{rawMaskSecret})
 	var stdout, stderr bytes.Buffer

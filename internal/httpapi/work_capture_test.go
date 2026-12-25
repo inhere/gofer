@@ -9,6 +9,7 @@ import (
 )
 
 func TestWorkItemsPatchCapturedRules(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	st := s.work.Store()
 	c, err := st.CaptureWorkItem(jobstore.CaptureInput{Text: "随手记", Kind: jobstore.WorkKindIdea, By: "human:t"})
@@ -48,6 +49,7 @@ func TestWorkItemsPatchCapturedRules(t *testing.T) {
 }
 
 func TestWorkItemsReportCannotMoveCaptured(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	c, err := s.work.Store().CaptureWorkItem(jobstore.CaptureInput{Text: "随手记", Kind: jobstore.WorkKindNote, By: "human:t"})
 	if err != nil {

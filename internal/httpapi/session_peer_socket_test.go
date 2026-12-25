@@ -12,6 +12,7 @@ import (
 // carry it, the server validates and stores it, and no session read serves it back —
 // an address is a capability, not display data.
 func TestSessionPeerSocketStoredNotServed(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	const sid = "peer-socket-http"
 	const socket = "/run/user/1000/cc-socks/4242.sock"

@@ -62,6 +62,7 @@ func TestSSEClosesWhenSessionReadGrantIsRevoked(t *testing.T) {
 }
 
 func TestAttachClosesWhenSessionAttachGrantIsRevoked(t *testing.T) {
+	t.Parallel()
 	s := gatesOpenServer(t)
 	registerSessionAs(t, s, "tok-alice", "sess-attach-revoke")
 	grant := createSessionGrant(t, s, "sess-attach-revoke", authz.PermJobAttach, 3600)

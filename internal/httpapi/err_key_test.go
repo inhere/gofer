@@ -40,6 +40,7 @@ func getErrWithLang(t *testing.T, s *Server, path, acceptLanguage string) (int, 
 // detail and the Chinese-era `error` phrase are byte-identical to what the handler
 // wrote before it was migrated; English carries no CJK anywhere.
 func TestKeyedErrorBodyFollowsRequestLanguage(t *testing.T) {
+	t.Parallel()
 	runnersCfg := map[string]config.RunnerConfig{
 		"old": {Type: "worker", WorkerID: "w-old"},
 		"off": {Type: "worker", WorkerID: "w-off"},

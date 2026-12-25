@@ -81,6 +81,7 @@ func fireTimerAndWait(t *testing.T, s *Service, rec jobstore.ScheduleRecord) Job
 // A timer run stamps the schedule and the trigger on the job, adds to run_count, and
 // leaves the schedule enabled below its limits.
 func TestScheduleTimerRunStampsJobAndCountsRun(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-stamp", []string{"go", "version"}, nil)
 	final := fireTimerAndWait(t, s, rec)
@@ -101,6 +102,7 @@ func TestScheduleTimerRunStampsJobAndCountsRun(t *testing.T) {
 // nothing and writes schedule.run_skipped naming that job; once it ends the next tick
 // runs. overlap=allow submits regardless.
 func TestScheduleOverlapSkipAndAllow(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-ov", []string{"sleep", "60"}, nil)
 	firstID, err := s.ScheduleDispatcher().FireTimer(nil, rec)
@@ -193,6 +195,7 @@ func healthRequestJSON(t *testing.T, cmd []string) string {
 // A run-now / webhook run is stamped with its schedule (so overlap sees it) but is
 // never counted: neither a run nor a failure, and a success does not clear a streak.
 func TestScheduleNonTimerTriggersAreNotCounted(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-nt", []string{"sh", "-c", "exit 3"}, nil)
 	_, _, _, _ = s.meta.IncScheduleFailure("sch-nt") // an existing streak of 1
@@ -217,6 +220,7 @@ func TestScheduleNonTimerTriggersAreNotCounted(t *testing.T) {
 // Failed / timeout add to the streak, done clears it, cancelled leaves it alone; the
 // streak reaching max_failures pauses the schedule and announces it exactly once.
 func TestScheduleFailureStreakPausesAndAnnouncesOnce(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-ff", []string{"sh", "-c", "exit 3"}, func(r *jobstore.ScheduleRecord) { r.MaxFailures = 3 })
 
@@ -265,6 +269,7 @@ func TestScheduleFailureStreakPausesAndAnnouncesOnce(t *testing.T) {
 
 // A timeout counts as a failure too.
 func TestScheduleTimeoutCountsAsFailure(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	raw, _ := json.Marshal(JobRequest{ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"sleep", "30"}, Cwd: ".", TimeoutSec: 1})
 	healthSchedule(t, s, "sch-to", []string{"true"}, func(r *jobstore.ScheduleRecord) { r.RequestJSON = string(raw) })
@@ -279,6 +284,7 @@ func TestScheduleTimeoutCountsAsFailure(t *testing.T) {
 
 // A job that parks in needs_review is finished work: it clears the streak.
 func TestScheduleNeedsReviewClearsStreak(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	raw, _ := json.Marshal(JobRequest{ProjectKey: "self", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"}, Cwd: ".", TimeoutSec: 60, Review: true})
 	healthSchedule(t, s, "sch-nr", []string{"true"}, func(r *jobstore.ScheduleRecord) { r.RequestJSON = string(raw) })
@@ -295,6 +301,7 @@ func TestScheduleNeedsReviewClearsStreak(t *testing.T) {
 // A run that cannot be submitted (here: the request is refused) is a failed run: it
 // writes schedule.run_failed, adds to the streak and can pause the schedule.
 func TestScheduleSubmitFailureCountsAndPauses(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	raw, _ := json.Marshal(JobRequest{ProjectKey: "noexec", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"}, Cwd: "."})
 	rec := healthSchedule(t, s, "sch-sf", []string{"true"}, func(r *jobstore.ScheduleRecord) {
@@ -318,6 +325,7 @@ func TestScheduleSubmitFailureCountsAndPauses(t *testing.T) {
 
 // A refused run-now does not touch the streak (only the ceiling refusal is recorded).
 func TestScheduleRunNowRefusalNotCounted(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-rn", []string{"true"}, nil)
 	req := JobRequest{ProjectKey: "noexec", Agent: "exec", Runner: "local", Cmd: []string{"go", "version"}, Cwd: "."}
@@ -335,6 +343,7 @@ func TestScheduleRunNowRefusalNotCounted(t *testing.T) {
 // max_runs: the Nth timer run stops the schedule (reason max_runs, one event); a later
 // tick of a schedule enabled again without a higher limit submits nothing.
 func TestScheduleMaxRunsStopsSchedule(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-mr", []string{"go", "version"}, func(r *jobstore.ScheduleRecord) { r.MaxRuns = 2 })
 	fireTimerAndWait(t, s, rec)
@@ -365,6 +374,7 @@ func TestScheduleMaxRunsStopsSchedule(t *testing.T) {
 
 // A `once` schedule uses no run-health fields: no overlap skip, no counters, no pause.
 func TestScheduleOnceIgnoresRunHealth(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	rec := healthSchedule(t, s, "sch-once", []string{"sh", "-c", "exit 3"}, func(r *jobstore.ScheduleRecord) {
 		r.ScheduleType = "once"
@@ -385,6 +395,7 @@ func TestScheduleOnceIgnoresRunHealth(t *testing.T) {
 // A ceiling refusal of a timer run is still recorded once as schedule.run_failed (the
 // behaviour the sweep had before the dispatcher), now also counted.
 func TestScheduleCeilingDenialRecordedAndCounted(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	cfg := *s.config()
 	cfg.Server.Callers = []config.CallerConfig{{ID: "ci-bot", Ceiling: &config.CallerCeiling{Projects: []string{"other"}}}}

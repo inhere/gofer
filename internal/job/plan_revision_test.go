@@ -38,6 +38,7 @@ func revTodoOf(t *testing.T, s *Service, id string) jobstore.PlanTodo {
 // R1: a done todo sent back with two replacements becomes revision and the chain reads
 // T -> a -> b -> its old successor.
 func TestRejectTodoWithTwoReplacesChainsThemInPlace(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	res, err := s.RejectTodo("rv-t", "  tests missing  ", []TodoSpec{{Title: "fix a"}, {Title: "fix b", Model: "m2"}}, "tester")
 	if err != nil {
@@ -79,6 +80,7 @@ func TestRejectTodoWithTwoReplacesChainsThemInPlace(t *testing.T) {
 
 // No replaces: one copy of the item takes its place, titled 「（返工）」, with the reason.
 func TestRejectTodoWithoutReplacesCopiesTheItem(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	res, err := s.RejectTodo("rv-t", "redo it", nil, "tester")
 	if err != nil {
@@ -97,6 +99,7 @@ func TestRejectTodoWithoutReplacesCopiesTheItem(t *testing.T) {
 }
 
 func TestRejectTodoRequiresANote(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	if _, err := s.RejectTodo("rv-t", "  ", nil, "tester"); !errors.Is(err, ErrRejectTodoNoteRequired) {
 		t.Fatalf("err = %v", err)
@@ -111,6 +114,7 @@ func TestRejectTodoRequiresANote(t *testing.T) {
 
 // HR-01: a successor that already started stops the send-back; nothing is rewritten.
 func TestRejectTodoRefusesWhenASuccessorStarted(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	if _, err := s.Meta().UpdateTodoStatus("rv-s", jobstore.TodoDoing, nil); err != nil {
 		t.Fatal(err)
@@ -133,6 +137,7 @@ func TestRejectTodoRefusesWhenASuccessorStarted(t *testing.T) {
 
 // A doing item can be sent back; one already sent back cannot, and neither can a pending one.
 func TestRejectTodoStatusRules(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	if _, err := s.Meta().UpdateTodoStatus("rv-t", jobstore.TodoDoing, nil); err != nil {
 		t.Fatal(err)
@@ -152,6 +157,7 @@ func TestRejectTodoStatusRules(t *testing.T) {
 // never starts a root by itself, so the send-back starts the replacement itself. Without
 // this the item would come back as an idle `pending` row nobody was told to run.
 func TestRejectTodoStartsAReplacementRoot(t *testing.T) {
+	t.Parallel()
 	s := newChainService(t, t.TempDir())
 	root := chainTodo("rv-root", "R", "ok")
 	root.Status = jobstore.TodoDone
@@ -172,6 +178,7 @@ func TestRejectTodoStartsAReplacementRoot(t *testing.T) {
 
 // A root WITHOUT an assignee stays parked: the send-back must not invent an assignee.
 func TestRejectTodoLeavesAnUnassignedRootPending(t *testing.T) {
+	t.Parallel()
 	s := newChainService(t, t.TempDir())
 	root := chainTodo("rv-root2", "R2", "")
 	root.Status = jobstore.TodoDone
@@ -188,6 +195,7 @@ func TestRejectTodoLeavesAnUnassignedRootPending(t *testing.T) {
 
 // A finished plan has work again once an item is sent back.
 func TestRejectTodoReopensADonePlan(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	none := ""
 	if _, err := s.Meta().UpdateTodoPatch("rv-s", jobstore.TodoPatch{Assignee: &none}); err != nil {
@@ -210,6 +218,7 @@ func TestRejectTodoReopensADonePlan(t *testing.T) {
 
 // HR-02: a revision item never satisfies a dependency, and does not hold a plan open.
 func TestRevisionIsNotDoneForDependenciesButDoesNotBlockCompletion(t *testing.T) {
+	t.Parallel()
 	rev := jobstore.PlanTodo{TodoID: "r", Status: jobstore.TodoRevision}
 	done := jobstore.PlanTodo{TodoID: "d", Status: jobstore.TodoDone}
 	succ := jobstore.PlanTodo{TodoID: "s", After: []string{"r"}}
@@ -230,6 +239,7 @@ func TestRevisionIsNotDoneForDependenciesButDoesNotBlockCompletion(t *testing.T)
 
 // The replacement's task book says why it exists and where the previous result is.
 func TestRevisedTodoHandoffNamesTheReasonAndTheOldJob(t *testing.T) {
+	t.Parallel()
 	s := revisionFixture(t)
 	res, err := s.RejectTodo("rv-t", "missing tests", nil, "tester")
 	if err != nil {
@@ -248,6 +258,7 @@ func TestRevisedTodoHandoffNamesTheReasonAndTheOldJob(t *testing.T) {
 
 // The review card's fingerprint goes stale when the job's result changes under it.
 func TestReviewFingerprintGoesStaleWhenTheResultChanges(t *testing.T) {
+	t.Parallel()
 	s := newChainService(t, t.TempDir())
 	rec := jobstore.JobRecord{ID: "job-fp", ProjectKey: "self", Agent: "ok", Runner: "local",
 		Status: StatusNeedsReview, UpdatedAt: 7, WorktreeBranch: "gofer/job-fp",

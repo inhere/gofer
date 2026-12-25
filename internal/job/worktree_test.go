@@ -60,6 +60,7 @@ func gitRepo(t *testing.T) (repo, head string) {
 }
 
 func TestEnsureWorktreeIgnoredIsLocalAndIdempotent(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	common := gitOutIn(t, repo, "rev-parse", "--git-common-dir")
 	exclude := filepath.Join(repo, filepath.FromSlash(common), "info", "exclude")
@@ -80,6 +81,7 @@ func TestEnsureWorktreeIgnoredIsLocalAndIdempotent(t *testing.T) {
 // the commit), not a raw `git worktree add` failure. The move of the default worktree
 // dir dropped this check once without any test noticing.
 func TestTempWorktreeRejectsUnknownCommit(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	const missing = "0123456789abcdef0123456789abcdef01234567"
 	_, err := prepareTempWorktree(context.Background(), repo, "job-ref-missing", missing, worktreeCreateOptions{})
@@ -198,6 +200,7 @@ func TestWorktreeRejectsNonGitCwd(t *testing.T) {
 // the job's cwd, so a nested checkout (the gofer-in-a-monorepo layout) forks its
 // OWN toplevel instead of the outer repository.
 func TestWorktreeNestedRepoUsesNearestToplevel(t *testing.T) {
+	t.Parallel()
 	outer, _ := gitRepo(t)
 	nested := filepath.Join(outer, "nested")
 	if err := os.MkdirAll(nested, 0o755); err != nil {
@@ -236,6 +239,7 @@ func TestWorktreeNestedRepoUsesNearestToplevel(t *testing.T) {
 // (t.TempDir() hands out /var/... and git answers /private/var/...), which is why
 // the whole worktree suite failed there while passing on Linux/Windows.
 func TestWorktreeSymlinkedProjectRoot(t *testing.T) {
+	t.Parallel()
 	real, _ := gitRepo(t)
 	link := filepath.Join(t.TempDir(), "repo-link")
 	if err := os.Symlink(real, link); err != nil {
@@ -265,6 +269,7 @@ func TestWorktreeSymlinkedProjectRoot(t *testing.T) {
 // relative sub-path: the job's process really starts in <worktree>/sub, not in the
 // worktree root and not in the parent checkout.
 func TestWorktreeMapsCwdSubpath(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	if err := os.MkdirAll(filepath.Join(repo, "sub"), 0o755); err != nil {
 		t.Fatal(err)
@@ -313,6 +318,7 @@ func TestWorktreeMapsCwdSubpath(t *testing.T) {
 // commit on its OWN branch in its OWN checkout, and the main checkout is left
 // untouched (no files, no HEAD move, no stray worktree bookkeeping).
 func TestWorktreeParallelJobsIsolated(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	shaA := payloadCommit(t, repo, "payload-a", "a.txt", "payload a\n")
 	shaB := payloadCommit(t, repo, "payload-b", "b.txt", "payload b\n")
@@ -390,6 +396,7 @@ func TestWorktreeParallelJobsIsolated(t *testing.T) {
 // COMMITTED work (base..HEAD) — the part a plain `git diff` of a clean checkout
 // misses — and that the --stat summary lands in the DB.
 func TestWorktreeDiffIncludesCommits(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	sha := payloadCommit(t, repo, "payload", "deliverable.txt", "committed deliverable\n")
 
@@ -429,6 +436,7 @@ func TestWorktreeDiffIncludesCommits(t *testing.T) {
 // the worktree env vars the job was started with. Without the guard env var it is a
 // no-op, so a normal `go test ./internal/job` run ignores it.
 func TestWorktreeEnvHelper(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("GOFER_WT_ENV_HELPER") != "1" {
 		return
 	}
@@ -441,6 +449,7 @@ func TestWorktreeEnvHelper(t *testing.T) {
 // GOFER_WORKTREE (checkout), GOFER_WORKTREE_BRANCH (gofer/<job-id>) and
 // GOFER_WORKTREE_BASE (the base SHA, not the ref name).
 func TestWorktreeEnvExported(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	exe, err := os.Executable()
 	if err != nil {
@@ -482,6 +491,7 @@ func TestWorktreeEnvExported(t *testing.T) {
 // branch when asked. A successful removal also stops the job row from advertising
 // a checkout that no longer exists.
 func TestWorktreeRmRefusesDirtyWithoutForce(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeService(t, repo, state)
@@ -525,6 +535,7 @@ func TestWorktreeRmRefusesDirtyWithoutForce(t *testing.T) {
 // whose deliverable is safe: the job row is pruned, the branch was merged into the
 // base branch, so both the worktree and the branch go away.
 func TestRetentionRemovesMergedWorktree(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	sha := payloadCommit(t, repo, "payload", "deliverable.txt", "merged deliverable\n")
 	state := t.TempDir()
@@ -566,6 +577,7 @@ func TestRetentionRemovesMergedWorktree(t *testing.T) {
 // when the job's branch is not merged into the base branch, pruning the job row
 // leaves the worktree and the branch intact.
 func TestRetentionKeepsUnmergedWorktree(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	sha := payloadCommit(t, repo, "payload", "deliverable.txt", "unmerged deliverable\n")
 	state := t.TempDir()
@@ -605,6 +617,7 @@ func TestRetentionKeepsUnmergedWorktree(t *testing.T) {
 }
 
 func TestMergeWorktreeRejectsRemoteRunner(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	final := submitAndWait(t, s, JobRequest{
@@ -622,6 +635,7 @@ func TestMergeWorktreeRejectsRemoteRunner(t *testing.T) {
 }
 
 func TestMergeWorktreeCleanupOthers(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	mk := func(fan int, file string) JobResult {
@@ -661,6 +675,7 @@ func TestMergeWorktreeCleanupOthers(t *testing.T) {
 // outside HEAD's ancestry, yet the live status must still read "merged" (the web
 // merge button keys off it).
 func TestWorktreeStatusMergedAfterSquash(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	// Production detects squash merges with `git merge-tree --write-tree` and, by
 	// design, degrades to "unmerged" on older git; only assert where it exists.
@@ -698,6 +713,7 @@ func TestWorktreeStatusMergedAfterSquash(t *testing.T) {
 // successful merge (the merge itself already landed), and --todo-done on a job with no
 // plan todo is a warning, not a failure.
 func TestMergeWorktreeClosingFlags(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	j := submitAndWait(t, s, JobRequest{
@@ -741,6 +757,7 @@ func TestMergeWorktreeClosingFlags(t *testing.T) {
 // scratch note) must not block a merge; only tracked changes do — git merge
 // itself refuses if an untracked file would be overwritten.
 func TestMergeWorktreeIgnoresUntrackedInMain(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	j := submitAndWait(t, s, JobRequest{

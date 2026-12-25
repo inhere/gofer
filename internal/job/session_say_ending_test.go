@@ -9,6 +9,7 @@ import (
 )
 
 func TestSessionJobSayRejectedAfterCancelOrEnd(t *testing.T) {
+	t.Parallel()
 	for _, ending := range []string{"cancel", "end"} {
 		t.Run(ending, func(t *testing.T) {
 			s := newACPService(t, t.TempDir(), acptest.Options{})

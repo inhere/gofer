@@ -10,6 +10,7 @@ import (
 // alone, whatever OS wrote the path — a container worker writes `/d/...`, the Windows host
 // `D:\...` or `D:/...` (gofer-0eks: git on the host cannot follow a container's gitdir).
 func TestCheckoutAdminNameReadsForeignGitdir(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"gitdir: /d/work/repo/.git/worktrees/job-a\n":    "job-a",
 		"gitdir: D:/work/repo/.git/worktrees/job-b\n":    "job-b",
@@ -34,6 +35,7 @@ func TestCheckoutAdminNameReadsForeignGitdir(t *testing.T) {
 // TestForeignCheckoutFallsBackToAdminDirUnderTop: when git cannot resolve the checkout
 // (its gitdir points at a path of another OS), the stamp is still found under top.
 func TestForeignCheckoutFallsBackToAdminDirUnderTop(t *testing.T) {
+	t.Parallel()
 	top := t.TempDir()
 	admin := filepath.Join(top, ".git", "worktrees", "job-x")
 	if err := os.MkdirAll(admin, 0o755); err != nil {

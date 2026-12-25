@@ -12,6 +12,7 @@ import (
 // threshold run puts one card in the action column under the attention class, and one
 // successful run removes it again (design 2026-11-14 §5).
 func TestInboxServerHealthCard(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	stub := &failingProbe{err: errors.New("low disk space: 200MiB free")}
 	runner := healthcheck.New(3, healthcheck.Check{Name: healthcheck.CheckDisk, Probe: stub.probe})
@@ -57,6 +58,7 @@ func TestInboxServerHealthCard(t *testing.T) {
 // against the plain HTTP surface: a caller without any extra permission still sees it is
 // only about the server's own parts (no project, no job).
 func TestInboxServerHealthCardHasNoRefs(t *testing.T) {
+	t.Parallel()
 	s := inboxTestServer(t, nil)
 	runner := healthcheck.New(1, healthcheck.Check{Name: healthcheck.CheckStorage, Probe: func() error { return errors.New("readonly database") }})
 	runner.RunOnce()

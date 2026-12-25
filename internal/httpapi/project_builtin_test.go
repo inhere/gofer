@@ -121,6 +121,7 @@ func TestEditingBuiltinDefaultWritesItIntoTheConfig(t *testing.T) {
 }
 
 func TestWorkOneShotProjectChooser(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{Projects: map[string]config.ProjectConfig{
 		"open":      {HostPath: "/open"},
 		"claudeish": {HostPath: "/c", AllowedAgents: []string{"claude"}},

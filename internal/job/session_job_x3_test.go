@@ -9,6 +9,7 @@ import (
 )
 
 func TestSessionJobStateMachineTransitions(t *testing.T) {
+	t.Parallel()
 	var req JobRequest
 	if err := json.Unmarshal([]byte(`{"project_key":"self","agent":"acpbot","session":true,"idle_timeout_sec":17,"max_session_sec":90}`), &req); err != nil {
 		t.Fatal(err)
@@ -55,6 +56,7 @@ func TestSessionJobStateMachineTransitions(t *testing.T) {
 }
 
 func TestSessionJobPersistsAwaitingInputAndTurnMetadata(t *testing.T) {
+	t.Parallel()
 	input := `{"status":"awaiting_input","session":true,"turn_no":2,"idle_timeout_sec":17,"max_session_sec":90,"idle_deadline_at":12345}`
 	var result JobResult
 	if err := json.Unmarshal([]byte(input), &result); err != nil {
@@ -90,6 +92,7 @@ func TestSessionJobPersistsAwaitingInputAndTurnMetadata(t *testing.T) {
 }
 
 func TestSessionJobEmitsTurnLifecycleEvents(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{})
 	for _, event := range []string{"job.turn_started", "job.turn_ended", "job.awaiting_input"} {
 		if !mirroredEventTypes[event] {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestValidateSourceSessionRequiresTrustedMatchingContext(t *testing.T) {
+	t.Parallel()
 	db, err := jobstoretest.Open(t, filepath.Join(t.TempDir(), "gofer.db"))
 	assert.NoErr(t, err)
 	defer db.Close()

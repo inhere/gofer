@@ -18,6 +18,7 @@ import (
 // TestResolveCommitRef covers the three spellings a template may name — a branch, a tag
 // and an abbreviated sha — plus the refusal of something that is not a commit.
 func TestResolveCommitRef(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	payload := payloadCommit(t, repo, "feat", "f.txt", "payload\n")
 	gitOutIn(t, repo, "tag", "v1.0.0", head)
@@ -45,6 +46,7 @@ func TestResolveCommitRef(t *testing.T) {
 // TestFetchCommitFetchesFromRemote proves a machine whose clone lacks the commit (the
 // worker case) gets it from the default remote before the temporary checkout is created.
 func TestFetchCommitFetchesFromRemote(t *testing.T) {
+	t.Parallel()
 	remote := t.TempDir()
 	gitOutIn(t, remote, "init", "-q", "--bare", "-b", "main")
 
@@ -75,6 +77,7 @@ func TestFetchCommitFetchesFromRemote(t *testing.T) {
 // the job fails with the actionable reason (push it, or check on the server's own runner)
 // instead of running some other tree.
 func TestFetchCommitReportsUnpushedCommit(t *testing.T) {
+	t.Parallel()
 	remote := t.TempDir()
 	gitOutIn(t, remote, "init", "-q", "--bare", "-b", "main")
 	origin, _ := gitRepo(t)
@@ -104,6 +107,7 @@ func TestFetchCommitReportsUnpushedCommit(t *testing.T) {
 // detached checkout of the requested commit (not the main checkout, not HEAD), and that
 // checkout is GONE once the job is done — this mode has no deliverable to keep.
 func TestRefJobRunsInTempCheckoutAndCleansUp(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	// A commit that is NOT the checkout's HEAD: a job that ignores ref would report HEAD.
 	target := payloadCommit(t, repo, "candidate", "c.txt", "candidate\n")
@@ -131,6 +135,7 @@ func TestRefJobRunsInTempCheckoutAndCleansUp(t *testing.T) {
 
 // TestRefJobFailureStillCleansUp: a failing job leaves no checkout behind either.
 func TestRefJobFailureStillCleansUp(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	state := t.TempDir()
 	s := newWorktreeService(t, repo, state)
@@ -148,6 +153,7 @@ func TestRefJobFailureStillCleansUp(t *testing.T) {
 // TestRefAndWorktreeAreMutuallyExclusive: one is a throwaway detached checkout, the other
 // a branch meant to be delivered — a request for both is refused before anything is made.
 func TestRefAndWorktreeAreMutuallyExclusive(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	_, err := s.Submit(JobRequest{
@@ -163,6 +169,7 @@ func TestRefAndWorktreeAreMutuallyExclusive(t *testing.T) {
 // terminal path is the same finish(), and shutdown/cancel must not be the one branch that
 // skips it (gofer-bgkk: those leftovers were never reclaimed).
 func TestRefJobCancelStillCleansUp(t *testing.T) {
+	t.Parallel()
 	repo, head := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	res, err := s.Submit(JobRequest{

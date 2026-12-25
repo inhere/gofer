@@ -27,6 +27,7 @@ const samplePlan = "# 方案\n\n格式示例：\n```gofer-todos\n- title: quoted
 	"```\n"
 
 func TestParsePlanTodos(t *testing.T) {
+	t.Parallel()
 	specs, err := ParsePlanTodos(samplePlan)
 	assert.NoErr(t, err)
 	assert.Len(t, specs, 5) // the LAST block wins, not the quoted example
@@ -53,6 +54,7 @@ func TestParsePlanTodos(t *testing.T) {
 }
 
 func TestBuildTodoImport(t *testing.T) {
+	t.Parallel()
 	specs, err := ParsePlanTodos(samplePlan)
 	assert.NoErr(t, err)
 	items, err := BuildTodoImport(specs, "codex")
@@ -89,6 +91,7 @@ func TestBuildTodoImport(t *testing.T) {
 }
 
 func TestPlannerGuidanceCarriesRulesAndFormat(t *testing.T) {
+	t.Parallel()
 	for _, want := range []string{PlanRules, "```" + PlanTodosFence, "检查点", "待确认问题"} {
 		assert.True(t, strings.Contains(PlannerGuidance, want), want)
 	}
@@ -104,6 +107,7 @@ func TestPlannerGuidanceCarriesRulesAndFormat(t *testing.T) {
 // TestSkillQuotesPlanRules keeps the gofer-usage skill on the single source: its plan
 // section quotes PlanRules verbatim.
 func TestSkillQuotesPlanRules(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("..", "..", "skills", "gofer-usage", "references", "plans-workflows.md"))
 	assert.NoErr(t, err)
 	assert.True(t, strings.Contains(string(b), "```\n"+PlanRules+"\n```"), "skills/gofer-usage/references/plans-workflows.md must quote job.PlanRules verbatim")

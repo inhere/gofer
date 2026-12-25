@@ -10,6 +10,7 @@ import (
 )
 
 func TestWantsGoferAskOnlyForResidentSessions(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		req  JobRequest
@@ -29,6 +30,7 @@ func TestWantsGoferAskOnlyForResidentSessions(t *testing.T) {
 }
 
 func TestApplyGoferAskRunInjectsTheNarrowGoferMCP(t *testing.T) {
+	t.Parallel()
 	runReq := runner.Request{
 		Env: map[string]string{EnvJobToken: "tok-1", EnvJobBin: "/opt/gofer", EnvServerAddr: "http://127.0.0.1:7777", "GOFER_JOB_ID": "j1"},
 		ACP: &runner.ACPRequest{MCPServers: []runner.ACPMCPServer{{Name: stewardMCPName, Command: "stale"}, {Name: "db", Command: "db-mcp"}}},
@@ -62,6 +64,7 @@ func TestApplyGoferAskRunInjectsTheNarrowGoferMCP(t *testing.T) {
 }
 
 func TestApplyGoferAskRunWithoutACredentialInjectsNothing(t *testing.T) {
+	t.Parallel()
 	runReq := runner.Request{Env: map[string]string{}, ACP: &runner.ACPRequest{}}
 	applyGoferAskRun(&runReq)
 	if len(runReq.ACP.MCPServers) != 0 || runReq.Env[goferAskEnv] != "" {
@@ -72,6 +75,7 @@ func TestApplyGoferAskRunWithoutACredentialInjectsNothing(t *testing.T) {
 // A resident ACP session is advertised the gofer_ask MCP; a one-shot ACP job is not (it is
 // unattended: a question would park it until its timeout).
 func TestSessionJobGetsGoferAskOneShotDoesNot(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{EnvPrint: []string{EnvJobToken, goferAskEnv, "GOFER_STEWARD"}})
 
 	sess := stewardSession(t, s, false)
@@ -101,6 +105,7 @@ func TestSessionJobGetsGoferAskOneShotDoesNot(t *testing.T) {
 // hub job's credential: GOFER_JOB_ID, and with it the gofer MCP's job id, must be the hub
 // job's, never the local one (the credential only reaches its own job).
 func TestWorkerReentryUsesTheHubJobIDForTheJobEnv(t *testing.T) {
+	t.Parallel()
 	s := newACPService(t, t.TempDir(), acptest.Options{EnvPrint: []string{EnvJobToken, "GOFER_JOB_ID", goferAskEnv}})
 	const hubID = "hub-job-20261117-000000-abcd1234"
 	res, err := s.Submit(JobRequest{
@@ -130,6 +135,7 @@ func TestWorkerReentryUsesTheHubJobIDForTheJobEnv(t *testing.T) {
 // The MCP entry built for a session takes its job id from the run env, so the hub id above
 // is what the gofer_ask child is started with.
 func TestGoferAskMCPCarriesTheEnvJobID(t *testing.T) {
+	t.Parallel()
 	runReq := runner.Request{
 		Env: map[string]string{EnvJobToken: "tok", EnvJobBin: "/opt/gofer", "GOFER_JOB_ID": "hub-1"},
 		ACP: &runner.ACPRequest{},

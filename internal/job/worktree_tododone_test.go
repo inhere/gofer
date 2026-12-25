@@ -34,6 +34,7 @@ func todoWorktreeJob(t *testing.T, s *Service, file string) JobResult {
 // merge — with the default note `<branch> 合入 <main short sha>` or the operator's — and
 // tells the plan chain (a paused plan records plan.advance_paused for the change).
 func TestMergeWorktreeTodoDone(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, note string
 	}{
@@ -78,6 +79,7 @@ func TestMergeWorktreeTodoDone(t *testing.T) {
 // step — the todo keeps its status and note, no comment is posted, nothing is cleaned up
 // and the plan is not told anything changed.
 func TestMergeWorktreeConflictLeavesTodoAlone(t *testing.T) {
+	t.Parallel()
 	repo, _ := gitRepo(t)
 	s := newWorktreeService(t, repo, t.TempDir())
 	j := todoWorktreeJob(t, s, "other.txt")

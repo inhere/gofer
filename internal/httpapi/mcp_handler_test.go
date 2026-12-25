@@ -60,6 +60,7 @@ func TestListMCPServersShowsNamesNotValues(t *testing.T) {
 // POST /v1/mcp-servers/{name}/test probes from the server's machine and reports the
 // tools; a failure is a 200 with ok=false and the reason.
 func TestMCPServerProbeEndpoint(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	bin := testcmd.Path(t)
 	cfg := &config.Config{

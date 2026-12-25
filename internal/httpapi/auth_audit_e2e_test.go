@@ -10,6 +10,7 @@ import (
 )
 
 func TestAuthAuditSessionGrantAndDeniedRequest(t *testing.T) {
+	t.Parallel()
 	s := gatesOpenServer(t)
 	registerSessionAs(t, s, "tok-alice", "sess-audit")
 	grant := createSessionGrant(t, s, "sess-audit", authz.PermTunnelOpen, 3600)
@@ -56,6 +57,7 @@ func TestAuthAuditSessionGrantAndDeniedRequest(t *testing.T) {
 }
 
 func TestAuthAuditSessionGrantNotCountedWhenAnotherSourceHoldsPermission(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "root", Token: "tok-root", CanAdmin: true},
@@ -85,6 +87,7 @@ func TestAuthAuditSessionGrantNotCountedWhenAnotherSourceHoldsPermission(t *test
 }
 
 func TestAuthAuditGrantLifecycle(t *testing.T) {
+	t.Parallel()
 	s := authTestServer(t)
 	resp := do(t, s, http.MethodPost, "/v1/auth/grants", "tok-root", map[string]any{
 		"subject": "caller:alice", "pattern": authz.PermTunnelOpen,

@@ -11,6 +11,7 @@ import (
 // imports it (G022), and every type a config list accepts must be one the wakeup
 // matcher can actually subscribe to (design 2026-11-03 回执事件).
 func TestWakeupEventCatalogCoversChildEvents(t *testing.T) {
+	t.Parallel()
 	pairs := map[string]string{
 		config.WakeupChildEventTerminal:           EventJobTerminal,
 		config.WakeupChildEventNeedsReview:        EventJobNeedsReview,

@@ -17,6 +17,7 @@ import (
 // A socks preset runs as a hosted forward like any other: the registration shows the
 // dynamic rule, and each connection dials the target its client asked for.
 func TestServerHostedSOCKSForward(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Token: testToken})
 	s.SetTunnelPresets(openTestStore(t, t.TempDir()))
 	var mu sync.Mutex
@@ -73,6 +74,7 @@ func TestServerHostedSOCKSForward(t *testing.T) {
 // A socks listener has no authentication, so a preset binding it to a non-loopback
 // address is refused when it is saved, not when it is started.
 func TestTunnelPresetRejectsNonLoopbackSOCKS(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfg(t, config.ServerConfig{Token: testToken})
 	s.SetTunnelPresets(openTestStore(t, t.TempDir()))
 	put := do(t, s, http.MethodPut, "/v1/tunnels/presets/open", testToken, map[string]any{
@@ -85,6 +87,7 @@ func TestTunnelPresetRejectsNonLoopbackSOCKS(t *testing.T) {
 }
 
 func TestParseForwarderSpecsAcceptsSOCKS(t *testing.T) {
+	t.Parallel()
 	got, err := parseForwarderSpecs([]forwarderSpecBody{{Network: "socks", LocalPort: 1080}, {Network: "tcp", LocalPort: 1502, Target: "10.20.1.5:502"}})
 	if err != nil {
 		t.Fatal(err)

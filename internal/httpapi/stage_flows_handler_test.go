@@ -73,6 +73,7 @@ func TestStageListFiltersByCallerScope(t *testing.T) {
 // TestStageListParams: status / q / limit / offset and the extra row fields over HTTP; a bad
 // value is 400 and the bare call keeps the old shape (in-progress flows, all of them).
 func TestStageListParams(t *testing.T) {
+	t.Parallel()
 	s := newTestServerCfgWith(t, config.ServerConfig{Token: testToken}, nil)
 	var a, b stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-31", "project": "self", "title": "Search Me"}, http.StatusCreated, &a)

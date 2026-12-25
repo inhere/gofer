@@ -5,6 +5,7 @@ import "testing"
 // The config view echoes MCP server URLs and the update source URLs; a credential in them
 // (user:pass@ or a ?token= query value) must never reach the page.
 func TestRedactConfigURL(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"":                                      "",
 		"https://mcp.example.com/sse":           "https://mcp.example.com/sse",

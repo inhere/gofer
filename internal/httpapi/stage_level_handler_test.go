@@ -11,6 +11,7 @@ import (
 )
 
 func TestStageLevelIsOnlyForAPerson(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	registerSessionInProject(t, s, "sess-level-aaaa", "/ws/a", "self")
 	var v stageViewBody
@@ -47,6 +48,7 @@ func TestStageLevelIsOnlyForAPerson(t *testing.T) {
 }
 
 func TestStageReportOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-22", "template": "small", "project": "self"}, http.StatusCreated, &v)
@@ -107,6 +109,7 @@ func stageCardOf(t *testing.T, s *Server, workID string) (kind, subtype, class s
 // card's route removes it, and sending the flow back puts it on the previous step with the
 // card gone.
 func TestStageReviewCardLifecycleOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-31", "template": "feature", "project": "self", "title": "login"}, http.StatusCreated, &v)
@@ -160,6 +163,7 @@ func moveStage(t *testing.T, s *Server, workID string, to int) {
 
 // A step whose gate nobody can judge here is an attention card with approve and back.
 func TestStageNeedsHumanCardOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-32", "template": "small", "project": "self", "title": "export"}, http.StatusCreated, &v)
@@ -177,6 +181,7 @@ func TestStageNeedsHumanCardOverHTTP(t *testing.T) {
 // The review card goes through the same notice record as the session cards (waitnotice): the
 // source lists it with its class and the work item's title.
 func TestStageCardReachesTheWaitingNoticeSource(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	var v stageViewBody
 	stageCall(t, s, http.MethodPost, "/v1/work-items/stage", map[string]any{"issue": "gofer-33", "template": "feature", "project": "self", "title": "billing"}, http.StatusCreated, &v)

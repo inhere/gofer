@@ -13,6 +13,7 @@ import (
 // registered session, owned by another caller, or none at all) is an invalid request
 // that also matches ErrNotifyTargetRejected, while the message text stays as it was.
 func TestNotifyTargetRefusalIsIdentifiable(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	svc := newTestService(t, root)
 	_, err := svc.meta.UpsertAgentSession(jobstore.AgentSession{

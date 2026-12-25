@@ -136,6 +136,7 @@ func TestTriggerEngineAdmitsThroughTheOwnersLivePermissions(t *testing.T) {
 // config file. The write and dry-run endpoints refuse it and an unrelated server write
 // keeps the file's triggers.
 func TestTriggersAreFileOnly(t *testing.T) {
+	t.Parallel()
 	yamlText, _ := triggerFixtureYAML(t)
 	s, cr, cfgPath := newConfigWriteTestServer(t, yamlText, agent.NoopDetector{})
 	before := readFile(t, cfgPath)

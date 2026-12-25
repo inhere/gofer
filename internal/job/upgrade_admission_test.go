@@ -8,6 +8,7 @@ import (
 )
 
 func TestUpgradeAdmissionTimeoutAndRestore(t *testing.T) {
+	t.Parallel()
 	s := new(Service)
 	permit, err := s.BeginUpgradeWork()
 	if err != nil {
@@ -39,6 +40,7 @@ func TestUpgradeAdmissionTimeoutAndRestore(t *testing.T) {
 }
 
 func TestUpgradeAdmissionWaitsForProducer(t *testing.T) {
+	t.Parallel()
 	s := new(Service)
 	permit, err := s.BeginUpgradeWork()
 	if err != nil {

@@ -15,6 +15,7 @@ func (r *remindSayer) SaySession(id, text string) error { r.id, r.text = id, tex
 // A flow registered under a resident ACP job's own agent session id still gets its remind
 // "continue" delivered, through `job say` to the job.
 func TestStageRemindReachesJobByAgentSessionID(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	st := s.jobs.Meta()
 	const uuid = "52155a55-0d5b-4c0e-9a77-3b1f0c2d4e66"

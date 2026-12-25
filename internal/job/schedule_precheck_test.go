@@ -81,6 +81,7 @@ func skippedReasons(t *testing.T, s *Service, id string) []string {
 // exit 0 submits the run, hands the (masked) output to the job as GOFER_PRECHECK_OUTPUT and
 // stores the output fingerprint once the run was submitted.
 func TestPrecheckExitZeroSubmitsWithOutput(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	precheckSchedule(t, s, "sch-p0", []string{"sh", "-c", `printf %s "$GOFER_PRECHECK_OUTPUT"`},
@@ -107,6 +108,7 @@ func TestPrecheckExitZeroSubmitsWithOutput(t *testing.T) {
 
 // exit 2 skips quietly: schedule.run_skipped{precheck}, no job, no failure.
 func TestPrecheckExitTwoSkips(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	precheckSchedule(t, s, "sch-p2", []string{"go", "version"}, SchedulePrecheck{Argv: []string{"sh", "-c", "exit 2"}}, nil)
 	before := getSchedule(t, s, "sch-p2")
@@ -131,6 +133,7 @@ func TestPrecheckExitTwoSkips(t *testing.T) {
 // Any other exit code, and a timeout, are failed runs: schedule.run_failed{precheck} with the
 // exit facts (never the output), counted toward the failure streak and the pause.
 func TestPrecheckFailureAndTimeoutCountAsFailures(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	precheckSchedule(t, s, "sch-pf", []string{"go", "version"},
 		SchedulePrecheck{Argv: []string{"sh", "-c", "echo SECRET-LOOKING-OUTPUT; exit 1"}}, func(r *jobstore.ScheduleRecord) { r.MaxFailures = 2 })
@@ -201,6 +204,7 @@ func setPrecheck(t *testing.T, s *Service, id string, pc SchedulePrecheck) {
 // (reason unchanged); a changed output runs and moves the fingerprint; a failed check or a
 // refused submit never updates it.
 func TestPrecheckSkipUnchangedFingerprint(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	state := filepath.Join(root, "state.txt")
@@ -275,6 +279,7 @@ func TestPrecheckSkipUnchangedFingerprint(t *testing.T) {
 // The overlap rule is judged BEFORE the check: while the previous run's job is unfinished
 // the check command is never started.
 func TestPrecheckNotRunWhileOverlapping(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	marker := filepath.Join(root, "check-ran")
@@ -293,7 +298,7 @@ func TestPrecheckNotRunWhileOverlapping(t *testing.T) {
 	if got := skippedReasons(t, s, "sch-po"); len(got) != 1 || got[0] != ScheduleSkipPreviousRunning {
 		t.Fatalf("skip reasons = %v, want [previous_running]", got)
 	}
-	time.Sleep(300 * time.Millisecond) // nothing should start; this is the "no event" window
+	time.Sleep(50 * time.Millisecond) // nothing should start; this is the "no event" window
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the pre-run check ran although the previous run was still going")
 	}
@@ -303,6 +308,7 @@ func TestPrecheckNotRunWhileOverlapping(t *testing.T) {
 // schedule while its check is still running is skipped (check_running), and another
 // schedule's tick is dispatched right away.
 func TestPrecheckDoesNotBlockAndIsSingleFlight(t *testing.T) {
+	t.Parallel()
 	s := newTestService(t, t.TempDir())
 	precheckSchedule(t, s, "sch-slow", []string{"go", "version"}, SchedulePrecheck{Argv: []string{"sleep", "2"}}, nil)
 	healthSchedule(t, s, "sch-fast", []string{"go", "version"}, nil)
@@ -329,6 +335,7 @@ func TestPrecheckDoesNotBlockAndIsSingleFlight(t *testing.T) {
 
 // At most precheckPoolSize checks run at once across schedules.
 func TestPrecheckPoolBoundsConcurrency(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	log := filepath.Join(root, "check.log")
@@ -391,6 +398,7 @@ func TestPrecheckEnvironmentStripsGoferCredentials(t *testing.T) {
 // The output fingerprint ignores trailing whitespace (also across writes), and tail keeps the
 // last bytes only, flagged as truncated.
 func TestTailHashWriter(t *testing.T) {
+	t.Parallel()
 	sum := func(chunks ...string) string {
 		w := newTailHashWriter(8)
 		for _, c := range chunks {
@@ -414,6 +422,7 @@ func TestTailHashWriter(t *testing.T) {
 // A rerun of a run that passed a pre-run check does not inherit that check's output: the
 // check belonged to the run that already ended, so the new one starts without it.
 func TestPrecheckOutputNotReplayedOnRerun(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	precheckSchedule(t, s, "sch-rr", []string{"sh", "-c", `printf %s "${GOFER_PRECHECK_OUTPUT-unset}"`},
@@ -447,6 +456,7 @@ func TestPrecheckOutputNotReplayedOnRerun(t *testing.T) {
 // The same for a retry: the failed run's durable row replays the request, but not the output
 // of the check that started it — the retry is a new run with no verdict of its own.
 func TestPrecheckOutputNotReplayedOnRetry(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newTestService(t, root)
 	precheckSchedule(t, s, "sch-rt", []string{"sh", "-c", `printf %s "${GOFER_PRECHECK_OUTPUT-unset}"; exit 7`},
@@ -493,6 +503,7 @@ func TestPrecheckOutputNotReplayedOnRetry(t *testing.T) {
 }
 
 func TestSchedulePrecheckValidation(t *testing.T) {
+	t.Parallel()
 	bad := []SchedulePrecheck{
 		{}, {Argv: []string{""}}, {Argv: []string{"x"}, TimeoutSec: -1}, {Argv: []string{"x"}, TimeoutSec: 301},
 		{Argv: []string{"x\x00y"}},

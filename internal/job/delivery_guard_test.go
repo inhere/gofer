@@ -15,6 +15,7 @@ import (
 // live the main branch stays untouched and the result names that job; once it has ended
 // the same delivery merges.
 func TestDeliverMergeRefusedWhileOtherJobLive(t *testing.T) {
+	t.Parallel()
 	s, repo, j := mergeFixture(t)
 	// The setup job's own terminal hooks (auto delivery reads the project config) must be
 	// done before the config is changed under them.

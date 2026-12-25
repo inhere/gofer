@@ -24,6 +24,7 @@ func seedMirrorMemories(t *testing.T, meta *jobstore.Store, keys ...string) {
 }
 
 func TestMemoryFindingsEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	s.SetTrackerStore(meta)
@@ -54,6 +55,7 @@ func TestMemoryFindingsEndpoint(t *testing.T) {
 
 // The model-written suggestion queue is gone: its routes no longer exist.
 func TestMemorySuggestionRoutesAreGone(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	for _, c := range []struct{ method, path string }{
 		{http.MethodGet, "/v1/memory-suggestions"},
@@ -69,6 +71,7 @@ func TestMemorySuggestionRoutesAreGone(t *testing.T) {
 
 // 「待整理」 archive: an archive tombstone, so clones move their copy to the archive file.
 func TestTrackerMemoryArchiveEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	s.SetTrackerStore(meta)
@@ -97,6 +100,7 @@ func TestTrackerMemoryArchiveEndpoint(t *testing.T) {
 
 // 「待整理」 keep: unflag clears the flags of a mirrored memory.
 func TestTrackerMemoryUnflagEndpoint(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	meta := s.jobs.Meta()
 	s.SetTrackerStore(meta)

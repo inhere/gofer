@@ -54,6 +54,7 @@ func registerSessionPost(t *testing.T, s *Server, sid string) string {
 // marks it delivered in the same request, so the next registration does not. Reading the session
 // view leaves the notice owed, and moving the seat to another session tells that one once more.
 func TestSeatContinuationNoticeOnceOnRegistration(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	x := seatJSON(t, s, ceilTokPlain, "", "POST", "/v1/seats", map[string]any{
 		"project_key": "p1", "name": "dev", "purpose": "pr review", "charter": "be careful",

@@ -25,6 +25,7 @@ func settingsTestServer(t *testing.T) *Server {
 // TestSettingsRoutesRequireTheService: a server without the settings service answers 503
 // instead of panicking, like the other optional services.
 func TestSettingsRoutesRequireTheService(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	resp := do(t, s, http.MethodGet, "/v1/settings", testToken, nil)
 	if resp.StatusCode != http.StatusServiceUnavailable {
@@ -36,6 +37,7 @@ func TestSettingsRoutesRequireTheService(t *testing.T) {
 // a validated value, the audit row carries the key and a digest, and a DELETE brings the
 // default back.
 func TestSettingsCrud(t *testing.T) {
+	t.Parallel()
 	s := settingsTestServer(t)
 
 	resp := do(t, s, http.MethodGet, "/v1/settings", testToken, nil)
@@ -123,6 +125,7 @@ func TestSettingsCrud(t *testing.T) {
 // TestSettingsExportImport: the export carries the modified keys only; an import preview
 // reports the differences without writing, and the real import writes the valid keys.
 func TestSettingsExportImport(t *testing.T) {
+	t.Parallel()
 	s := settingsTestServer(t)
 	if resp := do(t, s, http.MethodPut, "/v1/settings/"+settings.KeyWorkShortSessionMaxPrompts, testToken, map[string]any{"value": 3}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("put = %d", resp.StatusCode)
@@ -178,6 +181,7 @@ func TestSettingsExportImport(t *testing.T) {
 // TestSettingsPermissions: reading needs settings.read, writing needs settings.write, and a
 // restricted caller with every permission still cannot write a server-global setting.
 func TestSettingsPermissions(t *testing.T) {
+	t.Parallel()
 	s := recordingServerWith(t, config.ServerConfig{
 		Callers: []config.CallerConfig{
 			{ID: "alice", Token: "tok-alice"},
@@ -241,6 +245,7 @@ func TestSettingsPermissions(t *testing.T) {
 // caller without a ceiling behaves exactly as before — the token holder reads and writes
 // with its own permissions, nothing is filtered.
 func TestSettingsUnrestrictedCallerUnchanged(t *testing.T) {
+	t.Parallel()
 	s := settingsTestServer(t)
 	resp := do(t, s, http.MethodPut, "/v1/settings/"+settings.KeyWorkShortSessionMaxMinutes, testToken, map[string]any{"value": 15})
 	if resp.StatusCode != http.StatusOK {

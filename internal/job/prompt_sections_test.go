@@ -34,6 +34,7 @@ func sectionsCfg() *config.Config {
 }
 
 func TestInjectAcceptanceSection(t *testing.T) {
+	t.Parallel()
 	cfg := sectionsCfg()
 	// The 「交付约定」 section (auto mode adds it to an acceptance job) is covered below.
 	cfg.Projects["self"] = config.ProjectConfig{ScopeDiscipline: config.ScopeDisciplineOff, KnowledgeCapture: config.ScopeDisciplineOff}
@@ -113,6 +114,7 @@ func TestTodoDispatchCarriesAcceptance(t *testing.T) {
 }
 
 func TestInjectScopeDisciplineSection(t *testing.T) {
+	t.Parallel()
 	withMode := func(mode string) *config.Config {
 		cfg := sectionsCfg()
 		cfg.Projects["self"] = config.ProjectConfig{ScopeDiscipline: mode}
@@ -199,6 +201,7 @@ func TestInjectScopeDisciplineSection(t *testing.T) {
 }
 
 func TestInjectKnowledgeCaptureLine(t *testing.T) {
+	t.Parallel()
 	withModes := func(scope, knowledge string) *config.Config {
 		cfg := sectionsCfg()
 		cfg.Projects["self"] = config.ProjectConfig{ScopeDiscipline: scope, KnowledgeCapture: knowledge}

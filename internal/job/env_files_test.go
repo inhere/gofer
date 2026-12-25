@@ -137,6 +137,7 @@ func TestSubmitEnvFilesSecretIsolation(t *testing.T) {
 }
 
 func TestSubmitRemoteRejectsEnvFiles(t *testing.T) {
+	t.Parallel()
 	s := newWorkerTestService(t, t.TempDir(), &stubWorkerRunner{})
 	_, err := s.Submit(JobRequest{
 		ProjectKey: "self", Agent: "exec", Runner: "remote-w1",

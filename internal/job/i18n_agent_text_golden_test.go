@@ -85,6 +85,7 @@ func agentTextOutputs(t *testing.T, lang i18n.Lang) map[string]string {
 }
 
 func TestAgentTextGolden(t *testing.T) {
+	t.Parallel()
 	for _, lang := range i18n.Supported() {
 		t.Run(string(lang), func(t *testing.T) {
 			update := os.Getenv("GOFER_GOLDEN_UPDATE") != ""
@@ -125,6 +126,7 @@ func TestAgentTextGolden(t *testing.T) {
 // TestAgentTextEnglishIsComplete: every Chinese line has an English counterpart, so
 // the two renderings have the same shape (same number of lines).
 func TestAgentTextEnglishIsComplete(t *testing.T) {
+	t.Parallel()
 	zh := agentTextOutputs(t, i18n.ZhCN)
 	en := agentTextOutputs(t, i18n.EN)
 	for name, z := range zh {

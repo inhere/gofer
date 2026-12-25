@@ -68,6 +68,7 @@ func annServer(t *testing.T) (*Server, string) {
 }
 
 func TestAnnotationRoutesOverHTTP(t *testing.T) {
+	t.Parallel()
 	s, _ := annServer(t)
 	st := s.jobs.Meta()
 	item, err := st.CreateWorkItem(jobstore.WorkItemInput{Title: "t", ProjectKey: "self", By: "human:a"})
@@ -126,6 +127,7 @@ func TestAnnotationRoutesOverHTTP(t *testing.T) {
 // The quote a person selects is the rendered text: inline code, bold and link labels arrive
 // without their markdown markers, and the annotation must still be accepted.
 func TestAnnotationAcceptsAQuoteFromTheRenderedDocument(t *testing.T) {
+	t.Parallel()
 	s, repo := annServer(t)
 	doc := "# Design\n\n## Storage\nrun `gofer stage done` **once** and read [the guide](../guide.md) before moving on.\n"
 	annCommit(t, repo, "docs/design/y.md", doc)
@@ -149,6 +151,7 @@ func TestAnnotationAcceptsAQuoteFromTheRenderedDocument(t *testing.T) {
 }
 
 func TestReviewRoundsAndDocDiffOverHTTP(t *testing.T) {
+	t.Parallel()
 	s, repo := annServer(t)
 	st := s.jobs.Meta()
 	c1 := annGit(t, repo, "rev-parse", "HEAD")
@@ -190,6 +193,7 @@ func TestReviewRoundsAndDocDiffOverHTTP(t *testing.T) {
 // A review `back` over HTTP carries the round's open annotations into the journal and the
 // stage view counts them.
 func TestStageBackOverHTTPCarriesAnnotations(t *testing.T) {
+	t.Parallel()
 	s, _ := annServer(t)
 	t.Cleanup(s.Drain) // the feedback goes out in its own goroutine (G051)
 	st := s.jobs.Meta()
@@ -238,6 +242,7 @@ func TestStageBackOverHTTPCarriesAnnotations(t *testing.T) {
 }
 
 func TestAnnotationRoutesRespectTheCallerCeilingAndJobCredentials(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	grantAll(s)
 	root := s.projects.Config().Storage.Root

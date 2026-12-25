@@ -20,6 +20,7 @@ func (b *nopCloseBuffer) Close() error { b.closed = true; return nil }
 // The masker replaces every value, also one split across writes or written a byte at
 // a time, and flushes the held-back tail on Close.
 func TestSecretMasker(t *testing.T) {
+	t.Parallel()
 	const secret = "s3cr3t-token-value"
 	for name, chunks := range map[string][]string{
 		"one write":    {"before " + secret + " after\n"},
@@ -133,6 +134,7 @@ func TestJobSecretRefusals(t *testing.T) {
 // maskSecrets is the pure form of the stream masker: longest value first, empty values
 // skipped, nothing to do without values.
 func TestMaskSecrets(t *testing.T) {
+	t.Parallel()
 	if got := maskSecrets("a ab abc", []string{"ab", "abc", ""}); got != "a *** ***" {
 		t.Fatalf("maskSecrets = %q", got)
 	}

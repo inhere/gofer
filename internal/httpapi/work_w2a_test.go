@@ -43,6 +43,7 @@ func w2aServer(t *testing.T) (*Server, string) {
 }
 
 func TestWorkSummarizeEndpointFillsFieldsAndSuggestions(t *testing.T) {
+	t.Parallel()
 	s, id := w2aServer(t)
 	// A person already wrote the goal, so the model's goal must come back as a suggestion.
 	workCall(t, s, http.MethodPatch, "/v1/work-items/"+id, testToken, map[string]any{"goal": "我写的目标"}, 200)
@@ -117,6 +118,7 @@ func TestWorkSummarizeEndpointFillsFieldsAndSuggestions(t *testing.T) {
 }
 
 func TestWorkSummarizeRefusals(t *testing.T) {
+	t.Parallel()
 	s, id := w2aServer(t)
 	s.work.SetOneShot(stubOneShot{check: errors.New("agent claude 不存在")})
 	workCall(t, s, http.MethodPost, "/v1/work-items/"+id+"/summarize", testToken, nil, 409)
@@ -145,6 +147,7 @@ func summarizerStatusOf(t *testing.T, s *Server) summarizerResp {
 }
 
 func TestWorkSummarizerStatusShowsEffectiveDefaults(t *testing.T) {
+	t.Parallel()
 	s, _ := w2aServer(t)
 	st := summarizerStatusOf(t, s)
 	if !st.Status.Available || st.Status.Agent != "claude" || !st.Status.Enabled {
@@ -159,6 +162,7 @@ func TestWorkSummarizerStatusShowsEffectiveDefaults(t *testing.T) {
 }
 
 func TestPutConfigWorkWritesAndHotApplies(t *testing.T) {
+	t.Parallel()
 	yamlText, _, _ := configWriteFixture(t)
 	s, cr, cfgPath := newConfigWriteTestServer(t, yamlText, fixedDetector{"claude": true, "mytool": true})
 	_ = cr
@@ -207,6 +211,7 @@ func TestPutConfigWorkWritesAndHotApplies(t *testing.T) {
 }
 
 func TestWorkSummarizeAndSuggestionsRefuseJobCredential(t *testing.T) {
+	t.Parallel()
 	s, id := w2aServer(t)
 	_ = id
 	// A route a job credential may not reach is refused before any handler runs.
@@ -219,6 +224,7 @@ func TestWorkSummarizeAndSuggestionsRefuseJobCredential(t *testing.T) {
 }
 
 func TestWorkOneShotCheckExplainsWhyAnAgentCannotSummarize(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{Agents: map[string]config.AgentConfig{
 		"cheap":    {Type: agent.TypeCLIAgent, Command: "cheap", Args: []string{"{{prompt}}"}, ReadOnlyArgs: []string{"--ro"}},
 		"no-ro":    {Type: agent.TypeCLIAgent, Command: "x", Args: []string{"{{prompt}}"}},
@@ -246,6 +252,7 @@ func TestWorkOneShotCheckExplainsWhyAnAgentCannotSummarize(t *testing.T) {
 }
 
 func TestSummarizerJobRequestIsReadOnlyWithoutRules(t *testing.T) {
+	t.Parallel()
 	req := summarizerJobRequest(work.OneShotRequest{ProjectKey: "p", Agent: "omp", Prompt: "x", Args: []string{"--no-session"}})
 	if !req.ReadOnly || !req.NoRules || req.Runner != config.BuiltinLocalRunner || len(req.Tags) != 1 || req.Tags[0] != job.WorkSummarizerJobTag {
 		t.Fatalf("summarizer job request = %+v", req)
@@ -253,6 +260,7 @@ func TestSummarizerJobRequestIsReadOnlyWithoutRules(t *testing.T) {
 }
 
 func TestWorkToTodoEndpoint(t *testing.T) {
+	t.Parallel()
 	s, id := w2aServer(t)
 	post := func(body any, want int) map[string]any {
 		t.Helper()
@@ -286,6 +294,7 @@ func TestWorkToTodoEndpoint(t *testing.T) {
 }
 
 func TestWorkAttachJobSessionShowsBothWays(t *testing.T) {
+	t.Parallel()
 	s, id := w2aServer(t)
 	if err := s.jobs.Meta().UpsertJob(jobstore.JobRecord{ID: "job-acp-0001", ProjectKey: "p", Agent: "claude-acp", Runner: "local", Status: "awaiting_input", StartedAt: 1, UpdatedAt: 2}); err != nil {
 		t.Fatal(err)

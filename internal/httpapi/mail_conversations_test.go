@@ -57,6 +57,7 @@ func convOf(t *testing.T, body, addrA, addrB string) mailConversationView {
 // title, else agent + project), a job's title (else `job <short id>`), a caller's capture box —
 // and a party nobody can describe is left without one.
 func TestMailLetterPersonas(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	toS := func(sid string) int64 {
@@ -120,6 +121,7 @@ func TestMailLetterPersonas(t *testing.T) {
 // whichever way they went and whatever thread they were in, with the counts and the newest
 // letter.
 func TestMailConversationsAggregate(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	// An older conversation: alice's session and her own job.
@@ -189,6 +191,7 @@ func TestMailConversationsAggregate(t *testing.T) {
 // project of a conversation's parties (either end), and `total` counts the matching conversations
 // before paging, so a counter can ask the server for one row and still say how many there are.
 func TestMailConversationsProjectAndTotal(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	// bob's box → alice's p1 session, alice → bob's p2 session, and bob's p2 session → alice's p1
@@ -265,6 +268,7 @@ func TestMailConversationsProjectAndTotal(t *testing.T) {
 // TestMailConversationsPermission: the aggregation is the listing's filter — a letter the caller
 // may not see neither counts nor names its parties.
 func TestMailConversationsPermission(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "alice",
@@ -297,6 +301,7 @@ func TestMailConversationsPermission(t *testing.T) {
 
 // TestMailConversationPeerWith: ?peer=&with= returns exactly one conversation, oldest first.
 func TestMailConversationPeerWith(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "bob",
@@ -346,6 +351,7 @@ func TestMailConversationPeerWith(t *testing.T) {
 // TestMailListUnrestrictedCallerUnchanged: for a caller with no ceiling the listing still shows
 // exactly her own letters, with the fields it always had — the persona is purely additive.
 func TestMailListUnrestrictedCallerUnchanged(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	own := e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "alice",
@@ -390,6 +396,7 @@ func TestMailListUnrestrictedCallerUnchanged(t *testing.T) {
 // TestMailConversationID: a conversation has one stable short id derived from its key, so the
 // same pair of people always gets the same id whichever way their letters went.
 func TestMailConversationID(t *testing.T) {
+	t.Parallel()
 	key := mailConversationKey(mailParty{Address: "session:s1"}, mailParty{Address: "caller:bob"})
 	one := mailConversationID(key)
 	swapped := mailConversationID(mailConversationKey(mailParty{Address: "caller:bob"}, mailParty{Address: "session:s1"}))
@@ -411,6 +418,7 @@ func TestMailConversationID(t *testing.T) {
 // `?conv=<id>` reads that one conversation — a 404 when the caller has no such conversation,
 // which is the same answer as a letter the caller may not read.
 func TestMailConversationByID(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	e.letter(t, jobstore.MailInput{FromKind: jobstore.MailKindCaller, FromCaller: "bob",
@@ -484,6 +492,7 @@ func TestMailConversationByID(t *testing.T) {
 // — the letters of that conversation this caller sent are dropped by box=in, so the store pages
 // must not count them.
 func TestMailConversationPaging(t *testing.T) {
+	t.Parallel()
 	e := newMailEnv(t)
 	e.grant()
 	path := "/v1/mail?peer=caller:bob&with=session:" + e.sA

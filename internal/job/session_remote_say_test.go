@@ -26,6 +26,7 @@ func (r *remoteSessionSender) IsWorkerOnline(string) bool { return true }
 // smoke: turn 3 never ran). A worker report of a later turn consumes the pending
 // command — whether the turn_started frame arrived or only the awaiting_input one.
 func TestRemoteSessionAcceptsSayEveryTurn(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	sender := &remoteSessionSender{}
 	s := newWorkerTestServiceSel(t, root, &stubWorkerRunner{}, nil, sender)
@@ -71,6 +72,7 @@ func TestRemoteSessionAcceptsSayEveryTurn(t *testing.T) {
 // restart (found by the v0.87 real-process smoke). Only local sessions — the ones
 // whose agent process this server owns — are stopped.
 func TestShutdownResidentSessionsLeavesRemoteSessions(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newWorkerTestServiceSel(t, root, &stubWorkerRunner{}, nil, &remoteSessionSender{})
 	cancelled := false
@@ -97,6 +99,7 @@ func TestShutdownResidentSessionsLeavesRemoteSessions(t *testing.T) {
 // with a "use gofer job resume" hint that resume then refused ("no captured
 // session_id"). The worker's session status report now carries it.
 func TestRemoteSessionStatusCarriesSessionID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newWorkerTestServiceSel(t, root, &stubWorkerRunner{}, nil, &remoteSessionSender{})
 	entry := &jobEntry{
@@ -124,6 +127,7 @@ func TestRemoteSessionStatusCarriesSessionID(t *testing.T) {
 // instance are now left out of the drain; busy ones and rows that could never be
 // adopted still count.
 func TestUpgradeIdleSessionIDsKeepsRemoteSessions(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newWorkerTestServiceSel(t, root, &stubWorkerRunner{}, nil, &remoteSessionSender{})
 	add := func(id, status, instance string, pending bool) {

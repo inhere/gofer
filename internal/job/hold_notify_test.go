@@ -15,6 +15,7 @@ import (
 // message linking to the job page, a generic endpoint the {event, job} body plus that
 // link. The decision events are not defaults.
 func TestHoldNotifiesApprover(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	s := newNotifyService(t, root, []config.WebhookConfig{
 		{URL: "https://hooks.example.com/ding", Kind: "dingtalk"},

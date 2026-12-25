@@ -11,6 +11,7 @@ import (
 // aimed at the turn that was just released must still reach it, and the view must say why
 // the session is idle.
 func TestSessionSayAfterSubagentRelease(t *testing.T) {
+	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	s.relay.SetMessenger(&y6Messenger{})
 	resp := do(t, s, http.MethodPost, "/v1/sessions", testToken, map[string]any{

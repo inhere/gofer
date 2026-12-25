@@ -13,6 +13,7 @@ import (
 )
 
 func TestParseShortStat(t *testing.T) {
+	t.Parallel()
 	st, ok := parseShortStat(" 3 files changed, 10 insertions(+), 2 deletions(-)\n")
 	assert.True(t, ok)
 	assert.Eq(t, gitShortStat{3, 10, 2}, st)
@@ -29,6 +30,7 @@ func TestParseShortStat(t *testing.T) {
 // TestBuildJobMetricsRules pins the source order of every metric and that a metric
 // without a source stays nil.
 func TestBuildJobMetricsRules(t *testing.T) {
+	t.Parallel()
 	base := jobstore.JobRecord{ID: "j", Agent: "claude", StartedAt: 100, EndedAt: 400,
 		RequestJSON: `{"prompt":"x"}`, CommitsJSON: `[{"sha":"a","subject":"s"},{"sha":"b","subject":"t"}]`,
 		UsageJSON: `{"input_tokens":10,"output_tokens":5,"cache_read_tokens":7,"cost_usd":0.5}`}

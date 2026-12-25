@@ -10,6 +10,7 @@ import (
 )
 
 func TestResolveReadDirsProjectAndAllowList(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	inside := filepath.Join(root, "docs")
 	if err := os.Mkdir(inside, 0o755); err != nil {
@@ -34,6 +35,7 @@ func TestResolveReadDirsProjectAndAllowList(t *testing.T) {
 }
 
 func TestReadDirArgs(t *testing.T) {
+	t.Parallel()
 	ac := config.AgentConfig{Type: agent.TypeCLIAgent, AddDirArgs: []string{"--add-dir", "{{dir}}:ro"}}
 	got := readDirArgs(ac, []string{"C:/docs", "C:/other"})
 	want := []string{"--add-dir", "C:/docs:ro", "--add-dir", "C:/other:ro"}
@@ -48,6 +50,7 @@ func TestReadDirArgs(t *testing.T) {
 }
 
 func TestResolveReadDirsRejectsFileAndSymlinkEscape(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	cfg := &config.Config{}
 	proj := config.ProjectConfig{HostPath: root}
@@ -70,6 +73,7 @@ func TestResolveReadDirsRejectsFileAndSymlinkEscape(t *testing.T) {
 }
 
 func TestValidateReadDirAgent(t *testing.T) {
+	t.Parallel()
 	req := JobRequest{Agent: "a", ReadDirs: []string{"docs"}}
 	for name, ac := range map[string]config.AgentConfig{
 		"missing add_dir_args": {Type: agent.TypeCLIAgent},

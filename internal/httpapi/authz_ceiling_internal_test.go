@@ -17,6 +17,7 @@ import (
 // job on its own behalf is a 404 for a resource of another project, and a 403 where the
 // route has no project at all.
 func TestCeilingBlocksTriggeringInternalJobsOutOfScope(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	seedCeilingWorld(t, s, "p1")
 	out := seedCeilingWorld(t, s, "p2")
@@ -61,6 +62,7 @@ func TestCeilingBlocksTriggeringInternalJobsOutOfScope(t *testing.T) {
 // a caller whose ceiling lacks the machine runner is refused by admission (403), which it
 // could not be if the job were an owner-less system job.
 func TestCeilingJudgesTheInternalJobsItTriggers(t *testing.T) {
+	t.Parallel()
 	s := newCeilingServer(t)
 	in := seedCeilingWorld(t, s, "p1")
 	grantAll(s)

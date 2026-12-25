@@ -10,6 +10,7 @@ import (
 )
 
 func TestValidateUpgradeSourceRequiresLiveDirectExecIdentity(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		t.Skip("managed process identity is supported on Windows and Linux only")
 	}

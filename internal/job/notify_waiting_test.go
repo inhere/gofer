@@ -11,6 +11,7 @@ import (
 // session.awaiting_reply, so a 「等我」 notice shows with its title and thread link, and the
 // popup has no text beyond that.
 func TestNotifyWaitingPopsOnDesktopWithoutText(t *testing.T) {
+	t.Parallel()
 	s := newNotifyService(t, t.TempDir(), nil, nil)
 	rec := withDesktop(t, s, nil)
 	s.config().Server.WebBaseURL = "https://gofer.example.com/"

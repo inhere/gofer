@@ -41,6 +41,7 @@ func wonlyCaps(id string) WorkerCandidate {
 // --- branch 1: local runner, project missing from the host config (regression) ---
 
 func TestFedLocalUnknownProjectStillRejected(t *testing.T) {
+	t.Parallel()
 	s := newWorkerTestService(t, t.TempDir(), &stubWorkerRunner{})
 	_, err := s.Submit(JobRequest{
 		ProjectKey: "wonly", Agent: "exec", Runner: "local",
@@ -54,6 +55,7 @@ func TestFedLocalUnknownProjectStillRejected(t *testing.T) {
 // --- branch 2: worker-only project, explicit worker_id → allowed (G1) ---
 
 func TestFedWorkerOnlyProjectAllowed(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{wonlyCaps("w1")}}
@@ -80,6 +82,7 @@ func TestFedWorkerOnlyProjectAllowed(t *testing.T) {
 }
 
 func TestFedWorkerOnlyInteractiveUsesWorkerPolicy(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{
@@ -93,6 +96,7 @@ func TestFedWorkerOnlyInteractiveUsesWorkerPolicy(t *testing.T) {
 }
 
 func TestFedWorkerOnlyInteractiveExplainsWorkerPolicy(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{{WorkerID: "w1", HeartbeatAge: time.Second, Projects: []string{"wonly"}, Agents: []string{"term"}, PtyCapable: true}}}
@@ -104,6 +108,7 @@ func TestFedWorkerOnlyInteractiveExplainsWorkerPolicy(t *testing.T) {
 }
 
 func TestRemoteSessionRejectedAtSubmitForOldWorker(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{{WorkerID: "w1", HeartbeatAge: time.Second, Projects: []string{"self"}, Agents: []string{"exec"}, ProtocolVersion: 12, ProtocolKnown: true}}}
@@ -120,6 +125,7 @@ func TestRemoteSessionRejectedAtSubmitForOldWorker(t *testing.T) {
 // --- branch 3: agent not on the target worker → ErrAgentNotOnRunner ---
 
 func TestFedAgentNotOnWorker(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	// The worker carries the host project "self" but only the exec agent.
@@ -149,6 +155,7 @@ func TestFedAgentNotOnWorker(t *testing.T) {
 // A resume submission is gated on its SOURCE agent (the carrier is mechanically
 // exec): the worker must carry the source agent, not just exec.
 func TestFedResumeGatesOnSourceAgent(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{
@@ -179,6 +186,7 @@ func TestFedResumeGatesOnSourceAgent(t *testing.T) {
 // 400. The gate here reads Interactive off the WORKER's reported agent_caps.
 
 func TestFedInteractiveOnlyAgentRejectedNonInteractive(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{
@@ -211,6 +219,7 @@ func TestFedInteractiveOnlyAgentRejectedNonInteractive(t *testing.T) {
 // falls through exactly as it did before tools-c9v — this is the accepted,
 // documented gap for pre-P2 workers, not a regression.
 func TestFedInteractiveOnlyGateFallsThroughWithoutAgentCaps(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{
@@ -235,6 +244,7 @@ func TestFedInteractiveOnlyGateFallsThroughWithoutAgentCaps(t *testing.T) {
 // --- branch 4: project not on the target worker → ErrUnknownProjectOnRunner ---
 
 func TestFedProjectNotOnWorker(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	// The worker is online but carries a different project.
@@ -264,6 +274,7 @@ func TestFedProjectNotOnWorker(t *testing.T) {
 // --- branch 5: label auto-select with no capable worker → ErrNoCapableWorker ---
 
 func TestFedAutoSelectNoCapableWorker(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{
 		"w1": {Token: "tok-w1"},
@@ -300,6 +311,7 @@ func TestFedAutoSelectNoCapableWorker(t *testing.T) {
 // --- branch 6: label auto-select picks the capable worker ---
 
 func TestFedAutoSelectPicksCapableWorker(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{
 		"w1": {Token: "tok-w1"},
@@ -332,6 +344,7 @@ func TestFedAutoSelectPicksCapableWorker(t *testing.T) {
 // --- branch 7: the worker is not resolvable (online=false) → no capability gate ---
 
 func TestFedUnresolvableWorkerFallsThrough(t *testing.T) {
+	t.Parallel()
 	// The selector knows nobody: capabilitiesFor returns online=false, so admission
 	// must fall through to the pre-federation behaviour (the job is accepted here and
 	// fails later at dispatch if the worker never shows up) — NOT rejected at submit.
@@ -380,6 +393,7 @@ func TestFedUnresolvableWorkerFallsThrough(t *testing.T) {
 // --- branch 8: local runner, normal project/agent (regression) ---
 
 func TestFedLocalRunnerUnaffected(t *testing.T) {
+	t.Parallel()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	// A worker that carries NEITHER the project nor the agent: a local job must not
@@ -399,6 +413,7 @@ func TestFedLocalRunnerUnaffected(t *testing.T) {
 // --- worker-only project keys are request-supplied: they must stay path-safe ---
 
 func TestFedWorkerOnlyProjectKeyMustBeSafe(t *testing.T) {
+	t.Parallel()
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
 	sel := fakeSelector{cands: []WorkerCandidate{wonlyCaps("w1")}}
 	s := newWorkerTestServiceSel(t, t.TempDir(), &stubWorkerRunner{}, workers, sel)
@@ -421,6 +436,7 @@ func TestFedWorkerOnlyProjectKeyMustBeSafe(t *testing.T) {
 // the key-driven global store (<storage.root>/<project_key>/<job_id>), the logs are
 // written there and the terminal job reads back from the metadata store.
 func TestFedWorkerOnlyProjectResultLandsGlobalStore(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	stub := &stubWorkerRunner{}
 	workers := map[string]config.WorkerAuthConfig{"w1": {Token: "tok-w1"}}
