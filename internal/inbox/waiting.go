@@ -240,6 +240,12 @@ type TerminalSource interface {
 	ListJobs(q jobstore.ListQuery) ([]jobstore.JobRecord, error)
 }
 
+// terminalCandidateSource is the narrow projection implemented by jobstore.Store so
+// TerminalCards avoids scanning wide JSON columns and N+1 source_job_id queries.
+type terminalCandidateSource interface {
+	ListTerminalInboxJobs(status string, limit int, requireNoFollowup bool) ([]jobstore.JobRecord, error)
+}
+
 // provenanceSource is implemented by a store that knows from when job provenance is
 // recorded (jobstore.Store.ProvenanceSince). Jobs started before that carry no stamp telling
 // a person's submission from an agent's, so they never count as the person's own.
@@ -293,8 +299,14 @@ const terminalScan = 100
 // scope. Failures are ordered newest first.
 func TerminalCards(src TerminalSource, lang i18n.Lang, allow func(string) bool) (failed, fyi []today.Card, err error) {
 	failed, fyi = []today.Card{}, []today.Card{}
+	fast, hasFast := src.(terminalCandidateSource)
 	for _, status := range []string{job.StatusFailed, job.StatusTimeout} {
-		rows, err := src.ListJobs(jobstore.ListQuery{Status: status, Limit: terminalScan})
+		var rows []jobstore.JobRecord
+		if hasFast {
+			rows, err = fast.ListTerminalInboxJobs(status, terminalScan, true)
+		} else {
+			rows, err = src.ListJobs(jobstore.ListQuery{Status: status, Limit: terminalScan})
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -302,21 +314,28 @@ func TerminalCards(src TerminalSource, lang i18n.Lang, allow func(string) bool) 
 			if !ownTerminal(src, j, allow) || tooOld(src, j.EndedAt) {
 				continue
 			}
-			if j.AutoResumedBy != "" || j.FellBackTo != "" {
-				continue
-			}
-			next, err := src.ListJobs(jobstore.ListQuery{SourceJob: j.ID, Limit: 1})
-			if err != nil {
-				return nil, nil, err
-			}
-			if len(next) > 0 {
-				continue
+			if !hasFast {
+				if j.AutoResumedBy != "" || j.FellBackTo != "" {
+					continue
+				}
+				next, err := src.ListJobs(jobstore.ListQuery{SourceJob: j.ID, Limit: 1})
+				if err != nil {
+					return nil, nil, err
+				}
+				if len(next) > 0 {
+					continue
+				}
 			}
 			failed = append(failed, TerminalCard(lang, j, KindJobFailed))
 		}
 	}
 	sortNewestFirst(failed)
-	rows, err := src.ListJobs(jobstore.ListQuery{Status: job.StatusDone, Limit: terminalScan})
+	var rows []jobstore.JobRecord
+	if hasFast {
+		rows, err = fast.ListTerminalInboxJobs(job.StatusDone, terminalScan, false)
+	} else {
+		rows, err = src.ListJobs(jobstore.ListQuery{Status: job.StatusDone, Limit: terminalScan})
+	}
 	if err != nil {
 		return nil, nil, err
 	}
