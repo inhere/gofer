@@ -19,10 +19,14 @@ type AwaitingTurn struct {
 // newest job.awaiting_input event when it carries needs_reply. A job whose newest turn has
 // no marker is absent: it is a report, not a question. The map key is the job id.
 func (s *Store) ListMarkedAwaitingTurns() (map[string]AwaitingTurn, error) {
+	// CROSS JOIN pins the join order to jobs first (idx_jobs_status_started on the small
+	// set of currently awaiting_input jobs) instead of scanning every historical
+	// job.awaiting_input event via idx_job_events_type (gofer-9bhs).
 	rows, err := s.db.Query(`SELECT e.job_id, e.at, COALESCE(e.detail_json,'')
-FROM job_events e JOIN jobs j ON j.id = e.job_id
-WHERE e.type = ? AND j.status = 'awaiting_input' AND COALESCE(j.session_state_json,'') <> ''
-  AND e.seq = (SELECT MAX(x.seq) FROM job_events x WHERE x.job_id = e.job_id AND x.type = ?)`, evAwaitingInput, evAwaitingInput)
+FROM jobs j CROSS JOIN job_events e ON e.job_id = j.id
+WHERE j.status = 'awaiting_input' AND COALESCE(j.session_state_json,'') <> ''
+  AND e.type = ?
+  AND e.seq = (SELECT MAX(x.seq) FROM job_events x WHERE x.job_id = j.id AND x.type = ?)`, evAwaitingInput, evAwaitingInput)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: list marked awaiting turns: %w", err)
 	}

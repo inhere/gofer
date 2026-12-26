@@ -31,7 +31,7 @@ const (
 // deliverable has not landed. Everything is read from the store (job row, delivery
 // state, one event) — the read path runs no git and does not read the todo's note.
 func (b *builder) awaitingMerge() error {
-	plans, err := b.store().ListPlans(jobstore.PlanFilter{Status: jobstore.PlanOpen, Limit: jobstore.PlanListMaxLimit})
+	plans, err := b.openDoingPlans()
 	if err != nil {
 		return err
 	}

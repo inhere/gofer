@@ -192,7 +192,7 @@ func (s *Service) load(id string) (jobstore.WorkStage, jobstore.WorkItem, error)
 
 // evalFor evaluates the current step's gate of ws.
 func (s *Service) evalFor(ws jobstore.WorkStage, item jobstore.WorkItem) (Gate, error) {
-	in, err := s.evalInputOf(ws, item)
+	in, err := s.evalInputWith(ws, item, ws.StepName() == StepVerify)
 	if err != nil {
 		return Gate{}, err
 	}

@@ -408,8 +408,11 @@ func (s *Store) ListRecentWorkJournal(since int64, limit int) ([]WorkJournalEntr
 	if limit <= 0 || limit > 2000 {
 		limit = 300
 	}
+	// Unary `+j.id` prevents SQLite from scanning the entire work_journal PK backwards
+	// when only a handful of rows match `j.at >= ?`; it range-scans idx_work_journal_at
+	// instead (gofer-9bhs).
 	rows, err := s.db.Query(`SELECT j.id, j.work_item_id, j.kind, j.text, j.by, j.at, j.origin_item, j.level FROM work_journal j
-  JOIN work_items w ON w.id = j.work_item_id WHERE j.at >= ? AND w.merged_into = '' AND w.status <> 'captured' ORDER BY j.id DESC LIMIT ?`, since, limit)
+  JOIN work_items w ON w.id = j.work_item_id WHERE j.at >= ? AND w.merged_into = '' AND w.status <> 'captured' ORDER BY +j.id DESC LIMIT ?`, since, limit)
 	if err != nil {
 		return nil, fmt.Errorf("jobstore: recent work journal: %w", err)
 	}

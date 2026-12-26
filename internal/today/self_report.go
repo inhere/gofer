@@ -15,7 +15,7 @@ import (
 // through gofer_submit_result. Everything is read from the store (the job row); the card
 // goes away when the todo moves (done / skipped / ready) or a later run replaces the job.
 func (b *builder) selfReports() error {
-	plans, err := b.store().ListPlans(jobstore.PlanFilter{Status: jobstore.PlanOpen, Limit: jobstore.PlanListMaxLimit})
+	plans, err := b.openDoingPlans()
 	if err != nil {
 		return err
 	}

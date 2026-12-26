@@ -28,7 +28,7 @@
 - **「待我决策」中的失败/超时 job 卡片（`job.failed`）支持一键清理并与收件箱状态同步（gofer-2c6n）**：
   - `GET /v1/today` 现在会按个人收件箱状态过滤当前调用方已 `clear` 且 `source_revision` 未变化的 `waiting` 条目，`/inbox` 清理/恢复与「待我决策」队列实时保持一致。
   - `job.failed` 卡片新增「清理」动作（走 `POST /v1/inbox/state` `clear`，带撤销窗口，只读身份可用），并修复 `POST /v1/today/snooze` / `GET /v1/today/snoozed` 对 `waiting`-only 卡片返回 404 以及后台扫描误清其稍后记录的问题；`job.failed` 的稍后菜单不再展示已结束 job 的「等相关 job 结束」选项。
-- **收件箱终态任务查询改用窄列投影（gofer-9bhs）**：`inbox.TerminalCards` 改走 `jobstore.ListTerminalInboxJobs` 仅读取 16 个轻量列并在 SQL 层用 `NOT EXISTS` 过滤已有后续 job 的记录，避免每轮 `/v1/today`、`/v1/inbox` 与后台扫描读取几十个大 JSON 列和 N+1 查库；同时将 `agy`、`suga` 补入 `defaultInjectCommands`。
+- **收件箱与「今天」页热路径查询优化（gofer-9bhs）**：`inbox.TerminalCards` 改走 `jobstore.ListTerminalInboxJobs` 窄列投影（跳过大 JSON 列并在 SQL 下推 `NOT EXISTS`）；新增 `idx_tracker_issues_issue_id` 与 `idx_work_journal_at` 索引消除 `FindTrackerIssues` / `ListRecentWorkJournal` 整表扫描；`ListMarkedAwaitingTurns` 固定以 `jobs(status='awaiting_input')` 驱动、`UsageStats` 以 `GROUP BY +agent` 命中 `idx_jobs_started` 区间扫描；`today` 的 `awaiting_merge` / `self_reports` 改用 `ListOpenDoingPlanIDs` 跳过空闲计划，`stage` 非验证步骤门禁跳过 `flowVerifyCmd` 的 git 查询；同时将 `agy`、`suga` 补入 `defaultInjectCommands`。
 - **工作台线程键查询补齐覆盖部分索引（gofer-3ppp）**：新增 `idx_jobs_thread_updated_cover` 与 `idx_jobs_live_cover` 两个覆盖部分索引（以布尔表达式 `(COALESCE(session_state_json,'')<>'')` 替代宽 JSON 列入索引），使 `/sessions` 窗口扫描与探针直接命中 `COVERING INDEX` 而不回表读取宽行（2 万条合成宽行基准下 `BenchmarkLoadWorkbenchPage/keys-new` 由 `17.16 ms/op` 降至 `1.84 ms/op`，提速 9.3×）。
 
 ## [0.235.0] - 2026-12-16

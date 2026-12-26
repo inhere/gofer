@@ -120,6 +120,13 @@ func (in evalInput) hasStep(name string) bool {
 // evalInputOf reads what a gate of ws looks at: the item's links, the project's verify
 // templates and the project's execution root.
 func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (evalInput, error) {
+	return s.evalInputWith(ws, item, true)
+}
+
+// evalInputWith is evalInputOf with optional verifyCmd resolution: gate checks for
+// non-verify steps (design / review / plan / doing) never inspect verifyCmd, so skipping
+// flowVerifyCmd avoids spawning git subprocesses on every stage.Waiting() poll (gofer-9bhs).
+func (s *Service) evalInputWith(ws jobstore.WorkStage, item jobstore.WorkItem, needVerifyCmd bool) (evalInput, error) {
 	links, err := s.store.ListWorkLinksRole(ws.WorkItemID, "")
 	if err != nil {
 		return evalInput{}, err
@@ -131,7 +138,9 @@ func (s *Service) evalInputOf(ws jobstore.WorkStage, item jobstore.WorkItem) (ev
 		in.selfVerify = in.selfVerify && c.StageSmallSelfVerifyFor(item.ProjectKey)
 	}
 	in.codeRepo, in.codeRel = in.resolveCodeRepo()
-	in.verifyCmd, in.verifyCmdSource = s.flowVerifyCmd(item.ProjectKey, &ws, in.repo, in.codeRepo, in.codeRel)
+	if needVerifyCmd {
+		in.verifyCmd, in.verifyCmdSource = s.flowVerifyCmd(item.ProjectKey, &ws, in.repo, in.codeRepo, in.codeRel)
+	}
 	// A doc this step needs and nobody linked: the flow may find it itself (autolink.go).
 	s.autoLinkDocs(&in)
 	return in, nil

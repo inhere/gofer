@@ -76,12 +76,14 @@ func (s *Service) decisionsIn(lang i18n.Lang, includeExec bool) ([]Card, int64, 
 }
 
 type builder struct {
-	s     *Service
-	lang  i18n.Lang
-	now   int64
-	cards []Card
-	todos map[string][]jobstore.PlanTodo
-	jobs  map[string]*jobstore.JobRecord
+	s               *Service
+	lang            i18n.Lang
+	now             int64
+	cards           []Card
+	todos           map[string][]jobstore.PlanTodo
+	jobs            map[string]*jobstore.JobRecord
+	doingPlans      []jobstore.Plan
+	doingPlansReady bool
 	// recheckAt is the earliest unix second a grace-held relay turn qualifies (0 = none).
 	recheckAt int64
 }
@@ -111,6 +113,31 @@ func (b *builder) job(id string) (*jobstore.JobRecord, error) {
 	}
 	b.jobs[id] = &rec
 	return &rec, nil
+}
+
+// openDoingPlans loads (and caches) only open plans that have at least one doing todo
+// with a bound job_id, avoiding scanning every open plan and its todos when idle (gofer-9bhs).
+func (b *builder) openDoingPlans() ([]jobstore.Plan, error) {
+	if b.doingPlansReady {
+		return b.doingPlans, nil
+	}
+	ids, err := b.store().ListOpenDoingPlanIDs(jobstore.PlanListMaxLimit)
+	if err != nil {
+		return nil, err
+	}
+	plans := make([]jobstore.Plan, 0, len(ids))
+	for _, id := range ids {
+		p, ok, err := b.store().GetPlan(id)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			plans = append(plans, p)
+		}
+	}
+	b.doingPlans = plans
+	b.doingPlansReady = true
+	return plans, nil
 }
 
 // planTodos reads (and caches) one plan's todos.

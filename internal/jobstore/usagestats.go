@@ -38,12 +38,15 @@ type UsageAgent struct {
 // simply not counted, instead of failing the whole query — SQLite's json functions
 // raise a malformed-JSON error on a non-JSON operand, and one bad row must not blank
 // the dashboard's usage card.
+// Unary `+agent` in GROUP BY prevents SQLite from scanning the entire jobs table via
+// idx_jobs_agent_started; it instead range-scans only started_at >= ? on idx_jobs_started
+// (gofer-9bhs).
 const usageStatsQuery = `SELECT agent, COUNT(*),
   COALESCE(SUM(CASE WHEN json_valid(usage_json) THEN json_extract(usage_json,'$.total_tokens') END),0),
   COALESCE(SUM(CASE WHEN json_valid(usage_json) THEN json_extract(usage_json,'$.input_tokens') END),0),
   COALESCE(SUM(CASE WHEN json_valid(usage_json) THEN json_extract(usage_json,'$.output_tokens') END),0),
   COALESCE(SUM(CASE WHEN json_valid(usage_json) THEN json_extract(usage_json,'$.cost_usd') END),0)
-FROM jobs WHERE started_at >= ? GROUP BY agent`
+FROM jobs WHERE started_at >= ? GROUP BY +agent`
 
 // UsageStats aggregates what each agent reported in each window ending at now. budget
 // caps the TOTAL pass (one query per window, each cheap, but the dashboard polls this
