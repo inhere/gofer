@@ -34,7 +34,7 @@ const (
 // ever gets shorter. Per-package guard tests were folded into this table in S3d.
 var guardAllExempt = map[string]Exempt{
 	// ---- migrated packages: leftovers -------------------------------------------------
-	"desktop/toastps.go": {Max: 1, Class: classResidue, Why: "toastDisabledHint is an operator hint carried by a SkipError reason (logged once per cause, never shown in a popup), naming the Windows settings page in the Windows UI language of the pilot deployment; no language reaches the notifier's skip path yet"},
+	"notify/desktop/toastps.go": {Max: 1, Class: classResidue, Why: "toastDisabledHint is an operator hint carried by a SkipError reason (logged once per cause, never shown in a popup), naming the Windows settings page in the Windows UI language of the pilot deployment; no language reaches the notifier's skip path yet"},
 
 	"httpapi/authz_gen.go":                {Max: 51, Class: classStored, Why: "the template of the generated docs/reference/permissions.md (go generate): a Chinese reference document, not a response; the document language is an authoring choice"},
 	"httpapi/agent_probe_handler.go":      {Max: 1, Class: classProtocol, Why: "the probe prompt sent to the agent under test, a fixed protocol line whose reply (\"OK\") is matched; not shown to a person"},
