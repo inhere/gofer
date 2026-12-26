@@ -24,8 +24,8 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/i18n/prompts"
+	"github.com/inhere/gofer/internal/job/oneshot"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/oneshot"
 	"github.com/inhere/gofer/internal/store"
 )
 

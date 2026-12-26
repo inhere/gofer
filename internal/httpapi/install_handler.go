@@ -7,7 +7,7 @@ import (
 
 	"github.com/gookit/rux/v2"
 
-	"github.com/inhere/gofer/internal/install"
+	"github.com/inhere/gofer/internal/updatecheck/install"
 )
 
 // The one-line worker installer (design 2026-11-14-traceability-and-machine-onboarding

@@ -36,7 +36,6 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/install"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/job/workflow"
 	"github.com/inhere/gofer/internal/jobstore"
@@ -60,6 +59,7 @@ import (
 	"github.com/inhere/gofer/internal/trigger"
 	"github.com/inhere/gofer/internal/tunnel"
 	"github.com/inhere/gofer/internal/updatecheck"
+	"github.com/inhere/gofer/internal/updatecheck/install"
 	"github.com/inhere/gofer/internal/work"
 	"github.com/inhere/gofer/internal/workbench"
 	"github.com/inhere/gofer/internal/worker/enroll"
@@ -1344,7 +1344,7 @@ func (s *Server) buildRouter() *rux.Router {
 	// The one-line worker installer (/install.sh, /install.ps1, /install/manifest): public
 	// and read-only, like /health — the machine running it has no gofer credential yet. The
 	// scripts carry no secret and the manifest only names this server's version, its
-	// download URL and its sha256 (internal/install).
+	// download URL and its sha256 (internal/updatecheck/install).
 	r.GET("/install.sh", s.handleInstallScript(install.ScriptSh))
 	r.GET("/install.ps1", s.handleInstallScript(install.ScriptPS1))
 	r.GET("/install/manifest", s.handleInstallManifest)
