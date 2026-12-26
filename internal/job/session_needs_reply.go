@@ -1,9 +1,9 @@
 package job
 
-import "github.com/inhere/gofer/internal/needsreply"
+import "github.com/inhere/gofer/internal/msgprefix"
 
 // A managed ACP session takes the same needs-reply convention a terminal session gets from
-// the hook relay (needsreply.Reminder): once, in front of the first turn it runs, so the
+// the hook relay (msgprefix.NeedsReplyReminder): once, in front of the first turn it runs, so the
 // agent knows the marker line. The runner then reads that line off the turn's final message
 // (runner/acp needs_reply.go) and the verdict rides the job.awaiting_input event as
 // needs_reply — a stored fact the 「等我」 list reads (today / workbench), so it survives a
@@ -18,7 +18,7 @@ func (s *Service) needsReplyConvention(entry *jobEntry) string {
 		return ""
 	}
 	entry.needsReplyTaught = true
-	return needsreply.Reminder + "\n\n"
+	return msgprefix.NeedsReplyReminder + "\n\n"
 }
 
 // awaitingInputDetail is the detail of the job.awaiting_input event; needs_reply appears

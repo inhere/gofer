@@ -9,7 +9,7 @@ import (
 
 	"github.com/inhere/gofer/internal/acp/acptest"
 	"github.com/inhere/gofer/internal/job"
-	"github.com/inhere/gofer/internal/needsreply"
+	"github.com/inhere/gofer/internal/msgprefix"
 	"github.com/inhere/gofer/internal/testutil/wait"
 	"github.com/inhere/gofer/internal/worker"
 	"github.com/inhere/gofer/internal/wshub"
@@ -46,7 +46,7 @@ func runWorkerSessionTurn(t *testing.T, tail string) (*job.Service, *httptest.Se
 // runner strips the line and the status frame carries the verdict, so the hub's
 // awaiting_input event is marked and the 「等我」 query finds the session.
 func TestWorkerSessionTurnMarkerReachesTheHub(t *testing.T) {
-	jobs, ts, res := runWorkerSessionTurn(t, "\n"+needsreply.Marker)
+	jobs, ts, res := runWorkerSessionTurn(t, "\n"+msgprefix.NeedsReplyMarker)
 	wait.For(t, 10*time.Second, "hub marked awaiting turn", func() (bool, any) {
 		turns, err := jobs.Meta().ListMarkedAwaitingTurns()
 		if err != nil {
@@ -58,7 +58,7 @@ func TestWorkerSessionTurnMarkerReachesTheHub(t *testing.T) {
 	// the marker line never reaches the hub's log either
 	stdout := getLogs(t, ts, res.ID, "stdout")
 	for _, line := range strings.Split(stdout, "\n") {
-		if strings.TrimSpace(line) == needsreply.Marker {
+		if strings.TrimSpace(line) == msgprefix.NeedsReplyMarker {
 			t.Fatalf("marker line in hub stdout:\n%s", stdout)
 		}
 	}

@@ -3,12 +3,12 @@ package workbench
 import (
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/waitgate"
+	"github.com/inhere/gofer/internal/waitnotice"
 )
 
 // The workbench's attention is the same judgement as the 「等我」 list (today / inbox): a
 // turn needs a person only when it is marked, has waited out the grace period
-// (waitgate.Ripe) and nothing supervises the session. These helpers apply the grace rule to
+// (waitnotice.GateRipe) and nothing supervises the session. These helpers apply the grace rule to
 // the two turn kinds the workbench projects; the facts come from the snapshot rows.
 
 // relayTurnsRipe reports whether any open turn that needs a reply has waited out the grace
@@ -18,7 +18,7 @@ func relayTurnsRipe(decisions []jobstore.PlanDecision, now int64) bool {
 		if !d.NeedsReply {
 			continue
 		}
-		if ripe, _ := waitgate.Ripe(now, d.AskedAt); ripe {
+		if ripe, _ := waitnotice.GateRipe(now, d.AskedAt); ripe {
 			return true
 		}
 	}
@@ -36,7 +36,7 @@ func acpReplyAttention(thread Thread, latest jobstore.JobRecord, turns map[strin
 	if !ok {
 		return nil
 	}
-	if ripe, _ := waitgate.Ripe(now, turn.At); !ripe {
+	if ripe, _ := waitnotice.GateRipe(now, turn.At); !ripe {
 		return nil
 	}
 	return &AttentionItem{

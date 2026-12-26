@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/acp/acptest"
-	"github.com/inhere/gofer/internal/needsreply"
+	"github.com/inhere/gofer/internal/msgprefix"
 	"github.com/inhere/gofer/internal/store"
 	"github.com/inhere/gofer/internal/testutil/wait"
 )
@@ -52,14 +52,14 @@ func startNeedsReplySession(t *testing.T, tail string) (*Service, JobResult) {
 
 func TestSessionTurnWithMarkerIsRecordedAndHidden(t *testing.T) {
 	t.Parallel()
-	s, cur := startNeedsReplySession(t, "\n"+needsreply.Marker)
+	s, cur := startNeedsReplySession(t, "\n"+msgprefix.NeedsReplyMarker)
 	evs := awaitingEvents(t, s, cur.ID)
 	if got := evs[len(evs)-1]["needs_reply"]; got != true {
 		t.Fatalf("awaiting_input detail = %v, want needs_reply=true", evs[len(evs)-1])
 	}
 	stdout := readJobLog(t, cur, store.StdoutFile)
 	for _, line := range strings.Split(stdout, "\n") {
-		if strings.TrimSpace(line) == needsreply.Marker {
+		if strings.TrimSpace(line) == msgprefix.NeedsReplyMarker {
 			t.Fatalf("the marker line reached stdout.log:\n%s", stdout)
 		}
 	}
@@ -88,7 +88,7 @@ func TestSessionConventionIsGivenOnceToTheFirstTurn(t *testing.T) {
 		return r.Status == StatusAwaitingInput && r.TurnNo == 2
 	})
 	stdout := readJobLog(t, cur, store.StdoutFile)
-	if n := strings.Count(stdout, needsreply.Marker); n != 1 {
+	if n := strings.Count(stdout, msgprefix.NeedsReplyMarker); n != 1 {
 		t.Fatalf("convention text appears %d times in the echoed prompts, want 1 (first turn only):\n%s", n, stdout)
 	}
 }

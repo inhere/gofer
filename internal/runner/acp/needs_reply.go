@@ -3,7 +3,7 @@ package acp
 import (
 	"strings"
 
-	"github.com/inhere/gofer/internal/needsreply"
+	"github.com/inhere/gofer/internal/msgprefix"
 )
 
 // The needs-reply marker of a resident turn. The agent writes it as the last non-empty
@@ -37,7 +37,7 @@ func heldSuffixLen(text string) int {
 		return len(text)
 	}
 	lineStart := strings.LastIndexByte(text[:end], '\n') + 1
-	if last := strings.TrimSpace(text[lineStart:end]); last != "" && strings.HasPrefix(needsreply.Marker, last) {
+	if last := strings.TrimSpace(text[lineStart:end]); last != "" && strings.HasPrefix(msgprefix.NeedsReplyMarker, last) {
 		from := lineStart
 		for from > 0 && strings.IndexByte(space, text[from-1]) >= 0 {
 			from--
@@ -66,7 +66,7 @@ func (h *handler) finishTurnMarker() {
 	h.mu.Lock()
 	text := h.held
 	h.held = ""
-	if body, needs := needsreply.Split(text); needs && body == "" {
+	if body, needs := msgprefix.SplitNeedsReply(text); needs && body == "" {
 		h.turnNeedsReply = true
 		h.mu.Unlock()
 		return

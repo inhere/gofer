@@ -10,7 +10,7 @@ import (
 	"github.com/inhere/gofer/internal/acp/acptest"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/job"
-	"github.com/inhere/gofer/internal/needsreply"
+	"github.com/inhere/gofer/internal/msgprefix"
 	"github.com/inhere/gofer/internal/testutil/wait"
 	"github.com/inhere/gofer/internal/worker"
 	"github.com/inhere/gofer/internal/wshub"
@@ -74,7 +74,7 @@ func TestWorkerSessionTurnsCarryTheNeedsReplyConventionAndTheStageLine(t *testin
 		}
 	}
 	// the needs-reply convention reaches the worker's session too, once (first turn).
-	if n := strings.Count(stdout, needsreply.Marker); n != 1 {
+	if n := strings.Count(stdout, msgprefix.NeedsReplyMarker); n != 1 {
 		t.Fatalf("needs-reply convention appears %d times, want 1:\n%s", n, stdout)
 	}
 	noter.mu.Lock()

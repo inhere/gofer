@@ -4,7 +4,7 @@ import (
 	"net/url"
 
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/waitgate"
+	"github.com/inhere/gofer/internal/waitnotice"
 	"github.com/inhere/gofer/internal/workbench"
 )
 
@@ -23,7 +23,7 @@ func (b *builder) acpReplies() error {
 		return err
 	}
 	for id, turn := range turns {
-		if ripe, at := waitgate.Ripe(b.now, turn.At); !ripe {
+		if ripe, at := waitnotice.GateRipe(b.now, turn.At); !ripe {
 			b.holdUntil(at)
 			continue
 		}

@@ -8,7 +8,7 @@ import (
 
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/today"
-	"github.com/inhere/gofer/internal/waitgate"
+	"github.com/inhere/gofer/internal/waitnotice"
 	"github.com/inhere/gofer/internal/work"
 	"github.com/inhere/gofer/internal/workbench"
 )
@@ -23,9 +23,9 @@ func seedSurfaces(t *testing.T, st *jobstore.Store, now int64) {
 		ago    int64
 		marked bool
 	}{
-		{"t-old", waitgate.GraceSec + 60, true},
+		{"t-old", waitnotice.GateGraceSec + 60, true},
 		{"t-young", 30, true},
-		{"t-plain", waitgate.GraceSec + 60, false},
+		{"t-plain", waitnotice.GateGraceSec + 60, false},
 	} {
 		if _, err := st.UpsertAgentSession(jobstore.AgentSession{SessionID: c.sid, Agent: "claude", ProjectKey: "p1", Title: c.sid}); err != nil {
 			t.Fatal(err)
@@ -40,9 +40,9 @@ func seedSurfaces(t *testing.T, st *jobstore.Store, now int64) {
 		ago    int64
 		marked bool
 	}{
-		{"a-old", waitgate.GraceSec + 60, true},
+		{"a-old", waitnotice.GateGraceSec + 60, true},
 		{"a-young", 30, true},
-		{"a-plain", waitgate.GraceSec + 60, false},
+		{"a-plain", waitnotice.GateGraceSec + 60, false},
 	} {
 		if err := st.UpsertJob(jobstore.JobRecord{ID: c.id, ProjectKey: "p1", Agent: "claude-acp", SessionID: "sid-" + c.id, Status: "awaiting_input",
 			SessionStateJSON: `{"session":true,"turn_no":1}`, RequestJSON: `{"title":"` + c.id + `"}`, StartedAt: now - 3600, UpdatedAt: now - c.ago}); err != nil {

@@ -9,7 +9,6 @@ import (
 	"github.com/inhere/gofer/internal/acp/acptest"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/msgprefix"
-	"github.com/inhere/gofer/internal/needsreply"
 	"github.com/inhere/gofer/internal/store"
 	"github.com/inhere/gofer/internal/testutil/wait"
 )
@@ -63,7 +62,7 @@ func TestLocalSessionTurnsCarryTheStageLine(t *testing.T) {
 			t.Fatalf("the stage line must sit right before the person's text %q:\n%s", text, stdout)
 		}
 	}
-	if n := strings.Count(stdout, needsreply.Marker); n != 1 {
+	if n := strings.Count(stdout, msgprefix.NeedsReplyMarker); n != 1 {
 		t.Fatalf("needs-reply convention appears %d times, want 1:\n%s", n, stdout)
 	}
 	noter.mu.Lock()

@@ -8,7 +8,7 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/waitgate"
+	"github.com/inhere/gofer/internal/waitnotice"
 	"github.com/inhere/gofer/internal/work"
 )
 
@@ -42,7 +42,7 @@ func putACPTurn(t *testing.T, st *jobstore.Store, status string, marker bool, en
 
 func TestACPReplyCardWhenMarkedAndPastGrace(t *testing.T) {
 	svc, st := openACPStore(t, filepath.Join(t.TempDir(), "a.db"))
-	putACPTurn(t, st, "awaiting_input", true, waitgate.GraceSec+1)
+	putACPTurn(t, st, "awaiting_input", true, waitnotice.GateGraceSec+1)
 	cards, recheck, err := svc.decisionsIn("", false)
 	assert.NoErr(t, err)
 	assert.Eq(t, []string{KindACPReply + ":acp1"}, keys(cards))
@@ -65,7 +65,7 @@ func TestACPReplyHeldByGraceSetsRecheck(t *testing.T) {
 	cards, recheck, err := svc.decisionsIn("", false)
 	assert.NoErr(t, err)
 	assert.Eq(t, 0, len(cards))
-	assert.Eq(t, testNow.Unix()-100+waitgate.GraceSec, recheck)
+	assert.Eq(t, testNow.Unix()-100+waitnotice.GateGraceSec, recheck)
 	resp, err := svc.Today(Query{})
 	assert.NoErr(t, err)
 	assert.Eq(t, recheck, resp.RecheckAt)
@@ -95,7 +95,7 @@ func TestACPReplyGoneWhenTheSessionEnds(t *testing.T) {
 func TestACPReplyCardSurvivesRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a.db")
 	svc, st := openACPStore(t, path)
-	putACPTurn(t, st, "awaiting_input", true, waitgate.GraceSec+60)
+	putACPTurn(t, st, "awaiting_input", true, waitnotice.GateGraceSec+60)
 	cards, _, err := svc.decisionsIn("", false)
 	assert.NoErr(t, err)
 	assert.Eq(t, 1, len(cards))

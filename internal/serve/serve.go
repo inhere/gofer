@@ -33,7 +33,6 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/mail"
 	"github.com/inhere/gofer/internal/metrics"
-	"github.com/inhere/gofer/internal/netproxy"
 	"github.com/inhere/gofer/internal/notify/webpush"
 	"github.com/inhere/gofer/internal/ptyrelay/castrec"
 	"github.com/inhere/gofer/internal/pushhub"
@@ -170,7 +169,7 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	defer func() { _ = cr.Close() }()
 	// gofer-29gi: http_proxy — the server's outbound requests to the allowed sites go
 	// through the configured proxy (read per request, so a reload applies at once).
-	netproxy.Install(func() config.HTTPProxyConfig {
+	installNetProxy(func() config.HTTPProxyConfig {
 		if c := cr.Jobs.Config(); c != nil {
 			return c.HTTPProxy
 		}

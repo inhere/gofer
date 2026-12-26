@@ -2,13 +2,13 @@ package today
 
 import (
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/waitgate"
+	"github.com/inhere/gofer/internal/waitnotice"
 )
 
 // relayGraceSec is how long a relay turn must have been open before it counts as
 // "waiting for me": a turn that lasts less than this is usually answered at the
 // keyboard before the person ever looks at the list.
-const relayGraceSec = waitgate.GraceSec
+const relayGraceSec = waitnotice.GateGraceSec
 
 // gateRelayTurns keeps only the open turns that belong in the waiting list: the agent
 // marked the turn as needing a reply, nobody supervises the session, and the turn has
@@ -34,7 +34,7 @@ func (b *builder) gateRelayTurns(sess *jobstore.AgentSession, turns []*jobstore.
 		if supervised {
 			continue
 		}
-		if ripe, at := waitgate.Ripe(b.now, d.AskedAt); !ripe {
+		if ripe, at := waitnotice.GateRipe(b.now, d.AskedAt); !ripe {
 			b.holdUntil(at)
 			continue
 		}

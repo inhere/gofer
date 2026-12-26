@@ -1,4 +1,4 @@
-package needsreply
+package msgprefix
 
 import (
 	"testing"
@@ -23,7 +23,7 @@ func TestSplit(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			body, needs := Split(c.in)
+			body, needs := SplitNeedsReply(c.in)
 			assert.Eq(t, c.body, body)
 			assert.Eq(t, c.needs, needs)
 		})
@@ -31,5 +31,5 @@ func TestSplit(t *testing.T) {
 }
 
 func TestReminderNamesMarker(t *testing.T) {
-	assert.StrContains(t, Reminder, Marker)
+	assert.StrContains(t, NeedsReplyReminder, NeedsReplyMarker)
 }

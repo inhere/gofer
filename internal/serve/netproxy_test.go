@@ -1,4 +1,4 @@
-package netproxy
+package serve
 
 import (
 	"net/http"
@@ -12,11 +12,11 @@ import (
 
 func TestForMatchesAllowedSites(t *testing.T) {
 	cfg := config.HTTPProxyConfig{ProxyURL: "http://127.0.0.1:10801", AllowSites: []string{"github.com", "*.githubusercontent.com"}}
-	mu.Lock()
-	old := get
-	get = func() config.HTTPProxyConfig { return cfg }
-	mu.Unlock()
-	t.Cleanup(func() { mu.Lock(); get = old; mu.Unlock() })
+	netProxyMu.Lock()
+	old := netProxyGet
+	netProxyGet = func() config.HTTPProxyConfig { return cfg }
+	netProxyMu.Unlock()
+	t.Cleanup(func() { netProxyMu.Lock(); netProxyGet = old; netProxyMu.Unlock() })
 
 	for _, tc := range []struct {
 		target string
@@ -30,18 +30,18 @@ func TestForMatchesAllowedSites(t *testing.T) {
 		{"https://notgithub.com/", false},
 	} {
 		u, _ := url.Parse(tc.target)
-		got := For(u)
+		got := netProxyFor(u)
 		if (got != nil) != tc.proxy || (got != nil && got.Host != "127.0.0.1:10801") {
 			t.Errorf("%s: proxy = %v, want %v", tc.target, got, tc.proxy)
 		}
 	}
 
 	cfg = config.HTTPProxyConfig{ProxyURL: "socks5://127.0.0.1:1080"} // no allow_sites = every host
-	if u, _ := url.Parse("https://anything.example/"); For(u) == nil || For(u).Scheme != "socks5" {
+	if u, _ := url.Parse("https://anything.example/"); netProxyFor(u) == nil || netProxyFor(u).Scheme != "socks5" {
 		t.Fatal("an empty allow_sites must proxy every host")
 	}
 	cfg = config.HTTPProxyConfig{} // off
-	if u, _ := url.Parse("https://github.com/"); For(u) != nil {
+	if u, _ := url.Parse("https://github.com/"); netProxyFor(u) != nil {
 		t.Fatal("no proxy_url must not proxy")
 	}
 }
@@ -57,15 +57,15 @@ func TestInstallRoutesDefaultTransport(t *testing.T) {
 	cfg := config.HTTPProxyConfig{ProxyURL: proxy.URL, AllowSites: []string{"release.example"}}
 	tr := http.DefaultTransport.(*http.Transport)
 	oldProxy := tr.Proxy
-	mu.RLock()
-	oldGet := get
-	mu.RUnlock()
-	Install(func() config.HTTPProxyConfig { return cfg })
+	netProxyMu.RLock()
+	oldGet := netProxyGet
+	netProxyMu.RUnlock()
+	installNetProxy(func() config.HTTPProxyConfig { return cfg })
 	t.Cleanup(func() {
 		tr.Proxy = oldProxy
-		mu.Lock()
-		get = oldGet
-		mu.Unlock()
+		netProxyMu.Lock()
+		netProxyGet = oldGet
+		netProxyMu.Unlock()
 	})
 
 	client := &http.Client{Transport: tr.Clone()}
