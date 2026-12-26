@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/review"
+	"github.com/inhere/gofer/internal/job/workflow/review"
 	"github.com/inhere/gofer/internal/store"
 )
 

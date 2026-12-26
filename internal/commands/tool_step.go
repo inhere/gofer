@@ -13,7 +13,7 @@ import (
 	"github.com/gookit/gcli/v3"
 
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/workflowstep"
+	"github.com/inhere/gofer/internal/job/workflow/step"
 )
 
 // tool_step.go implements `gofer tool step <name>` — how a built-in workflow step
@@ -23,7 +23,7 @@ import (
 // line as the step's result.
 //
 // Per G021 this file only binds, forwards and prints; the steps themselves live in
-// internal/workflowstep and run on top of internal/delivery.
+// internal/job/workflow/step and run on top of internal/delivery.
 
 // toolStepTimeout bounds one step execution end-to-end. A wait-ci / wait-assets step
 // carries its own timeout in `with`; this is the outer ceiling (a wedged API call must not

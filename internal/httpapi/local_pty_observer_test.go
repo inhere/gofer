@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/agent"
-	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/job/workflow"
@@ -20,6 +19,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/ptyrelay"
+	"github.com/inhere/gofer/internal/ptyrelay/castrec"
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
 	"github.com/inhere/gofer/internal/testutil/wait"

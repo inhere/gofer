@@ -32,12 +32,12 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/agent"
-	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
 	"github.com/inhere/gofer/internal/httpapi"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/ptyrelay/castrec"
 )
 
 // buildCastHubSide mirrors buildInteractiveHubSide (pty_e2e_test.go) but wires the

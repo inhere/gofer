@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/inhere/gofer/internal/review"
+	"github.com/inhere/gofer/internal/job/workflow/review"
 )
 
 // TestWriteStepResult: a built-in step's result is written as result.json under

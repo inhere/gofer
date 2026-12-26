@@ -16,7 +16,7 @@ import (
 
 // Built-in workflow step support (design 2026-10-21 §一·5): the git and platform side of
 // the `gofer/push`, `gofer/wait-ci` and `gofer/wait-assets` steps. The steps run inside an
-// internal exec job (internal/workflowstep dispatches here), so nothing in this file
+// internal exec job (internal/job/workflow/step dispatches here), so nothing in this file
 // knows about a workflow: it takes a directory, a ref list / an options struct and does
 // the git / HTTP work it is asked for.
 //

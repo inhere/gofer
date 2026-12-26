@@ -13,9 +13,9 @@ import (
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
 	job "github.com/inhere/gofer/internal/job"
+	"github.com/inhere/gofer/internal/job/workflow/step"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/util"
-	"github.com/inhere/gofer/internal/workflowstep"
 )
 
 // SubmitWorkflow validates the spec, persists a running workflow header

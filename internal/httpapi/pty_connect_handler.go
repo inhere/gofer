@@ -10,10 +10,10 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/gookit/rux/v2"
 
-	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/ptyrelay"
+	"github.com/inhere/gofer/internal/ptyrelay/castrec"
 	"github.com/inhere/gofer/internal/store"
 )
 

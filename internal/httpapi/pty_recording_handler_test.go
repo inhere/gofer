@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/ptyrelay/castrec"
 )
 
 // recordingServer builds a test server with the pty-session store wired (the

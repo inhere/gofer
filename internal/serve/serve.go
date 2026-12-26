@@ -23,7 +23,6 @@ import (
 
 	"github.com/inhere/gofer/internal/attachment"
 	"github.com/inhere/gofer/internal/buildinfo"
-	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
 	"github.com/inhere/gofer/internal/daemon"
@@ -36,6 +35,7 @@ import (
 	"github.com/inhere/gofer/internal/metrics"
 	"github.com/inhere/gofer/internal/netproxy"
 	"github.com/inhere/gofer/internal/notify/webpush"
+	"github.com/inhere/gofer/internal/ptyrelay/castrec"
 	"github.com/inhere/gofer/internal/pushhub"
 	"github.com/inhere/gofer/internal/runner"
 	ptyrunner "github.com/inhere/gofer/internal/runner/pty"

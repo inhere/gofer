@@ -8,7 +8,7 @@ import (
 
 	"github.com/inhere/gofer/internal/config"
 	job "github.com/inhere/gofer/internal/job"
-	"github.com/inhere/gofer/internal/workflowstep"
+	"github.com/inhere/gofer/internal/job/workflow/step"
 )
 
 // ---------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import (
 	yaml "github.com/goccy/go-yaml"
 
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/workflowstep"
+	"github.com/inhere/gofer/internal/job/workflow/step"
 )
 
 // writeTestFile writes one file of a fake repository (creating parents).
