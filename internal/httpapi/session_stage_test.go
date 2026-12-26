@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 type sessionStageBody struct {

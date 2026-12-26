@@ -10,7 +10,7 @@ import (
 
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // The autonomy levels' view of a step change (plan F4). At every step change — `done` that

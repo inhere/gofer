@@ -2,7 +2,7 @@ package stage
 
 import (
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // BriefOf summarises a flow for a session view. It never evaluates a gate (that may run git),

@@ -11,7 +11,7 @@ import (
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/msgprefix"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // docFor writes and commits a document under the fixture repository.

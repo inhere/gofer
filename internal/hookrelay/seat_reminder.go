@@ -6,7 +6,7 @@ import (
 
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/seat"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // seatReminder appends the resident-seat block to the SessionStart context (design

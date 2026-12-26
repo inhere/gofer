@@ -16,7 +16,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/seat"
 	"github.com/inhere/gofer/internal/sessionrelay"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // The seat roster routes (design 2026-11-18 resident-sessions §4): /v1/seats. The business

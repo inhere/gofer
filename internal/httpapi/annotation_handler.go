@@ -11,7 +11,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/docreview"
+	"github.com/inhere/gofer/internal/stage/docreview"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/project"
 )
@@ -27,7 +27,7 @@ import (
 //	GET    /v1/work-items/{id}/review-rounds                                     the flow's review rounds and their document commits
 //	GET    /v1/work-items/{id}/doc-diff?path=&from=<round>&to=<round>            document diff between two review rounds
 //
-// The business lives in internal/docreview; this file binds requests and maps errors. Annotating
+// The business lives in internal/stage/docreview; this file binds requests and maps errors. Annotating
 // is a person's act, so a job credential reaches only the reads (writes are default-denied by
 // the SEC-01 allowlist); a worker token reaches nothing here.
 

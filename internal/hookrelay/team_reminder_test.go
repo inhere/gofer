@@ -6,7 +6,7 @@ import (
 
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // The server returns the leader protocol block on the heartbeat of a UserPromptSubmit of a

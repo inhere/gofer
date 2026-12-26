@@ -1,5 +1,5 @@
 // 阅读页批注的纯逻辑（utils/annotations.ts）：选区上下文截取、排序、在渲染文本里定位。
-// 定位规则要与 Go 侧 internal/docreview 的宽松匹配一致（原样优先、去掉行内标记后退一步）。
+// 定位规则要与 Go 侧 internal/stage/docreview 的宽松匹配一致（原样优先、去掉行内标记后退一步）。
 import { describe, expect, it } from 'vitest'
 import {
   CONTEXT_MAX,

@@ -111,7 +111,7 @@ interface FlatText {
 const INLINE_MARKERS = '`*_~'
 
 // flatten 去掉 markdown 行内标记、把 [文字](地址) 缩成文字、连续空白合一，并记下每个字符
-// 在原文里的下标——与服务端 internal/docreview 的宽松匹配同一口径。
+// 在原文里的下标——与服务端 internal/stage/docreview 的宽松匹配同一口径。
 function flatten(s: string): FlatText {
   let text = ''
   const at: number[] = []

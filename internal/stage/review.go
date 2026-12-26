@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/inhere/gofer/internal/docreview"
+	"github.com/inhere/gofer/internal/stage/docreview"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // Review rounds and annotation feedback (design 2026-12-01-stage-review-and-visibility, part

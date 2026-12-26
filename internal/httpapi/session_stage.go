@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // stageBriefOf is the `stage` object of one session's view (see sessionView.Stage). It reads

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // A design / plan document that is written before its flow exists names the issue in its

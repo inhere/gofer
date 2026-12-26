@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/inhere/gofer/internal/seat"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // The `stage` object of a seat row: where the flow of the work item the sitting session is on

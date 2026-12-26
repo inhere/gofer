@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // hintGit runs git in dir with a fixed identity and no user configuration.

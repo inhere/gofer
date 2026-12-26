@@ -9,7 +9,7 @@ import (
 
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/stagenote"
+	"github.com/inhere/gofer/internal/stage/note"
 )
 
 // The `gofer team` group (plan 2026-11-26-team-plan.md §2.5): a team is one leader seat plus
