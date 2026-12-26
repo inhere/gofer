@@ -1,4 +1,4 @@
-package workerupgrade
+package upgrade
 
 import (
 	"bytes"

@@ -20,7 +20,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/pushhub"
 	"github.com/inhere/gofer/internal/testutil/wait"
-	"github.com/inhere/gofer/internal/workerenroll"
+	"github.com/inhere/gofer/internal/worker/enroll"
 	"github.com/inhere/gofer/internal/wshub"
 	"github.com/inhere/gofer/internal/wsproto"
 )
@@ -94,11 +94,11 @@ func hashOf(secret string) string {
 // acceptNew files and accepts a request for worker id; it returns the enrollment id.
 func acceptNew(t *testing.T, e *enrollment, id, secret string) string {
 	t.Helper()
-	r, err := e.svc.Request(context.Background(), workerenroll.RequestInput{Source: "10.0.0.1", SecretHash: hashOf(secret)})
+	r, err := e.svc.Request(context.Background(), enroll.RequestInput{Source: "10.0.0.1", SecretHash: hashOf(secret)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Accept(context.Background(), r.EnrollID, workerenroll.AcceptInput{PairingCode: r.PairingCode, WorkerID: id, Actor: "admin"}); err != nil {
+	if _, err := e.svc.Accept(context.Background(), r.EnrollID, enroll.AcceptInput{PairingCode: r.PairingCode, WorkerID: id, Actor: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	return r.EnrollID
@@ -130,7 +130,7 @@ func TestEnrollmentDisabledStillSweepsAndRevokes(t *testing.T) {
 	// second service sharing the same store/config.
 	_ = core.Update(func(c *config.Config) error { c.Server.WorkerEnrollment.Enabled = false; return nil })
 	now := time.Now().Add(10 * time.Minute)
-	svc, err := workerenroll.New(workerenroll.Options{
+	svc, err := enroll.New(enroll.Options{
 		Store: st, Registrar: enrollRegistrar{core: core, hub: hub}, Audit: enrollAudit{store: st},
 		Config: enrollConfig{current: core.Config}, Clock: func() time.Time { return now },
 	})
@@ -150,7 +150,7 @@ func TestEnrollmentDisabledStillSweepsAndRevokes(t *testing.T) {
 	if len(hub.disc) != 1 || hub.disc[0] != "w1" {
 		t.Fatalf("disconnects=%v", hub.disc)
 	}
-	if evs, _ := st.ListAuditEvents(workerenroll.AuditExpire, id); len(evs) != 1 {
+	if evs, _ := st.ListAuditEvents(enroll.AuditExpire, id); len(evs) != 1 {
 		t.Fatalf("expire audit rows=%d", len(evs))
 	}
 }

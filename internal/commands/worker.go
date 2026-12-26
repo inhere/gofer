@@ -29,7 +29,7 @@ import (
 	"github.com/inhere/gofer/internal/servicemgr"
 	"github.com/inhere/gofer/internal/updatecheck"
 	"github.com/inhere/gofer/internal/worker"
-	"github.com/inhere/gofer/internal/workerprovision"
+	"github.com/inhere/gofer/internal/worker/provision"
 	"github.com/inhere/gofer/internal/wsproto"
 )
 
@@ -201,8 +201,8 @@ func runWorkerAdd(c *gcli.Command, _ []string) error {
 			defer os.RemoveAll(releaseDir)
 		}
 	}
-	exec := workerprovision.SystemExecutor{SSH: strings.TrimSpace(workerManageOpts.ssh), WSL: strings.TrimSpace(workerManageOpts.wsl)}
-	result, err := workerprovision.Run(context.Background(), workerprovision.Options{ID: id, Server: cli.BaseURL(), Token: reg.WorkerToken, Binary: workerManageOpts.binary, BinaryURL: workerManageOpts.binaryURL, ResolveURL: resolveURL, ResolveBinary: resolveBinary, Executor: exec, Output: os.Stdout, Timeout: workerManageOpts.wait + 2*time.Minute})
+	exec := provision.SystemExecutor{SSH: strings.TrimSpace(workerManageOpts.ssh), WSL: strings.TrimSpace(workerManageOpts.wsl)}
+	result, err := provision.Run(context.Background(), provision.Options{ID: id, Server: cli.BaseURL(), Token: reg.WorkerToken, Binary: workerManageOpts.binary, BinaryURL: workerManageOpts.binaryURL, ResolveURL: resolveURL, ResolveBinary: resolveBinary, Executor: exec, Output: os.Stdout, Timeout: workerManageOpts.wait + 2*time.Minute})
 	if err != nil {
 		return errorx.Failf(configExitErr, "worker %s registered, but remote provisioning failed: %v\nmanual recovery: gofer worker init --server %s --id %s --token-stdin --yes", id, err, cli.BaseURL(), id)
 	}

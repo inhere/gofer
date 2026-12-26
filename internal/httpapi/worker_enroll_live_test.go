@@ -13,7 +13,7 @@ import (
 
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/pushhub"
-	"github.com/inhere/gofer/internal/workerenroll"
+	"github.com/inhere/gofer/internal/worker/enroll"
 )
 
 // gatedEnroll returns an enrollment env whose server requires the admin capability (only
@@ -25,7 +25,7 @@ func gatedEnroll(t *testing.T, withPending bool) *enrollEnv {
 		e.request("198.51.100.7:1")
 	}
 	e.s = newGatedAdminServer(t)
-	svc, err := workerenroll.New(workerenroll.Options{Store: e.store, Registrar: e, Audit: e, Config: e})
+	svc, err := enroll.New(enroll.Options{Store: e.store, Registrar: e, Audit: e, Config: e})
 	if err != nil {
 		t.Fatal(err)
 	}

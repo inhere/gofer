@@ -17,12 +17,12 @@ import (
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/workerenroll"
+	"github.com/inhere/gofer/internal/worker/enroll"
 )
 
 // Worker self-enrollment HTTP entry. Four anonymous routes (registered outside the /v1
 // auth group) and three admin routes. The handlers only bind, validate, resolve the
-// source address and forward to workerenroll.Service (G021).
+// source address and forward to enroll.Service (G021).
 
 const (
 	// enrollMaxBody is the request body cap of the anonymous POST routes.
@@ -350,8 +350,8 @@ func (s *Server) handleWorkerEnrollRequest(c *rux.Context) {
 	c.JSON(http.StatusCreated, enrollRequestResp{EnrollID: res.EnrollID, PairingCode: res.PairingCode, DecideUntil: res.DecideUntil})
 }
 
-func buildEnrollInput(b enrollRequestBody) (workerenroll.RequestInput, error) {
-	var in workerenroll.RequestInput
+func buildEnrollInput(b enrollRequestBody) (enroll.RequestInput, error) {
+	var in enroll.RequestInput
 	hash := strings.ToLower(strings.TrimSpace(b.SecretHash))
 	if len(hash) != 64 || !isLowerHex(hash) {
 		return in, errors.New("secret_hash must be 64 hex characters")
@@ -481,23 +481,23 @@ func (s *Server) enrollApplicantAction(c *rux.Context, act func(id, secret strin
 // writeEnrollError maps service errors; see docs/reference/http-api.md.
 func (s *Server) writeEnrollError(c *rux.Context, err error) {
 	switch {
-	case errors.Is(err, workerenroll.ErrNotFound):
+	case errors.Is(err, enroll.ErrNotFound):
 		enrollNotFound(c)
-	case errors.Is(err, workerenroll.ErrDisabled):
+	case errors.Is(err, enroll.ErrDisabled):
 		writeError(c, http.StatusNotFound, "not found", "worker enrollment is disabled on this server")
-	case errors.Is(err, workerenroll.ErrInvalidRequest):
+	case errors.Is(err, enroll.ErrInvalidRequest):
 		enrollBadRequest(c, err.Error())
-	case errors.Is(err, workerenroll.ErrRateLimited), errors.Is(err, workerenroll.ErrSourceBlocked):
+	case errors.Is(err, enroll.ErrRateLimited), errors.Is(err, enroll.ErrSourceBlocked):
 		c.Resp.Header().Set("Retry-After", "60")
 		writeError(c, http.StatusTooManyRequests, "rate limited", "too many enrollment requests from this source; retry later")
-	case errors.Is(err, workerenroll.ErrCapReached):
+	case errors.Is(err, enroll.ErrCapReached):
 		c.Resp.Header().Set("Retry-After", "30")
 		writeError(c, http.StatusTooManyRequests, "rate limited", "too many pending enrollments on this server; retry later")
-	case errors.Is(err, workerenroll.ErrNotPending), errors.Is(err, workerenroll.ErrWrongState):
+	case errors.Is(err, enroll.ErrNotPending), errors.Is(err, enroll.ErrWrongState):
 		writeError(c, http.StatusConflict, "conflict", "the enrollment is no longer pending or is in the wrong state for this action")
-	case errors.Is(err, workerenroll.ErrTokenMismatch):
+	case errors.Is(err, enroll.ErrTokenMismatch):
 		writeError(c, http.StatusConflict, "conflict", "the registered worker no longer matches this enrollment")
-	case errors.Is(err, workerenroll.ErrCodeMismatch):
+	case errors.Is(err, enroll.ErrCodeMismatch):
 		enrollBadRequest(c, "pairing code mismatch")
 	case errors.Is(err, config.ErrWorkerAlreadyRegistered):
 		writeError(c, http.StatusConflict, "worker already exists", "remove the existing worker first or choose another worker id")
@@ -582,9 +582,9 @@ func (s *Server) handleAcceptWorkerEnrollment(c *rux.Context) {
 	c.JSON(http.StatusOK, map[string]any{"worker_id": res.WorkerID, "collect_until": res.CollectUntil})
 }
 
-func buildAcceptInput(b enrollAcceptBody) (workerenroll.AcceptInput, error) {
-	var in workerenroll.AcceptInput
-	code := workerenroll.NormalizePairingCode(b.PairingCode)
+func buildAcceptInput(b enrollAcceptBody) (enroll.AcceptInput, error) {
+	var in enroll.AcceptInput
+	code := enroll.NormalizePairingCode(b.PairingCode)
 	if code == "" || len(code) > 16 {
 		return in, errors.New("pairing_code is required")
 	}
@@ -607,7 +607,7 @@ func buildAcceptInput(b enrollAcceptBody) (workerenroll.AcceptInput, error) {
 		}
 		projects = append(projects, p)
 	}
-	return workerenroll.AcceptInput{PairingCode: code, WorkerID: id, Labels: labels, Projects: projects}, nil
+	return enroll.AcceptInput{PairingCode: code, WorkerID: id, Labels: labels, Projects: projects}, nil
 }
 
 // handleRejectWorkerEnrollment is POST /v1/worker-enrollments/{id}/reject.
@@ -639,7 +639,7 @@ func (s *Server) handleRejectWorkerEnrollment(c *rux.Context) {
 		enrollBadRequest(c, "block_source_min must be between 0 and 1440")
 		return
 	}
-	err = s.enroll.Reject(c.Req.Context(), strings.TrimSpace(c.Param("id")), workerenroll.RejectInput{
+	err = s.enroll.Reject(c.Req.Context(), strings.TrimSpace(c.Param("id")), enroll.RejectInput{
 		Reason: reason, Actor: caller, BlockSourceMin: body.BlockSourceMin})
 	if err != nil {
 		s.writeEnrollError(c, err)

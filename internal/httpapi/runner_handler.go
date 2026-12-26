@@ -14,7 +14,7 @@ import (
 	"github.com/inhere/gofer/internal/project"
 	"github.com/inhere/gofer/internal/runner"
 	"github.com/inhere/gofer/internal/util"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 )
 
 // nowMillis returns the current unix time in milliseconds. It is a package var so
@@ -198,8 +198,8 @@ type runnerView struct {
 	WorkerID string      `json:"worker_id,omitempty"`
 	Worker   *workerView `json:"worker,omitempty"`
 	// Upgrade is the worker's latest remote-upgrade record (worker rows only).
-	Upgrade        *workerupgrade.Record  `json:"upgrade,omitempty"`
-	UpgradeHistory []workerupgrade.Record `json:"upgrade_history,omitempty"`
+	Upgrade        *upgrade.Record  `json:"upgrade,omitempty"`
+	UpgradeHistory []upgrade.Record `json:"upgrade_history,omitempty"`
 }
 
 // capsView is a runner's capability summary (projects + typed agents) the web reads

@@ -19,7 +19,7 @@ import (
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/pushhub"
 	"github.com/inhere/gofer/internal/updatecheck"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 	"github.com/inhere/gofer/internal/wsproto"
 )
 
@@ -41,7 +41,7 @@ func (s *Server) SetWorkerUpgrader(u workerUpgrader) { s.upgrader = u }
 
 // SetWorkerUpgrades injects the staging + upgrade-record store (nil = remote upgrade
 // unavailable, the routes answer 503).
-func (s *Server) SetWorkerUpgrades(m *workerupgrade.Manager) { s.upgrades = m }
+func (s *Server) SetWorkerUpgrades(m *upgrade.Manager) { s.upgrades = m }
 
 // upgradeAcceptTimeout bounds the wait for the worker's FIRST answer (download +
 // checksum + `--version`); the drain and handover that follow are asynchronous.
@@ -77,8 +77,8 @@ func (s *Server) handleWorkerUpgradeStage(c *rux.Context) {
 	if !ok {
 		return
 	}
-	body := http.MaxBytesReader(c.Resp, c.Req.Body, workerupgrade.MaxBinaryBytes)
-	st, err := s.upgrades.Stage(id, body, workerupgrade.MaxBinaryBytes)
+	body := http.MaxBytesReader(c.Resp, c.Req.Body, upgrade.MaxBinaryBytes)
+	st, err := s.upgrades.Stage(id, body, upgrade.MaxBinaryBytes)
 	if err != nil {
 		writeError(c, http.StatusBadRequest, "stage upgrade binary failed", err.Error())
 		return
@@ -102,7 +102,7 @@ func (s *Server) handleWorkerUpgradeFile(c *rux.Context) {
 	f, st, err := s.upgrades.Open(id)
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, workerupgrade.ErrNotStaged) {
+		if errors.Is(err, upgrade.ErrNotStaged) {
 			status = http.StatusNotFound
 		}
 		writeError(c, status, "no upgrade binary", err.Error())
@@ -217,26 +217,26 @@ func failUpgrade(status int, title, detail string) error {
 // one-click update (gofer-29gi): it stages the binary, asks the worker to take it and
 // returns the record once the worker accepted. binary non-empty stages that file (a
 // downloaded release binary for the worker's platform) instead of req.Source.
-func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUpgradeRequest, binary string) (workerupgrade.Record, error) {
+func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUpgradeRequest, binary string) (upgrade.Record, error) {
 	if req.DrainTimeoutSec < 0 || req.ReadyTimeoutSec < 0 {
-		return workerupgrade.Record{}, failUpgrade(http.StatusBadRequest, "invalid upgrade request", "timeouts must not be negative")
+		return upgrade.Record{}, failUpgrade(http.StatusBadRequest, "invalid upgrade request", "timeouts must not be negative")
 	}
 	var ws WorkerStatus
 	if s.workers != nil {
 		ws, _ = s.workers.WorkerStatus(id)
 	}
 	if !ws.Connected {
-		return workerupgrade.Record{}, failUpgrade(http.StatusConflict, "worker offline", "worker "+id+" is not connected")
+		return upgrade.Record{}, failUpgrade(http.StatusConflict, "worker offline", "worker "+id+" is not connected")
 	}
 	if !wsproto.SupportsUpgrade(ws.ProtocolVersion) {
 		// The detail is shown to the person who asked: their language, else the server's
 		// (the one-click update runs without a request).
 		lang := i18n.FromContextOr(ctx, s.textLanguage(""))
-		return workerupgrade.Record{}, failUpgrade(http.StatusConflict, "worker too old",
+		return upgrade.Record{}, failUpgrade(http.StatusConflict, "worker too old",
 			i18n.T(lang, "err.worker_upgrade_too_old", "worker", id, "have", ws.ProtocolVersion, "need", wsproto.UpgradeMinProtocolVersion))
 	}
 
-	var staged workerupgrade.Staged
+	var staged upgrade.Staged
 	var err error
 	targetVersion := ""
 	switch source := strings.TrimSpace(req.Source); {
@@ -244,13 +244,13 @@ func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUp
 		staged, err = s.upgrades.StageFile(id, binary)
 	case source == workerUpgradeSourceStaged:
 		staged, err = s.upgrades.Staged(id)
-		if errors.Is(err, workerupgrade.ErrNotStaged) {
-			return workerupgrade.Record{}, failUpgrade(http.StatusBadRequest, "no staged binary", "upload one first: PUT /v1/workers/"+id+"/upgrade/file")
+		if errors.Is(err, upgrade.ErrNotStaged) {
+			return upgrade.Record{}, failUpgrade(http.StatusBadRequest, "no staged binary", "upload one first: PUT /v1/workers/"+id+"/upgrade/file")
 		}
 	case source == "" || source == workerUpgradeSourceAuto || source == workerUpgradeSourceServer || source == workerUpgradeSourceMirror:
 		auto := source == "" || source == workerUpgradeSourceAuto
 		if ws.OS == "" || ws.Arch == "" {
-			return workerupgrade.Record{}, failUpgrade(http.StatusConflict, "worker platform unknown",
+			return upgrade.Record{}, failUpgrade(http.StatusConflict, "worker platform unknown",
 				"worker "+id+" has not reported its os/arch yet: wait for its next heartbeat, or upgrade it with an explicit binary (gofer worker upgrade "+id+" --file <worker binary>)")
 		}
 		if (auto || source == workerUpgradeSourceServer) && ws.OS == runtime.GOOS && ws.Arch == runtime.GOARCH {
@@ -263,20 +263,20 @@ func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUp
 			break
 		}
 		if !auto && source == workerUpgradeSourceServer {
-			return workerupgrade.Record{}, failUpgrade(http.StatusConflict, "platform mismatch",
+			return upgrade.Record{}, failUpgrade(http.StatusConflict, "platform mismatch",
 				fmt.Sprintf("worker %s is %s/%s but this server is %s/%s: upgrade it from the download source (gofer worker upgrade %s --source mirror) or with an explicit binary (--file <worker binary>)",
 					id, ws.OS, ws.Arch, runtime.GOOS, runtime.GOARCH, id))
 		}
 		// Another platform: the release source has the worker's binary (gofer-n1vj).
 		staged, targetVersion, err = s.stageWorkerFromSource(ctx, id, ws.OS, ws.Arch, req.Version)
 		if err != nil {
-			return workerupgrade.Record{}, err
+			return upgrade.Record{}, err
 		}
 	default:
-		return workerupgrade.Record{}, failUpgrade(http.StatusBadRequest, "invalid upgrade request", `source must be "auto", "server", "mirror" or "staged"`)
+		return upgrade.Record{}, failUpgrade(http.StatusBadRequest, "invalid upgrade request", `source must be "auto", "server", "mirror" or "staged"`)
 	}
 	if err != nil {
-		return workerupgrade.Record{}, failUpgrade(http.StatusInternalServerError, "stage upgrade binary failed", err.Error())
+		return upgrade.Record{}, failUpgrade(http.StatusInternalServerError, "stage upgrade binary failed", err.Error())
 	}
 
 	upgradeID := newUpgradeID()
@@ -285,7 +285,7 @@ func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUp
 		defer s.live.Notify(pushhub.TopicRunners) // the runners page shows the upgrade record
 	}
 	if err != nil {
-		return workerupgrade.Record{}, failUpgrade(http.StatusConflict, "upgrade already in progress", fmt.Sprintf("worker %s has a pending upgrade started at %s", id, time.UnixMilli(rec.StartedAt).Format(time.RFC3339)))
+		return upgrade.Record{}, failUpgrade(http.StatusConflict, "upgrade already in progress", fmt.Sprintf("worker %s has a pending upgrade started at %s", id, time.UnixMilli(rec.StartedAt).Format(time.RFC3339)))
 	}
 	wreq := wsproto.Upgrade{
 		RequestID:       upgradeID,
@@ -301,7 +301,7 @@ func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUp
 	defer cancel()
 	version, err := s.upgrader.UpgradeWorker(ctx, id, wreq)
 	if err != nil {
-		s.upgrades.Finish(id, upgradeID, workerupgrade.StateFailed, err.Error(), "")
+		s.upgrades.Finish(id, upgradeID, upgrade.StateFailed, err.Error(), "")
 		status := http.StatusConflict
 		switch {
 		case errors.Is(err, ErrUpgradeTimeout), errors.Is(err, context.DeadlineExceeded):
@@ -310,7 +310,7 @@ func (s *Server) startWorkerUpgrade(ctx context.Context, id string, req workerUp
 			status = http.StatusConflict
 		}
 		uf := &upgradeFailure{status: status, title: "worker upgrade failed", detail: err.Error(), cause: err}
-		return workerupgrade.Record{}, uf
+		return upgrade.Record{}, uf
 	}
 	s.upgrades.SetTargetVersion(id, upgradeID, version)
 	rec, _ = s.upgrades.Latest(id)
@@ -327,14 +327,14 @@ const upgradeSourceTimeout = 12 * time.Minute
 // this server's release version, and the source's latest release when this build is not a
 // release version (a "dev" build). The binary belongs to another platform, so it is never
 // run here: the worker verifies it and reports its version.
-func (s *Server) stageWorkerFromSource(ctx context.Context, id, goos, goarch, versionArg string) (workerupgrade.Staged, string, error) {
+func (s *Server) stageWorkerFromSource(ctx context.Context, id, goos, goarch, versionArg string) (upgrade.Staged, string, error) {
 	if s.updater == nil {
-		return workerupgrade.Staged{}, "", failUpgrade(http.StatusServiceUnavailable, "no download source",
+		return upgrade.Staged{}, "", failUpgrade(http.StatusServiceUnavailable, "no download source",
 			"this server has no release checker, so it cannot download a "+goos+"/"+goarch+" binary: upgrade worker "+id+" with an explicit binary (gofer worker upgrade "+id+" --file <worker binary>)")
 	}
 	version := updatecheck.ReleaseVersion(versionArg)
 	if version == "" && strings.TrimSpace(versionArg) != "" {
-		return workerupgrade.Staged{}, "", failUpgrade(http.StatusBadRequest, "invalid upgrade request",
+		return upgrade.Staged{}, "", failUpgrade(http.StatusBadRequest, "invalid upgrade request",
 			fmt.Sprintf("version %q is not a release version (want X.Y.Z)", versionArg))
 	}
 	if version == "" {
@@ -345,36 +345,36 @@ func (s *Server) stageWorkerFromSource(ctx context.Context, id, goos, goarch, ve
 		// startup (or right after the source was fixed) works.
 		if st := s.updater.Status(); st.Latest == "" || st.Error != "" {
 			if st := s.updater.Check(ctx); st.Error != "" {
-				return workerupgrade.Staged{}, "", failUpgrade(http.StatusConflict, "no download source",
+				return upgrade.Staged{}, "", failUpgrade(http.StatusConflict, "no download source",
 					"the release source is not usable, so there is no binary for worker "+id+" ("+goos+"/"+goarch+"): "+st.Error)
 			}
 		}
 	}
 	asset, err := s.updater.AssetForVersion(ctx, goos, goarch, version)
 	if err != nil {
-		return workerupgrade.Staged{}, "", failUpgrade(http.StatusConflict, "no binary for the worker's platform",
+		return upgrade.Staged{}, "", failUpgrade(http.StatusConflict, "no binary for the worker's platform",
 			fmt.Sprintf("the download source has no binary for worker %s (%s/%s): %v", id, goos, goarch, err))
 	}
 	ctx, cancel := context.WithTimeout(ctx, upgradeSourceTimeout)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "gofer-worker-upgrade-")
 	if err != nil {
-		return workerupgrade.Staged{}, "", failUpgrade(http.StatusInternalServerError, "download the worker binary failed", err.Error())
+		return upgrade.Staged{}, "", failUpgrade(http.StatusInternalServerError, "download the worker binary failed", err.Error())
 	}
 	defer os.RemoveAll(dir)
 	path, err := s.updater.Download(ctx, asset, dir)
 	if err != nil {
-		return workerupgrade.Staged{}, "", failUpgrade(http.StatusConflict, "download the worker binary failed",
+		return upgrade.Staged{}, "", failUpgrade(http.StatusConflict, "download the worker binary failed",
 			fmt.Sprintf("download %s: %v", asset.URL, err))
 	}
 	staged, err := s.upgrades.StageFile(id, path)
 	if err != nil {
-		return workerupgrade.Staged{}, "", failUpgrade(http.StatusInternalServerError, "stage upgrade binary failed", err.Error())
+		return upgrade.Staged{}, "", failUpgrade(http.StatusInternalServerError, "stage upgrade binary failed", err.Error())
 	}
 	return staged, asset.Version, nil
 }
 
-func (s *Server) latestUpgrade(id string) *workerupgrade.Record {
+func (s *Server) latestUpgrade(id string) *upgrade.Record {
 	if s.upgrades == nil {
 		return nil
 	}
@@ -385,7 +385,7 @@ func (s *Server) latestUpgrade(id string) *workerupgrade.Record {
 	return &rec
 }
 
-func (s *Server) upgradeHistory(id string) []workerupgrade.Record {
+func (s *Server) upgradeHistory(id string) []upgrade.Record {
 	if s.upgrades == nil {
 		return nil
 	}

@@ -21,7 +21,7 @@ import (
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/jobstore/jobstoretest"
 	"github.com/inhere/gofer/internal/testutil/wait"
-	"github.com/inhere/gofer/internal/workerenroll"
+	"github.com/inhere/gofer/internal/worker/enroll"
 )
 
 const (
@@ -40,10 +40,10 @@ type enrollEnv struct {
 	tokens  map[string]string
 }
 
-func (e *enrollEnv) Enrollment() workerenroll.Settings {
+func (e *enrollEnv) Enrollment() enroll.Settings {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return workerenroll.Settings{Enabled: e.enabled, DecideSec: 120, CollectSec: 60, MaxPending: 20}
+	return enroll.Settings{Enabled: e.enabled, DecideSec: 120, CollectSec: 60, MaxPending: 20}
 }
 
 func (e *enrollEnv) WorkerToken(id string) (string, bool) {
@@ -100,8 +100,8 @@ func newEnrollEnv(t *testing.T, enabled bool, trusted ...string) *enrollEnv {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	e := &enrollEnv{t: t, s: s, store: st, enabled: enabled, tokens: map[string]string{}}
-	lim := workerenroll.NewSourceLimiter(func() int { return 3 }, nil)
-	svc, err := workerenroll.New(workerenroll.Options{Store: st, Registrar: e, Audit: e, Config: e, Limiter: lim, Blocker: lim})
+	lim := enroll.NewSourceLimiter(func() int { return 3 }, nil)
+	svc, err := enroll.New(enroll.Options{Store: st, Registrar: e, Audit: e, Config: e, Limiter: lim, Blocker: lim})
 	if err != nil {
 		t.Fatalf("new service: %v", err)
 	}
@@ -442,7 +442,7 @@ func TestEnrollAdminRoutesRefuseNonPeopleAndMissingPermission(t *testing.T) {
 	// Without worker.manage a person is refused too (the permission is not implied).
 	gated := newEnrollEnv(t, true)
 	gated.s = newGatedAdminServer(t)
-	svc, _ := workerenroll.New(workerenroll.Options{Store: gated.store, Registrar: gated, Audit: gated, Config: gated})
+	svc, _ := enroll.New(enroll.Options{Store: gated.store, Registrar: gated, Audit: gated, Config: gated})
 	gated.s.SetWorkerEnrollment(svc)
 	for _, r := range routes {
 		r.token = "tok-op"
@@ -570,7 +570,7 @@ func TestEnrollEndToEndAndTokenConfinement(t *testing.T) {
 	if l := string(logs.Bytes()); strings.Contains(l, got.WorkerToken) || strings.Contains(l, enrollSecret1) {
 		t.Errorf("token or enroll secret in the logs:\n%s", l)
 	}
-	for _, kind := range []string{workerenroll.AuditRequest, workerenroll.AuditAccept, workerenroll.AuditCollect, workerenroll.AuditCancel, workerenroll.AuditCodeMismatch, workerenroll.AuditSecretMismatch} {
+	for _, kind := range []string{enroll.AuditRequest, enroll.AuditAccept, enroll.AuditCollect, enroll.AuditCancel, enroll.AuditCodeMismatch, enroll.AuditSecretMismatch} {
 		rows, err := e.store.ListAuditEvents(kind, "")
 		if err != nil {
 			t.Fatal(err)
@@ -581,7 +581,7 @@ func TestEnrollEndToEndAndTokenConfinement(t *testing.T) {
 			}
 		}
 	}
-	if rows, _ := e.store.ListAuditEvents(workerenroll.AuditAccept, id); len(rows) != 1 || rows[0].Actor != "root" {
+	if rows, _ := e.store.ListAuditEvents(enroll.AuditAccept, id); len(rows) != 1 || rows[0].Actor != "root" {
 		t.Errorf("accept audit rows = %+v, want one by root", rows)
 	}
 }

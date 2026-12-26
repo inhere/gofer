@@ -24,7 +24,7 @@ import (
 	"github.com/inhere/gofer/internal/runner"
 	localrunner "github.com/inhere/gofer/internal/runner/local"
 	"github.com/inhere/gofer/internal/updatecheck"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 	"github.com/inhere/gofer/internal/wsproto"
 )
 
@@ -41,7 +41,7 @@ func (f *fakeUpgrader) UpgradeWorker(_ context.Context, _ string, req wsproto.Up
 	return f.version, f.err
 }
 
-func newUpgradeServer(t *testing.T, ws map[string]WorkerStatus) (*Server, *fakeUpgrader, *workerupgrade.Manager) {
+func newUpgradeServer(t *testing.T, ws map[string]WorkerStatus) (*Server, *fakeUpgrader, *upgrade.Manager) {
 	t.Helper()
 	root := t.TempDir()
 	cfg := &config.Config{
@@ -63,7 +63,7 @@ func newUpgradeServer(t *testing.T, ws map[string]WorkerStatus) (*Server, *fakeU
 	s.SetBuildInfo(buildinfo.Info{Version: "v9.9", GitCommit: "abcdef0123"})
 	fu := &fakeUpgrader{version: "v9.9"}
 	s.SetWorkerUpgrader(fu)
-	mgr := workerupgrade.New(t.TempDir())
+	mgr := upgrade.New(t.TempDir())
 	s.SetWorkerUpgrades(mgr)
 	return s, fu, mgr
 }
@@ -142,16 +142,16 @@ func TestWorkerUpgradeAcceptedRecordsPending(t *testing.T) {
 		t.Fatalf("frame = %+v", fu.got)
 	}
 	rec, ok := mgr.Latest("w1")
-	if !ok || rec.State != workerupgrade.StatePending || rec.TargetVersion != "v2.0" || rec.UpgradeID != fu.got.RequestID || rec.FromVersion != "v1.0" {
+	if !ok || rec.State != upgrade.StatePending || rec.TargetVersion != "v2.0" || rec.UpgradeID != fu.got.RequestID || rec.FromVersion != "v1.0" {
 		t.Fatalf("record = %+v ok=%v", rec, ok)
 	}
 	// GET /v1/workers/{id} shows it.
 	var view struct {
-		Upgrade        *workerupgrade.Record  `json:"upgrade"`
-		UpgradeHistory []workerupgrade.Record `json:"upgrade_history"`
+		Upgrade        *upgrade.Record  `json:"upgrade"`
+		UpgradeHistory []upgrade.Record `json:"upgrade_history"`
 	}
 	decode(t, do(t, s, http.MethodGet, "/v1/workers/w1", testToken, nil), &view)
-	if view.Upgrade == nil || view.Upgrade.State != workerupgrade.StatePending {
+	if view.Upgrade == nil || view.Upgrade.State != upgrade.StatePending {
 		t.Fatalf("view upgrade = %+v", view.Upgrade)
 	}
 	if len(view.UpgradeHistory) != 1 || view.UpgradeHistory[0].UpgradeID != view.Upgrade.UpgradeID {
@@ -210,7 +210,7 @@ func TestWorkerUpgradeWorkerRefusalMarksFailed(t *testing.T) {
 		t.Fatalf("status = %d, want 409", resp.StatusCode)
 	}
 	rec, ok := mgr.Latest("w1")
-	if !ok || rec.State != workerupgrade.StateFailed || rec.Error == "" {
+	if !ok || rec.State != upgrade.StateFailed || rec.Error == "" {
 		t.Fatalf("record = %+v", rec)
 	}
 	if fu.got.Version != "v9.9 (abcdef0)" {

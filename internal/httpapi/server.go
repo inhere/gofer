@@ -62,8 +62,8 @@ import (
 	"github.com/inhere/gofer/internal/updatecheck"
 	"github.com/inhere/gofer/internal/work"
 	"github.com/inhere/gofer/internal/workbench"
-	"github.com/inhere/gofer/internal/workerenroll"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/enroll"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 	"github.com/inhere/gofer/internal/wsproto"
 	"github.com/inhere/gofer/internal/xfer"
 )
@@ -281,7 +281,7 @@ type Server struct {
 	upgrader workerUpgrader
 	// upgrades stages worker upgrade binaries and holds the latest upgrade record per
 	// worker (nil = remote upgrade unavailable).
-	upgrades *workerupgrade.Manager
+	upgrades *upgrade.Manager
 	// relayNonces/ptyRelays are live-only WEB-03 PTY relay state. T4 only wires
 	// them; T5/T7 mount handlers that consume the same instances.
 	relayNonces *ptyrelay.NonceStore
@@ -453,7 +453,7 @@ type Server struct {
 	notifyPost    func(ctx context.Context, kind, target, eventType string, body []byte, secretValue string, cfg config.NotificationConfig) error
 	trackerStore  *jobstore.Store
 	// enroll is the worker self-enrollment service (nil = feature not assembled).
-	enroll *workerenroll.Service
+	enroll *enroll.Service
 	// trackerSyncCmd is the argv the TRK-05 sync job runs (nil = `gofer repo sync`).
 	// A test points it at a helper so it never executes whatever gofer is on PATH
 	// against a real server.
@@ -479,7 +479,7 @@ func (s *Server) SetTrackerStore(store *jobstore.Store) {
 
 // SetWorkerEnrollment injects the worker self-enrollment service. The enrollment
 // routes arrive with the CLI; this only hands the service to the server.
-func (s *Server) SetWorkerEnrollment(svc *workerenroll.Service) { s.enroll = svc }
+func (s *Server) SetWorkerEnrollment(svc *enroll.Service) { s.enroll = svc }
 
 // SetMetrics injects the E16 Prometheus instrumentation and mounts the /metrics
 // endpoint + the /v1 HTTP middleware (design §6.2). It MUST be called before the

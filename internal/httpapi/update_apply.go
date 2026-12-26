@@ -20,7 +20,7 @@ import (
 	"github.com/inhere/gofer/internal/tracker"
 	"github.com/inhere/gofer/internal/updatecheck"
 	"github.com/inhere/gofer/internal/util"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 )
 
 // One-click update (gofer-29gi, docs/design/2026-10-13-update-apply-design.md): the
@@ -176,7 +176,7 @@ func (s *Server) applyView() *ApplyState {
 		}
 		if rec := s.latestUpgrade(w.ID); rec != nil && rec.UpgradeID == w.UpgradeID {
 			switch rec.State {
-			case workerupgrade.StateSucceeded, workerupgrade.StateFailed:
+			case upgrade.StateSucceeded, upgrade.StateFailed:
 				view.Workers[i].State, view.Workers[i].Error = rec.State, rec.Error
 			}
 		}

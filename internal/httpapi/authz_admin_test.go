@@ -13,7 +13,7 @@ import (
 	"github.com/inhere/gofer/internal/authz"
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 )
 
 // adminCaseWorkerID is the worker the reverse-case harness configures, so POST
@@ -32,7 +32,7 @@ const adminCaseWorkerID = "w-case"
 // an unknown worker id — so neither an upgrade nor an update is ever started.
 func setAdminDomainSeams(t *testing.T, s *Server) {
 	t.Helper()
-	s.SetWorkerUpgrades(workerupgrade.New(t.TempDir()))
+	s.SetWorkerUpgrades(upgrade.New(t.TempDir()))
 	s.SetWorkerUpgrader(&fakeUpgrader{})
 	// The unknown worker id the update case names makes the handler refuse the request before
 	// it starts anything, so this managed upgrade must never run.

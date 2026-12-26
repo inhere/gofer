@@ -1,4 +1,4 @@
-package workerenroll
+package enroll
 
 import (
 	"testing"

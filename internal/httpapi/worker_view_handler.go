@@ -5,7 +5,7 @@ import (
 
 	"github.com/gookit/rux/v2"
 
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 )
 
 type workerDetailView struct {
@@ -14,8 +14,8 @@ type workerDetailView struct {
 	Worker    *WorkerStatus `json:"worker,omitempty"`
 	// Upgrade is the latest remote-upgrade attempt of this worker (any state), kept
 	// across restarts so the outcome stays readable after the worker comes back.
-	Upgrade        *workerupgrade.Record  `json:"upgrade,omitempty"`
-	UpgradeHistory []workerupgrade.Record `json:"upgrade_history,omitempty"`
+	Upgrade        *upgrade.Record  `json:"upgrade,omitempty"`
+	UpgradeHistory []upgrade.Record `json:"upgrade_history,omitempty"`
 	// LastReplaced is the latest time another process with a different instance_id
 	// took this worker_id over; nil when it never happened.
 	LastReplaced *workerReplacedView `json:"last_replaced,omitempty"`

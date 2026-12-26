@@ -43,7 +43,7 @@ import (
 	"github.com/inhere/gofer/internal/trigger"
 	"github.com/inhere/gofer/internal/updatecheck"
 	"github.com/inhere/gofer/internal/webpush"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 )
 
 // ExitErr is the process exit code used when serve fails to start or run. gcli
@@ -606,7 +606,7 @@ func Start(c *gcli.Command, cfg *config.Config, opts Opts) error {
 	srv.SetWorkerUpgrader(hubWorkerReloader{hub: cr.Hub})
 	// Remote worker upgrade (U1): stage binaries under <run>/upgrade/ and let the hub
 	// report handover outcomes into the same records the HTTP layer reads.
-	upgrades := workerupgrade.New(config.RuntimeFilePath("run", "upgrade"))
+	upgrades := upgrade.New(config.RuntimeFilePath("run", "upgrade"))
 	srv.SetWorkerUpgrades(upgrades)
 	cr.Hub.SetUpgradeObserver(workerUpgradeObserver{m: upgrades, changed: func() { live.Notify(pushhub.TopicRunners) }})
 

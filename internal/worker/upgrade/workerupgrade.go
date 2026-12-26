@@ -1,9 +1,9 @@
-// Package workerupgrade is the server-side bookkeeping of remote worker binary
+// Package upgrade is the server-side bookkeeping of remote worker binary
 // upgrades (design 2026-10-03-worker-remote-upgrade, U1): it stages the binary a
 // worker will download (one file per worker id under <run>/upgrade/) and records the
 // outcome of the latest upgrade per worker. It knows nothing about HTTP or the
 // websocket hub; httpapi serves the files and the hub reports into it.
-package workerupgrade
+package upgrade
 
 import (
 	"crypto/sha256"

@@ -9,7 +9,7 @@ import { t, te } from '../i18n'
 export const ENROLL_ANCHOR = 'enrollments'
 export const ENROLLMENTS_LINK = `/runners#${ENROLL_ANCHOR}`
 
-// PAIRING_ALPHABET 与 internal/workerenroll 的 pairingAlphabet 同口径：A-Z 去掉易混的 O I L U，
+// PAIRING_ALPHABET 与 internal/worker/enroll 的 pairingAlphabet 同口径：A-Z 去掉易混的 O I L U，
 // 再加 2-9，共 30 个字符；8 位 ≈ 6.6×10¹¹ 种。显示时分成 4+4 两段。
 export const PAIRING_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'
 export const PAIRING_LEN = 8

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Worker upgrade states (mirror of workerupgrade.State*; the client keeps its own wire
+// Worker upgrade states (mirror of upgrade.State*; the client keeps its own wire
 // types so commands never import server packages).
 const (
 	WorkerUpgradePending    = "pending"

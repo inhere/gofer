@@ -7,7 +7,7 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/workerenroll"
+	"github.com/inhere/gofer/internal/worker/enroll"
 )
 
 // enrollConfigWriter is the slice of core.Core the registrar needs.
@@ -20,7 +20,7 @@ type enrollHub interface {
 	DisconnectWorker(id string)
 }
 
-// enrollRegistrar implements workerenroll.Registrar over the core's serial config
+// enrollRegistrar implements enroll.Registrar over the core's serial config
 // transaction and the hub.
 type enrollRegistrar struct {
 	core enrollConfigWriter
@@ -69,13 +69,13 @@ func (a enrollAudit) Record(kind, enrollID, actor string) {
 	}
 }
 
-// enrollConfig implements workerenroll.ConfigSource over the live config snapshot,
+// enrollConfig implements enroll.ConfigSource over the live config snapshot,
 // read on every call so a hot reload (e.g. `enabled`) applies at once.
 type enrollConfig struct{ current func() *config.Config }
 
-func (c enrollConfig) Enrollment() workerenroll.Settings {
+func (c enrollConfig) Enrollment() enroll.Settings {
 	w := c.current().Server.WorkerEnrollment
-	return workerenroll.Settings{Enabled: w.Enabled, DecideSec: w.EffectiveDecideSec(),
+	return enroll.Settings{Enabled: w.Enabled, DecideSec: w.EffectiveDecideSec(),
 		CollectSec: w.EffectiveCollectSec(), MaxPending: w.EffectiveMaxPending()}
 }
 
@@ -100,18 +100,18 @@ func (c enrollConfig) WorkerTokenFingerprint(id string) (string, bool) {
 
 // enrollment bundles what serve starts and stops for the feature.
 type enrollment struct {
-	svc       *workerenroll.Service
-	sweeper   *workerenroll.Sweeper
-	collector *workerenroll.Collector
+	svc       *enroll.Service
+	sweeper   *enroll.Sweeper
+	collector *enroll.Collector
 }
 
 // newEnrollment builds the Service, reconciles leftovers once, and starts the sweeper
 // and the hub first-connect collector. Close it before the store closes (G051).
 func newEnrollment(store *jobstore.Store, reg enrollRegistrar, current func() *config.Config) (*enrollment, error) {
-	lim := workerenroll.NewSourceLimiter(func() int {
+	lim := enroll.NewSourceLimiter(func() int {
 		return current().Server.WorkerEnrollment.EffectivePerSourcePerMin()
 	}, nil)
-	svc, err := workerenroll.New(workerenroll.Options{
+	svc, err := enroll.New(enroll.Options{
 		Store: store, Registrar: reg, Audit: enrollAudit{store: store},
 		Config: enrollConfig{current: current}, Limiter: lim, Blocker: lim,
 	})
@@ -124,8 +124,8 @@ func newEnrollment(store *jobstore.Store, reg enrollRegistrar, current func() *c
 		slog.Info("workerenroll.reconcile", "event", "workerenroll.reconcile",
 			"expired", res.Expired, "reconciled", res.Reconciled, "pruned", res.Pruned)
 	}
-	e := &enrollment{svc: svc, collector: workerenroll.NewCollector(svc, 0)}
-	e.sweeper = workerenroll.NewSweeper(svc, 0)
+	e := &enrollment{svc: svc, collector: enroll.NewCollector(svc, 0)}
+	e.sweeper = enroll.NewSweeper(svc, 0)
 	e.sweeper.Start()
 	return e, nil
 }

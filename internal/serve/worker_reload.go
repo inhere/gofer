@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/inhere/gofer/internal/httpapi"
-	"github.com/inhere/gofer/internal/workerupgrade"
+	"github.com/inhere/gofer/internal/worker/upgrade"
 	"github.com/inhere/gofer/internal/wshub"
 	"github.com/inhere/gofer/internal/wsproto"
 )
@@ -107,7 +107,7 @@ func capsView(caps wsproto.Caps) httpapi.WorkerCaps {
 // transitions: the replacement process registering is the success signal, a worker's
 // own later report is a rollback or a give-up.
 type workerUpgradeObserver struct {
-	m *workerupgrade.Manager
+	m *upgrade.Manager
 	// changed, when set, is told after every record transition (the browser's runners
 	// topic); it must only enqueue.
 	changed func()
@@ -120,14 +120,14 @@ func (o workerUpgradeObserver) done() {
 }
 
 func (o workerUpgradeObserver) UpgradeRegistered(workerID, upgradeID, version string) {
-	o.m.Finish(workerID, upgradeID, workerupgrade.StateSucceeded, "", version)
+	o.m.Finish(workerID, upgradeID, upgrade.StateSucceeded, "", version)
 	o.done()
 }
 
 func (o workerUpgradeObserver) UpgradeReported(workerID string, r wsproto.UpgradeResult) {
-	state := workerupgrade.StateFailed
+	state := upgrade.StateFailed
 	if r.Phase == wsproto.UpgradePhaseRolledBack {
-		state = workerupgrade.StateRolledBack
+		state = upgrade.StateRolledBack
 	}
 	o.m.Finish(workerID, r.RequestID, state, r.Error, "")
 	o.done()
