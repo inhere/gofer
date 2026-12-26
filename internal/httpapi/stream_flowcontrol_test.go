@@ -63,7 +63,6 @@ func collectStdout(frames []sseEvent) (text string, stdoutSeqs []int, allSeqs []
 // monotonically increasing seq, and that concatenating them in arrival order
 // restores the exact original stdout (no bytes dropped, no truncation).
 func TestStreamFrameCapSplitsChunk(t *testing.T) {
-	t.Parallel()
 	setSSEFrameCap(t, 64) // 64-byte frames
 
 	s := newTestServer(t, testToken, false)
@@ -119,7 +118,6 @@ func TestStreamFrameCapSplitsChunk(t *testing.T) {
 // threshold so the dynamic throttle engages, and asserts every byte still arrives
 // (throttling only spaces out reads, it never drops data).
 func TestStreamThrottleNoByteLoss(t *testing.T) {
-	t.Parallel()
 	setThrottleBytes(t, 256) // throttle after 256 new bytes in a poll
 	setSSEFrameCap(t, 1<<20) // keep frames whole; we test volume, not splitting
 
@@ -151,7 +149,6 @@ func TestStreamThrottleNoByteLoss(t *testing.T) {
 // `log-rotated` marker, resets, and delivers the post-rotation content without
 // bleeding the pre-rotation tail.
 func TestStreamRotationMarkerMidStream(t *testing.T) {
-	t.Parallel()
 	setSSEFrameCap(t, 1<<20)
 
 	s := newTestServer(t, testToken, false)
@@ -282,7 +279,6 @@ func TestStreamRotationMarkerMidStream(t *testing.T) {
 // starts at a line boundary and every log frame reports Off, the absolute file
 // offset after its text, so a reconnect can pass it back via ?from.
 func TestStreamTailFramesCarryOffset(t *testing.T) {
-	t.Parallel()
 	s := newTestServer(t, testToken, false)
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
