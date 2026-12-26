@@ -15,7 +15,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // Access is the right the current user keeps on a secured file (an icacls grant code).

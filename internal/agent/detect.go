@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // Probe budgets. Detect sits on two hot paths — a worker's pre-register caps

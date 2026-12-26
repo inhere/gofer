@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
 	"github.com/gookit/gcli/v3"
-	"github.com/inhere/gofer/internal/procattr"
+
 	"github.com/inhere/gofer/internal/tracker"
 	"github.com/inhere/gofer/internal/util"
 )

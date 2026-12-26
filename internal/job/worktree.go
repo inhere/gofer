@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/inhere/gofer/internal/delivery"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -14,10 +13,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/config"
+	"github.com/inhere/gofer/internal/delivery"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/util"
 )
 

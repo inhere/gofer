@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
 	"github.com/gookit/rux/v2"
 
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/tracker"
 	"github.com/inhere/gofer/internal/updatecheck"
 	"github.com/inhere/gofer/internal/util"

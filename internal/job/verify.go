@@ -9,8 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/runner"
 	"github.com/inhere/gofer/internal/util"
 )

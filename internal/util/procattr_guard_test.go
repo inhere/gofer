@@ -1,4 +1,4 @@
-package procattr
+package util
 
 import (
 	"go/ast"

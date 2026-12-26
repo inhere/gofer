@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gookit/ext/procattr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // DefaultTimeout bounds a probe end to end.

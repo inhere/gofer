@@ -8,9 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/gookit/ext/procattr"
 	"golang.org/x/sys/windows"
-
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // createDirLink links src (a directory in the main checkout) into dst (a path inside

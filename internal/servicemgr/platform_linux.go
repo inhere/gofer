@@ -16,9 +16,10 @@ import (
 	"time"
 
 	"github.com/goccy/go-yaml"
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/daemon"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/util"
 )
 

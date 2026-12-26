@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // hidIdleRe matches the IOHIDSystem property `"HIDIdleTime" = 1234567890`

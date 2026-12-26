@@ -13,8 +13,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // Doctor finding slugs (design §2.5). They are stable: `prime.doctor.suppress`

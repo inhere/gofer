@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
 	"github.com/gookit/gcli/v3"
 
 	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/guest/guestclient"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // guest_visitor.go is the visitor side of `gofer guest` (join|send|wait|ls|get|leave|view). Every

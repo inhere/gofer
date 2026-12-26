@@ -8,6 +8,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gookit/cliui v0.5.6
 	github.com/gookit/color v1.6.3
+	github.com/gookit/ext v0.3.0
 	github.com/gookit/gcli/v3 v3.8.7
 	github.com/gookit/gopty v0.1.2
 	github.com/gookit/goutil v0.10.0

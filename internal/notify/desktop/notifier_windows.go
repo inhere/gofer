@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os/exec"
 
+	"github.com/gookit/ext/procattr"
 	"golang.org/x/sys/windows"
 
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/util"
 )
 

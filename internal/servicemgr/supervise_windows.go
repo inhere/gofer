@@ -12,11 +12,12 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/gookit/ext/procattr"
+	"golang.org/x/sys/windows"
+
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/daemon"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/util"
-	"golang.org/x/sys/windows"
 )
 
 const maxFastFailures = 3

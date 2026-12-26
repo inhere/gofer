@@ -15,8 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/daemon"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/util"
 	"github.com/inhere/gofer/internal/wsproto"
 )

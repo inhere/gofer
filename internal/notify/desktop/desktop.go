@@ -12,7 +12,7 @@
 //     show a popup (Windows session 0, no desktop session, tool missing) is reported
 //     once per cause instead of once per event.
 //
-// The package imports only internal/procattr + internal/util, so the job service can
+// The package imports only gookit/ext/procattr + internal/util, so the job service can
 // drive it without a cycle, and tests can swap the Notifier (no real popup).
 package desktop
 

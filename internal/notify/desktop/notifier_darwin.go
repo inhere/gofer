@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // NewSystemNotifier returns the macOS implementation: `osascript -e 'display

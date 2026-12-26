@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 const (

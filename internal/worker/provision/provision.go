@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // Executor is the small seam around the system ssh/scp (or wsl.exe) commands.

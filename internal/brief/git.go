@@ -6,8 +6,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 const (

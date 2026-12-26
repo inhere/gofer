@@ -15,9 +15,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	gofbuild "github.com/inhere/gofer/internal/buildinfo"
 	"github.com/inhere/gofer/internal/daemon"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/util"
 )
 

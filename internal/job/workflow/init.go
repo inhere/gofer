@@ -12,9 +12,9 @@ import (
 	"time"
 
 	yaml "github.com/goccy/go-yaml"
+	"github.com/gookit/ext/procattr"
 
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // initGitTimeout bounds the one git probe `wf init` makes (reading the remote HEAD).

@@ -9,9 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/httpapi"
-	"github.com/inhere/gofer/internal/procattr"
 	"github.com/inhere/gofer/internal/proctree"
 	"github.com/inhere/gofer/internal/servicemgr"
 	"github.com/inhere/gofer/internal/util"

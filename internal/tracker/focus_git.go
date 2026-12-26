@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // GitRunner runs `git -C dir args...` and returns its stdout (tests use fakes).

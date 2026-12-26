@@ -11,8 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/i18n"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // uncommittedSnapshot records content, not only porcelain status: a file already

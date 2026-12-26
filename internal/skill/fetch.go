@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // The Source values recorded in the index. They are what Update switches on to

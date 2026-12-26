@@ -12,8 +12,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/daemon"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 func verifyManagedForUpgrade(ctx context.Context, m *Manager, _ Spec) error {

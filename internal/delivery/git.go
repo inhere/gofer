@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // Merge errors (typed so callers map them to 409).

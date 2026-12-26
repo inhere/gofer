@@ -13,8 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/procattr"
 )
 
 // browse.go implements the Web 控制台 v2 只读层 backend (design §6.3 E20 / §6.4

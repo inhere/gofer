@@ -13,7 +13,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
+
 	"github.com/inhere/gofer/internal/util"
 )
 

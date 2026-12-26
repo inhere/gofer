@@ -3,7 +3,7 @@
 // building the manifest of changed files, matching review rules, parsing the review block
 // an agent writes, locating findings in the reviewed version and counting coverage.
 //
-// It depends on the standard library, the git command and the leaf helper internal/procattr
+// It depends on the standard library, the git command and the leaf helper gookit/ext/procattr
 // only — never on job or job/workflow (G022/G024), so the same code serves the built-in
 // workflow steps today and any other caller later.
 package review
@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // Range kinds: how a range spec was read.

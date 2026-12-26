@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inhere/gofer/internal/procattr"
+	"github.com/gookit/ext/procattr"
 )
 
 // E12 diff 快照（P3，design §6.5 / D4）：job 终态时对其 cwd 采集"未提交改动"
