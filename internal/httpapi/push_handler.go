@@ -10,8 +10,8 @@ import (
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/notify/webpush"
 	"github.com/inhere/gofer/internal/waitnotice"
-	"github.com/inhere/gofer/internal/webpush"
 )
 
 type WebPushService interface {
@@ -191,7 +191,7 @@ func (s *Server) handlePushAction(c *rux.Context) {
 // pre-migration handler did and what their declarations (Public) leave in place: no router
 // category expresses 「user 类调用方，无权限要求」 other than Public, so the caller-kind rule stays
 // here while the ACTION BUTTONS of a notification are the permission-gated part (checked in
-// internal/webpush at mint and redeem time).
+// internal/notify/webpush at mint and redeem time).
 func (s *Server) pushUserCaller(c *rux.Context) bool {
 	if callerKindFromCtx(c) == callerKindUser {
 		return true

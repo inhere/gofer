@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/desktop"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/notify"
+	"github.com/inhere/gofer/internal/notify/desktop"
 )
 
 // Notification event types that are NOT job lifecycle events (OBS-07a). They

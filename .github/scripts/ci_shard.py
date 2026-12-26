@@ -78,7 +78,7 @@ COST = {
     "internal/messenger": 2.4,
     "internal/streaming": 2.2,
     "internal/workflowstep": 1.8,
-    "internal/webpush": 1.8,
+    "internal/notify/webpush": 1.8,
     "internal/settings": 1.7,
     "internal/runner/acp": 1.4,
     "internal/pushhub": 1.3,

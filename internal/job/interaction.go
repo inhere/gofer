@@ -545,7 +545,7 @@ func (s *Service) AnswerInteractionByHuman(jobID, interactionID, answer, callerI
 }
 
 // AnswerInteractionByPush answers through a one-time Web Push action token. Token
-// validation and option binding live in internal/webpush; the authoritative
+// validation and option binding live in internal/notify/webpush; the authoritative
 // pending->answered transition and waiter wake-up remain owned here.
 func (s *Service) AnswerInteractionByPush(jobID, interactionID, answer string) (Interaction, error) {
 	return s.answerInteraction(jobID, interactionID, answer, answeredByPush)

@@ -19,9 +19,9 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/desktop"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/notify"
+	"github.com/inhere/gofer/internal/notify/desktop"
 )
 
 // EventNotifyTest is the event type stamped on a test message. It is deliberately not a

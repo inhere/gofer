@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/desktop"
+	"github.com/inhere/gofer/internal/notify/desktop"
 )
 
 // desktopRecorder stands in for the platform popup: it records what would have been

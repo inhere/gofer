@@ -35,6 +35,7 @@ import (
 	"github.com/inhere/gofer/internal/mail"
 	"github.com/inhere/gofer/internal/metrics"
 	"github.com/inhere/gofer/internal/netproxy"
+	"github.com/inhere/gofer/internal/notify/webpush"
 	"github.com/inhere/gofer/internal/pushhub"
 	"github.com/inhere/gofer/internal/runner"
 	ptyrunner "github.com/inhere/gofer/internal/runner/pty"
@@ -42,7 +43,6 @@ import (
 	"github.com/inhere/gofer/internal/settings"
 	"github.com/inhere/gofer/internal/trigger"
 	"github.com/inhere/gofer/internal/updatecheck"
-	"github.com/inhere/gofer/internal/webpush"
 	"github.com/inhere/gofer/internal/worker/upgrade"
 )
 

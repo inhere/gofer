@@ -24,8 +24,8 @@ import (
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/job"
 	"github.com/inhere/gofer/internal/jobstore"
+	"github.com/inhere/gofer/internal/notify/webpush"
 	"github.com/inhere/gofer/internal/testutil/wait"
-	"github.com/inhere/gofer/internal/webpush"
 )
 
 type pushTestClock struct {

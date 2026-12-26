@@ -35,7 +35,6 @@ import (
 	"github.com/inhere/gofer/internal/buildinfo"
 	"github.com/inhere/gofer/internal/castrec"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/desktop"
 	"github.com/inhere/gofer/internal/guest"
 	"github.com/inhere/gofer/internal/i18n"
 	"github.com/inhere/gofer/internal/install"
@@ -46,6 +45,7 @@ import (
 	"github.com/inhere/gofer/internal/memorysynthesis/engine"
 	"github.com/inhere/gofer/internal/messenger"
 	"github.com/inhere/gofer/internal/metrics"
+	"github.com/inhere/gofer/internal/notify/desktop"
 	"github.com/inhere/gofer/internal/overview"
 	"github.com/inhere/gofer/internal/preview"
 	"github.com/inhere/gofer/internal/project"
@@ -1220,7 +1220,7 @@ func (s *Server) SetWebPush(service WebPushService) { s.push = service }
 // MayAnswerInteraction reports whether the user-class caller callerID may answer an
 // interaction right now (`interaction.answer`, design §1). It is the caller-id form of s.can
 // for the one decision path that has no request to hang an identity on: a browser
-// notification's action buttons, which internal/webpush mints and redeems asynchronously
+// notification's action buttons, which internal/notify/webpush mints and redeems asynchronously
 // (design §6「动作按钮在签发和兑现时都检查」).
 //
 // It reads the LIVE configuration snapshot (authzDerivation) and the live database grants, so

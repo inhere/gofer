@@ -11,8 +11,8 @@ import (
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/desktop"
 	"github.com/inhere/gofer/internal/notify"
+	"github.com/inhere/gofer/internal/notify/desktop"
 )
 
 // notifyTestServer is the handler-level fixture: one generic and one dingtalk webhook, plus

@@ -6,7 +6,7 @@ import (
 )
 
 // PushSubscription is one browser endpoint owned by an authenticated user
-// caller. The encryption key material is opaque to jobstore; internal/webpush is
+// caller. The encryption key material is opaque to jobstore; internal/notify/webpush is
 // the only package that interprets it.
 type PushSubscription struct {
 	CallerID  string `json:"caller_id,omitempty"`
