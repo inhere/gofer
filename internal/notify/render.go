@@ -1,15 +1,13 @@
 package notify
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gookit/ext/imbot"
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/i18n"
@@ -28,16 +26,10 @@ const (
 )
 
 // ValidKind reports whether k is a supported webhook kind ("" = generic).
-func ValidKind(k string) bool { return config.ValidWebhookKind(k) }
+func ValidKind(k string) bool { return imbot.ValidKind(k) }
 
 // NormalizeKind maps "" to KindGeneric and lowercases the rest.
-func NormalizeKind(k string) string {
-	k = strings.ToLower(strings.TrimSpace(k))
-	if k == "" {
-		return KindGeneric
-	}
-	return k
-}
+func NormalizeKind(k string) string { return imbot.NormalizeKind(k) }
 
 // Message is the provider-neutral notification an IM adapter renders. Title is
 // one line; Text may be multi-line; Link, when set, is appended as a tappable
@@ -467,45 +459,5 @@ func fitProviderPayload(m Message, maxRunes int, build func(string) ([]byte, err
 // It returns the URL and body to actually post; for the generic kind both are
 // returned unchanged (its HMAC lives in the X-Gofer-Signature header instead).
 func ApplyProviderAuth(kind, rawURL string, body []byte, secret string, now time.Time) (string, []byte, error) {
-	kind = NormalizeKind(kind)
-	if secret == "" || kind == KindGeneric {
-		return rawURL, body, nil
-	}
-	switch kind {
-	case KindDingTalk:
-		ts := strconv.FormatInt(now.UnixMilli(), 10)
-		sign := hmacB64([]byte(secret), ts+"\n"+secret)
-		u, err := url.Parse(rawURL)
-		if err != nil {
-			return "", nil, fmt.Errorf("dingtalk: invalid url: %w", err)
-		}
-		q := u.Query()
-		q.Set("timestamp", ts)
-		q.Set("sign", sign)
-		u.RawQuery = q.Encode()
-		return u.String(), body, nil
-	case KindFeishu:
-		ts := strconv.FormatInt(now.Unix(), 10)
-		// Feishu's unusual scheme: the KEY is "<timestamp>\n<secret>" and the
-		// signed message is the empty string.
-		sign := hmacB64([]byte(ts+"\n"+secret), "")
-		var obj map[string]any
-		if err := json.Unmarshal(body, &obj); err != nil {
-			return "", nil, fmt.Errorf("feishu: body is not a JSON object: %w", err)
-		}
-		obj["timestamp"] = ts
-		obj["sign"] = sign
-		signed, err := json.Marshal(obj)
-		if err != nil {
-			return "", nil, fmt.Errorf("feishu: re-encode body: %w", err)
-		}
-		return rawURL, signed, nil
-	}
-	return rawURL, body, nil
-}
-
-func hmacB64(key []byte, data string) string {
-	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(data))
-	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	return imbot.ApplyProviderAuth(kind, rawURL, body, secret, now)
 }

@@ -1,6 +1,8 @@
 package notify
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"net/url"
@@ -10,6 +12,12 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 )
+
+func hmacB64(key []byte, data string) string {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(data))
+	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
+}
 
 func TestKindHelpers(t *testing.T) {
 	assert.True(t, ValidKind(""))

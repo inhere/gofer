@@ -8,9 +8,6 @@ package notify
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +15,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"github.com/gookit/ext/imbot"
 
 	"github.com/inhere/gofer/internal/config"
 )
@@ -148,12 +147,7 @@ func isPublicIP(ip netip.Addr) bool {
 // Sign returns the hex HMAC-SHA256 of body under secret, formatted as the
 // X-Gofer-Signature value `sha256=<hex>`. An empty secret yields "".
 func Sign(body []byte, secret string) string {
-	if secret == "" {
-		return ""
-	}
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write(body)
-	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	return imbot.Sign(body, secret)
 }
 
 // PostWebhook validates target and POSTs body as application/json with the E14
