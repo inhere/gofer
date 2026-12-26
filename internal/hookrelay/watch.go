@@ -29,10 +29,11 @@ type WatchedJob struct {
 const watchReasonRunes = 200
 
 var (
-	// submittedJobRE only takes a real job id: the current job-YYYYMMDD-HHMMSS-<8 hex>
-	// shape and the pre-prefix YYYYMMDD-HHMMSS-<8 hex> one old ids keep. Ordinary prose
-	// such as "the job was submitted" must not register a watch for a job named "was".
-	submittedJobRE = regexp.MustCompile(`(?m)\bjob\s+((?:job-)?\d{8}-\d{6}-[0-9a-f]{8})\s+submitted\b`)
+	// submittedJobRE only takes a real job id: the current short job-YYMMDDHHMM-<6 hex>
+	// shape (gofer-e1u4), the previous job-YYYYMMDD-HHMMSS-<8 hex>, and the pre-prefix
+	// YYYYMMDD-HHMMSS-<8 hex> one old ids keep. Ordinary prose such as "the job was
+	// submitted" must not register a watch for a job named "was".
+	submittedJobRE = regexp.MustCompile(`(?m)\bjob\s+(job-\d{10}-[0-9a-f]{6}|(?:job-)?\d{8}-\d{6}-[0-9a-f]{8})\s+submitted\b`)
 	watchJobRE     = regexp.MustCompile(`(?m)\bgofer\s+job\s+watch\s+([A-Za-z0-9][A-Za-z0-9._:-]*)\b`)
 	finishedJobRE  = regexp.MustCompile(`(?m)\bjob\s+([A-Za-z0-9][A-Za-z0-9._:-]*)\s+(?:finished|completed)\s*:`)
 )

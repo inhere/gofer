@@ -33,16 +33,15 @@ const (
 	DefaultMaxTimeoutSec = config.DefaultMaxJobTimeoutSec
 )
 
-// JobIDLayout is the time prefix for a job id (no separators that would clash
-// with directory names). A random suffix makes it unique across process
-// restarts (plan §9 P4: a seconds+seq scheme collides after a restart).
-const JobIDLayout = "20060102-150405"
+// JobIDLayout is the time prefix for a job id (matching util.ShortIDLayout:
+// yymmddHHMM, no separators that would clash with directory names). A random 6-hex
+// suffix makes it unique across process restarts (gofer-e1u4).
+const JobIDLayout = "0601021504"
 
-// JobIDPrefix marks a job id as a job, the way wf- / plan- / todo- do for their
-// kinds: new ids look like job-20261021-212412-6a715d34. Ids minted before the
-// prefix exist (20261021-212412-6a715d34) stay valid everywhere — nothing
-// migrates them — so any shape check must accept both; the generators in the
-// httpapi / workflow / work layers keep appending their own prefix.
+// JobIDPrefix marks a job id as a job, the way wf- / plan- / todo- / dec- do for
+// their kinds: new ids look like job-2610212124-6a715d (util.ShortID). Older ids
+// (job-20261021-212412-6a715d34 and pre-prefix 20261021-212412-6a715d34) stay valid
+// everywhere — nothing migrates them — so any shape check must accept all three.
 const JobIDPrefix = "job-"
 
 // jobIDCreateRetries bounds how many times Submit re-rolls a colliding id.

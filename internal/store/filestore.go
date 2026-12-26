@@ -61,22 +61,29 @@ func (s *FileStore) Ensure(jobID string) error {
 	return nil
 }
 
-// dateSubdir extracts the yyyymmdd prefix from expected job ids — both the
-// current job-20260102-... shape and the pre-prefix 20260102-... one that old
-// jobs keep (the job- marker is optional; the date still drives the dated
-// result dir <base>/<yyyymmdd>/<job-id>). Store cannot import job, so the shape
-// check stays local.
+// dateSubdir extracts the yyyymmdd prefix from expected job ids — the current
+// short job-2601021504-... shape (gofer-e1u4, expanded to 20260102), the previous
+// job-20260102-... shape, and the pre-prefix 20260102-... one that old jobs keep.
+// The date drives the dated result dir <base>/<yyyymmdd>/<job-id>. Store cannot
+// import job, so the shape check stays local.
 func dateSubdir(jobID string) string {
 	date := strings.TrimPrefix(jobID, jobIDDatePrefix)
-	if len(date) < 9 || date[8] != '-' {
-		return ""
+	if len(date) >= 11 && date[10] == '-' && allDigits(date[:10]) {
+		return "20" + date[:6]
 	}
-	for i := 0; i < 8; i++ {
-		if date[i] < '0' || date[i] > '9' {
-			return ""
+	if len(date) >= 9 && date[8] == '-' && allDigits(date[:8]) {
+		return date[:8]
+	}
+	return ""
+}
+
+func allDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
 		}
 	}
-	return date[:8]
+	return len(s) > 0
 }
 
 // jobIDDatePrefix is the kind marker a job id carries (job-20260102-…, see

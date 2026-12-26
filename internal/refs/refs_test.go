@@ -15,7 +15,7 @@ func TestExtract(t *testing.T) {
 		{"not partial job", "job-20261028-235959-short", []Reference{}},
 		// Short object ids (plan/todo/wf minted from now on) and the older long form stay
 		// both extractable — nothing migrates an id, so both shapes must be recognised.
-		{"short ids", "plan-2612072300-5693cc took todo-2612072300-5693cd through wf-2612072300-5693ce", []Reference{{KindPlan, "plan-2612072300-5693cc"}, {KindTodo, "todo-2612072300-5693cd"}, {KindWF, "wf-2612072300-5693ce"}}},
+		{"short ids", "job-2612072300-5693cb plan-2612072300-5693cc took todo-2612072300-5693cd through wf-2612072300-5693ce", []Reference{{KindJob, "job-2612072300-5693cb"}, {KindPlan, "plan-2612072300-5693cc"}, {KindTodo, "todo-2612072300-5693cd"}, {KindWF, "wf-2612072300-5693ce"}}},
 		{"long ids", "plan-20261207-230031-5693cc63 todo-20261207-230031-5693cc64 wf-20261207-230031-5693cc65", []Reference{{KindPlan, "plan-20261207-230031-5693cc63"}, {KindTodo, "todo-20261207-230031-5693cc64"}, {KindWF, "wf-20261207-230031-5693cc65"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

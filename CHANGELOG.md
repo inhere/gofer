@@ -31,6 +31,10 @@
 - **收件箱与「今天」页热路径查询优化（gofer-9bhs）**：`inbox.TerminalCards` 改走 `jobstore.ListTerminalInboxJobs` 窄列投影（跳过大 JSON 列并在 SQL 下推 `NOT EXISTS`）；新增 `idx_tracker_issues_issue_id` 与 `idx_work_journal_at` 索引消除 `FindTrackerIssues` / `ListRecentWorkJournal` 整表扫描；`ListMarkedAwaitingTurns` 固定以 `jobs(status='awaiting_input')` 驱动、`UsageStats` 以 `GROUP BY +agent` 命中 `idx_jobs_started` 区间扫描；`today` 的 `awaiting_merge` / `self_reports` 改用 `ListOpenDoingPlanIDs` 跳过空闲计划，`stage` 非验证步骤门禁跳过 `flowVerifyCmd` 的 git 查询；同时将 `agy`、`suga` 补入 `defaultInjectCommands`。
 - **工作台线程键查询补齐覆盖部分索引（gofer-3ppp）**：新增 `idx_jobs_thread_updated_cover` 与 `idx_jobs_live_cover` 两个覆盖部分索引（以布尔表达式 `(COALESCE(session_state_json,'')<>'')` 替代宽 JSON 列入索引），使 `/sessions` 窗口扫描与探针直接命中 `COVERING INDEX` 而不回表读取宽行（2 万条合成宽行基准下 `BenchmarkLoadWorkbenchPage/keys-new` 由 `17.16 ms/op` 降至 `1.84 ms/op`，提速 9.3×）。
 
+### 变更
+
+- **新生成的 `job` ID 统一为短格式 `job-<yymmddHHMM>-<6hex>`（gofer-e1u4）**：与 `plan` / `todo` / `wf` / `dec` / `sch` 共用 `util.ShortID`；旧长格式（`job-<yyyyMMdd>-<HHmmss>-<8hex>` 及无 `job-` 前缀的历史 ID）在存储目录映射（`store.dateSubdir`）、hook watch 识别、工作树清理、文本 `@job-…` 引用解析与 `xhen` 客户端校验中均保持完全兼容。
+
 ## [0.235.0] - 2026-12-16
 
 ### 新增

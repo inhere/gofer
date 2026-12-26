@@ -23,6 +23,7 @@ describe('findRefs', () => {
   })
 
   it('recognises the untyped forms whose prefix already names the type', () => {
+    expect(values('见 @job-2612261015-b7f4b5')).toEqual(['job:job-2612261015-b7f4b5'])
     expect(values('见 @job-20261209-155400-b7f4b5c8')).toEqual(['job:job-20261209-155400-b7f4b5c8'])
     expect(values('见 @plan-2612091414-47c371')).toEqual(['plan:plan-2612091414-47c371'])
     expect(values('见 @todo-2612091414-67cca5')).toEqual(['todo:todo-2612091414-67cca5'])

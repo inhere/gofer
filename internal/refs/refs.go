@@ -20,7 +20,7 @@ type Reference struct {
 	ID   string
 }
 
-var referencePattern = regexp.MustCompile(`(?i)(gofer-[a-z0-9]{4}|job-[0-9]{8}-[0-9]{6}-[a-z0-9]{8}|plan-[a-z0-9][a-z0-9_-]*|todo-[a-z0-9][a-z0-9_-]*|wf-[a-z0-9][a-z0-9_-]*)`)
+var referencePattern = regexp.MustCompile(`(?i)(gofer-[a-z0-9]{4}|job-(?:[0-9]{10}-[a-z0-9]{6}|[0-9]{8}-[0-9]{6}-[a-z0-9]{8})|plan-[a-z0-9][a-z0-9_-]*|todo-[a-z0-9][a-z0-9_-]*|wf-[a-z0-9][a-z0-9_-]*)`)
 
 // Extract returns references in first-seen order, without duplicates. References
 // are deliberately found in all text, including code blocks and URLs.

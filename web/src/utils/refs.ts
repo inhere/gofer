@@ -29,7 +29,7 @@ const EMAIL_BEFORE = /[A-Za-z0-9._%+-]/
 
 // 省类型时认的形态：前缀已经能说明类型的 id。
 const UNTYPED: Array<{ type: RefType; re: RegExp }> = [
-  { type: 'job', re: /^job-\d{8}-\d{6}-[A-Za-z0-9]{8}$/ },
+  { type: 'job', re: /^job-(?:\d{10}-[0-9a-f]{6}|\d{8}-\d{6}-[A-Za-z0-9]{8})$/i },
   { type: 'plan', re: /^plan-[A-Za-z0-9_-]+$/ },
   { type: 'wf', re: /^wf-[A-Za-z0-9_-]+$/ },
   { type: 'todo', re: /^todo-[A-Za-z0-9_-]+$/ },
