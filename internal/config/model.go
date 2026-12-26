@@ -13,7 +13,7 @@ import (
 
 	yaml "github.com/goccy/go-yaml"
 	"github.com/inhere/gofer/internal/acp"
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 	"github.com/inhere/gofer/internal/tunnel"
 )
 
@@ -2853,7 +2853,7 @@ var (
 // by NAME: gofer's own read-only MCP tools plus the advice-only writes an ACP agent still
 // reports as kind=other. Without them a steward asking gofer_work_list, or writing
 // gofer_today_advise, parked on a human for every call. The list comes from
-// internal/mcptools, so a new tool is classified in exactly one place.
+// internal/mcp/tools, so a new tool is classified in exactly one place.
 var DefaultApprovalAutoAllowTools = mcptools.AutoApprovedTools()
 
 // WithDefaults returns the policy with every unset field resolved, so a consumer

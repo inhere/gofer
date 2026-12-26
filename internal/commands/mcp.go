@@ -13,7 +13,7 @@ import (
 
 	"github.com/inhere/gofer/internal/config"
 	"github.com/inhere/gofer/internal/core"
-	"github.com/inhere/gofer/internal/mcpserver"
+	"github.com/inhere/gofer/internal/mcp/server"
 )
 
 // mcpExitErr is the process exit code used when the mcp server fails to start or

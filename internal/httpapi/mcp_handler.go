@@ -9,7 +9,7 @@ import (
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/mcpprobe"
+	"github.com/inhere/gofer/internal/mcp/probe"
 )
 
 // mcpServerView is one MCP registry entry (MCP-06) as the API shows it: the

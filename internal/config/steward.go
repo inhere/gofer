@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 )
 
 // StewardConfig is the top-level `steward:` block (W2b, design 2026-10-05 §9 / §14.4).

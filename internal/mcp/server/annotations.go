@@ -5,12 +5,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 )
 
 // addGoferTool registers one of gofer's own MCP tools. It is the ONLY registration
 // path in this package (it replaces a bare mcp.AddTool call): it stamps the tool with
-// the MCP `annotations` its entry in internal/mcptools declares, so every client sees
+// the MCP `annotations` its entry in internal/mcp/tools declares, so every client sees
 // readOnlyHint / destructiveHint / idempotentHint — and so the approval gate, which
 // reads the same registry, agrees with what clients are told.
 func addGoferTool[In, Out any](s *mcp.Server, tool *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
@@ -30,7 +30,7 @@ func addGoferTool[In, Out any](s *mcp.Server, tool *mcp.Tool, h mcp.ToolHandlerF
 func annotateGoferTool(tool *mcp.Tool) error {
 	t, ok := mcptools.Lookup(tool.Name)
 	if !ok {
-		return fmt.Errorf("mcpserver: gofer MCP tool %q is not classified in internal/mcptools", tool.Name)
+		return fmt.Errorf("mcpserver: gofer MCP tool %q is not classified in internal/mcp/tools", tool.Name)
 	}
 	readOnly := t.Class == mcptools.ReadOnly
 	destructive := t.Class == mcptools.Destructive

@@ -1,8 +1,8 @@
 // Package mcptools is the single registry of gofer's OWN MCP tools (the gofer_* tools
-// internal/mcpserver exposes) and of what each one does to state.
+// internal/mcp/server exposes) and of what each one does to state.
 //
 // It exists because two very different places need the same answer:
-//   - internal/mcpserver turns every entry into the tool's MCP `annotations`
+//   - internal/mcp/server turns every entry into the tool's MCP `annotations`
 //     (readOnlyHint / destructiveHint / idempotentHint), so an MCP client can tell a
 //     list/get tool from one that writes before it calls either;
 //   - the approval gate (internal/runner/acp) auto-allows a permission request for one
@@ -10,7 +10,7 @@
 //     asking gofer_work_list does not park on a human.
 //
 // The registry is deliberately here — a leaf package both may import — instead of in
-// internal/mcpserver (an entry-layer package the runner must not depend on). It is a
+// internal/mcp/server (an entry-layer package the runner must not depend on). It is a
 // whitelist of exact names, never a name-prefix guess: a tool another MCP server names
 // gofer_work_list is not gofer's, and stays gated.
 package mcptools
@@ -62,7 +62,7 @@ type Tool struct {
 	Steward string
 }
 
-// registry is every gofer_* tool internal/mcpserver registers, in a stable order:
+// registry is every gofer_* tool internal/mcp/server registers, in a stable order:
 // reads first, then writes, grouped by area. A tool missing here makes its
 // registration panic (mcpserver.annotate) and fails TestEveryToolIsClassified.
 //

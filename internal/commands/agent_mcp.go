@@ -11,7 +11,7 @@ import (
 
 	"github.com/inhere/gofer/internal/client"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/mcpprobe"
+	"github.com/inhere/gofer/internal/mcp/probe"
 )
 
 // agentMCPOpts holds the flags of the `agent mcp` subcommands (MCP-06). The group sits

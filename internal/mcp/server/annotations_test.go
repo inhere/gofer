@@ -6,13 +6,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 )
 
 // TestEveryRegisteredToolDeclaresAnnotations is the guard against a new tool slipping
 // in unclassified: every tool of every surface (operator, project-scoped, leader,
 // steward) must carry MCP annotations, and its readOnlyHint must agree with
-// internal/mcptools — the registry the approval gate auto-allows from. A tool with no
+// internal/mcp/tools — the registry the approval gate auto-allows from. A tool with no
 // registry entry already panics at registration (annotateGoferTool); this test names
 // the missing ones instead of crashing a build, and catches an annotation written by
 // hand that drifted from the registry.
@@ -72,7 +72,7 @@ func TestEveryRegisteredToolDeclaresAnnotations(t *testing.T) {
 				seen[tl.Name] = true
 				entry, ok := mcptools.Lookup(tl.Name)
 				if !ok {
-					t.Errorf("%s: tool %q is not classified in internal/mcptools", surface.name, tl.Name)
+					t.Errorf("%s: tool %q is not classified in internal/mcp/tools", surface.name, tl.Name)
 					continue
 				}
 				if tl.Annotations == nil {
@@ -109,6 +109,6 @@ func TestEveryRegisteredToolDeclaresAnnotations(t *testing.T) {
 	}
 	sort.Strings(stale)
 	if len(stale) > 0 {
-		t.Errorf("internal/mcptools classifies tools no surface registers: %v", stale)
+		t.Errorf("internal/mcp/tools classifies tools no surface registers: %v", stale)
 	}
 }

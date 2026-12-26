@@ -37,7 +37,7 @@ import (
 
 	"github.com/inhere/gofer/internal/acp"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 	"github.com/inhere/gofer/internal/runner"
 	"github.com/inhere/gofer/internal/runner/ndjsonfilter"
 	"github.com/inhere/gofer/internal/util"
@@ -948,7 +948,7 @@ func (h *handler) usageSnapshot() *runner.Usage {
 // this rule asking gofer_work_list or gofer_today_advise parked a steward on a human.
 // The default list (config.DefaultApprovalAutoAllowTools) is gofer's read-only tools plus
 // its advice-only writes, and the tool is resolved by exact name against
-// internal/mcptools AND attributed to gofer's own MCP server before the name is believed:
+// internal/mcp/tools AND attributed to gofer's own MCP server before the name is believed:
 // a tool qualified by another server, or a bare gofer name in a session that was never
 // given gofer's MCP, is a look-alike and stays gated. mode=strict still asks everything.
 //
@@ -1480,7 +1480,7 @@ func binaryBaseName(p string) string {
 const autoReasonMailResidentReply = "mail_resident_reply"
 
 // isGoferMailReplyTool reports whether this permission request is gofer's mailbox reply
-// tool (gofer_session_mail_reply), resolved by exact name through internal/mcptools and
+// tool (gofer_session_mail_reply), resolved by exact name through internal/mcp/tools and
 // attributed to gofer's own MCP server — so a tool another MCP server names the same way,
 // or any other gofer write tool, stays gated. Which letter may be answered is NOT decided
 // here: the server refuses a reply whose letter this job did not receive (the credential

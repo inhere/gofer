@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 )
 
 // goferToolRef matches a gofer tool name inside prompt text ("gofer_work_remind"). The
@@ -21,7 +21,7 @@ var goferToolRef = regexp.MustCompile(`gofer_[a-z0-9]+(?:_[a-z0-9]+)*`)
 // mcptools.StewardTools. Anything else (a job submit, a memory delete) is refused by the
 // steward's MCP surface, and a name nobody classifies is the bug this task fixed: the
 // session parked on a human for every call and the turn ended as a refusal. So naming a new
-// tool in a prompt is a deliberate change: classify it in internal/mcptools first.
+// tool in a prompt is a deliberate change: classify it in internal/mcp/tools first.
 //
 // The scan reads the package's own sources, which is where every prompt lives (prime.go /
 // review.go / today.go / noise.go / notes.go) plus the steward templates under

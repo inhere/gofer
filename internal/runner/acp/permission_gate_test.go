@@ -9,7 +9,7 @@ import (
 
 	"github.com/inhere/gofer/internal/acp"
 	"github.com/inhere/gofer/internal/config"
-	"github.com/inhere/gofer/internal/mcptools"
+	"github.com/inhere/gofer/internal/mcp/tools"
 	"github.com/inhere/gofer/internal/runner"
 )
 
