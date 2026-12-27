@@ -42,7 +42,7 @@ injected_agents:
 injected_projects:
 - default
 overlay_warnings:
-- "project \"alpha\": overlay key \"server\" is not allowed (准入/server 留全局, D2) — ignored"
+- "project \"alpha\": overlay key \"server\" is not allowed (admission and server keys stay global, D2) — ignored"
 caller_warnings: []
 source_files:
 - <TMP>/config.yaml
