@@ -284,6 +284,7 @@ worker 用自己的令牌、job 用自己的凭据，两者都不走这套权限
 | `POST` | `/v1/memory-syntheses/run` | `Require` | `memory.synthesis.run` | — | `BodyProject` | 写 |
 | `GET` | `/v1/memory-syntheses/{id}` | `Public` | — | `job` | `Filter` | 读 |
 | `GET` | `/v1/meta` | `Public` | — | — | `NoProject` | 读 |
+| `GET` | `/v1/notify/deliveries/{id}` | `Require` | `config.read` | — | `NoProject` | 读 |
 | `GET` | `/v1/notify/events` | `Require` | `config.read` | — | `NoProject` | 读 |
 | `POST` | `/v1/notify/test` | `Require` | `config.write` | — | `NoProject` | 写 |
 | `GET` | `/v1/nudges` | `InHandler(filter)` | `session.read.others` | — | `Filter` | 读 |

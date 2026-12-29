@@ -1579,6 +1579,13 @@ tool cp	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tool deliver	desc	运行从标准输入读取的交付计划（内部使用）
 tool deliver	help	
 tool deliver	examples	
+tool delivery	desc	按投递 ID（GOFER_DELIVERY_ID）查询一条出站通知的投递状态（不含正文）
+tool delivery	help	只读查询任意一条出站通知（job / 会话 / 工作项）的投递状态，返回状态、尝试次数、下次重试时间、脱敏目标与最近错误，不返回消息正文。
+tool delivery	examples	
+tool delivery	flag config	path to the gofer config file
+tool delivery	flag json	以 JSON 格式输出投递状态
+tool delivery	flag server	server address (overrides config server.addr)
+tool delivery	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tool hook-test	desc	用样例输入跑一次决策 hook，并显示 gofer 会如何读取它的回答
 tool hook-test	help	The sample input is the JSON the hook receives on stdin (see the decision hook docs).
 It is read from --input, or from stdin when --input is not given. Nothing is submitted

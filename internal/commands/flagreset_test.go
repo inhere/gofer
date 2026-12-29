@@ -130,6 +130,7 @@ func flagGlobals() map[string]any {
 		"templateLsOpts":        &templateLsOpts,
 		"templateShowOpts":      &templateShowOpts,
 		"toolCertOpts":          &toolCertOpts,
+		"toolDeliveryOpts":      &toolDeliveryOpts,
 		"toolApiOpts":           &toolApiOpts,
 		"toolBgAgentLsOpts":     &toolBgAgentLsOpts,
 		"toolHookTestOpts":      &toolHookTestOpts,

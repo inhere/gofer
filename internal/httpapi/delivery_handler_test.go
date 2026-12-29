@@ -1,8 +1,14 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/gofer/internal/agent"
 	"github.com/inhere/gofer/internal/config"
@@ -108,4 +114,107 @@ func TestListDeliveriesUnknownJob(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status=%d, want 404", resp.StatusCode)
 	}
+}
+
+func TestGetDeliveryByID(t *testing.T) {
+	t.Parallel()
+	s := newTestServerCfg(t, config.ServerConfig{
+		Callers: []config.CallerConfig{
+			{ID: "root", Token: testToken, CanAdmin: true},
+			{ID: "no-config-read", Token: "tkn-nocfg"},
+		},
+	})
+	st := s.jobs.Meta()
+	// Revoke all seeded `users` grants so "no-config-read" has zero config.read permission.
+	grants, err := st.ListAuthGrants()
+	assert.NoErr(t, err)
+	for _, g := range grants {
+		_, _, err = st.RevokeAuthGrant(g.ID, "test")
+		assert.NoErr(t, err)
+	}
+	s.invalidateDBGrants()
+
+	// 1. Pre-rendered session notification targeting an event hook (no job_id, body must never leak).
+	hookDelID, err := st.InsertDelivery(jobstore.Delivery{
+		Target:      "hook:weixin-bridge",
+		Status:      jobstore.DeliveryPending,
+		NextRetryAt: 1735490000,
+		CreatedAt:   1735489000,
+		Body:        `{"text":"SUPER_SECRET_SESSION_MESSAGE_BODY"}`,
+		EventType:   "session.awaiting_reply",
+	})
+	assert.NoErr(t, err)
+	assert.NoErr(t, st.MarkRetry(hookDelID, 2, 1735490120, "exit status 1: bridge timeout", 1735489120))
+
+	// 2. Webhook delivery with secret token in target URL and signed URL in last_error.
+	webhookDelID, err := st.InsertDelivery(jobstore.Delivery{
+		Target:      "https://oapi.dingtalk.com/robot/send?access_token=DING_SECRET_TOK",
+		Status:      jobstore.DeliveryPending,
+		NextRetryAt: 1735490300,
+		CreatedAt:   1735489000,
+		Body:        `{"markdown":{"text":"WORK_SECRET_BODY"}}`,
+		EventType:   "work.remind",
+	})
+	assert.NoErr(t, err)
+	assert.NoErr(t, st.MarkRetry(
+		webhookDelID, 1, 1735490330,
+		"webhook POST https://oapi.dingtalk.com/robot/send?access_token=DING_SECRET_TOK&sign=SIG999: status 429",
+		1735489300,
+	))
+
+	t.Run("session_hook_delivery_without_body", func(t *testing.T) {
+		resp := do(t, s, http.MethodGet, "/v1/notify/deliveries/"+strconv.FormatInt(hookDelID, 10), testToken, nil)
+		assert.Eq(t, http.StatusOK, resp.StatusCode)
+		raw, rerr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		assert.NoErr(t, rerr)
+		rawStr := string(raw)
+		assert.False(t, strings.Contains(rawStr, "SUPER_SECRET_SESSION_MESSAGE_BODY"))
+		assert.False(t, strings.Contains(rawStr, `"body"`))
+
+		var view DeliveryStatusView
+		assert.NoErr(t, json.Unmarshal(raw, &view))
+		assert.Eq(t, hookDelID, view.ID)
+		assert.Eq(t, "session.awaiting_reply", view.EventType)
+		assert.Eq(t, "", view.JobID)
+		assert.Eq(t, "hook:weixin-bridge", view.Target)
+		assert.Eq(t, jobstore.DeliveryPending, view.Status)
+		assert.Eq(t, 2, view.Attempts)
+		assert.Eq(t, int64(1735490120), view.NextRetryAt)
+		assert.Eq(t, "exit status 1: bridge timeout", view.LastError)
+	})
+
+	t.Run("webhook_target_and_error_redacted", func(t *testing.T) {
+		resp := do(t, s, http.MethodGet, "/v1/notify/deliveries/"+strconv.FormatInt(webhookDelID, 10), testToken, nil)
+		assert.Eq(t, http.StatusOK, resp.StatusCode)
+		raw, rerr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		assert.NoErr(t, rerr)
+		rawStr := string(raw)
+		assert.False(t, strings.Contains(rawStr, "DING_SECRET_TOK"))
+		assert.False(t, strings.Contains(rawStr, "SIG999"))
+		assert.False(t, strings.Contains(rawStr, "WORK_SECRET_BODY"))
+
+		var view DeliveryStatusView
+		assert.NoErr(t, json.Unmarshal(raw, &view))
+		assert.Eq(t, "https://oapi.dingtalk.com", view.Target)
+		assert.Eq(t, "webhook POST https://oapi.dingtalk.com: status 429", view.LastError)
+	})
+
+	t.Run("invalid_and_missing_id", func(t *testing.T) {
+		for _, bad := range []string{"abc", "0", "-1"} {
+			resp := do(t, s, http.MethodGet, "/v1/notify/deliveries/"+bad, testToken, nil)
+			resp.Body.Close()
+			assert.Eq(t, http.StatusBadRequest, resp.StatusCode)
+		}
+		resp := do(t, s, http.MethodGet, "/v1/notify/deliveries/999999", testToken, nil)
+		resp.Body.Close()
+		assert.Eq(t, http.StatusNotFound, resp.StatusCode)
+	})
+
+	t.Run("requires_config_read", func(t *testing.T) {
+		resp := do(t, s, http.MethodGet, "/v1/notify/deliveries/"+strconv.FormatInt(hookDelID, 10), "tkn-nocfg", nil)
+		resp.Body.Close()
+		assert.Eq(t, http.StatusForbidden, resp.StatusCode)
+	})
 }

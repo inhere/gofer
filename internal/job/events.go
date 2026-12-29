@@ -595,6 +595,15 @@ func jobEventLabel(lang i18n.Lang, eventType string) string {
 	return eventType
 }
 
+// GetDelivery returns a single outbound notification delivery by id (GOFER_DELIVERY_ID),
+// covering both job-backed and non-job (session / work) deliveries.
+func (s *Service) GetDelivery(id int64) (jobstore.Delivery, bool, error) {
+	if s.meta == nil {
+		return jobstore.Delivery{}, false, nil
+	}
+	return s.meta.GetDelivery(id)
+}
+
 // ListDeliveriesByJob returns a job's webhook deliveries (E14) for the read-only
 // deliveries view, forwarding to the metadata store.
 func (s *Service) ListDeliveriesByJob(jobID string) ([]jobstore.Delivery, error) {

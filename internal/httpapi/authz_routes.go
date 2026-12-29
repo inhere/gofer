@@ -838,6 +838,7 @@ var routeDecls = map[string]routeDecl{
 	// gofer-x9mb: the notification event catalog is a config read (it describes what can be
 	// subscribed), while a test send talks to a configured target — config.write.
 	"GET /v1/notify/events":          {user: Require(authz.PermConfigRead), scope: NoProject()},
+	"GET /v1/notify/deliveries/{id}": {user: Require(authz.PermConfigRead), scope: NoProject()},
 	"POST /v1/notify/test":           {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"PUT /v1/config/agents/{key}":    {user: Require(authz.PermConfigWrite), scope: NoProject()},
 	"DELETE /v1/config/agents/{key}": {user: Require(authz.PermConfigWrite), scope: NoProject()},

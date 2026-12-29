@@ -1,6 +1,7 @@
 package jobstore
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 )
@@ -236,6 +237,23 @@ func (s *Store) updateDeliveryStatus(id int64, status string, attempts int, next
 		return fmt.Errorf("jobstore: update delivery %d -> %s: %w", id, status, err)
 	}
 	return nil
+}
+
+// GetDelivery returns one outbound notification delivery by primary key (GOFER_DELIVERY_ID).
+// It works for both job-backed deliveries and pre-rendered non-job deliveries (session/work).
+// Non-positive or missing ids return found=false without an error.
+func (s *Store) GetDelivery(id int64) (Delivery, bool, error) {
+	if id <= 0 {
+		return Delivery{}, false, nil
+	}
+	d, err := scanDelivery(s.db.QueryRow(selectDeliveryCols+" WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Delivery{}, false, nil
+	}
+	if err != nil {
+		return Delivery{}, false, fmt.Errorf("jobstore: get delivery %d: %w", id, err)
+	}
+	return d, true, nil
 }
 
 // ListDeliveriesByJob returns a job's webhook deliveries in id order (creation

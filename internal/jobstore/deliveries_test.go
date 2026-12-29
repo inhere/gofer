@@ -184,3 +184,51 @@ func TestClaimDueDeliveriesNoDoubleClaim(t *testing.T) {
 		}
 	}
 }
+
+func TestGetDelivery(t *testing.T) {
+	s := openTest(t)
+
+	_, found, err := s.GetDelivery(0)
+	assert.NoErr(t, err)
+	assert.False(t, found)
+
+	_, found, err = s.GetDelivery(-5)
+	assert.NoErr(t, err)
+	assert.False(t, found)
+
+	_, found, err = s.GetDelivery(99999)
+	assert.NoErr(t, err)
+	assert.False(t, found)
+
+	// Pre-rendered non-job notification (session / work) has empty job_id and a body.
+	id, err := s.InsertDelivery(Delivery{
+		Target:      "hook:weixin-bridge",
+		Status:      DeliveryPending,
+		NextRetryAt: 1000,
+		CreatedAt:   900,
+		Body:        `{"title":"sensitive"}`,
+		EventType:   "session.awaiting_reply",
+	})
+	assert.NoErr(t, err)
+
+	got, found, err := s.GetDelivery(id)
+	assert.NoErr(t, err)
+	assert.True(t, found)
+	assert.Eq(t, id, got.ID)
+	assert.Eq(t, "", got.JobID)
+	assert.Eq(t, "hook:weixin-bridge", got.Target)
+	assert.Eq(t, DeliveryPending, got.Status)
+	assert.Eq(t, 0, got.Attempts)
+	assert.Eq(t, int64(1000), got.NextRetryAt)
+	assert.Eq(t, "session.awaiting_reply", got.EventType)
+
+	assert.NoErr(t, s.MarkRetry(id, 2, 1120, "exit status 1", 1005))
+	got, found, err = s.GetDelivery(id)
+	assert.NoErr(t, err)
+	assert.True(t, found)
+	assert.Eq(t, DeliveryPending, got.Status)
+	assert.Eq(t, 2, got.Attempts)
+	assert.Eq(t, int64(1120), got.NextRetryAt)
+	assert.Eq(t, "exit status 1", got.LastError)
+	assert.Eq(t, int64(1005), got.UpdatedAt)
+}

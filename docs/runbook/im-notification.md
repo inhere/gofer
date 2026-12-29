@@ -127,7 +127,18 @@ server:
 | 投递一直重试 | `gofer job` 侧的投递队列会退避重试 30s→2m→5m→15m→60m，到 `max_attempts` 后置 failed；失败原因记在投递记录的 last_error |
 | 想临时静音某项目 | 该项目配 `notify_enabled: false` |
 
-投递记录（含失败原因 `last_error`）可以在 web 的 job 详情页看到。会话 / 工作项通知不挂在 job 上，页面里看不到；serve 日志在**入队**失败时记 `NotifyEvent: render` / `NotifyEvent: insert delivery`，在**发送**失败时记 `DeliverDue: delivery failed`（终态，带机器人返回的错误原文）/ `DeliverDue: delivery retry scheduled`（还会重试，带下次重试时间），同时写进该投递记录的 `last_error`。排查这类通知时先按上表逐项核对配置；要确认事件确实产生了，可以临时加一个订阅同一事件的事件钩子（见第 8 节）把 stdin 写进文件看。
+投递记录（含失败原因 `last_error`）可以在 web 的 job 详情页看到。会话 / 工作项通知不挂在 job 上，但同样记在 `event_deliveries` 表里，可通过投递 ID（事件钩子中的 `GOFER_DELIVERY_ID`）直接按只读接口或 CLI 查询当前状态、尝试次数与下次重试时间（不返回消息正文，webhook URL 路径与查询参数已脱敏）：
+
+```bash
+gofer tool delivery <delivery-id> [--json]
+# 或直接调用 HTTP API（需要 config.read 权限）
+curl -H "Authorization: Bearer $GOFER_SERVER_TOKEN" \
+  "$GOFER_SERVER_ADDR/v1/notify/deliveries/<delivery-id>"
+```
+
+此外，serve 日志在**入队**失败时记 `NotifyEvent: render` / `NotifyEvent: insert delivery`，在**发送**失败时记 `DeliverDue: delivery failed`（终态，带机器人返回的错误原文）/ `DeliverDue: delivery retry scheduled`（还会重试，带下次重试时间），同时写进该投递记录的 `last_error`。排查这类通知时先按上表逐项核对配置；要确认事件确实产生了，可以临时加一个订阅同一事件的事件钩子（见第 8 节）把 stdin 写进文件看。
+
+> 注：job 结束通过传话人（messenger）通知派活会话的内部提醒（`session_job_watches` 重试）与对外出站通知（`event_deliveries`，含 webhook / 事件钩子）是两条独立链路；上述 `delivery-id` 查询对应的是对外出站通知表。
 
 ## 8. 事件钩子（server 主机上跑命令）
 
@@ -182,7 +193,7 @@ server:
 - **日志**：serve 日志每次执行记 `event_hook.ran`（name、event_type、delivery_id、exit_code、duration_ms），失败记 `event_hook.failed`（附脱敏后的 stderr 尾部）。
 - 钩子在事件入队后被删除或停用：这条投递记 failed（`hook removed` / `hook disabled`），不再执行。
 
-job 相关事件的钩子投递和 webhook 一样出现在 job 详情页的投递记录里（target 为 `hook:<name>`）。
+job 相关事件的钩子投递和 webhook 一样出现在 job 详情页的投递记录里（target 为 `hook:<name>`）；任意事件（含会话 / 工作项）均可用 `GOFER_DELIVERY_ID` 通过 `gofer tool delivery <id> [--json]` 或 `GET /v1/notify/deliveries/{id}` 查询当前投递状态、已尝试次数与下次重试时间（不含正文）。
 
 ### 8.3 stdin 样例与自测
 

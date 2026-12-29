@@ -187,6 +187,7 @@ or delivered; the hook runs on this machine with this machine's config.
 			NewToolApiCmd(),
 			NewToolProxyCmd(),
 			NewToolTriggerCmd(),
+			NewToolDeliveryCmd(),
 			NewToolBgAgentCmd(),
 			NewRefsCmd(),
 			// GIT-02 plumbing: the internal job that delivers a worker's worktree job.

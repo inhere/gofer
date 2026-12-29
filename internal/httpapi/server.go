@@ -1725,6 +1725,7 @@ func (s *Server) buildRouter() *rux.Router {
 		// gofer-x9mb: the notification settings' event catalog and test-send. Writing the
 		// targets themselves stays on PUT /v1/config/server.
 		r.GET("/notify/events", s.handleNotifyEvents)
+		r.GET("/notify/deliveries/{id}", s.handleGetDelivery)
 		r.POST("/notify/test", s.handleNotifyTest)
 
 		r.POST("/jobs/{id}/previews", s.handleCreateJobPreview)
