@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 决策 Hook D2/D3、Shadow 试跑与交互防过期锁 实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 > 思考模式：`RIGOROUS` · `expansion_policy=DEFER_OR_REQUEST`
 > 核心目标：严格按已批准设计 `0.3`（[2026-12-30-decision-hooks-d2-d3-design.md](../design/2026-12-30-decision-hooks-d2-d3-design.md)）在 `inhere-tools/gofer` 中分波次落地 D2（`job.interaction`）、D3（`session.permission`）、全点 `mode: shadow/enforce`、`allow_persistent` 护栏、交互/权限卡原子防过期锁与前端/CLI/文档同步，零 DB schema 变更、零包环、全量回归通过。
 > scope freeze：仅覆盖 `inhere-tools/gofer` 单仓库内本计划 T01–T08；不改 DB schema；不引入新外部依赖；不接 LLM 路由与 workflow 返工/预检；不执行 `git push`、本地二进制安装、服务重启或版本发布。
@@ -12,6 +12,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-30 | Antigravity | 初稿：基于已批准设计 `0.3`（`4ff32534`）编制 4 波次 8 任务可执行实施计划，纳入两轴评审建议（复用 `Service.bg` 与 `closingCh`、三类远程握手单测与 D3 去重联调） |
+| 0.2 | 2026-12-30 | Antigravity | 闭合计划 R1 全部阻断项（`PSPEC-01`–`PSPEC-05`）与纠正项（`PSTD-01`–`PSTD-04`、`PSPEC-06`–`PSPEC-08`），按类自查覆盖存储签名、中继状态机、按点配置方法、全部既有 >1000 行 Go 文件、测试过滤器与双语 i18n 守卫：`InsertAnsweredDecision` 改为指针签名并 `emit(ChangeDecision)`；`OpenPermission`/`MarkPermissionWaiting` 统一 `TouchAgentSession` + `PermissionMessage`；明确 `AnswerPermissionIf` 四步顺序；`runDecisionHook`/`decisionFailure`/`TryDecisionHook` 切按点方法；修正 T08 真实双语 i18n 路径与 `Inbox.vue`；登记 4 个既有 >1000 行文件的 `SR1413` 薄改动上限（后续专项 `gofer-7s4q`）并修正 T06/T07 测试过滤器 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -27,7 +28,7 @@
 ### 完成定义（DoD）
 
 - T01–T08 全部验收命令通过，且 `go test ./...`、`go vet ./...`、分层依赖守卫测试与前端 `pnpm --dir web test` / `pnpm --dir web build` 全绿；
-- `idevstd lint --staged` 0 error（新增/修改 Go 文件均 ≤1000 行，既有 >1000 行文件 `session_handler.go` 仅极小薄连线并如实披露 `SR1413`）；
+- `idevstd lint --staged` **无新增 error**（所有新增与其他修改 Go 文件均 ≤1000 行；4 个既有 >1000 行文件 `internal/runner/acp/runner.go`、`internal/sessionrelay/service.go`、`internal/httpapi/session_handler.go`、`internal/client/client.go` 仅作极小薄连线并按 `SR1413` 逐提交如实披露，专项拆分已记入 `gofer-7s4q`）；
 - 每个任务独立本地 atomic commit（`SR1211`），`gofer-t28g` 进展与关闭记录同步更新；
 - 真实宿主 Claude Code CLI 实机弹窗交互按 `SR1402.1` 如实披露 `UNVERIFIED_REAL_ENV`（本计划离线自动测试以真实子进程 hook + HTTP/SSE + `hookrelay` 端到端链路覆盖协议边界）。
 
@@ -74,16 +75,16 @@
 
 - **Git root**：`<WP>/inhere-tools/gofer`
 - **Branch**：`main`
-- **HEAD**：`0cb2d8fd`（最新设计 `0.3` 位于 `4ff32534`，R3 评审 PASS 位于 `0cb2d8fd`）
+- **HEAD**：`01f6c721`（已批准设计 `0.3` 位于 `4ff32534`，设计 R3 PASS 位于 `0cb2d8fd`，计划 R1 评审位于 `01f6c721`）
 - **Working tree**：clean（`git status --short` 为空；无 in-scope/unrelated dirty work）
-- **Expected paths**：`internal/config/decision_hooks.go`、`internal/config/exec_write.go`、`internal/jobstore/decisions.go`、`internal/job/{decision_hooks.go,decision_hooks_interaction.go,decision_hooks_permission.go,interaction.go,remote_interaction.go,approval.go,service.go}`、`internal/runner/acp/runner.go`、`internal/sessionrelay/{permission.go,service.go}`、`internal/httpapi/{session_handler.go,session_permission_handler.go,interaction_handler.go,stale_card.go,config_handler.go,config_decision_hooks_view.go}`、`internal/client/{client.go,session_permission.go}`、`internal/hookrelay/permission.go`、`internal/commands/{tool.go,flagreset_test.go}`、`internal/i18n/lang/zh-CN/err.ini`、`web/src/{i18n/pages/errors.ts,store/today.ts,views/Config.vue,utils/eventMeta.ts,components/InteractionCard.vue,components/SessionPermissionPrompt.vue}`、`docs/{runbook/decision-hooks.md,reference/http-api.md,runbook/im-notification.md,capabilities.md}`、[skills/gofer-usage/references/server-config.md](../../skills/gofer-usage/references/server-config.md)、`config/gofer.example.yaml`、`CHANGELOG.md`
-- **环境假设**：本机已安装 Go 1.25+、Node/pnpm、`idevstd`；测试全部离线运行，不依赖远端服务或外部模型 API。
+- **Expected paths**：`internal/config/{decision_hooks.go,exec_write.go,exec_write_test.go}`、`internal/jobstore/decisions.go`、`internal/job/{decision_hooks.go,decision_hooks_interaction.go,decision_hooks_permission.go,interaction.go,remote_interaction.go,approval.go,service.go}`、`internal/runner/{runner.go,acp/runner.go}`、`internal/sessionrelay/{permission.go,service.go}`、`internal/httpapi/{session_handler.go,session_permission_handler.go,interaction_handler.go,stale_card.go,config_handler.go,config_decision_hooks_view.go}`、`internal/client/{client.go,session_permission.go}`、`internal/hookrelay/permission.go`、`internal/commands/{tool.go,flagreset_test.go,testdata/cli-help-zh-CN.rest.golden}`、`internal/i18n/lang/{zh-CN/err.ini,en/err.ini}`、`web/src/{i18n/pages/errors.ts,i18n/pages/settings.ts,i18n/pages/shared.ts,i18n/pages/today.ts,store/today.ts,views/Inbox.vue,views/Config.vue,utils/eventMeta.ts,components/InteractionCard.vue,components/SessionPermissionPrompt.vue,api/types.ts}`、`docs/{runbook/decision-hooks.md,reference/http-api.md,runbook/im-notification.md,capabilities.md}`、[skills/gofer-usage/references/server-config.md](../../skills/gofer-usage/references/server-config.md)、`config/gofer.example.yaml`、`CHANGELOG.md`
+- **环境假设**：本机已安装 Go 1.26+（与 `go.mod` 一致）、Node/pnpm、`idevstd`；测试全部离线运行，不依赖远端服务或外部模型 API。
 
 ### Fail-closed 条件
 
 1. 实施前必须确认本计划已通过独立评审且收到用户明确批准与当前执行请求，否则停在 Gate；
 2. 实施中若发现需改 DB schema、新增 `/v1` 权限位、改变 `job`/`sessionrelay` 依赖方向（G022）或触发无关 dirty work 冲突（`Ownership Conflict`），立即停止并回报；
-3. 任意新增或编辑的 Go 文件若突破 1000 行（GR104），必须先拆分再提交（既有超限文件 `session_handler.go` 严格限制为 ≤15 行薄连线并在提交/汇报中披露 `SR1413`）。
+3. 任意新增或既有 ≤1000 行的 Go 文件（尤其 `internal/job/interaction.go` 现状 800 行，叠加 T04/T05 若逼近上限须先拆出 `interaction_answer.go`）不得突破 1000 行（GR104）；4 个既有 >1000 行文件按 `SR1413` 严格限制薄改动上限（`acp/runner.go` 1569L ≤15 行、`sessionrelay/service.go` 1621L ≤15 行、`httpapi/session_handler.go` 1585L ≤15 行、`client/client.go` 3604L ≤5 行），不触发越界大重构，拆分留待 `gofer-7s4q`。
 
 ## 波次与依赖
 
@@ -102,7 +103,7 @@ flowchart LR
 ```
 
 - **Wave 1（T01、T02，可并行）**：配置校验矩阵与存储层单语句已答写入；
-- **Wave 2（T03 → T04；T05 与 T04 可并行）**：D1 `shadow`/通用 runner、D2 本地+远程+ACP 完整闭环、两端防过期锁与 `sessionrelay` D3 服务端原语；
+- **Wave 2（T03 → T04；T05 的 `sessionrelay` 改动可与 T04 并行，`interaction.go` 收口在 T04 之后串行）**：D1 `shadow`/通用 runner、D2 本地+远程+ACP 完整闭环、两端防过期锁与 `sessionrelay` D3 服务端原语；
 - **Wave 3（T06 → T07）**：D3 裁决器 + `httpapi` 装配、客户端/`hookrelay`/CLI `hook-test`；
 - **Wave 4（T08）**：前端 UI/i18n、文档/Skill 同步与包级/全量回归 Gate。
 
@@ -110,13 +111,13 @@ flowchart LR
 
 ### T01 扩展 `internal/config` 决策 hook 配置模型与 `on_error` 严格校验矩阵
 
-- 文件: `internal/config/decision_hooks.go`、`internal/config/decision_hooks_test.go`、`internal/config/exec_write_test.go`（不动 `internal/config/model.go`）
+- 文件: `internal/config/decision_hooks.go`、`internal/config/decision_hooks_test.go`、**新建** `internal/config/exec_write_test.go`（不动 `internal/config/model.go`）
 - 动作:
   1. 在 `internal/config/decision_hooks.go` 新增常量：`DecisionPointInteraction = "job.interaction"`、`DecisionPointSessionPermission = "session.permission"`、`DecisionOnErrorAsk = "ask"`、`DecisionModeEnforce = "enforce"`、`DecisionModeShadow = "shadow"`、`MaxSessionPermissionHookTimeoutSec = 15`，并将两新点加入 `decisionPoints`；
   2. 在 `DecisionHookConfig` 新增字段 `Mode string \`yaml:"mode,omitempty" json:"mode,omitempty"\`` 与 `AllowPersistent bool \`yaml:"allow_persistent,omitempty" json:"allow_persistent,omitempty"\``（确认现有字段与新字段均兼容 `PUT /v1/config/exec/server.decision_hooks` 解析与校验）；
   3. 新增辅助方法：`EffectiveMode() string`（空→`enforce`）、`IsShadow() bool`、`EffectiveOnErrorFor(point string) string`（空时 D1=`deny`、D2/D3=`ask`）、`EffectiveTimeoutFor(point string) time.Duration`（含 `session.permission` 上限 15s，其余 30s）；更新 `cloneDecisionHooks` 保留新字段；
   4. 按设计 §1 严格矩阵升级 `validateDecisionHooks`：校验 `mode ∈ {"", enforce, shadow}`；含 `session.permission` 时 `timeout_sec <= 15`；仅 D1 禁 `ask`、仅 D2/D3 禁 `allow`、混合 D1+D2/D3 禁 `ask` 与 `allow`；
-  5. 补全单测（使用 `github.com/gookit/goutil/x/assert`，SR2002）：覆盖三类点组合 × 四种 `on_error` 全矩阵、`mode`、`allow_persistent`、`timeout_sec` 15s/30s 边界、深拷贝以及 `exec_write` 写入新字段拒绝非法矩阵。
+  5. 补全单测（使用 `github.com/gookit/goutil/x/assert`，SR2002）：覆盖三类点组合 × 四种 `on_error` 全矩阵、`mode`、`allow_persistent`、`timeout_sec` 15s/30s 边界、深拷贝，以及新建 `internal/config/exec_write_test.go` 在 `SetExecValue` 解析新字段后显式调用 `cfg.Validate()` 验证合法通过、非法矩阵被拒绝。
 - 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'Test.*DecisionHook' ./internal/config`
 - 完成标准: 三类点组合的合法/非法 `on_error`、`mode`、`allow_persistent`、`timeout_sec` 与 `config.exec.write` 校验单测全部 PASS，`decision_hooks.go` ≤400 行。
 - 依赖: 无
@@ -126,11 +127,11 @@ flowchart LR
 
 - 文件: `internal/jobstore/decisions.go`、`internal/jobstore/decisions_test.go`
 - 动作:
-  1. 在 `internal/jobstore/decisions.go` 新增方法 `func (s *Store) InsertAnsweredDecision(d PlanDecision) error`：校验 `d.ID != ""`、`strings.TrimSpace(d.Answer) != ""`、`strings.TrimSpace(d.AnsweredBy) != ""`，强制 `d.State = DecisionAnswered`（`"ANSWERED"`），若 `AskedAt == 0` 填 `s.unixNow()`、若 `AnsweredAt == 0` 填 `s.unixNow()`；
-  2. 使用单条参数化 `INSERT INTO plan_decisions (...) VALUES (...)` 一次写入 `answer`、`state='ANSWERED'`、`answered_at`、`answered_by`（复用既有表结构，零 DB schema 迁移），加 `s.writeMu.Lock()`；
-  3. 编写单测验证：`InsertAnsweredDecision` 写入后立即 `GetDecision` 读回完整 `State="ANSWERED"`、`Answer`、`AnsweredAt>0`、`AnsweredBy="hook:..."`，且不出现在 `ListOpenDecisions` 中；空 `answer`/`answered_by` 被拒绝报错。
+  1. 在 `internal/jobstore/decisions.go` 新增指针签名方法 `func (s *Store) InsertAnsweredDecision(d *PlanDecision) error`（与 `InsertDecision(d *PlanDecision) error` 对称）：若 `d.ID == ""` 自动生成 `util.ShortID("dec-", ...)`，校验 `strings.TrimSpace(d.Title) != ""`、`strings.TrimSpace(d.Question) != ""`、`strings.TrimSpace(d.Answer) != ""`、`strings.TrimSpace(d.AnsweredBy) != ""`，回写 `d.State = DecisionAnswered`（`"ANSWERED"`）、补全 `d.AskedAt`/`d.AnsweredAt`（默认 `s.unixNow()`）；
+  2. 使用单条参数化 `INSERT INTO plan_decisions (...) VALUES (...)` 一次写入 `answer`、`state='ANSWERED'`、`answered_at`、`answered_by`（零 DB schema 迁移），加 `s.writeMu.Lock()`，并在写入成功后 `defer s.emit(Change{Kind: ChangeDecision})`；
+  3. 编写单测验证：`InsertAnsweredDecision` 自动回写 `ID`/`State="ANSWERED"`/`AskedAt`/`AnsweredAt`，`GetDecision` 读回完整字段且不出现在 `ListDecisions(DecisionOpen, "")` 与 `ListOpenSessionPermissions(sid, 20)` 中，空 `title`/`question`/`answer`/`answered_by` 均报错拒绝，且触发 `ChangeDecision` 广播。
 - 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestInsertAnsweredDecision' ./internal/jobstore`
-- 完成标准: 单语句落库单测 PASS，零 schema 改动，`decisions.go` ≤1000 行。
+- 完成标准: 单语句落库与广播单测 PASS，零 schema 改动，`decisions.go` ≤1000 行。
 - 依赖: 无
 - 推荐执行者: 标准实现 Agent（Wave 1 并行）
 
@@ -138,11 +139,11 @@ flowchart LR
 
 - 文件: `internal/job/decision_hooks.go`、`internal/job/decision_hooks_test.go`
 - 动作:
-  1. 泛化 `decisionAnswer` 与 `runDecisionHook(ctx, cfg, hook, point, payload)`：兼容 D1（`allow`/`deny` + `patch`）、D2（`answer` + `option_id` / `reject` / `ask`）与 D3（`allow` + `*int` `suggestion_index` / `deny` / `ask`），保持 64 KiB stdout 上限与 `DisallowUnknownFields` 严格解析，按点白名单校验合法 `decision` 枚举；
+  1. 泛化 `decisionAnswer` 与 `runDecisionHook(ctx, cfg, hook, point, payload)`：兼容 D1（`allow`/`deny` + `patch`）、D2（`answer` + `option_id` / `reject` / `ask`）与 D3（`allow` + `*int` `suggestion_index` / `deny` / `ask`），保持 64 KiB stdout 上限与 `DisallowUnknownFields` 严格解析，按点白名单校验合法 `decision` 枚举；**将 `runDecisionHook` 迁移至 `hook.EffectiveTimeoutFor(point)`**，**将 `decisionFailure` 迁移至 `hook.EffectiveOnErrorFor(point)`**；
   2. 抽取通用输入脱敏截断辅助（`clipDecisionText` + `redactHookText`，64 KiB 上限）供 D2/D3 复用；
   3. 升级 `decideSubmit` 与 `decideDeliver` 支持 `mode: shadow`：严格遵循“执行 → 解析与 patch 校验 → 分支 `hook.IsShadow()`”；`shadow` 命中时在 `job.decision_hook` 记录 `mode: "shadow"`, `would_decide`, `would_patch`, `error` 与 `slog.Info`，无论返回 `deny`/`patch` 或出错（即使 `on_error: deny`）均绝不拒绝、绝不改写、绝不短路；
-  4. 扩展 `DecisionTrial`（新增 `Mode`、`OptionID`、`SuggestionIndex`、`WouldDecide`）与 `TryDecisionHook`：对 `job.interaction` 解析样本 JSON 的 `interaction.options` 校验 `option_id` 存在性与 `allow_persistent`；对 `session.permission` 解析 `permission.suggestions` 校验 `suggestion_index` 边界与 `allow_persistent`；在 `shadow` 模式下 `Outcome` 返回 `"shadow"` 并将若生效裁决写入 `WouldDecide`；
-  5. 补全单测：D1 `submit`/`deliver` 在 `shadow` 下返回 `deny`/改写/超时的不生效验证，及 `TryDecisionHook` 对 D2/D3 合法/越界/`shadow` 样本的离线验证。
+  4. 扩展 `DecisionTrial`（新增 `Mode`、`OptionID`、`SuggestionIndex`、`WouldDecide`）与 `TryDecisionHook`：对 `job.interaction` 解析样本 JSON 的 `interaction.options` 校验 `option_id` 存在性与 `allow_persistent`；对 `session.permission` 解析 `permission.suggestions` 校验 `suggestion_index` 边界与 `allow_persistent`；失败/越界路径切至 `hook.EffectiveOnErrorFor(point)`；**在 `hook.IsShadow()` 时无论成功还是失败/越界均返回 `Outcome: "shadow"` 并将若生效裁决（或按点 `on_error` 结果）写入 `WouldDecide`**；
+  5. 补全单测：D1 `submit`/`deliver` 在 `shadow` 下返回 `deny`/改写/超时的不生效验证，及 `TryDecisionHook` 对 D2/D3 省略 `on_error`（默认 `ask`）、合法/越界/`shadow`（含出错）样本的离线验证。
 - 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestDecisionHook|TestTryDecisionHook' ./internal/job`
 - 完成标准: D1 既有测试全绿，新增 D1 `shadow` 与 `TryDecisionHook` D2/D3 校验单测 PASS，`decision_hooks.go` ≤850 行（不触碰 GR104）。
 - 依赖: T01
@@ -159,13 +160,13 @@ flowchart LR
      - `answer` 匹配 `id`/`value` 后统一取规范 `opt.Value`（空取 `opt.ID`）；`reject` 仅匹配非持久化拒绝项（`kind == "reject_once"` 或 `confirmation` 的 `"no"`），无显式非持久化拒绝项时退回 `ask`（绝不落 `cancelled`）；
      - `enforce` 命中返回 `{answered: true, answer, by: "hook:<name>", records}` 并记录 `job.decision_hook` 事件；
   2. 在 `internal/job/service.go`（`jobEntry`）新增 `inFlightHooks map[string]chan struct{}`，并编写辅助 `entryHookContext(entry *jobEntry)`：联合监听 `entry.done` 与 `s.bg.closingCh()` 派生可取消 `context.Context`（保证 job 取消、完成或优雅重启 `Shutdown(ctx)` 时立刻终止在途 hook 进程树）；
-  3. 改造本地 `CreateInteraction`（`internal/job/interaction.go`）：在 `entry.mu` 锁外执行 `decideInteraction`；`enforce` 命中时直接写 `Status=InteractionAnswered`, `AnsweredBy="hook:<name>"`, `AnsweredAt=now` 且关闭 `answered` 通道，不置 `StatusPendingInteraction`、不发 `EventInteractionCreated`；
-  4. 改造 `internal/job/approval.go`、`internal/runner/runner.go`（`ApprovalOutcome` 增 `Auto bool`）与 `internal/runner/acp/runner.go`：`approvalSink.RequestApproval` 仅在 `it.Status == InteractionPending` 时调 `req.OnRaised(it.ID)`，返回 `Auto: strings.HasPrefix(ans.AnsweredBy, "hook:")`；`acp/runner.go` 将 `pauseTurnClock("approval")` 移入 `OnRaised` 回调且仅暂停过才调用 `resumeClock`，命中 `out.Auto` 时 `recordPermission` 与 `EventPermissionAnswered` 记 `auto: true`；
+  3. 改造本地 `CreateInteraction`（`internal/job/interaction.go`）：在 `entry.mu` 锁外执行 `decideInteraction`；重新加锁后**必须复核 `IsTerminal(entry.result.Status)`**（已终态则返回 `ErrJobTerminal` 不落库）；`enforce` 命中时直接写 `Status=InteractionAnswered`, `AnsweredBy="hook:<name>"`, `AnsweredAt=now` 且关闭 `answered` 通道，不置 `StatusPendingInteraction`、不发 `EventInteractionCreated`，锁外持久化 `UpsertInteraction`；无论命中还是 `shadow`/未命中，只要 `len(outcome.records) > 0` 均在锁外调用 `s.recordDecisions(jobID, outcome.records)` 保证时间线留痕；
+  4. 改造 `internal/job/approval.go`、`internal/runner/runner.go`（`ApprovalOutcome` 增 `Auto bool`）与 `internal/runner/acp/runner.go`（既有 1569L，按 `SR1413` 严格 ≤15 行薄改动）：`approvalSink.RequestApproval` 仅在 `it.Status == InteractionPending` 时调 `req.OnRaised(it.ID)`，返回 `Auto: strings.HasPrefix(ans.AnsweredBy, "hook:")`；`acp/runner.go` 将 `pauseTurnClock("approval")` 移入 `OnRaised` 回调且仅暂停过才调用 `resumeClock`，命中 `out.Auto` 时 `recordPermission` 与 `EventPermissionAnswered` 记 `auto: true`；
   5. 改造远程 `injectInteraction`（`internal/job/remote_interaction.go`）与 `WaitAnswer`（`internal/job/interaction.go`）：
-     - 项目启用了 `job.interaction` hook 且可裁决时，`injectInteraction` 在 `entry.mu.Lock()` 内检查 `findInteraction` 与 `entry.inFlightHooks[it.ID]`（幂等去重），调用 `s.bg.tryAdd()`（若服务正在关闭则直接回退原同步 `pending` 或报错不漏 goroutine），登记 `ready := make(chan struct{})` 后立即解锁返回（零阻塞 `wshub` 读循环）；
-     - 后台 goroutine 执行 `defer s.bg.done()` 与 `decideInteraction(hookCtx, snap, it)`，结束时在**同一把 `entry.mu.Lock()` 内**按终态写入已答或 `pending` `interactionRec`，并由 `defer` 保证 `delete(entry.inFlightHooks, it.ID)` + `close(ready)`，锁外持久化并仅在 `pending` 时发 `recordInteractionCreatedOnce`；
+     - 项目启用了 `job.interaction` hook 且可裁决时，`injectInteraction` 在 `entry.mu.Lock()` 内检查 `findInteraction` 与 `entry.inFlightHooks[it.ID]`（幂等去重；懒初始化 `if entry.inFlightHooks == nil` 防 nil map 写入 panic），调用 `s.bg.tryAdd()`（若服务正在关闭则直接回退原同步 `pending` 或报错不漏 goroutine），登记 `ready := make(chan struct{})` 后立即解锁返回（零阻塞 `wshub` 读循环）；
+     - 后台 goroutine 执行 `defer s.bg.done()` 与 `decideInteraction(hookCtx, snap, it)`，结束时在**同一把 `entry.mu.Lock()` 内**按终态判定写入已答或 `pending` `interactionRec`，并由 `defer` 保证 `delete(entry.inFlightHooks, it.ID)` + `close(ready)`；锁外若 `len(outcome.records) > 0` 均调用 `s.recordDecisions(jobID, outcome.records)`，命中时调 `UpsertInteraction`、未命中转 `pending` 时执行 `persist` + `UpsertInteraction` + `recordInteractionCreatedOnce`；
      - `WaitAnswer` 在 `findInteraction == nil` 时检查 `ready := entry.inFlightHooks[interactionID]`，非 nil 则解锁等待 `select { case <-ready: case <-ctx.Done(): return Interaction{}, ctx.Err() }` 后重新加锁重查；
-  6. 编写聚焦测试：覆盖 D2 `answer`/`reject`/`ask`/`shadow`/`allow_persistent`/无拒绝项退回 `ask`/本地零 `OnRaised`+`auto:true`，及远程握手三类并发时序（① `WaitAnswer` 先阻塞 + hook 命中回传、② `WaitAnswer` 先阻塞 + hook `ask` 转人工回传、③ hook 运行中 job 取消/`Finish`/`Shutdown` 零泄漏）。
+  6. 编写聚焦测试（遵守 G052：使用通道/信号或 `internal/testutil/wait`，禁用固定 `time.Sleep`）：覆盖 D2 `answer`/`reject`/`ask`/`shadow`（含时间线记录验证）/`allow_persistent`/无拒绝项退回 `ask`/本地零 `OnRaised`+`auto:true`，及远程握手三类并发时序（① `WaitAnswer` 先阻塞 + hook 命中回传、② `WaitAnswer` 先阻塞 + hook `ask` 转人工回传、③ hook 运行中 job 取消/`Finish`/`Shutdown` 零泄漏）。
 - 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -race -run 'TestDecisionHookInteraction|TestRemoteInteraction.*Hook|TestApproval.*Hook' ./internal/job ./internal/runner/acp`（Windows 无 `-race` 时改跑 `-count=1` 并在 Wave 4 补 Docker Linux `-race` 或完整 `-count=1`）
 - 完成标准: 本地与远程 D2 全部单测 PASS；`interaction.go` ≤950 行、`decision_hooks_interaction.go` ≤500 行、无 goroutine 泄漏（G051）。
 - 依赖: T01、T03
@@ -182,11 +183,11 @@ flowchart LR
   2. 在 `internal/sessionrelay/permission.go` 抽离并实现：
      - `PreparePermission(sid string, in PermissionInput) (PreparedPermission, error)`：校验 `ToolName` 非空、`redactPermissionText` 二次脱敏与 `clip` 长度截断、`maxPermissionSuggestions=4` 裁剪、校验会话存在且非 `SessionHandedOff`/`SessionEnded`；`OpenPermission` 复用 `PreparePermission` 消除重复逻辑；
      - `AuditPermissionHookShadow = "session.permission_hook_shadow"` 及 `RecordPermissionHookShadow(sid string, detail map[string]any)`（审计写失败记 `slog.Warn`，遵守 `GR109`）；
-     - `RecordHookPermission(sid string, prep PreparedPermission, answer, hookName string) (jobstore.PlanDecision, error)`：调用 `s.store.InsertAnsweredDecision` 原子写入 `state="ANSWERED"`, `answered_by="hook:"+hookName`，保持/恢复会话态为 `SessionRunning`，记录 `AuditPermissionAnswered`（错误记 `slog.Warn`，不发待答通知）；
-     - `MarkPermissionWaiting(sid string, prep PreparedPermission) error`：将未中继 `decide_only=true` 回退的会话置为 `SessionNeedsAttention`（`LastEvent=EventPermissionRequest`, `LastMessage=prep.Summary`，保留 `service.go:707` `Notification(permission_prompt)` 去重，不推 `NotifySessionAttention`）；
-     - 在 `OpenPermission` 补发 `NotifySessionAttention`（沿用 `service.go:779-782` 去重条件：仅当 `WaitReason(a) != ""` 且此前未处于同消息 `SessionNeedsAttention` 时发送，保证无 hook 场景绝不双倍推送）；
-     - 升级 `AnswerPermissionIf` 改调原子 `s.store.AnswerDecisionIf(did, answer, by, expect)`，在 `ErrStaleCard` 时读取并返回当前 `PlanDecision` 快照供上层填充 `fingerprint`/`status`/`answered_by`；
-  3. 在 `internal/sessionrelay/service.go`（`HeartbeatInput`）新增 `DeferPermissionAttentionFor func(projectKey string) bool`：当 `in.Event == EventPermissionRequest` 且读取会话后回调返回 `true` 时，跳过置 `SessionNeedsAttention`、跳过写待授权 `LastMessage`、跳过 `NotifySessionAttention`。
+     - `RecordHookPermission(sid string, prep PreparedPermission, answer, hookName string) (jobstore.PlanDecision, error)`：构造 `PlanDecision` 并调用 `s.store.InsertAnsweredDecision(&d)` 原子写入 `state="ANSWERED"`, `answered_by="hook:"+hookName`，保持/恢复会话态为 `SessionRunning`，记录 `AuditPermissionAnswered`（错误记 `slog.Warn`，不发待答通知），返回已回写的 `d`；
+     - `MarkPermissionWaiting(sid string, prep PreparedPermission) error`：经 `s.store.TouchAgentSession` 写入 `Event: EventPermissionRequest`、`State: SessionNeedsAttention`、`LastMessage: PermissionMessage(lang, prep.Summary)`（与无 hook 心跳路径文案一致，保留 `service.go:707` `Notification(permission_prompt)` 去重，不推 `NotifySessionAttention`）；
+     - 升级 `OpenPermission`：在建卡前后读 `prev`（保存 `prevState`/`prevMsg`），改由 `s.store.TouchAgentSession` 写入 `Event: EventPermissionRequest`、`State: SessionNeedsAttention`、`LastMessage: PermissionMessage(lang, prep.Summary)`（`len(Questions) > 0` 走 `QuestionMessage`），再沿用 `service.go:779-782` 去重条件（仅当 `WaitReason(a) != ""` 且 `prevState != SessionNeedsAttention || (msg != "" && msg != prevMsg)`）触发一次 `NotifySessionAttention`（防止无 hook 场景双倍通知，且确保延迟心跳后文案与去重完整）；
+     - 升级 `AnswerPermissionIf` 明确四步顺序：① 读 `d, ok, err := s.store.GetDecision(id)`，若 `!ok || d.SessionID != sid || d.Kind != DecisionKindPermission` 返回 `ErrUnknownTurn`（避免泄露非本会话记录）；② 若 `expect != "" && jobstore.DecisionFingerprint(d) != expect` 立即返回 `(d, jobstore.ErrStaleCard)`（返回非空快照）；③ 若 `d.State != DecisionOpen` 返回 `ErrNoOpenTurn`；④ 解析答案后调原子 `s.store.AnswerDecisionIf(id, stored, by, expect)`，若竞态返回 `ErrStaleCard` 则重读 `GetDecision(id)` 返回最新 `(cur, jobstore.ErrStaleCard)`；
+  3. 在 `internal/sessionrelay/service.go`（既有 1621L，按 `SR1413` 严格 ≤15 行薄改动）的 `HeartbeatInput` 新增 `DeferPermissionAttentionFor func(projectKey string) bool`：当 `in.Event == EventPermissionRequest` 且读取会话后回调返回 `true` 时，跳过置 `SessionNeedsAttention`、跳过写待授权 `LastMessage`、跳过 `NotifySessionAttention`。
   4. 编写单测：覆盖 `AnswerInteractionIf` 并发/终态/驱逐 `ErrStaleCard`、`AnswerPermissionIf` 原子 `ErrStaleCard` 快照、`PreparePermission` 二次脱敏与拒绝 `HandedOff`/`Ended`、`RecordHookPermission` 原子落库+保持 `running`、`DeferPermissionAttentionFor` 跳过 `LastMessage` 与 `OpenPermission` 防双倍通知。
 - 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestAnswerInteractionIf' ./internal/job && go test -count=1 -run 'TestPermission|TestHeartbeat.*Defer' ./internal/sessionrelay`
 - 完成标准: 两包聚焦单测 PASS，零依赖环（`sessionrelay` 仍零依赖 `job`），`interaction.go` ≤1000 行、`permission.go` ≤750 行。
@@ -205,54 +206,57 @@ flowchart LR
   3. 改造 `internal/httpapi/interaction_handler.go`：移除锁外预检，直接调用 `s.jobs.AnswerInteractionIf(id, iid, req.Answer, caller, req.Expect)`；命中 `ErrStaleCard` 时调用 `writeStaleCardDetail` 回传当前 `fingerprint`、`status`、`answered_by`；
   4. 改造 `internal/httpapi/session_handler.go`（严格 ≤15 行薄连线）：`sessionView` 增 `HasPermissionHooks bool \`json:"has_permission_hooks,omitempty"\``（按 `a.ProjectKey` 调 `s.jobs.HasPermissionHooks` 填充）；`handleSessionHeartbeat` 向 `HeartbeatForOwner` 传 `DeferPermissionAttentionFor: s.jobs.HasPermissionHooks`；
   5. 改造 `internal/httpapi/session_permission_handler.go`：
+     - 将 `permissionCallerIsOwner(c, sid, action)` 签名调整为返回 `(jobstore.AgentSession, bool)`，供 `handleOpenSessionPermission` 直接读取 `a.ProjectKey`；
      - `openPermissionReq` 增 `DecideOnly bool \`json:"decide_only,omitempty"\``；
-     - `handleOpenSessionPermission`：若 `len(body.Questions) == 0` 且 `s.jobs != nil && s.jobs.HasPermissionHooks(a.ProjectKey)`，先调 `s.relay.PreparePermission` 完成服务端清洗与准入，再调 `s.jobs.DecideSessionPermission(c.Req.Context(), ...)`；记录全部 `ShadowRecords` 到 `s.relay.RecordPermissionHookShadow`；若 `Matched` 则调 `s.relay.RecordHookPermission` 并返回 `200` `toDecisionView(d)`（`state: "ANSWERED"`）；否则先检查 `c.Req.Context().Err() != nil` 直接返回防孤儿卡，若 `body.DecideOnly` 则调 `s.relay.MarkPermissionWaiting` 并返回 `200 {"state": "ASK"}`，否则继续 `OpenPermission`；
-     - `handleAnswerSessionPermission`：命中 `ErrStaleCard` 时从返回的快照计算当前 `fingerprint`/`status`/`answered_by` 并调 `writeStaleCardDetail`；
+     - `handleOpenSessionPermission`：当 `len(body.Questions) == 0 && (body.DecideOnly || (s.jobs != nil && s.jobs.HasPermissionHooks(a.ProjectKey)))` 时先调 `s.relay.PreparePermission` 完成服务端清洗与准入；若 `s.jobs != nil && s.jobs.HasPermissionHooks(a.ProjectKey)` 则调 `s.jobs.DecideSessionPermission(c.Req.Context(), ...)` 并把全部 `ShadowRecords` 记入 `s.relay.RecordPermissionHookShadow`；若 `Matched` 则调 `s.relay.RecordHookPermission` 并返回 `200` `toDecisionView(d)`（`state: "ANSWERED"`）；否则先检查 `c.Req.Context().Err() != nil` 直接返回防孤儿卡，若 `body.DecideOnly`（含热重载刚好禁用 hook 的在途请求）则统一调 `s.relay.MarkPermissionWaiting` 并返回 `200 {"state": "ASK"}`，否则继续 `OpenPermission`；
+     - `handleAnswerSessionPermission`：命中 `ErrStaleCard` 时从返回的非空快照计算当前 `fingerprint`/`status`/`answered_by` 并调 `writeStaleCardDetail`；
   6. 拆出 `buildDecisionHookViews` 至新建 `internal/httpapi/config_decision_hooks_view.go`（防止 `config_handler.go` 超 1000 行）：新增输出 `mode`、`allow_persistent`，对混合点省略 `on_error` 返回 `"default"`，单类点按 `EffectiveOnErrorFor` 返回真实默认；
-  7. 编写聚焦测试：覆盖 D3 20s 硬预算、`allow`/`deny`/`always:<i>`/`allow_persistent`/`shadow`、取消防孤儿卡、`decide_only` 返回 `ASK`、`has_permission_hooks` 按项目过滤、`TestInteractionAnswerChecksTheCardFingerprint` 与 `stale_card` `params.answered_by` 回归、`GET /v1/config` 只读视图。
-- 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestDecideSessionPermission' ./internal/job && go test -count=1 -run 'TestSessionPermission|TestInteractionAnswer|TestCardFingerprint|TestConfigDecisionHooks' ./internal/httpapi`
+  7. 编写聚焦测试：覆盖 D3 20s 硬预算、`allow`/`deny`/`always:<i>`/`allow_persistent`/`shadow`、取消防孤儿卡、`decide_only`（含热重载关 hook）返回 `ASK`、`has_permission_hooks` 按项目过滤、`TestInteractionAnswerChecksTheCardFingerprint` 与 `TestPermissionAnswerChecksTheCardFingerprint` 及 `stale_card` `params.answered_by` 回归、`GET /v1/config` 只读视图。
+- 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestDecideSessionPermission' ./internal/job && go test -count=1 -run 'TestSessionPermission|TestInteractionAnswer|ChecksTheCardFingerprint|TestConfigDecisionHooks' ./internal/httpapi`
 - 完成标准: 上述聚焦测试与 `TestInteractionAnswerChecksTheCardFingerprint` 全部 PASS；新增文件全部 ≤500 行，`config_handler.go` <950 行。
 - 依赖: T03、T04、T05
 - 推荐执行者: 高推理实现 Agent
 
 ### T07 升级 `internal/client`、`internal/hookrelay` 与 `internal/commands`（`gofer tool hook-test`）
 
-- 文件: `internal/client/client.go`、`internal/client/session_permission.go`、`internal/hookrelay/permission.go`、`internal/hookrelay/permission_test.go`、`internal/commands/tool.go`、`internal/commands/tool_test.go`、`internal/commands/flagreset_test.go`
+- 文件: `internal/client/client.go`（既有 3604L，按 `SR1413` 仅增 1 字段 ≤5 行）、`internal/client/session_permission.go`、`internal/hookrelay/permission.go`、`internal/hookrelay/permission_test.go`、`internal/commands/tool.go`、`internal/commands/tool_test.go`、`internal/commands/flagreset_test.go`、`internal/commands/testdata/cli-help-zh-CN.rest.golden`（若修改 `hook-test` Help/flag 则同步更新）
 - 动作:
   1. 在 `internal/client/client.go` 的 `AgentSession` 新增 `HasPermissionHooks bool \`json:"has_permission_hooks,omitempty"\``；在 `internal/client/session_permission.go` 的 `SessionPermission` 新增 `DecideOnly bool \`json:"decide_only,omitempty"\``（并在 `OpenSessionPermission` 透传）；
   2. 升级 `internal/hookrelay/permission.go`：
      - `AskUserQuestion`（`len(Questions) > 0`）维持原路径不改；
      - 普通 `PermissionRequest` 发完 heartbeat 后，若 `sess.HasPermissionHooks` 为真：即使 `waitReason == ""` 也调用 `OpenSessionPermission`（此时 `DecideOnly: true`；有 `waitReason` 时 `DecideOnly: false`）；
      - 收到响应 `d.State == "ANSWERED"`（大写，复用 `jobstore.DecisionAnswered` 等价常量）时立即打印 `PermissionJSON` 到 stdout 并退出（不写 pending marker、不轮询）；收到 `d.State == "ASK"` 时空 stdout 正常退出留给终端弹窗；收到 `d.State == "OPEN"` 时走既有 pending marker + 长轮询；出错时沿用降级退出留给终端弹窗；
-  3. 升级 `internal/commands/tool.go` 中的 `hook-test` 子命令：支持 `--point job.interaction` 与 `--point session.permission`（提供内置默认样本 JSON 以便用户零准备试跑，同时支持 `--input` 自定义样本 JSON），打印 `mode`、`decision`、`option_id`/`suggestion_index`、`would_decide`、`outcome`；若新增任何包级 flag opts 须按 G053 同步登记 `internal/commands/flagreset_test.go`；
+  3. 升级 `internal/commands/tool.go` 中的 `hook-test` 子命令：支持 `--point job.interaction` 与 `--point session.permission`（提供内置默认样本 JSON 以便用户零准备试跑，同时支持 `--input` 自定义样本 JSON），打印 `mode`、`decision`、`option_id`/`suggestion_index`、`would_decide`、`outcome`；若新增任何包级 flag opts 须按 G053 同步登记 `internal/commands/flagreset_test.go`，若调整 Help/flag 文案须同步更新 `internal/commands/testdata/cli-help-zh-CN.rest.golden`；
   4. 编写聚焦单测：
      - `internal/hookrelay/permission_test.go`：模拟真实 hub HTTP（`httptest`），覆盖 `has_permission_hooks=false` 零额外请求、`has_permission_hooks=true` + `decide_only=true` 命中 `ANSWERED` 输出 `PermissionJSON`、未命中 `ASK` 空输出、中继模式命中零轮询、未命中转 `OPEN` 长轮询、以及旧版 CLI 无 `decide_only` 走 `WaitTurn` 兼容；
      - `internal/commands/tool_test.go`：经由真实 CLI 分发（`app.Run([]string{"tool", "hook-test", ...})`，满足 GR110）测试 `job.interaction` 与 `session.permission` 离线自测。
-- 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestPermission.*Hook' ./internal/hookrelay && go test -count=1 -run 'TestToolHookTest|TestFlagReset' ./internal/commands`
+- 验证: 运行目录 `inhere-tools/gofer`：`go test -count=1 -run 'TestPermission.*Hook' ./internal/hookrelay && go test -count=1 -shuffle=on -run 'TestToolHookTest|TestFlagGlobalsRegistryComplete|TestZhRestCliHelpIsUnchanged' ./internal/commands`
   - 真实环境披露（`SR1402.1`）：Claude Code 宿主机实机弹窗联调在本离线计划中标记 `UNVERIFIED_REAL_ENV`（已通过真实子进程 hook + `httptest` server + `hookrelay` 全链路覆盖 `PermissionJSON` stdout 协议）。
-- 完成标准: `hookrelay` 与 `commands` 聚焦单测 PASS，GR110 真实 CLI 分发测试与 G053 flag 复位检查通过。
+- 完成标准: `hookrelay` 与 `commands` 聚焦单测 PASS，GR110 真实 CLI 分发测试、G053 `TestFlagGlobalsRegistryComplete` 与 `TestZhRestCliHelpIsUnchanged` 黄金文件门禁通过。
 - 依赖: T06
 - 推荐执行者: 标准实现 Agent
 
-### T08 更新前端归因/配置展示、i18n 与文档/Skill 并执行全量验证 Gate
+### T08 更新前端归因/配置展示、双语 i18n 与文档/Skill 并执行全量验证 Gate
 
-- 文件: `internal/i18n/lang/zh-CN/err.ini`、`web/src/i18n/pages/errors.ts`、`web/src/i18n/pages/config.ts`（及英文对应文件，如存在）、`web/src/store/today.ts`、`web/src/views/Config.vue`、`web/src/utils/eventMeta.ts`、`web/src/components/InteractionCard.vue`、`web/src/components/SessionPermissionPrompt.vue`、`web/src/api/types.ts`、[docs/runbook/decision-hooks.md](../runbook/decision-hooks.md)、[docs/reference/http-api.md](../reference/http-api.md)、[docs/runbook/im-notification.md](../runbook/im-notification.md)、[docs/capabilities.md](../capabilities.md)、[skills/gofer-usage/references/server-config.md](../../skills/gofer-usage/references/server-config.md)、`config/gofer.example.yaml`、`CHANGELOG.md`
+- 文件: `internal/i18n/lang/zh-CN/err.ini`、`internal/i18n/lang/en/err.ini`、`web/src/i18n/pages/errors.ts`、`web/src/i18n/pages/settings.ts`、`web/src/i18n/pages/shared.ts`、`web/src/i18n/pages/today.ts`、`web/src/store/today.ts`、`web/src/views/Inbox.vue`、`web/src/views/Config.vue`、`web/src/utils/eventMeta.ts`、`web/src/components/InteractionCard.vue`、`web/src/components/SessionPermissionPrompt.vue`、`web/src/api/types.ts`、[docs/runbook/decision-hooks.md](../runbook/decision-hooks.md)、[docs/reference/http-api.md](../reference/http-api.md)、[docs/runbook/im-notification.md](../runbook/im-notification.md)、[docs/capabilities.md](../capabilities.md)、[skills/gofer-usage/references/server-config.md](../../skills/gofer-usage/references/server-config.md)、`config/gofer.example.yaml`、`CHANGELOG.md`
 - 动作:
-  1. **i18n 与 `stale_card` 前端消费**：更新 `err.ini`、`web/src/i18n/pages/errors.ts` 与 `web/src/store/today.ts`，当 `isStaleCard(e)` 触发且 `e.errParams?.answered_by` 以 `hook:` 开头时，展示清晰文案（如「该请求已由决策 hook `<name>` 处理」），其余展示当前 `status`；
+  1. **双语 i18n 与 `stale_card` 前端消费**：
+     - 保持 `err.stale_card` 原有 `{status}` 模板不变（防止 6 个不传 `answered_by` 的旧写接口露出未替换占位符）；若新增错误码词条须同时逐字同步 `zh-CN/err.ini`、`en/err.ini` 与 `web/src/i18n/pages/errors.ts`（满足 `TestWebErrorDictMatchesCatalog`）；
+     - 在 `web/src/i18n/pages/today.ts` 新增双语 key（如 `today.card.staleByHook`），并在 `web/src/store/today.ts` **与** `web/src/views/Inbox.vue` 两处 `isStaleCard(e)` 分支消费 `e.errParams?.answered_by`（以 `hook:` 开头时提示「该请求已由决策 hook `<name>` 处理」；严禁硬编码中文，满足 `i18n.test.ts` 与 `noHardcodedCjk.test.ts`）；
   2. **配置页与事件时间线修复**：
-     - 更新 `web/src/api/types.ts` 与 `web/src/views/Config.vue`：展示 `mode`（`shadow` 试跑徽标 / `enforce`）、`allow_persistent` 与 `on_error` 全值（`deny` / `allow` / `ask` / `default`，修正原先三元把 `ask` 错显为拒绝的问题）；
-     - 更新 `web/src/utils/eventMeta.ts`：修正 `job.decision_hook` 二元渲染，准确区分 `allow`、`deny`、`answer`、`reject`、`ask` 以及 `mode: "shadow"`（试跑标蓝/灰，绝不把 `reject`/`shadow` 错显示为“放行”）；
-     - 在 `InteractionCard.vue` 与 `SessionPermissionPrompt.vue` 对 `answered_by` 为 `hook:<name>` 的已答卡显示「由决策 hook `<name>` 处理」归因徽标；
+     - 更新 `web/src/api/types.ts`、`web/src/i18n/pages/settings.ts`（双语）与 `web/src/views/Config.vue`：展示 `mode`（`shadow` 试跑徽标 / `enforce`）、`allow_persistent` 与 `on_error` 全值（`deny` / `allow` / `ask` / `default`，修正原先三元把 `ask` 错显为拒绝的问题）；
+     - 更新 `web/src/i18n/pages/shared.ts`（双语）与 `web/src/utils/eventMeta.ts`：修正 `job.decision_hook` 二元渲染，准确区分 `allow`、`deny`、`answer`、`reject`、`ask` 以及 `mode: "shadow"`（试跑标蓝/灰，绝不把 `reject`/`shadow` 错显示为“放行”）；
+     - 在 `InteractionCard.vue` 与 `SessionPermissionPrompt.vue` 对 `answered_by` 为 `hook:<name>` 的已答卡显示「由决策 hook `<name>` 处理」归因徽标（词条入 `shared.ts`）；
      - 补充前端 Vitest 单测覆盖 `eventMeta` 新裁决值/`shadow` 与 `stale_card` `answered_by` 提示；
   3. **文档、配置示例与 Skill 同步（G031/G045/G046/G058）**：
      - 同步更新 [docs/runbook/decision-hooks.md](../runbook/decision-hooks.md)（D2/D3 stdin/stdout 协议、`mode: shadow` 试跑流程、`allow_persistent` 护栏、百毫秒级脚本建议与 `gofer tool hook-test` 示例，全部示例用 `<caller>` 通用占位符）；
-     - 同步更新 [docs/reference/http-api.md](../reference/http-api.md)（`has_permission_hooks`、`decide_only`、`state: ANSWERED/OPEN/ASK`、`stale_card` `params.status`/`params.answered_by`）、[docs/runbook/im-notification.md](../runbook/im-notification.md)（D2/D3 自动放行零通知说明）、[docs/capabilities.md](../capabilities.md)（G058）、[skills/gofer-usage/references/server-config.md](../../skills/gofer-usage/references/server-config.md)、`config/gofer.example.yaml`、`CHANGELOG.md`（Unreleased）；
-  4. **全量验证 Gate**：运行 Go 全量测试、vet、分层依赖守卫、前端单测与构建，以及 `idevstd lint --staged`。
+     - 同步更新 [docs/reference/http-api.md](../reference/http-api.md)（`has_permission_hooks`、`decide_only`、`state: ANSWERED/OPEN/ASK`、`stale_card` `params.status`/`params.answered_by`）、[docs/runbook/im-notification.md](../runbook/im-notification.md)（D2/D3 自动放行零通知说明）、[docs/capabilities.md](../capabilities.md)（按 G058 **仅在「开发中（未发布）」节登记，不改文首适用版本号**）、[skills/gofer-usage/references/server-config.md](../../skills/gofer-usage/references/server-config.md)、`config/gofer.example.yaml`、`CHANGELOG.md`（Unreleased）；
+  4. **全量验证 Gate**：运行 Go 全量测试（含 `TestWebErrorDictMatchesCatalog`）、`go vet`、分层依赖守卫、前端单测（含 `i18n.test.ts` 与 `noHardcodedCjk.test.ts`）与构建、以及 `idevstd lint --staged`（可选在 Linux Docker 补跑 `go test -race ./internal/job ./internal/sessionrelay ./internal/httpapi`）。
 - 验证: 运行目录 `inhere-tools/gofer`：
   - `pnpm --dir web test && pnpm --dir web build`
   - `go vet ./... && go test -count=1 ./...`
   - `idevstd lint --staged`
-- 完成标准: 前端单测与生产构建 PASS；Go 全量 `go vet` 与 `go test -count=1 ./...` 全绿；文档与 Skill 链接/脱敏（G031/G046）检查通过，`idevstd lint --staged` 0 error。
+- 完成标准: 前端单测与生产构建 PASS；Go 全量 `go vet` 与 `go test -count=1 ./...` 全绿；文档与 Skill 链接/脱敏（G031/G046）检查通过，`idevstd lint --staged` 无新增 error（4 个既有 >1000 行文件的存量 GR104 按 `SR1413` 披露并跟踪于 `gofer-7s4q`）。
 - 依赖: T06、T07
 - 推荐执行者: 标准实现 Agent
 
@@ -264,8 +268,8 @@ flowchart LR
 
 ## 人工 Gate
 
-1. **计划评审与批准 Gate（当前 Gate）**：本计划 `0.1` 须经独立评审并获用户明确批准（`批准计划 0.1`），批准本身**不授权**实施；
-2. **实施执行 Gate**：需用户明确下达当前执行请求（如 `批准计划 0.1 并开始实施` 或启动 SUPMODE），才开始修改代码；
+1. **计划评审与批准 Gate（当前 Gate）**：本计划 `0.2` 须经独立评审并获用户明确批准（`批准计划 0.2`），批准本身**不授权**实施；
+2. **实施执行 Gate**：需用户明确下达当前执行请求（如 `批准计划 0.2 并开始实施` 或启动 SUPMODE），才开始修改代码；
 3. **外部/生命周期动作 Gate（如后续需要）**：`git push`、本地构建安装 `gofer.exe`、重启 `gofer-serve` 与发版均不在本计划授权内，完成后另行请求确认。
 
 ## 可追溯性
@@ -276,14 +280,15 @@ flowchart LR
 | D-02 / D-05：D2 `job.interaction` 本地锁外 + `OnRaised`/`pauseTurnClock`/`Auto` | T04 | `go test -run 'TestDecisionHookInteraction|TestApproval.*Hook' ./internal/job ./internal/runner/acp` |
 | D-05：D2 远程 `injectInteraction` ↔ `WaitAnswer` 异步握手 + `Service.bg` 零泄漏 + `reject` 保守退回 `ask` | T04 | `go test -run 'TestRemoteInteraction.*Hook' ./internal/job` |
 | D-03 / D-04：D3 服务端 `PreparePermission` + 延迟心跳通知（含 `LastMessage`）+ `InsertAnsweredDecision` + `RecordHookPermission` + 20s 硬预算 + 取消防孤儿卡 | T02、T05、T06 | `go test -run 'TestInsertAnsweredDecision' ./internal/jobstore`；`go test -run 'TestPermission|TestHeartbeat.*Defer' ./internal/sessionrelay`；`go test -run 'TestDecideSessionPermission' ./internal/job`；`go test -run 'TestSessionPermission' ./internal/httpapi` |
-| D-03 / D-04：`hookrelay` 按 `has_permission_hooks` 走 `decide_only` + 大写 `ANSWERED`/`ASK`/`OPEN` + `hook-test` 离线自测 | T07 | `go test -run 'TestPermission.*Hook' ./internal/hookrelay`；`go test -run 'TestToolHookTest|TestFlagReset' ./internal/commands` |
-| D-06：`AnswerInteractionIf`（含驱逐/终态）+ `AnswerPermissionIf` 原子化 + `409 stale_card` `errorBody.params` + 前端归因与展示修复 | T05、T06、T08 | `go test -run 'TestAnswerInteractionIf' ./internal/job`；`go test -run 'TestInteractionAnswer|TestCardFingerprint' ./internal/httpapi`；`pnpm --dir web test && pnpm --dir web build` |
+| D-03 / D-04：`hookrelay` 按 `has_permission_hooks` 走 `decide_only` + 大写 `ANSWERED`/`ASK`/`OPEN` + `hook-test` 离线自测 | T07 | `go test -run 'TestPermission.*Hook' ./internal/hookrelay`；`go test -shuffle=on -run 'TestToolHookTest|TestFlagGlobalsRegistryComplete|TestZhRestCliHelpIsUnchanged' ./internal/commands` |
+| D-06：`AnswerInteractionIf`（含驱逐/终态）+ `AnswerPermissionIf` 原子化 + `409 stale_card` `errorBody.params` + 前端归因与展示修复 | T05、T06、T08 | `go test -run 'TestAnswerInteractionIf' ./internal/job`；`go test -run 'TestInteractionAnswer|ChecksTheCardFingerprint' ./internal/httpapi`；`pnpm --dir web test && pnpm --dir web build` |
 | G031/G045/G046/G058 文档、配置示例与 Skill 同步 + 全量回归 | T08 | `go vet ./... && go test -count=1 ./...`；`idevstd lint --staged` |
 
 ## 完成 Gate 与剩余工作
 
 - **完成条件**：T01–T08 全部本地原子提交，Go 全量测试 + `go vet` + Web 测试/构建 + `idevstd lint --staged` 全绿，且在 `gofer-t28g` 留痕；
 - **剩余工作（延期项，不阻塞关闭 `gofer-t28g`）**：
+  - `gofer-7s4q`：按职责拆分 4 个既有 >1000 行 Go 文件（GR104 技术债）；
   - `SPEC-10`：会话抽屉对高频自动放行权限记录的折叠/分流展示；
   - `gofer-5hdh`、`gofer-psf5` 及 `gofer-ds7i` 的 workflow 返工轮次部分（留待下一批）；
   - 实机 Claude Code 宿主机弹窗端到端人工冒烟（待用户授权本地构建安装与重启 `gofer-serve` 后进行）。
