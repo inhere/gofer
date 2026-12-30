@@ -41,6 +41,8 @@ const canPunt = computed(
     props.interaction.needs_human !== 1,
 )
 const answeredBy = computed(() => props.interaction.answered_by?.trim() || 'human')
+// 决策 hook 自动应答：answered_by 以 hook:<name> 开头，展示明确归因徽标。
+const hookName = computed(() => (answeredBy.value.startsWith('hook:') ? answeredBy.value.slice(5).trim() : ''))
 
 // question：本地文本输入
 const text = ref('')
@@ -335,7 +337,8 @@ function fmtTime(v: number | undefined): string {
         {{ t('util.icard.submitted') }}<span class="icard-answer" data-test="icard-final-answer">{{ finalAnswer }}</span>
       </p>
       <p class="icard-meta mono">
-        <span>answered_by {{ answeredBy }}</span>
+        <span v-if="hookName" class="icard-hook" data-test="icard-hook-by">{{ t('util.hook.handledBy', { hook: hookName }) }}</span>
+        <span v-else>answered_by {{ answeredBy }}</span>
         <span v-if="fmtTime(interaction.answered_at)">{{ fmtTime(interaction.answered_at) }}</span>
         <span v-if="interaction.needs_human === 1" class="icard-mark">needs_human</span>
       </p>

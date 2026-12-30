@@ -644,12 +644,14 @@ server:
 server:
   decision_hooks:
     - name: <hook-name>                  # 必填，唯一
-      points: [job.submit]               # 必填：job.submit（提交前）/ job.deliver（交付前）
+      points: [job.submit]               # 必填：job.submit / job.deliver / job.interaction / session.permission
       command: ["<interpreter>", "<script>"]   # 必填，argv 形式，不经 shell
       projects: [<project>]              # 空 = 全部项目
       # dir / env                        # 同事件钩子；env 的值不出现在任何 API 读视图
-      # timeout_sec: 5                   # 默认 5，上限 30
-      # on_error: deny                   # 脚本出错（启动失败 / 超时 / 非 0 退出 / 输出不合法 / 越权补丁）时：deny（默认）| allow
+      # timeout_sec: 5                   # 默认 5；含 session.permission 时上限 15，其余上限 30
+      # mode: enforce                    # enforce（默认，实际生效）| shadow（试跑，只记录不生效）
+      # allow_persistent: false          # 默认 false：禁止自动选择 allow_always / always:<i>
+      # on_error: deny                   # 按点校验：仅 D1 可 deny/allow，仅 D2/D3 可 ask/deny，混合点仅 deny（留空按点默认）
       # include_internal: false          # gofer 内部 job（交付、tracker 同步等）默认不问
       # enabled: true
 ```
@@ -658,6 +660,7 @@ server:
 - **输出**：stdout 一个 JSON 对象，退出码 0：`{"decision":"allow"}`、`{"decision":"deny","reason":"…"}`，或 `{"decision":"allow","patch":{…}}`。
 - **只收紧，不放宽**。`job.submit` 的 patch 只能：`review: true`、`hold: true`（+ `hold_reason`，改成待批 job）、`read_only: true`、调低 `timeout_sec` / `budget`、`tags_add`、`title`、`acceptance_append`。`job.deliver` 只能：改 `title` / `body`、`draft: true`、`labels_add`。改 agent、runner、命令、目标分支等一律视为出错，按 `on_error` 处理。
 - **结果**：提交被否决返回 403（`denied by decision hook <name>: <reason>`），不建 job；交付被否决记为交付失败并通知。每个 hook 的裁决记成 job 事件 `job.decision_hook`。
+- **D2/D3**：`job.interaction` 可返回 `answer`（`option_id`）/ `reject` / `ask`；`session.permission` 可返回 `allow`（可选 `suggestion_index` 映射 `always:<i>`，需 `allow_persistent: true`）/ `deny`（可带原因）/ `ask`，多 hook 共享 20s 硬总预算，建议规则脚本保持百毫秒级纯本地判断；`mode: shadow` 时只记录 `would_decide` 不生效。
 - 多个 hook 按配置顺序串行，任一否决即停；后一个看到的是前一个收紧后的请求。
 - 待批 job 批准后执行、worker 收到派发的 job 时不再问 hook；hook 也不能代替人批准待批 job 或验收 job。`job deliver --dry-run` 不调用 hook。
 - **只能改配置文件**，同事件钩子；环境同样去掉凭据变量，加 `GOFER_DECISION_POINT` / `GOFER_HOOK_NAME`。

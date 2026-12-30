@@ -13,6 +13,7 @@
 
 ### 新增
 
+- **决策 hook 支持 D2/D3、`shadow` 试跑与交互/权限卡防过期锁**：新增 `job.interaction` 与 `session.permission` 决策点，全点支持 `mode: shadow` 试跑、`allow_persistent` 持久化放行护栏与按决策点校验的 `on_error` 矩阵；D3 终端权限可由 hook 自动放行/拒绝且命中时不推待答通知；交互/权限卡误点返回 `409 stale_card` 并在 `errorBody.params` 回传 `status`/`answered_by`，Web 控制台显示「由决策 hook `<name>` 处理」归因；`gofer tool hook-test` 支持 `--point job.interaction|session.permission` 离线自测；文档见 [docs/runbook/decision-hooks.md](docs/runbook/decision-hooks.md)。
 - **原生支持 Antigravity CLI（`agy` / `agy-acp`，gofer-5fi3）**：
   - 内置 `agy`（CLI，双模、stream-json + 轻量 `ProjectorAgy` 过滤 `ACTIVE` 逐 token 碎片并即时捕获 `conversation_id`、`--mode plan`、`--model`、`--add-dir`、`--conversation` 续接）与 `agy-acp`（ACP，只读模式 `plan`）模板，PATH 检测到 `agy` 时自动注入并共享 `session_family: agy`。
   - 原生 hook 协议 `gofer hook agy`（camelCase 严格 protojson：`SessionStart`、`PreInvocation` 仅 `invocationNum == 0` 触发、`PostToolUse`、`Stop` 使用 `decision=continue` 与 `USER_CANCELED` 中断映射）及 `gofer init hooks --agent agy`（仅操作顶层 `"gofer"` 命名块，默认 `~/.gemini/config/hooks.json`，`-p` 写 `.agents/hooks.json`，`--agent all` 纳入 `agy`）。

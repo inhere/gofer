@@ -286,6 +286,18 @@ const extraSections = computed<CfgSection[]>(() => {
   return sections.filter((sec) => sec.rows.length > 0 || (sec.items?.length ?? 0) > 0)
 })
 
+function hookOnErrorText(onError: string): string {
+  if (onError === 'allow') return t('settings.config.hookAllow')
+  if (onError === 'ask') return t('settings.config.hookAsk')
+  if (onError === 'default') return t('settings.config.hookDefault')
+  if (onError === 'deny' || onError === '') return t('settings.config.hookDeny')
+  return onError
+}
+
+function hookModeText(mode?: string): string {
+  return mode === 'shadow' ? t('settings.config.hookModeShadow') : t('settings.config.hookModeEnforce')
+}
+
 async function loadConfig(silent = false): Promise<void> {
   if (!silent) {
     loading.value = true
@@ -1982,9 +1994,11 @@ onUnmounted(() => {
                   <li v-for="h in decisionHooks" :key="h.name" class="mini-row mono">
                     <span class="item-main">{{ h.name }}</span>
                     <span class="muted">{{ h.command.join(' ') }}</span>
+                    <span v-if="h.mode === 'shadow'" class="tag tag--shadow" data-test="hook-mode-shadow">{{ hookModeText(h.mode) }}</span>
+                    <span v-else class="tag" data-test="hook-mode">{{ hookModeText(h.mode) }}</span>
                     <span class="flag" :class="h.enabled ? 'flag--yes' : 'flag--no'">{{ h.enabled ? t('settings.config.hookOn') : t('settings.config.hookOff') }}</span>
                     <span class="muted">points {{ h.points.join(', ') }} · projects {{ h.projects.length ? h.projects.join(', ') : t('settings.config.allProjects') }}</span>
-                    <span class="muted">{{ t('settings.config.hookDecisionTimeout', { sec: h.timeout_sec, onError: h.on_error === 'allow' ? t('settings.config.hookAllow') : t('settings.config.hookDeny') }) }}{{ h.include_internal ? t('settings.config.hookIncludesInternal') : '' }}{{ h.dir ? ' · dir ' + h.dir : '' }}</span>
+                    <span class="muted">{{ t('settings.config.hookDecisionTimeout', { sec: h.timeout_sec, onError: hookOnErrorText(h.on_error) }) }}{{ h.allow_persistent ? t('settings.config.hookAllowPersistent') : t('settings.config.hookNoAllowPersistent') }}{{ h.include_internal ? t('settings.config.hookIncludesInternal') : '' }}{{ h.dir ? ' · dir ' + h.dir : '' }}</span>
                     <span v-for="k in h.env_keys" :key="`${h.name}:${k}`" class="tag">{{ k }}</span>
                   </li>
                   <li v-if="decisionHooks.length === 0" class="empty mono">{{ t('settings.config.noDecisionHooks') }}</li>

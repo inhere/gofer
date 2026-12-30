@@ -16,7 +16,7 @@ import type { TabItem } from '../ui/tabs'
 import { t } from '../i18n'
 import { isStaleCard } from '../api/stage'
 import { actionLabel, runCardAction } from '../utils/today'
-import { includeExec } from '../store/today'
+import { includeExec, staleCardMessage } from '../store/today'
 import {
   inboxBusy,
   inboxData,
@@ -97,7 +97,7 @@ async function runItemAction(it: InboxItem, action: InboxItem['actions'][number]
     await refreshInbox()
   } catch (e) {
     if (isStaleCard(e)) {
-      showToast(t('today.card.stale'), 'danger')
+      showToast(staleCardMessage(e), 'danger')
       await refreshInbox()
     } else {
       showToast(t('inbox.toast.failed', { msg: e instanceof Error ? e.message : String(e) }), 'danger')

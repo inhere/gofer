@@ -258,7 +258,22 @@ export function eventDetailText(ev: JobEvent): string {
     case 'job.mcp_injected':
       return Array.isArray(d.servers) ? d.servers.join(', ') : ''
     case 'job.decision_hook': {
-      const head = `${d.hook ?? ''} · ${d.point ?? ''} · ${t(d.decision === 'deny' ? 'util.eventDet.deny' : 'util.eventDet.allow')}`
+      const dec = String(d.decision ?? '')
+      const label = (v: string): string => {
+        if (v === 'deny') return t('util.eventDet.deny')
+        if (v === 'reject') return t('util.eventDet.reject')
+        if (v === 'answer') return d.option_id ? t('util.eventDet.answer', { option: String(d.option_id) }) : t('util.eventDet.answerPlain')
+        if (v === 'allow') return t('util.eventDet.allow')
+        if (v === 'ask') return t('util.eventDet.ask')
+        if (v === 'shadow') return t('util.eventDet.shadow')
+        return v
+      }
+      const shadow = d.mode === 'shadow' || dec === 'shadow'
+      const would = String(d.would_decide ?? '')
+      const verdict = shadow
+        ? `${t('util.eventDet.shadow')}${would ? ' · ' + t('util.eventDet.would', { decision: label(would) }) : dec && dec !== 'shadow' ? ' · ' + label(dec) : ''}`
+        : label(dec || 'allow')
+      const head = `${d.hook ?? ''} · ${d.point ?? ''} · ${verdict}`
       const patch = d.patch && typeof d.patch === 'object' ? ` · ${t('util.eventDet.tighten', { keys: Object.keys(d.patch).join(', ') })}` : ''
       const why = d.error ? t('util.eventDet.hookError', { error: String(d.error) }) : d.reason ? t('util.eventDet.reason', { reason: String(d.reason) }) : ''
       return head + patch + why

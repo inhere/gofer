@@ -244,4 +244,5 @@
 
 | 能力 | 状态 | 说明 | 设计稿 |
 |---|---|---|---|
+| 决策 hook D2/D3、`shadow` 试跑与交互/权限卡防过期锁 | 开发中 | 决策 hook 新增 `job.interaction`（托管 ACP 交互）与 `session.permission`（终端工具权限）裁决点；全点支持 `mode: shadow` 试跑、`allow_persistent` 护栏、按点 `on_error` 矩阵；交互/权限卡原子防过期锁（`409 stale_card` 回传 `answered_by`）与 Web 归因展示；`gofer tool hook-test` 支持 D2/D3 离线自测 | [design/2026-12-30-decision-hooks-d2-d3-design.md](design/2026-12-30-decision-hooks-d2-d3-design.md) |
 | IM 入站的自动回复 | 未排期 | 入站只派一次性 job，结果经已有出站通知反馈；回复会话、回答交互、发信另立设计 | [design/2026-10-28-trigger-design.md](design/2026-10-28-trigger-design.md) |

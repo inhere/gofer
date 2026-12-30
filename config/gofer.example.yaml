@@ -326,17 +326,21 @@ server:
   #     max_attempts: 3                             # 默认 3(含首次)
   #     enabled: true                               # false = 暂停但保留配置
 
-  # decision_hooks：决策 hook。提交 job 前(job.submit)、交付 worktree 分支前(job.deliver)同步
-  # 运行一条命令，stdin 给出这次操作，stdout 回一个 JSON：放行、否决，或只往保守方向改
-  # (加验收、改成待批、调低超时；改 PR 标题正文、改 draft)。出错(超时 / 非 0 / 输出不合法 /
-  # 越权补丁)默认按否决处理。协议见 docs/runbook/decision-hooks.md；只能在配置文件里改。
+  # decision_hooks：决策 hook。提交 job 前(job.submit)、交付 worktree 分支前(job.deliver)、
+  # 托管 ACP 交互(job.interaction)与终端工具权限(session.permission)同步运行一条命令，stdin 给出
+  # 这次操作，stdout 回一个 JSON：放行、否决、交人，或只往保守方向改/自动作答。出错按 on_error
+  # 处理（提交/交付默认否决，交互/权限默认交人）。全点支持 mode: shadow 试跑；allow_persistent 默认 false
+  # 禁止自动选择持久化放行（allow_always / always:<i>）。含 session.permission 时单 hook 上限 15s，
+  # 多 hook 共享 20s 硬总预算。协议见 docs/runbook/decision-hooks.md；只能在配置文件里改。
   # decision_hooks:
   #   - name: no-push-main                          # 必填，唯一
-  #     points: [job.submit]                        # 必填：job.submit / job.deliver
+  #     points: [job.submit]                        # 必填：job.submit / job.deliver / job.interaction / session.permission
   #     command: ["python3", "hooks/policy.py"]     # 必填，argv 形式，不经 shell
   #     projects: [demo]                            # 省略 = 全部项目
-  #     timeout_sec: 5                              # 默认 5，上限 30
-  #     on_error: deny                              # deny(默认) | allow
+  #     timeout_sec: 5                              # 默认 5；含 session.permission 上限 15，其余上限 30
+  #     mode: enforce                               # enforce(默认) | shadow(试跑，只记录不生效)
+  #     allow_persistent: false                     # 默认 false：禁止 auto 选 allow_always / always:<i>
+  #     on_error: deny                              # 提交/交付默认 deny(allow 可选)；交互/权限默认 ask(deny 可选)；混合仅 deny 或省略
   #     include_internal: false                     # gofer 内部 job 默认不问
 
 # server.update：检查更新（web「设置 → 关于」可手动检查；以服务方式运行的 server 可一键更新）。

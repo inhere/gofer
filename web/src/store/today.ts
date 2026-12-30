@@ -62,6 +62,19 @@ export const overlayOpen = ref(false)
 export const handledOpen = ref(false)
 export const snoozedOpen = ref(false)
 export const actionError = ref('')
+
+// staleCardMessage 格式化 409 stale_card 的提示：answered_by 为 hook:<name> 时说明由哪个
+// 决策 hook 先行处理，其余非空 answered_by 也给出归因，否则沿用通用的「状态已变」。
+export function staleCardMessage(e: unknown): string {
+  const raw = (e as { errParams?: { answered_by?: unknown } } | null)?.errParams?.answered_by
+  const by = typeof raw === 'string' ? raw.trim() : ''
+  if (by.startsWith('hook:')) {
+    const hook = by.slice(5).trim()
+    if (hook !== '') return t('today.card.staleByHook', { hook })
+  }
+  if (by !== '') return t('today.card.staleBy', { by })
+  return t('today.card.stale')
+}
 export const handledTodayCount = ref(0)
 
 const actionDoneListeners = new Set<() => void>()
@@ -237,7 +250,7 @@ export function actOnCard(card: TodayCard, action: TodayAction, text = '', viaAd
       unhide(card.key)
       // 指纹过期：动作没执行，卡片状态已变——提示并重拉，不当作失败。
       if (isStaleCard(e)) {
-        actionError.value = `${card.title}：${t('today.card.stale')}`
+        actionError.value = `${card.title}：${staleCardMessage(e)}`
         void refreshToday()
         return
       }

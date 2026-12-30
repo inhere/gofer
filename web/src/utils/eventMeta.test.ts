@@ -91,3 +91,47 @@ describe('schedule health and worker replacement events', () => {
     )
   })
 })
+
+describe('decision hook events (D1/D2/D3)', () => {
+  it('renders every decision value correctly in zh and en', () => {
+    setLocale('zh-CN')
+    expect(eventDetailText(ev('job.decision_hook', { hook: 'h1', point: 'job.submit', decision: 'allow' }))).toBe(
+      'h1 · job.submit · 放行',
+    )
+    expect(eventDetailText(ev('job.decision_hook', { hook: 'h1', point: 'job.submit', decision: 'deny' }))).toBe(
+      'h1 · job.submit · 否决',
+    )
+    expect(
+      eventDetailText(ev('job.decision_hook', { hook: 'h2', point: 'job.interaction', decision: 'answer', option_id: 'allow_once' })),
+    ).toBe('h2 · job.interaction · 作答 allow_once')
+    expect(eventDetailText(ev('job.decision_hook', { hook: 'h2', point: 'job.interaction', decision: 'reject' }))).toBe(
+      'h2 · job.interaction · 拒绝',
+    )
+    expect(eventDetailText(ev('job.decision_hook', { hook: 'h3', point: 'session.permission', decision: 'ask' }))).toBe(
+      'h3 · session.permission · 交人',
+    )
+    setLocale('en-US')
+    expect(eventDetailText(ev('job.decision_hook', { hook: 'h1', point: 'job.submit', decision: 'reject' }))).toBe(
+      'h1 · job.submit · rejected',
+    )
+    expect(eventDetailText(ev('job.decision_hook', { hook: 'h1', point: 'job.submit', decision: 'ask' }))).toBe(
+      'h1 · job.submit · asked a person',
+    )
+    setLocale('zh-CN')
+  })
+
+  it('renders shadow mode as a dry run with would_decide', () => {
+    setLocale('zh-CN')
+    expect(
+      eventDetailText(ev('job.decision_hook', { hook: 'ro', point: 'session.permission', mode: 'shadow', would_decide: 'deny' })),
+    ).toBe('ro · session.permission · 试跑 · 若生效：否决')
+    expect(
+      eventDetailText(ev('job.decision_hook', { hook: 'ro', point: 'job.interaction', decision: 'shadow', would_decide: 'answer', option_id: 'allow_once' })),
+    ).toBe('ro · job.interaction · 试跑 · 若生效：作答 allow_once')
+    setLocale('en-US')
+    expect(
+      eventDetailText(ev('job.decision_hook', { hook: 'ro', point: 'session.permission', mode: 'shadow', would_decide: 'allow' })),
+    ).toBe('ro · session.permission · shadow · would allowed')
+    setLocale('zh-CN')
+  })
+})

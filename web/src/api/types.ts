@@ -988,16 +988,20 @@ export interface ServerConfigView {
 
 export interface DecisionHookView {
   name: string
-  // 决策点：job.submit / job.deliver
+  // 决策点：job.submit / job.deliver / job.interaction / session.permission
   points: string[]
   command: string[]
   // 空 = 全部项目。
   projects: string[]
   dir: string
   env_keys: string[]
-  // 生效值（未配置时为默认 5s / deny）。
+  // 生效值（未配置时为默认 5s；on_error 按决策点默认，混合点省略时为 "default"）。
   timeout_sec: number
-  on_error: string
+  on_error: 'deny' | 'allow' | 'ask' | 'default' | string
+  // enforce（默认，实际生效）或 shadow（试跑：只记录不生效）。
+  mode?: string
+  // 是否允许自动选择持久化放行项（默认 false）。
+  allow_persistent?: boolean
   include_internal: boolean
   enabled: boolean
 }

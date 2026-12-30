@@ -294,3 +294,8 @@ Select-String -Path <config-dir>\run\serve.log -Pattern 'notify\.desktop'
 - **一条都没有、也不弹**：确认 `desktop:` 段写在 `server.notification` 下（不是 `server:` 下），并且 `server.notification.enabled` 与 `server.notification.desktop.enabled` 都不是 `false`；项目的 `notify_enabled: false` 也会压掉桌面通知。
 - **Windows 上记 `windows session 0`**：现在的 server 跑成了服务而不是计划任务。`gofer serve install` 建的计划任务（登录时触发、以用户身份、带交互令牌）跑在用户桌面会话里，可以弹；服务方式运行则不行，改用计划任务或换一台有桌面会话的机器。
 - **Windows 上 toast 不出现也不报错**：这是通知被系统关掉的老表现（`Show()` 静默成功）。现在的日志里会有一条 `notify.desktop_skipped`，`reason` 写明 `ToastNotifier.Setting` 的值与修复路径：打开「设置 → 系统 → 通知」的通知总开关，以及其中 **Windows PowerShell** 这一项（gofer 借用它的 AUMID）。企业策略（`DisabledByGroupPolicy`）下需要在组策略 / 注册表里放开。
+
+
+## D2/D3 决策 hook 与待答通知
+
+当项目配置了启用且处于 `enforce` 模式的 `job.interaction` / `session.permission` hook 并命中自动放行或拒绝时，交互/权限直接以已答状态落库，不产生待答卡，也不发送 `interaction.created` / `session.attention` 等待答通知；`shadow` 试跑只记录事件与审计，不影响原有待答通知。未命中（`ask`）或出错（默认 `on_error: ask`）仍按原链路通知人。

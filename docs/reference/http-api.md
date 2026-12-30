@@ -1130,3 +1130,14 @@ The visitor learns of an owner reply from the long poll or the websocket; the ow
 | `500` | Anything else; the body says nothing about the cause |
 
 Visitor messages are never refused for matching a secret rule: a hit is recorded and shown to the owner side (`secret_hit` / the CLI's mark), the text is kept as written.
+
+
+## 决策 hook D2/D3 与防过期锁增量
+
+- `POST /v1/sessions/{sid}/heartbeat`（及会话读接口）响应新增可选字段 `has_permission_hooks`（按会话 `project_key` 判定是否配置了启用的 `session.permission` hook）。
+- `POST /v1/sessions/{sid}/permissions` 请求支持可选 `decide_only: true`（仅做 hook 裁决，不建 Web 卡）。响应 `state` 统一为大写：
+  - `ANSWERED`：hook 已自动放行/拒绝（`answer` 为 `allow` / `deny` / `deny:<reason>` / `always:<i>`，`answered_by` 为 `hook:<name>`）；
+  - `ASK`：`decide_only` 未命中，留给终端原生弹窗；
+  - `OPEN`：未命中且 `decide_only=false`，已开 Web 待答卡。
+- `409 stale_card`：`errorBody.params` 携带当前 `fingerprint`、`status`，并在有值时携带 `answered_by`（如 `hook:<name>`）；`errorBody` 顶层结构不变。
+- `GET /v1/config` 的 `server.decision_hooks` 读视图新增 `mode`、`allow_persistent`；混合决策点省略 `on_error` 时返回 `"default"`，单类决策点返回按点默认解析后的实际值（D1 `deny`，D2/D3 `ask`），仍不暴露 `env` 值。

@@ -153,3 +153,93 @@ gofer tool hook-test no-push-main --point job.submit --input sample-submit.json
 - 输入里的 prompt、命令、PR 正文是**不可信内容**。如果 hook 里调用模型做判断，模型可能被其中的文字诱导；gofer 只接受收紧方向的 patch，这类诱导的最坏结果是多拦一次。
 - 默认 5 秒超时：不要在 hook 里做网络请求等慢操作，必要时调高 `timeout_sec`（上限 30）。
 - 先用 `on_error: allow` 试运行几天，看 `job.decision_hook` 事件里有没有 `error`，确认脚本稳定后再改成默认的 `deny`。
+
+
+## 6. D2 `job.interaction` 与 D3 `session.permission`
+
+全 4 个决策点（D1 `job.submit`/`job.deliver`、D2 `job.interaction`、D3 `session.permission`）都支持 `mode: shadow` 与 `allow_persistent`，并严格执行 **执行 → 解析/校验 → 护栏 → 分支 shadow**。
+
+### 6.1 `job.interaction`（托管 ACP 交互）
+
+stdin 示例（`version: 1`）：
+
+```json
+{
+  "version": 1,
+  "point": "job.interaction",
+  "hook": "auto-readonly-perm",
+  "mode": "enforce",
+  "project": "<project>",
+  "job": {"id": "job-2612300930-a1b2c3", "agent": "claude-acp", "runner": "local", "title": "Run tests", "tags": []},
+  "interaction": {
+    "id": "int-1234",
+    "type": "permission",
+    "prompt": "Allow Bash: go test ./...?",
+    "options": [
+      {"id": "allow_once", "value": "allow_once", "label": "Allow once", "kind": "allow_once"},
+      {"id": "allow_always", "value": "allow_always", "label": "Always allow", "kind": "allow_always"},
+      {"id": "reject_once", "value": "reject_once", "label": "Reject", "kind": "reject_once"}
+    ],
+    "tool_call": {"id": "tc-1", "kind": "execute", "title": "Bash", "raw_input_summary": "{\"command\":\"go test ./...\"}"}
+  }
+}
+```
+
+stdout 合法输出（`DisallowUnknownFields`）：
+
+- `{"decision":"ask","reason":"..."}`：交人，继续后续 hook；
+- `{"decision":"answer","option_id":"allow_once","reason":"..."}`：`option_id` 必须精确匹配 `options` 的 `id` 或 `value`；若命中项 `kind == "allow_always"` 而 `allow_persistent` 为 false，判为越界并按 `on_error` 处理；
+- `{"decision":"reject","reason":"..."}`：只匹配非持久化拒绝项（`reject_once` 或 `confirmation` 的 `no`）；不存在时保守退回 `ask`。
+
+跳过 `question` 类型与 `multi: true` 多选交互；无显式 `options` 的 `confirmation` 暴露默认 `yes` / `no`。
+
+### 6.2 `session.permission`（终端会话工具权限）
+
+stdin 示例：
+
+```json
+{
+  "version": 1,
+  "point": "session.permission",
+  "hook": "auto-readonly-perm",
+  "mode": "enforce",
+  "project": "<project>",
+  "session": {"id": "sess-abc", "agent": "claude", "cwd": "<repo>", "caller_id": "<caller>"},
+  "permission": {
+    "kind": "permission",
+    "tool_name": "Bash",
+    "summary": "Bash `git status`",
+    "input": "{\"command\":\"git status\"}",
+    "suggestions": [{"index": 0, "label": "Allow Bash(git status) in session"}]
+  }
+}
+```
+
+stdout 合法输出：
+
+- `{"decision":"ask","reason":"..."}`：不自动裁决，交回人工或继续后续 hook；
+- `{"decision":"allow","suggestion_index": null}`：单次放行；若提供 `0 <= i < len(suggestions)` 映射为 `always:<i>`，必须 `allow_persistent: true`，否则按 `on_error` 处理；
+- `{"decision":"deny","reason":"..."}`：拒绝（原因脱敏并截断）。
+
+多 hook 共享 **20s 硬总预算**，单个 hook 的 `timeout_sec` 上限为 15 秒（默认 5）。D3 在同步请求路径上执行，规则脚本请保持**百毫秒级纯本地判断**；不要访问网络。
+
+### 6.3 `mode`、`allow_persistent` 与 `on_error` 矩阵
+
+- `mode`: `enforce`（默认，实际生效）或 `shadow`（试跑）。`shadow` 完整执行并解析校验，只记录事件/审计与日志（含 `would_decide`、`error`），无论裁决结果或出错都**绝不生效**。
+- `allow_persistent`: 默认 false；为 false 时禁止自动选择 `allow_always` / `always:<i>`，该护栏永不可被 `on_error` 绕过。
+- `on_error` 按 `points` 组合校验：
+
+| `points` 组合 | 允许值 | 留空默认 |
+|---|---|---|
+| 仅 D1 | `deny`、`allow`（禁 `ask`） | `deny` |
+| 仅 D2/D3 | `ask`、`deny`（禁 `allow`） | `ask` |
+| 混合 D1 + D2/D3 | 仅 `deny`（禁 `ask` 与 `allow`） | D1=deny、D2/D3=ask |
+
+### 6.4 离线自测
+
+```bash
+gofer tool hook-test auto-readonly-perm --point job.interaction --input sample-interaction.json
+gofer tool hook-test auto-readonly-perm --point session.permission --json
+```
+
+`--point` 可选 `job.submit` / `job.deliver` / `job.interaction` / `session.permission`；省略 `--input` 时使用内置默认样本，`--json` 输出结构化结果（`mode`、`decision`、`would_decide` 等）。

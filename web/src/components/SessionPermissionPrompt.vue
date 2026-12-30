@@ -27,6 +27,10 @@ const busy = ref(false)
 const error = ref('')
 
 const open = computed(() => props.decision.state === 'OPEN')
+const hookName = computed(() => {
+  const by = props.decision.answered_by?.trim() || ''
+  return by.startsWith('hook:') ? by.slice(5).trim() : ''
+})
 const questions = computed(() => props.decision.permission?.questions ?? [])
 // 投影成统一卡片的形状：权限请求一张卡；选择题每题一张卡。
 const permissionCard = computed(() => permissionCardInteraction(props.decision))
@@ -101,6 +105,9 @@ async function onQuestionAnswer(i: number, value: string): Promise<void> {
         :other-label="t('sessions.perm.denyReasonPlaceholder')"
         @answer="onPermissionAnswer"
       />
+      <p v-if="hookName && questions.length > 0" class="perm-done mono" data-test="permission-hook-by">
+        {{ t('util.hook.handledBy', { hook: hookName }) }}
+      </p>
       <!-- 没在 web 上作答就结束：说清是谁处理的（卡片本身只写「已过期」） -->
       <p v-if="!open && decision.state !== 'ANSWERED'" class="perm-done mono" data-test="permission-outcome">
         {{ permissionReleasedText(decision) }}
