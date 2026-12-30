@@ -34,8 +34,11 @@ const (
 )
 
 const (
-	decisionAllow = "allow"
-	decisionDeny  = "deny"
+	decisionAllow     = "allow"
+	decisionDeny      = "deny"
+	decisionAnswerOpt = "answer"
+	decisionReject    = "reject"
+	decisionAsk       = "ask"
 	// decisionInputVersion is the stdin protocol version.
 	decisionInputVersion = 1
 	// decisionStdoutMax caps the answer a hook may print.
@@ -44,26 +47,44 @@ const (
 	decisionPromptMax = 64 << 10
 )
 
-// decisionAnswer is a hook's stdout.
+// decisionAnswer is a hook's stdout across all decision points.
 type decisionAnswer struct {
-	Decision string          `json:"decision"`
-	Reason   string          `json:"reason,omitempty"`
-	Patch    json.RawMessage `json:"patch,omitempty"`
+	Decision        string          `json:"decision"`
+	Reason          string          `json:"reason,omitempty"`
+	Patch           json.RawMessage `json:"patch,omitempty"`
+	OptionID        string          `json:"option_id,omitempty"`
+	SuggestionIndex *int            `json:"suggestion_index,omitempty"`
 }
 
 // decisionRecord is one hook's decision as recorded on the job (job.decision_hook).
 type decisionRecord struct {
-	Point    string         `json:"point"`
-	Hook     string         `json:"hook"`
-	Decision string         `json:"decision"`
-	Reason   string         `json:"reason,omitempty"`
-	Patch    map[string]any `json:"patch,omitempty"`
+	Point           string         `json:"point"`
+	Hook            string         `json:"hook"`
+	Mode            string         `json:"mode,omitempty"`
+	Decision        string         `json:"decision"`
+	WouldDecide     string         `json:"would_decide,omitempty"`
+	OptionID        string         `json:"option_id,omitempty"`
+	SuggestionIndex *int           `json:"suggestion_index,omitempty"`
+	Reason          string         `json:"reason,omitempty"`
+	Patch           map[string]any `json:"patch,omitempty"`
 	// Error is set when the hook failed and on_error decided instead.
 	Error string `json:"error,omitempty"`
 }
 
 func (r decisionRecord) detail() map[string]any {
 	d := map[string]any{"point": r.Point, "hook": r.Hook, "decision": r.Decision}
+	if r.Mode != "" {
+		d["mode"] = r.Mode
+	}
+	if r.WouldDecide != "" {
+		d["would_decide"] = r.WouldDecide
+	}
+	if r.OptionID != "" {
+		d["option_id"] = r.OptionID
+	}
+	if r.SuggestionIndex != nil {
+		d["suggestion_index"] = *r.SuggestionIndex
+	}
 	if r.Reason != "" {
 		d["reason"] = r.Reason
 	}
@@ -74,6 +95,85 @@ func (r decisionRecord) detail() map[string]any {
 		d["error"] = r.Error
 	}
 	return d
+}
+
+// clipDecisionText caps s at maxBytes (defaulting to decisionPromptMax) on a valid
+// UTF-8 boundary.
+func clipDecisionText(s string, maxBytes int) string {
+	if maxBytes <= 0 {
+		maxBytes = decisionPromptMax
+	}
+	if len(s) <= maxBytes {
+		return s
+	}
+	return strings.ToValidUTF8(s[:maxBytes], "")
+}
+
+// sanitizeDecisionText scrubs credentials using hook redaction rules and caps the
+// result at maxBytes (defaulting to decisionPromptMax).
+func sanitizeDecisionText(s string, maxBytes int) string {
+	return clipDecisionText(redactHookText(s, nil), maxBytes)
+}
+
+func hasJSONPayload(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null"))
+}
+
+func validateDecisionAnswer(point string, ans decisionAnswer) error {
+	hasOpt, hasPatch := strings.TrimSpace(ans.OptionID) != "", hasJSONPayload(ans.Patch)
+	switch point {
+	case config.DecisionPointSubmit, config.DecisionPointDeliver:
+		if ans.Decision != decisionAllow && ans.Decision != decisionDeny {
+			return fmt.Errorf("unknown decision %q (want allow or deny)", ans.Decision)
+		}
+		if hasOpt || ans.SuggestionIndex != nil {
+			return fmt.Errorf("%s answer cannot carry option_id or suggestion_index", point)
+		}
+		if ans.Decision == decisionDeny && hasPatch {
+			return errors.New("a deny cannot carry a patch")
+		}
+	case config.DecisionPointInteraction:
+		if ans.Decision != decisionAnswerOpt && ans.Decision != decisionReject && ans.Decision != decisionAsk {
+			return fmt.Errorf("unknown decision %q (want answer, reject or ask)", ans.Decision)
+		}
+		if hasPatch || ans.SuggestionIndex != nil {
+			return errors.New("job.interaction answer cannot carry patch or suggestion_index")
+		}
+		if ans.Decision == decisionAnswerOpt && !hasOpt {
+			return errors.New("answer decision requires non-empty option_id")
+		}
+		if ans.Decision != decisionAnswerOpt && hasOpt {
+			return fmt.Errorf("%s cannot carry option_id", ans.Decision)
+		}
+	case config.DecisionPointSessionPermission:
+		if ans.Decision != decisionAllow && ans.Decision != decisionDeny && ans.Decision != decisionAsk {
+			return fmt.Errorf("unknown decision %q (want allow, deny or ask)", ans.Decision)
+		}
+		if hasPatch || hasOpt {
+			return errors.New("session.permission answer cannot carry patch or option_id")
+		}
+		if ans.SuggestionIndex != nil && (ans.Decision != decisionAllow || *ans.SuggestionIndex < 0) {
+			return errors.New("suggestion_index is only valid for allow and must be >= 0")
+		}
+	default:
+		return fmt.Errorf("unsupported decision point %q", point)
+	}
+	return nil
+}
+
+// shadowDecisionRecord builds a shadow-mode record without altering execution.
+func shadowDecisionRecord(hook config.DecisionHookConfig, point string, ans decisionAnswer, err error, patch map[string]any) decisionRecord {
+	rec := decisionRecord{Point: point, Hook: hook.Name, Mode: config.DecisionModeShadow, Decision: config.DecisionModeShadow}
+	if err != nil {
+		rec.WouldDecide, rec.Error = hook.EffectiveOnErrorFor(point), err.Error()
+		if rec.WouldDecide == config.DecisionOnErrorDeny {
+			rec.Reason = "the decision hook failed: " + err.Error()
+		}
+		return rec
+	}
+	rec.WouldDecide, rec.OptionID, rec.SuggestionIndex, rec.Reason, rec.Patch = ans.Decision, ans.OptionID, ans.SuggestionIndex, ans.Reason, patch
+	return rec
 }
 
 // limitWriter keeps at most max bytes and remembers that more were written.
@@ -107,7 +207,7 @@ func runDecisionHook(ctx context.Context, cfg *config.Config, hook config.Decisi
 		EnvHookName:      hook.Name,
 	}, hook.Env))
 	out := &limitWriter{max: decisionStdoutMax}
-	run := runHookCommand(ctx, hook.Name, hook.Command, hook.EffectiveTimeout(), hook.EffectiveDir(), env, stdin, out)
+	run := runHookCommand(ctx, hook.Name, hook.Command, hook.EffectiveTimeoutFor(point), hook.EffectiveDir(), env, stdin, out)
 	if run.err != nil {
 		return decisionAnswer{}, errors.New(redactHookText(hookErrorText(run), hook.Env))
 	}
@@ -120,25 +220,20 @@ func runDecisionHook(ctx context.Context, cfg *config.Config, hook config.Decisi
 	if err := dec.Decode(&ans); err != nil {
 		return decisionAnswer{}, fmt.Errorf("answer is not a decision JSON object: %v", err)
 	}
-	switch ans.Decision {
-	case decisionAllow, decisionDeny:
-	default:
-		return decisionAnswer{}, fmt.Errorf("unknown decision %q (want allow or deny)", ans.Decision)
-	}
-	if ans.Decision == decisionDeny && len(ans.Patch) > 0 && string(ans.Patch) != "null" {
-		return decisionAnswer{}, errors.New("a deny cannot carry a patch")
+	if err := validateDecisionAnswer(point, ans); err != nil {
+		return decisionAnswer{}, err
 	}
 	return ans, nil
 }
 
 // decisionFailure turns a failed run into the on_error outcome, logging it.
 func decisionFailure(hook config.DecisionHookConfig, point string, err error) decisionRecord {
-	rec := decisionRecord{Point: point, Hook: hook.Name, Decision: hook.EffectiveOnError(), Error: err.Error()}
+	rec := decisionRecord{Point: point, Hook: hook.Name, Decision: hook.EffectiveOnErrorFor(point), Error: err.Error()}
 	if rec.Decision == config.DecisionOnErrorDeny {
 		rec.Reason = "the decision hook failed: " + err.Error()
 	}
 	slog.Warn("decision_hook.failed", "event", "decision_hook.failed", "name", hook.Name, "point", point,
-		"on_error", rec.Decision, "err", err.Error())
+		"mode", hook.EffectiveMode(), "on_error", rec.Decision, "err", err.Error())
 	return rec
 }
 
@@ -344,10 +439,7 @@ func isInternalSubmit(req JobRequest) bool {
 
 func submitHookJob(cfg *config.Config, req JobRequest) submitHookJobIn {
 	cur, _ := normalizeTimeout(req.TimeoutSec, req.Interactive, isAgentJob(cfg, req.Agent), cfg.EffectiveMaxTimeoutSec(req.ProjectKey))
-	prompt := req.Prompt
-	if len(prompt) > decisionPromptMax {
-		prompt = strings.ToValidUTF8(prompt[:decisionPromptMax], "")
-	}
+	prompt := clipDecisionText(req.Prompt, decisionPromptMax)
 	return submitHookJobIn{
 		Kind: submitKind(req), Agent: req.Agent, Runner: req.Runner, Cmd: req.Cmd, Prompt: prompt,
 		Cwd: req.Cwd, Title: req.Title, Tags: nonNilStrings(req.Tags), Review: reviewRequested(cfg, &req),
@@ -392,6 +484,20 @@ func (s *Service) decideSubmit(cfg *config.Config, req *JobRequest) ([]submitPat
 					err = fmt.Errorf("patch: hold cannot apply to this job (%v)", herr)
 				}
 			}
+		}
+		if hook.IsShadow() {
+			var patchMap map[string]any
+			if err == nil {
+				if m := p.asMap(); len(m) > 0 {
+					patchMap = m
+				}
+			}
+			rec := shadowDecisionRecord(hook, config.DecisionPointSubmit, ans, err, patchMap)
+			slog.Info("decision_hook.shadow", "event", "decision_hook.shadow", "name", hook.Name, "point", config.DecisionPointSubmit,
+				"project", req.ProjectKey, "agent", req.Agent, "caller_id", req.CallerID,
+				"would_decide", rec.WouldDecide, "reason", rec.Reason, "err", rec.Error, "has_patch", len(rec.Patch) > 0)
+			recs = append(recs, rec)
+			continue
 		}
 		var rec decisionRecord
 		if err != nil {
@@ -518,6 +624,20 @@ type deliverHookPlanIn struct {
 	DiffStat     string   `json:"diff_stat,omitempty"`
 }
 
+func deliverPatchEventMap(p deliverPatch) map[string]any {
+	m := p.asMap()
+	if len(m) == 0 {
+		return nil
+	}
+	// The event names what changed, not the (possibly long) new text.
+	for k := range m {
+		if k == "body" || k == "title" {
+			m[k] = "rewritten"
+		}
+	}
+	return m
+}
+
 // decideDeliver asks the job.deliver hooks about plan, in config order, and returns
 // the plan with their patches applied. A refusal is returned as ErrDecisionDenied.
 func (s *Service) decideDeliver(cfg *config.Config, snap JobResult, plan delivery.Plan) (delivery.Plan, []decisionRecord, error) {
@@ -545,6 +665,18 @@ func (s *Service) decideDeliver(cfg *config.Config, snap JobResult, plan deliver
 		if err == nil && ans.Decision == decisionAllow {
 			p, err = decodeDeliverPatch(ans.Patch)
 		}
+		if hook.IsShadow() {
+			var patchMap map[string]any
+			if err == nil {
+				patchMap = deliverPatchEventMap(p)
+			}
+			rec := shadowDecisionRecord(hook, config.DecisionPointDeliver, ans, err, patchMap)
+			slog.Info("decision_hook.shadow", "event", "decision_hook.shadow", "name", hook.Name, "point", config.DecisionPointDeliver,
+				"project", snap.ProjectKey, "job_id", snap.ID,
+				"would_decide", rec.WouldDecide, "reason", rec.Reason, "err", rec.Error, "has_patch", len(rec.Patch) > 0)
+			recs = append(recs, rec)
+			continue
+		}
 		var rec decisionRecord
 		if err != nil {
 			rec = decisionFailure(hook, config.DecisionPointDeliver, err)
@@ -552,14 +684,8 @@ func (s *Service) decideDeliver(cfg *config.Config, snap JobResult, plan deliver
 		} else {
 			rec = decisionRecord{Point: config.DecisionPointDeliver, Hook: hook.Name, Decision: ans.Decision, Reason: ans.Reason}
 		}
-		if m := p.asMap(); len(m) > 0 {
+		if m := deliverPatchEventMap(p); len(m) > 0 {
 			p.apply(&plan)
-			// The event names what changed, not the (possibly long) new text.
-			for k := range m {
-				if k == "body" || k == "title" {
-					m[k] = "rewritten"
-				}
-			}
 			rec.Patch = m
 		}
 		recs = append(recs, rec)
@@ -576,20 +702,88 @@ func (s *Service) decideDeliver(cfg *config.Config, snap JobResult, plan deliver
 
 // DecisionTrial is one test run of a decision hook (`gofer tool hook-test`).
 type DecisionTrial struct {
-	Hook     string          `json:"hook"`
-	Point    string          `json:"point"`
-	Decision string          `json:"decision,omitempty"`
-	Reason   string          `json:"reason,omitempty"`
-	Patch    json.RawMessage `json:"patch,omitempty"`
+	Hook            string          `json:"hook"`
+	Point           string          `json:"point"`
+	Mode            string          `json:"mode,omitempty"`
+	Decision        string          `json:"decision,omitempty"`
+	Reason          string          `json:"reason,omitempty"`
+	Patch           json.RawMessage `json:"patch,omitempty"`
+	OptionID        string          `json:"option_id,omitempty"`
+	SuggestionIndex *int            `json:"suggestion_index,omitempty"`
+	WouldDecide     string          `json:"would_decide,omitempty"`
 	// Error is why the run counts as failed (the process, the answer or the patch).
 	Error string `json:"error,omitempty"`
-	// Outcome is what gofer would do: the decision, or on_error after a failure.
+	// Outcome is what gofer would do: the decision, shadow, or on_error after a failure.
 	Outcome string `json:"outcome"`
 }
 
+func validateTrialAnswer(hook config.DecisionHookConfig, point string, input []byte, ans decisionAnswer) error {
+	switch point {
+	case config.DecisionPointSubmit:
+		if ans.Decision == decisionAllow {
+			p, err := decodeSubmitPatch(ans.Patch)
+			if err != nil {
+				return err
+			}
+			return p.shapeCheck()
+		}
+	case config.DecisionPointDeliver:
+		if ans.Decision == decisionAllow {
+			_, err := decodeDeliverPatch(ans.Patch)
+			return err
+		}
+	case config.DecisionPointInteraction:
+		if ans.Decision != decisionAnswerOpt {
+			return nil
+		}
+		var sample struct {
+			Interaction *struct {
+				Options []InteractionOption `json:"options"`
+			} `json:"interaction"`
+		}
+		if err := json.Unmarshal(input, &sample); err != nil {
+			return fmt.Errorf("sample input interaction: %v", err)
+		}
+		if sample.Interaction == nil || len(sample.Interaction.Options) == 0 {
+			return nil
+		}
+		want := strings.TrimSpace(ans.OptionID)
+		for _, opt := range sample.Interaction.Options {
+			if opt.ID == want || opt.Value == want {
+				if opt.Kind == "allow_always" && !hook.AllowPersistent {
+					return fmt.Errorf("option_id %q selects persistent allow (allow_always) but allow_persistent is false", ans.OptionID)
+				}
+				return nil
+			}
+		}
+		return fmt.Errorf("option_id %q does not match any sample interaction option", ans.OptionID)
+	case config.DecisionPointSessionPermission:
+		if ans.Decision != decisionAllow || ans.SuggestionIndex == nil {
+			return nil
+		}
+		if !hook.AllowPersistent {
+			return fmt.Errorf("suggestion_index %d selects persistent allow but allow_persistent is false", *ans.SuggestionIndex)
+		}
+		var sample struct {
+			Permission *struct {
+				Suggestions []json.RawMessage `json:"suggestions"`
+			} `json:"permission"`
+		}
+		if err := json.Unmarshal(input, &sample); err != nil {
+			return fmt.Errorf("sample input permission: %v", err)
+		}
+		if sample.Permission != nil && sample.Permission.Suggestions != nil {
+			if *ans.SuggestionIndex < 0 || *ans.SuggestionIndex >= len(sample.Permission.Suggestions) {
+				return fmt.Errorf("suggestion_index %d out of range [0, %d)", *ans.SuggestionIndex, len(sample.Permission.Suggestions))
+			}
+		}
+	}
+	return nil
+}
+
 // TryDecisionHook runs the named hook once with input (a sample stdin) and reports
-// how gofer would read its answer. It changes nothing; the patch is checked for
-// fields and values the point accepts, not against a concrete job.
+// how gofer would read its answer. It changes nothing; the patch/option/suggestion
+// is checked for fields and values the point accepts, not against a concrete job.
 func TryDecisionHook(cfg *config.Config, name, point string, input []byte) (DecisionTrial, error) {
 	var hook config.DecisionHookConfig
 	found := false
@@ -611,27 +805,22 @@ func TryDecisionHook(cfg *config.Config, name, point string, input []byte) (Deci
 	if !json.Valid(input) {
 		return DecisionTrial{}, errors.New("the input is not JSON")
 	}
-	tr := DecisionTrial{Hook: name, Point: point}
+	tr := DecisionTrial{Hook: name, Point: point, Mode: hook.EffectiveMode()}
 	ans, err := runDecisionHook(context.Background(), cfg, hook, point, json.RawMessage(input))
 	if err == nil {
 		tr.Decision, tr.Reason, tr.Patch = ans.Decision, ans.Reason, ans.Patch
-		if ans.Decision == decisionAllow {
-			switch point {
-			case config.DecisionPointSubmit:
-				var p submitPatch
-				if p, err = decodeSubmitPatch(ans.Patch); err == nil {
-					err = p.shapeCheck()
-				}
-			case config.DecisionPointDeliver:
-				_, err = decodeDeliverPatch(ans.Patch)
-			}
-		}
+		tr.OptionID, tr.SuggestionIndex = ans.OptionID, ans.SuggestionIndex
+		err = validateTrialAnswer(hook, point, input, ans)
 	}
+	would := ans.Decision
 	if err != nil {
 		tr.Error = err.Error()
-		tr.Outcome = hook.EffectiveOnError()
+		would = hook.EffectiveOnErrorFor(point)
+	}
+	if hook.IsShadow() {
+		tr.Outcome, tr.WouldDecide = config.DecisionModeShadow, would
 		return tr, nil
 	}
-	tr.Outcome = ans.Decision
+	tr.Outcome = would
 	return tr, nil
 }
