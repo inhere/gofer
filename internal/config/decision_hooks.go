@@ -18,12 +18,27 @@ const (
 	DecisionPointSubmit = "job.submit"
 	// DecisionPointDeliver runs before a worktree job's branch is handed over.
 	DecisionPointDeliver = "job.deliver"
+	// DecisionPointInteraction runs before an agent interaction is raised to a human.
+	DecisionPointInteraction = "job.interaction"
+	// DecisionPointSessionPermission runs before a terminal session's tool permission
+	// request is raised to a human.
+	DecisionPointSessionPermission = "session.permission"
 )
 
 // Decision hook outcomes when the hook itself fails (on_error).
 const (
 	DecisionOnErrorDeny  = "deny"
 	DecisionOnErrorAllow = "allow"
+	DecisionOnErrorAsk   = "ask"
+)
+
+// Decision hook run modes.
+const (
+	// DecisionModeEnforce applies the hook's answer (the default when mode is unset).
+	DecisionModeEnforce = "enforce"
+	// DecisionModeShadow runs the hook and records what it would decide without
+	// changing the actual outcome.
+	DecisionModeShadow = "shadow"
 )
 
 const (
@@ -32,10 +47,13 @@ const (
 	DefaultDecisionHookTimeoutSec = 5
 	// MaxDecisionHookTimeoutSec is the ceiling a hook may ask for.
 	MaxDecisionHookTimeoutSec = 30
+	// MaxSessionPermissionHookTimeoutSec is the tightened ceiling for hooks that
+	// answer session.permission: its caller is a synchronous terminal permission request.
+	MaxSessionPermissionHookTimeoutSec = 15
 )
 
 // decisionPoints are the points implemented so far.
-var decisionPoints = []string{DecisionPointSubmit, DecisionPointDeliver}
+var decisionPoints = []string{DecisionPointSubmit, DecisionPointDeliver, DecisionPointInteraction, DecisionPointSessionPermission}
 
 // DecisionHookConfig is one server.decision_hooks entry. Like event hooks it runs a
 // command on the server host, so it is FILE-ONLY: the config write API refuses
@@ -56,8 +74,14 @@ type DecisionHookConfig struct {
 	Env map[string]string `yaml:"env,omitempty"`
 	// TimeoutSec bounds one run; 0 = DefaultDecisionHookTimeoutSec, max MaxDecisionHookTimeoutSec.
 	TimeoutSec int `yaml:"timeout_sec,omitempty"`
+	// Mode selects enforce (default) or shadow (run and record, never apply).
+	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"`
+	// AllowPersistent permits answering with a persistent allow (allow_always /
+	// always:<i>); false (the default) blocks it and falls to the point's on_error.
+	AllowPersistent bool `yaml:"allow_persistent,omitempty" json:"allow_persistent,omitempty"`
 	// OnError decides what a failed run (cannot start, timeout, non-zero exit,
-	// unreadable answer, a change it may not make) means: deny (default) or allow.
+	// unreadable answer, a change it may not make) means: deny (default), allow,
+	// or ask (D2/D3 default). See validateDecisionHooks for the per-point matrix.
 	OnError string `yaml:"on_error,omitempty"`
 	// IncludeInternal also asks the hook about gofer's own internal jobs (delivery,
 	// tracker sync, summarizer, steward…), which are skipped by default so that one
@@ -82,12 +106,57 @@ func (h DecisionHookConfig) EffectiveTimeout() time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
+// EffectiveMode is mode after defaulting (enforce).
+func (h DecisionHookConfig) EffectiveMode() string {
+	if strings.TrimSpace(h.Mode) == "" {
+		return DecisionModeEnforce
+	}
+	return h.Mode
+}
+
+// IsShadow reports whether the hook only records what it would decide.
+func (h DecisionHookConfig) IsShadow() bool {
+	return h.EffectiveMode() == DecisionModeShadow
+}
+
 // EffectiveOnError is on_error after defaulting (deny).
 func (h DecisionHookConfig) EffectiveOnError() string {
 	if strings.TrimSpace(h.OnError) == "" {
 		return DecisionOnErrorDeny
 	}
 	return h.OnError
+}
+
+// EffectiveOnErrorFor is on_error after defaulting for the given point: D1 falls
+// back to deny, D2/D3 to ask.
+func (h DecisionHookConfig) EffectiveOnErrorFor(point string) string {
+	if strings.TrimSpace(h.OnError) != "" {
+		return h.OnError
+	}
+	switch point {
+	case DecisionPointInteraction, DecisionPointSessionPermission:
+		return DecisionOnErrorAsk
+	default:
+		return DecisionOnErrorDeny
+	}
+}
+
+// EffectiveTimeoutFor is the per-run timeout after defaulting for the given point:
+// session.permission is capped at MaxSessionPermissionHookTimeoutSec, the others at
+// MaxDecisionHookTimeoutSec.
+func (h DecisionHookConfig) EffectiveTimeoutFor(point string) time.Duration {
+	sec := h.TimeoutSec
+	if sec <= 0 {
+		sec = DefaultDecisionHookTimeoutSec
+	}
+	maxSec := MaxDecisionHookTimeoutSec
+	if point == DecisionPointSessionPermission {
+		maxSec = MaxSessionPermissionHookTimeoutSec
+	}
+	if sec > maxSec {
+		sec = maxSec
+	}
+	return time.Duration(sec) * time.Second
 }
 
 // EffectiveDir resolves the working directory like an event hook's.
@@ -142,10 +211,48 @@ func validateDecisionHooks(hooks []DecisionHookConfig) error {
 		if h.TimeoutSec < 0 || h.TimeoutSec > MaxDecisionHookTimeoutSec {
 			return fmt.Errorf("%s (%s).timeout_sec must be between 0 and %d", at, h.Name, MaxDecisionHookTimeoutSec)
 		}
-		switch h.OnError {
-		case "", DecisionOnErrorDeny, DecisionOnErrorAllow:
+		hasD1, hasD23 := false, false
+		for _, p := range h.Points {
+			switch p {
+			case DecisionPointSubmit, DecisionPointDeliver:
+				hasD1 = true
+			case DecisionPointInteraction, DecisionPointSessionPermission:
+				hasD23 = true
+			}
+		}
+		if slices.Contains(h.Points, DecisionPointSessionPermission) && h.TimeoutSec > MaxSessionPermissionHookTimeoutSec {
+			return fmt.Errorf("%s (%s).timeout_sec must be between 0 and %d when a hook includes %s", at, h.Name, MaxSessionPermissionHookTimeoutSec, DecisionPointSessionPermission)
+		}
+		switch h.Mode {
+		case "", DecisionModeEnforce, DecisionModeShadow:
 		default:
-			return fmt.Errorf("%s (%s).on_error %q must be deny or allow", at, h.Name, h.OnError)
+			return fmt.Errorf("%s (%s).mode %q must be %s or %s", at, h.Name, h.Mode, DecisionModeEnforce, DecisionModeShadow)
+		}
+		allowedOnError := func(v string) bool {
+			if v == "" {
+				return true
+			}
+			switch {
+			case hasD1 && hasD23:
+				return v == DecisionOnErrorDeny
+			case hasD1:
+				return v == DecisionOnErrorDeny || v == DecisionOnErrorAllow
+			case hasD23:
+				return v == DecisionOnErrorAsk || v == DecisionOnErrorDeny
+			}
+			return false
+		}
+		if !allowedOnError(h.OnError) {
+			switch {
+			case hasD1 && hasD23:
+				return fmt.Errorf("%s (%s).on_error %q is not allowed for hooks mixing D1 and D2/D3 points (must be empty or deny)", at, h.Name, h.OnError)
+			case hasD1:
+				return fmt.Errorf("%s (%s).on_error %q is not allowed for D1-only hooks (must be empty, deny or allow)", at, h.Name, h.OnError)
+			case hasD23:
+				return fmt.Errorf("%s (%s).on_error %q is not allowed for D2/D3-only hooks (must be empty, ask or deny)", at, h.Name, h.OnError)
+			default:
+				return fmt.Errorf("%s (%s).on_error %q is invalid", at, h.Name, h.OnError)
+			}
 		}
 		for k := range h.Env {
 			if k == "" || strings.ContainsAny(k, "=\x00") {
