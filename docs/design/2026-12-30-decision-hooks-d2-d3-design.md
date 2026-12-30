@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 决策 Hook D2/D3（ACP 交互与终端会话授权自动应答）、Shadow 试跑与交互防过期锁 设计
 
-> 状态：Draft 0.2 / 待人工设计批准
+> 状态：Draft 0.3 / 待人工设计批准
 > issue：`gofer-t28g`（主项）；关联 `gofer-ds7i`（交互卡与终端权限卡原子防过期锁）、`gofer-8jqg`（借鉴 `shadow` 试跑模式）；前置设计：[2026-10-12-decision-hooks-design.md](2026-10-12-decision-hooks-design.md)（D1 已随 v0.149.0 落地）
 > 思考模式：`RIGOROUS` · `expansion_policy=DEFER_OR_REQUEST`
 > 核心目标：在 `inhere-tools/gofer` 中补齐决策 hook 的 **D2（`job.interaction`）** 与 **D3（`session.permission`）** 两个同步裁决点，并配套全点统一的 `mode: shadow/enforce` 试跑、`allow_persistent` 持久化放行护栏与交互/权限卡原子防过期锁（消除 `AnswerInteraction` 与 `AnswerPermissionIf` 的 TOCTOU 竞态），让高频安全工具审批可由运维脚本在 server 侧安全自动放行或拒绝，其余照常交回人工。
@@ -14,6 +14,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-30 | Antigravity | 初稿：收敛 Q1–Q3 取舍，补齐决策 hook D2/D3、`mode: shadow/enforce`、`allow_persistent` 护栏与 `AnswerInteractionIf` 原子防过期锁 |
 | 0.2 | 2026-12-30 | Antigravity | 闭合 R1 全部阻断与纠正项（按类自查覆盖全 4 决策点 `on_error`/`shadow` 矩阵、全入口脱敏与准入、本地/远程通知与状态恢复、落库与 `409 stale_card` 契约、GR104 拆分及前端展示）：收紧 `on_error` 禁配矩阵；D1/D2/D3 统一支持 `mode: shadow` 且先校验再分支、出错永不生效；D3 服务端强制二次脱敏/会话准入/延迟心跳通知/原子 `InsertAnsweredDecision`/大写 `ANSWERED`/`ASK`/20s 硬预算/取消防孤儿卡；D2 远程异步移出 `wshub` 读循环且无显式拒绝项退回 `ask`、本地跳过 `OnRaised` 并标 `auto: true`；修正 `AnswerInteractionIf` 驱逐/终态顺序、`sessionrelay.AnswerPermissionIf` 原子化与 `errorBody.params` 契约；按 GR104 拆文件并补全前端与文档清单 |
+| 0.3 | 2026-12-30 | Antigravity | 闭合 R2 `STD-08`/`SPEC-11` 及纠正项 `STD-09`/`SPEC-12`/`SPEC-13`（按类自查覆盖远程交互等待句柄与关闭收尾、心跳延迟去重与 `LastMessage` 写入、驱逐回退读法与 ACP 时钟事件）：明确 `entry.inFlightHooks` 保存 `ready chan struct{}` 与 `WaitAnswer` 握手及 `Service.Drain`/`Shutdown` 等待（G051）；D3 心跳改用 `DeferPermissionAttentionFor` 回调按 `ProjectKey` 延迟且跳过写 `LastMessage`，`OpenPermission` 补发通知沿用去重条件；`AnswerInteractionIf` 驱逐回退复用 `s.interactionSnapshot`；`acp/runner.go` 将 `pauseTurnClock` 移入 `OnRaised` |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -54,17 +55,17 @@
    - `timeout_sec` 校验：默认 `5` 秒；含 `session.permission` 上限收紧为 `15` 秒，其余上限维持 `30` 秒。
 2. **D1/D2 `shadow` 统一与 D2 `job.interaction` 裁决（`internal/job`、`internal/runner/acp`）**：
    - D1（`decideSubmit`、`decideDeliver`）同步支持 `mode: shadow`（记录 `job.decision_hook` `mode=shadow` + 日志，不拒绝、不应用 patch、出错不生效）；
-   - D2 统一接入本地（`CreateInteraction`）与远程 worker 桥接（`injectInteraction`）：本地在 `entry.mu` 锁外执行；远程**异步移出 `wshub` 单连接读循环**（独立 goroutine + 按 `interaction.id` 单飞去重 + 绑定 `entry.done` 取消上下文防与 `Finish` 竞态）；
+   - D2 统一接入本地（`CreateInteraction`）与远程 worker 桥接（`injectInteraction`）：本地在 `entry.mu` 锁外执行；远程**异步移出 `wshub` 单连接读循环**（`entry.inFlightHooks` 存 `ready chan struct{}` 与 `WaitAnswer` 握手 + 单飞去重 + 绑定 `entry.done` 取消上下文与 `Service.hookWG` 关闭等待）；
    - 仅处理 `type` 为 `permission`、`choice`（且 `!Multi`）、`confirmation`（明确跳过自由文本 `question` 与多选 `multi: true`）；遵守 `include_internal`（传 `hiddenJobTag(snap.Tags)`）；输入受 64 KiB 上限与脱敏约束；
    - 支持返回 `answer`（带 `option_id`）、`reject`（带 `reason`）、`ask`；默认拒绝选中 `Kind == "allow_always"` 除非 `allow_persistent: true`；`reject` 仅映射非持久化拒绝选项（如 `reject_once` 或 `confirmation` 的 `no`），无显式非持久化拒绝项时退回 `ask` 交人（绝不静默落 `cancelled`）；
    - 命中 `enforce` 自动应答时直接以 `status="answered"`、`answered_by="hook:<name>"` 落库并记录 `job.decision_hook` 事件，不置 `pending_interaction`、不推通知；本地 `approvalSink.RequestApproval` 仅在 `it.Status == InteractionPending` 时调 `req.OnRaised`，并向 `acp/runner.go` 透传 `Auto: true`。
 3. **D3 `session.permission` 同步裁决（`internal/jobstore`、`internal/job`、`internal/sessionrelay`、`internal/httpapi`、`internal/client`、`internal/hookrelay`）**：
    - `httpapi.sessionView` / `client.AgentSession` 增量返回 `has_permission_hooks: bool`（按 `a.ProjectKey` 过滤：`cfg.DecisionHooksFor(DecisionPointSessionPermission, a.ProjectKey, false)`，未命中项目的终端零额外开销）；
    - `httpapi.openPermissionReq` / `client.SessionPermission` 增量支持 `decide_only: bool`（人在终端前、未进 Web 中继时仅做 hook 裁决）；
-   - 当会话项目启用了 `session.permission` hook 时，`sessionrelay.Heartbeat` 对 `EventPermissionRequest` 延迟注意力状态切换与 `NotifySessionAttention`，消除命中自动放行前的提前推送噪声；
+   - 当会话项目启用了 `session.permission` hook 时，`sessionrelay.Heartbeat`（经 `DeferPermissionAttentionFor` 按 `ProjectKey` 判定）对 `EventPermissionRequest` 延迟注意力状态切换、跳过写待授权 `LastMessage` 并抑制 `NotifySessionAttention`，消除命中自动放行前的提前推送与文案残留；
    - 仅对工具权限请求（`len(Questions) == 0`）运行 hook；进入 `DecideSessionPermission` 前**强制**在服务端执行公共清洗与准入守卫（`ToolName` 非空、`redactPermissionText` 二次脱敏、长度截断、`maxPermissionSuggestions=4` 裁剪、拒绝 `SessionHandedOff`/`SessionEnded`）；多 hook 串联共享 **20s 硬总预算**（严格低于 `client.Client` 默认 30s HTTP 超时）并绑定 `c.Req.Context()`；
    - 命中 `enforce` 的 `allow`/`deny`/`always:<i>` 时，经 `jobstore.InsertAnsweredDecision` 单语句原子落库（`state="ANSWERED"`, `answered_by="hook:<name>"`，零瞬态 `OPEN` 行、零 schema 变更），`RecordHookPermission` 维持/恢复 `SessionRunning` 并记审计，首包返回 `state: "ANSWERED"` 供 `hookrelay` 立即输出 `PermissionJSON` 关闭弹窗；
-   - 未命中（`ask`/`shadow`/error）时先检查 `c.Req.Context().Err() != nil` 防终端取消后建孤儿卡：`decide_only=true` 置 `SessionNeedsAttention`（不推通知，保留 `Notification(permission_prompt)` 去重）并返回 `state: "ASK"` 留给终端弹窗；`decide_only=false` 调 `OpenPermission` 开 `state: "OPEN"` Web 卡并触发一次 `NotifySessionAttention`；`shadow` 独立记录审计事件 `session.permission_hook_shadow`。
+   - 未命中（`ask`/`shadow`/error）时先检查 `c.Req.Context().Err() != nil` 防终端取消后建孤儿卡：`decide_only=true` 置 `SessionNeedsAttention`（不推通知，保留 `Notification(permission_prompt)` 去重）并返回 `state: "ASK"` 留给终端弹窗；`decide_only=false` 调 `OpenPermission` 开 `state: "OPEN"` Web 卡并沿用去重条件触发一次 `NotifySessionAttention`（防无 hook 场景双倍推送）；`shadow` 独立记录审计事件 `session.permission_hook_shadow`。
 4. **交互卡与终端权限卡原子防过期锁及前端展示（`internal/job`、`internal/sessionrelay`、`internal/httpapi`、`internal/i18n`、`web/`）**：
    - `internal/job` 新增 `AnswerInteractionIf(jobID, interactionID, answer, by, expect string)`：在 `entry == nil && expect != ""` 时回退查 DB 交互指纹返回 `ErrStaleCard`（保持既有回归测试全绿）；在 `entry.mu.Lock()` 内**先核对 `expect` 再判 `IsTerminal`**，闭合 TOCTOU；
    - `internal/sessionrelay.AnswerPermissionIf` 同步切换至原子 `s.store.AnswerDecisionIf` 并回传当前快照的真实 `fingerprint`/`status`/`answered_by`；
@@ -193,13 +194,12 @@ server:
 - **取消上下文**：由 `entry.done` 派生可取消 `context.Context`（`entry.done` 关闭即取消子 ctx，立刻终止在途 hook 进程树）。
 - **本地路径（`CreateInteraction` + `approvalSink`）**：
   - 在 `entry.mu` 锁外执行 `decideInteraction`；`enforce` 命中时直接以 `Status = InteractionAnswered`、`AnsweredBy = "hook:<name>"`、`AnsweredAt = now` 落库并关闭 `answered` 通道，不置 `StatusPendingInteraction`、不发 `EventInteractionCreated`；
-  - `approvalSink.RequestApproval` 仅在 `it.Status == InteractionPending` 时调用 `req.OnRaised(it.ID)`（彻底抑制 `job.permission_requested` 通知与无意义的 `turn_timeout_paused`/`resumed`）；`runner.ApprovalOutcome` 透传 `Auto: strings.HasPrefix(ans.AnsweredBy, "hook:")`，供 `acp/runner.go` 在 `acp.jsonl` 与统计中准确记录 `auto: true`。
-- **远程 Worker 路径（`injectInteraction`）**：
+  - `approvalSink.RequestApproval` 仅在 `it.Status == InteractionPending` 时调用 `req.OnRaised(it.ID)`；`acp/runner.go` 将 `pauseTurnClock("approval")` 移入 `OnRaised` 回调内（并在 `RequestApproval` 返回后仅当暂停过才调用 `resumeClock`），彻底抑制 `job.permission_requested` 通知与无意义的 `turn_timeout_paused`/`resumed`；`runner.ApprovalOutcome` 透传 `Auto: strings.HasPrefix(ans.AnsweredBy, "hook:")`，供 `acp/runner.go` 在 `acp.jsonl` 与统计中准确记录 `auto: true`。
+- **远程 Worker 路径（`injectInteraction` ↔ `WaitAnswer` 异步握手）**：
   - `wshub` 读循环调用的 `injectInteraction` **绝不同步跑 hook**（避免阻塞单连接读循环与 45s `ReadDeadline`）；
-  - 当该项目存在启用的 `job.interaction` hook 且交互属于可裁决类型时，`injectInteraction` 在 `entry.mu` 内先检查已存在/在途去重表 `entry.inFlightHooks[it.ID]`（幂等，防重连重发 `open` 帧跑两次），登记后立即返回，并在独立 goroutine 中以 `entry.done` 派生 ctx 执行 `decideInteraction`：
-    - 若 goroutine 完成前 job 已终态/取消，安全丢弃不落库、不回传；
-    - 若 `enforce` 命中，在锁内写入已答 `interactionRec`（关闭 `answered` chan 触发既有 `WaitAnswer` 回传答案帧给 worker），持久化并记 `job.decision_hook`，不置 `pending_interaction`、不推通知；
-    - 若未命中（`ask`/`shadow`/error），在锁内转入既有 `StatusPendingInteraction` + `pauseStall` + `UpsertInteraction` + `recordInteractionCreatedOnce` 交由人工处理。
+  - 当该项目存在启用的 `job.interaction` hook 且交互属于可裁决类型时，`injectInteraction` 在 `entry.mu.Lock()` 内先检查 `findInteraction` 与 `entry.inFlightHooks[it.ID]`（幂等去重，防重连重发 `open` 帧跑两次），不存在时登记 `ready := make(chan struct{})` 到 `entry.inFlightHooks[it.ID]`（类型为 `map[string]chan struct{}`）并登记至 `Service.hookWG`（供 `Drain`/`Shutdown` 等待退出，遵守 G051），解锁立即返回，并在独立 goroutine 中以 `entry.done` 派生 ctx 执行 `decideInteraction`：
+    - 后台 goroutine 结束时在**同一把 `entry.mu.Lock()` 内**执行：① 若 job 尚未终态，写入 `interactionRec`（`enforce` 命中为已答且关闭 `answered` chan；未命中为 `pending` 并置 `StatusPendingInteraction` + `pauseStall`）；② 无论命中、未命中还是 job 已终态/取消，均通过 `defer` 保证 `delete(entry.inFlightHooks, it.ID)` 并 `close(ready)`，随后释放锁并在锁外持久化/发事件（命中仅记 `job.decision_hook` 不推通知；未命中执行 `UpsertInteraction` + `recordInteractionCreatedOnce`）；
+    - **`WaitAnswer` 握手**：`WaitAnswer(ctx, jobID, interactionID)` 在 `entry.mu.Lock()` 内查 `findInteraction(entry.interactions, interactionID)` 为 `nil` 时，检查 `ready := entry.inFlightHooks[interactionID]`；若 `ready != nil`，释放锁等待 `select { case <-ready: case <-ctx.Done(): return Interaction{}, ctx.Err() }`，待 `ready` 关闭后重新加锁重查 `findInteraction`（命中即刻返回答案帧，未命中转入等待人工应答，job 已终态则按终态/未知错误退出；未决 hook 绝不暴露给 `GetInteractions`/`hasPendingInteraction`）。
 
 ### 4. D3（`session.permission`）协议、服务端护栏与通知协调
 
@@ -252,17 +252,17 @@ server:
 
 #### 延迟通知、原子落库与取消防孤儿卡
 
-- **延迟心跳通知**：当 `Event == EventPermissionRequest` 且该项目启用了 `session.permission` hook 时，`httpapi/session_handler.go` 向 `sessionrelay.Heartbeat` 传 `DeferPermissionAttention: true`——本次心跳**不**抢先置 `SessionNeedsAttention`、**不**触发 `NotifySessionAttention`。
-- **`enforce` 命中**：通过 `jobstore.InsertAnsweredDecision`（新增单语句 INSERT，零 schema 变更，直接写入 `state="ANSWERED"`, `answer`, `answered_at`, `answered_by="hook:<name>"`）原子持久化，零瞬态 `OPEN` 卡；`sessionrelay.RecordHookPermission` 保持/恢复会话态为 `SessionRunning`（清空待授权 `last_message`）并记录 `AuditPermissionAnswered`（错误记录 `slog.Warn`，遵守 `GR109`），零通知推送。
+- **延迟心跳通知**：`httpapi/session_handler.go` 向 `sessionrelay.HeartbeatForOwner` / `Heartbeat` 传入回调 `DeferPermissionAttentionFor func(projectKey string) bool`（绑定 `s.jobs.HasPermissionHooks`）。当 `Event == EventPermissionRequest` 且读取会话后 `DeferPermissionAttentionFor(a.ProjectKey)` 为真时，本次心跳**不**抢先置 `SessionNeedsAttention`、**不**触发 `NotifySessionAttention`，并且**跳过将待授权提示写入 `LastMessage`**（避免 hook 命中后 `TouchAgentSession` 残留「需要授权：…」文案）。
+- **`enforce` 命中**：通过 `jobstore.InsertAnsweredDecision`（新增单语句 INSERT，零 schema 变更，直接写入 `state="ANSWERED"`, `answer`, `answered_at`, `answered_by="hook:<name>"`）原子持久化，零瞬态 `OPEN` 卡；`sessionrelay.RecordHookPermission` 保持/恢复会话态为 `SessionRunning` 并记录 `AuditPermissionAnswered`（错误记录 `slog.Warn`，遵守 `GR109`），零通知推送。
 - **`shadow` 留痕**：记录独立审计事件 `AuditPermissionHookShadow = "session.permission_hook_shadow"`（含 `hook`/`mode`/`would_decide`/`reason`/`error`/`tool_name`）与 `slog.Info`，不复用 `session.permission_answered`，不落已答权限行。
 - **未命中回退与防孤儿卡**：进入回退分支前先检查 `c.Req.Context().Err() != nil`（若用户在慢 hook 期间已在终端按 Esc 取消，直接返回，不建孤儿卡）：
   - `decide_only == true`：通过 `sessionrelay.MarkPermissionWaiting` 将会话置为 `SessionNeedsAttention`（`LastEvent = EventPermissionRequest`, `LastMessage = summary`，保留 `service.go:707` `Notification(permission_prompt)` 去重，因未中继不推 `NotifySessionAttention`），返回 `{"state": "ASK"}`；
-  - `decide_only == false`：调 `OpenPermission` 开 `state: "OPEN"` Web 卡、置 `SessionNeedsAttention`（`LastEvent = EventPermissionRequest`, `LastMessage = summary`）并触发一次 `NotifySessionAttention`。
+  - `decide_only == false`：调 `OpenPermission` 开 `state: "OPEN"` Web 卡、置 `SessionNeedsAttention`（`LastEvent = EventPermissionRequest`, `LastMessage = summary`），并沿用 `service.go:779-782` 去重条件（仅当 `WaitReason(a) != ""` 且会话此前未处于同消息 `SessionNeedsAttention` 时）触发一次 `NotifySessionAttention`（防止未配 hook 的常规路径双倍通知）。
 
 ### 5. 交互卡与权限卡原子防过期锁（`gofer-ds7i` 交互/权限闭环）
 
 - **`job.Service.AnswerInteractionIf(jobID, interactionID, answer, by, expect string) (Interaction, error)`**：
-  1. 若 `entry == nil && expect != ""`：回退读取 `s.meta.GetInteraction(interactionID)`（校验归属 `jobID`），若存在且 `InteractionFingerprint` 与 `expect` 不一致，返回 `jobstore.ErrStaleCard` 与当前快照（保持 `TestInteractionAnswerChecksTheCardFingerprint` 及已终结/驱逐作业旧卡 409 语义）；
+  1. 若 `entry == nil && expect != ""`：复用既有 `s.interactionSnapshot(jobID, interactionID)`（内部经 `s.meta.ListInteractions(jobID)` 按 `(job_id, id)` 查回快照），若存在且 `InteractionFingerprint` 与 `expect` 不一致，返回 `jobstore.ErrStaleCard` 与当前快照（保持 `TestInteractionAnswerChecksTheCardFingerprint` 及已终结/驱逐作业旧卡 409 语义）；
   2. 若 `entry != nil`：在 `entry.mu.Lock()` 内查 `rec`，**先于 `IsTerminal(entry.result.Status)` 检查** `expect != "" && InteractionFingerprint(rec) != expect`；不匹配则在锁内零副作用返回 `jobstore.ErrStaleCard` 与当前 `rec.data` 快照；匹配后再走既有终态与落库逻辑。
 - **`sessionrelay.AnswerPermissionIf`**：改用原子 `s.store.AnswerDecisionIf(did, answer, by, expect)` 闭合既有锁外 `GetDecision` + `AnswerDecision` TOCTOU 窗口，并在 `ErrStaleCard` 时回传当前决策快照供 handler 输出真实 `fingerprint`/`status`/`answered_by`。
 - **`409 stale_card` 协议与前端消费**：
@@ -279,10 +279,10 @@ server:
 |---|---|---|
 | `internal/config` | `decision_hooks.go`（180L）：新增点常量、`Mode`、`AllowPersistent`、`on_error` 严格矩阵校验、`EffectiveOnErrorFor`/`EffectiveTimeoutFor`、Clone；`exec_write.go` 校验覆盖新字段 | 零业务依赖叶包；不动 `model.go`（4203L） |
 | `internal/jobstore` | `decisions.go`：新增单语句原子 `InsertAnsweredDecision` | 零 schema 变更（G057） |
-| `internal/job` | `decision_hooks.go`（D1 `shadow` 改造、通用 runner 与 `TryDecisionHook` 输入解析扩展）；**新建** `decision_hooks_interaction.go`（D2 裁决器）；**新建** `decision_hooks_permission.go`（D3 裁决器 + 20s 硬总预算 + `HasPermissionHooks`）；`interaction.go`（本地接入 + `AnswerInteractionIf`）；`remote_interaction.go`（异步派发 + `inFlightHooks` 单飞去重）；`approval.go`（仅 `InteractionPending` 调 `OnRaised`，透传 `Auto`） | 仅依赖 `config`/`jobstore`/`util`；单文件全部 ≤1000 行；不依赖 `sessionrelay` |
-| `internal/runner/acp` | `runner.go`：`askApprover` 识别 `ApprovalOutcome.Auto`，准确写 `auto: true` 且免写无意义暂停事件 | 单向依赖 `runner` |
-| `internal/sessionrelay` | `permission.go`：抽离 `PreparePermission`（服务端二次脱敏/校验/准入）、新增 `RecordHookPermission`、`MarkPermissionWaiting`、`AuditPermissionHookShadow`；将 `AnswerPermissionIf` 切到 `store.AnswerDecisionIf`；`service.go`：`HeartbeatInput.DeferPermissionAttention` | 依赖 `jobstore`/`i18n`，零依赖 `job`（G022） |
-| `internal/httpapi` | `session_handler.go`（仅增 `has_permission_hooks` 与 `DeferPermissionAttention` 薄连线）；`session_permission_handler.go`（薄装配：`PreparePermission` → `DecideSessionPermission` → `RecordHookPermission`/`OpenPermission`/`MarkPermissionWaiting` + `ctx.Err()` 检查）；`interaction_handler.go`（切到 `AnswerInteractionIf`）；`stale_card.go`（`params` 增 `status`/`answered_by`）；`config_handler.go`（或新建 `config_decision_hooks_view.go` 拆出 `buildDecisionHookViews` 防超 1000 行） | 入口层薄装配（G021） |
+| `internal/job` | `decision_hooks.go`（D1 `shadow` 改造、通用 runner 与 `TryDecisionHook` 输入解析扩展）；**新建** `decision_hooks_interaction.go`（D2 裁决器）；**新建** `decision_hooks_permission.go`（D3 裁决器 + 20s 硬总预算 + `HasPermissionHooks`）；`interaction.go`（本地接入、`AnswerInteractionIf` 与 `WaitAnswer` 等待 `inFlightHooks` `ready chan`）；`remote_interaction.go`（异步派发 + `inFlightHooks` `ready chan` 单飞去重 + `hookWG` 收尾）；`approval.go`（仅 `InteractionPending` 调 `OnRaised`，透传 `Auto`） | 仅依赖 `config`/`jobstore`/`util`；单文件全部 ≤1000 行；不依赖 `sessionrelay` |
+| `internal/runner/acp` | `runner.go`：将 `pauseTurnClock("approval")` 移入 `OnRaised`（仅暂停过才 `resumeClock`）；`askApprover` 识别 `ApprovalOutcome.Auto`，准确写 `auto: true` 且免写无意义暂停事件 | 单向依赖 `runner` |
+| `internal/sessionrelay` | `permission.go`：抽离 `PreparePermission`（服务端二次脱敏/校验/准入）、新增 `RecordHookPermission`、`MarkPermissionWaiting`、`AuditPermissionHookShadow`；`OpenPermission` 补发通知沿用去重条件；将 `AnswerPermissionIf` 切到 `store.AnswerDecisionIf`；`service.go`：`HeartbeatInput.DeferPermissionAttentionFor`（按 `ProjectKey` 延迟置态/通知与 `LastMessage`） | 依赖 `jobstore`/`i18n`，零依赖 `job`（G022） |
+| `internal/httpapi` | `session_handler.go`（仅增 `has_permission_hooks` 与 `DeferPermissionAttentionFor` 薄连线）；`session_permission_handler.go`（薄装配：`PreparePermission` → `DecideSessionPermission` → `RecordHookPermission`/`OpenPermission`/`MarkPermissionWaiting` + `ctx.Err()` 检查）；`interaction_handler.go`（切到 `AnswerInteractionIf`）；`stale_card.go`（`params` 增 `status`/`answered_by`）；`config_handler.go`（或新建 `config_decision_hooks_view.go` 拆出 `buildDecisionHookViews` 防超 1000 行） | 入口层薄装配（G021） |
 | `internal/client` & `internal/hookrelay` | `client`：`AgentSession.HasPermissionHooks`、`SessionPermission.DecideOnly`；`hookrelay/permission.go`：按 `HasPermissionHooks` 走 `decide_only` 或常规 open，识别大写 `ANSWERED`/`ASK`/`OPEN` | 单向依赖 `client` |
 | `internal/commands` | `tool.go`：`hook-test` 扩展支持 D2/D3 样本校验（新增全局 opts 须按 G053 登记 `flagreset_test.go`，按 GR110 经真实 CLI 分发测试） | 入口层薄绑定（G021/GR107） |
 | `web/` & `internal/i18n` | `err.ini`、`errors.ts`、`store/today.ts`（`stale_card` `errParams` 归因提示）；`views/Config.vue`（`on_error` 三态/默认与 `mode`/`allow_persistent`）；`utils/eventMeta.ts`（`job.decision_hook` 全裁决值与 `shadow` 渲染）；交互/权限卡 `hook:<name>` 徽标 | 消费既有读接口 |
@@ -297,7 +297,7 @@ flowchart TD
     B -- 是 --> P["按原链路置 pending_interaction 并通知人"]
     B -- 否 --> C{"存在启用的 job.interaction hook?"}
     C -- 否 --> P
-    C -- 是 --> D["本地: entry.mu 锁外执行<br/>远程: 单飞去重后转独立 goroutine 移出 wshub 读循环<br/>（均绑定 entry.done 取消 ctx）"]
+    C -- 是 --> D["本地: entry.mu 锁外执行<br/>远程: 登记 inFlightHooks ready chan 后转 goroutine 移出读循环<br/>WaitAnswer 见 ready chan 则等待关闭后重查（均绑 entry.done）"]
     D --> E["执行 hook → 64KiB/严格JSON解析 → allow_persistent 护栏校验"]
     E --> F{"hook.mode == shadow?"}
     F -- 是 --> G["记 job.decision_hook(mode=shadow, would_decide/error) + slog<br/>绝不生效/不短路（含出错+on_error:deny）"]
@@ -321,7 +321,7 @@ flowchart TD
     A["Claude Code 触发 PermissionRequest"] --> B{"是 AskUserQuestion?"}
     B -- 是 --> Q["走原问答中继链路（不调 decision_hooks）"]
     B -- 否 --> C["hookrelay 发 heartbeat(Event=PermissionRequest)"]
-    C --> D["Hub 按 ProjectKey 判定 has_permission_hooks<br/>为真时 DeferPermissionAttention=true（不提前置态/推通知）"]
+    C --> D["Hub 经 DeferPermissionAttentionFor(ProjectKey) 判定 has_permission_hooks<br/>为真时跳过提前置态/LastMessage/通知"]
     D --> E{"has_permission_hooks?"}
     E -- 否 --> F["原逻辑：无 wait_reason 退出交终端；有 wait_reason 开 Web 卡"]
     E -- 是 --> G["POST /v1/sessions/{sid}/permissions (decide_only = wait_reason为空)"]
@@ -380,16 +380,16 @@ sequenceDiagram
 | D-02 | 自动放行安全边界（Q2） | 支持 `answer`/`allow`/`deny` + `shadow` 试跑；默认禁止持久化放行（`allow_always`/`always:<i>`）；收紧 `on_error` 矩阵（D2/D3 禁 `allow`，D1 禁 `ask`）确保永不 fail-open | 用户 2026-12-30 确认 + R1 `STD-01`/`SPEC-04` 收敛 |
 | D-03 | 终端权限介入时机（Q3） | 仅当会话项目存在启用 `session.permission` hook 时（`has_permission_hooks` 按 `ProjectKey` 过滤），终端弹窗先经 hub 裁决（20s 硬总预算，单 hook ≤15s），并延迟心跳注意力通知消除噪声 | 用户 2026-12-30 确认 + R1 `SPEC-02`/`SPEC-08` 收敛 |
 | D-04 | `decide_only` 与大写状态契约 | 复用 `POST /v1/sessions/{sid}/permissions` 增可选 `decide_only`，统一响应 `state: "ANSWERED"/"OPEN"/"ASK"` 与单语句 `InsertAnsweredDecision`；兼容旧 CLI 与 G056 | R1 `STD-04`/`SPEC-03` 收敛 |
-| D-05 | D2 远程异步与无拒绝项保守退回 | 远程 `injectInteraction` 异步移出 `wshub` 读循环（单飞去重 + `entry.done` 绑定）；`reject` 无显式非持久化拒绝项时退回 `ask` 交人（绝不静默 `cancelled`）；本地仅 `InteractionPending` 调 `OnRaised` 并透传 `Auto` | R1 `SPEC-01`/`SPEC-06` 收敛 |
+| D-05 | D2 远程异步与无拒绝项保守退回 | 远程 `injectInteraction` 经 `inFlightHooks` `ready chan` 与 `WaitAnswer` 握手并异步移出 `wshub` 读循环（`entry.done` 取消 + `hookWG` 收尾）；`reject` 无显式非持久化拒绝项时退回 `ask` 交人（绝不静默 `cancelled`）；本地仅 `InteractionPending` 调 `OnRaised`、`pauseTurnClock` 入 `OnRaised` 并透传 `Auto` | R1 `SPEC-01`/`SPEC-06` + R2 `STD-08`/`SPEC-11`/`SPEC-13` 收敛 |
 | D-06 | 两端原子防过期锁与 `errorBody.params` | `AnswerInteractionIf` 保留驱逐/终态指纹语义并锁内先于 `IsTerminal` 校验；`sessionrelay.AnswerPermissionIf` 切到 `store.AnswerDecisionIf`；`409 stale_card` 经 `errorBody.params` 传 `fingerprint`/`status`/`answered_by` 并由前端 `today.ts` 消费 | R1 `SPEC-05`/`STD-06` 收敛 |
 
 ## 待确认事项
 
-当前全部核心架构、安全边界与 R1 阻断项均已收敛，无阻塞进入第 2 轮复审与后续实施计划的未决事项。
+当前全部核心架构、安全边界与 R1/R2 阻断项均已收敛，无阻塞进入第 3 轮闭合复审与后续实施计划的未决事项。
 
 ## 结论与人工计划 Gate
 
-本设计 `0.2` 已完整吸收第 1 轮两轴独立评审（[standards-review.md](../review/decision-hooks-d2-d3/standards-review.md)、[spec-review.md](../review/decision-hooks-d2-d3/spec-review.md)）的全部阻断与纠正发现，保持零 DB schema 变更、单向无环分层与秒级回滚能力。
+本设计 `0.3` 已完整吸收第 1–2 轮两轴独立评审（[standards-review.md](../review/decision-hooks-d2-d3/standards-review.md)、[spec-review.md](../review/decision-hooks-d2-d3/spec-review.md)）的全部阻断与纠正发现，保持零 DB schema 变更、单向无环分层与秒级回滚能力。
 
-- **当前 Gate（人工设计批准）**：本文档处于 `Draft 0.2`，用于确立架构与安全决策，**不授权**进入实施计划编写或代码修改。
-- **下一步**：对候选 `0.2` 执行第 2 轮独立闭合复审；两轴全 `PASS` 且经用户明确批准设计 `0.2` 后，再进入实施计划（`docs/plans/`）起草与人工计划批准 Gate。
+- **当前 Gate（人工设计批准）**：本文档处于 `Draft 0.3`，用于确立架构与安全决策，**不授权**进入实施计划编写或代码修改。
+- **下一步**：按用户批准对候选 `0.3` 执行第 3 轮独立闭合复审；两轴全 `PASS` 且经用户明确批准设计 `0.3` 后，再进入实施计划（`docs/plans/`）起草与人工计划批准 Gate。
