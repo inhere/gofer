@@ -91,7 +91,8 @@ describe('workbench P3 layout', () => {
     expect(conversation).toContain('pendingInteractions')
     expect(timeline).toContain("import InteractionCard from './InteractionCard.vue'")
     expect(timeline).toContain('data-test="tools-toggle"')
-    expect(timeline).toContain("t('conversation.tools', { n: entry.calls.length })")
+    expect(timeline).toContain("t('conversation.tools', { n: settledCalls(entry).length })")
+    expect(timeline).toContain('data-test="tools-running"')
     expect(timeline).toContain('data-test="inline-permission"')
   })
 

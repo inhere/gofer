@@ -4,7 +4,7 @@ import type { PageDict } from './types'
 
 export const conversation: PageDict = {
   zh: {
-    'conversation.tools': '{n} 个工具调用',
+    'conversation.tools': '工具调用 · {n} 次',
     'conversation.toolsFail': '{n} 失败',
     'conversation.injectedShow': 'gofer 规则 · 展开',
     'conversation.injectedHide': 'gofer 规则 · 收起',
@@ -31,7 +31,7 @@ export const conversation: PageDict = {
     'conversation.fullscreen.label': '消息全文',
   },
   en: {
-    'conversation.tools': '{n} tool calls',
+    'conversation.tools': 'Tool calls · {n}',
     'conversation.toolsFail': '{n} failed',
     'conversation.injectedShow': 'gofer rules · show',
     'conversation.injectedHide': 'gofer rules · hide',

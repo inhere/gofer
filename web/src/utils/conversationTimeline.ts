@@ -53,11 +53,16 @@ export interface ConversationToolCall {
 }
 
 export interface ConversationToolsEntry {
-  // 连续的工具调用合成一组，默认折叠成「N 个工具调用」。
+  // 连续的工具调用合成一组：已完成的默认折成「工具调用 · N 次」，正在执行的展示在外面。
   kind: 'tools'
   id: string
   calls: ConversationToolCall[]
   failed: number
+}
+
+// isToolCallRunning 判断一条工具调用是否仍在进行中（用于保留在折叠节点外部实时展示）。
+export function isToolCallRunning(call: Pick<ConversationToolCall, 'status'>): boolean {
+  return call.status === 'pending' || call.status === 'in_progress'
 }
 
 export interface ConversationPermissionEntry {
@@ -181,6 +186,16 @@ function attachAutoPermissions(events: readonly ACPEvent[]): {
         byToolId.set(lastTool.tool_call_id, event)
         continue
       }
+    }
+    if (
+      event.kind === 'thought'
+      || event.kind === 'plan'
+      || event.kind === 'usage'
+      || event.kind === 'stop'
+      || event.kind === 'truncated'
+    ) {
+      // 非时间线事件不渲染，也不应隔断前一条工具调用与后续自动允许的就近匹配。
+      continue
     }
     lastTool = null
     filtered.push(event)

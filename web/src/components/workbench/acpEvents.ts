@@ -252,10 +252,26 @@ export function timelineBlocks(events: readonly ACPEvent[]): ACPTimelineBlock[] 
       tools = [...tools, event]
       continue
     }
-    flush()
-    if (event.kind === 'prompt' || event.kind === 'message') blocks.push({ kind: 'text', event })
-    else if (event.kind === 'permission') blocks.push({ kind: 'permission', event })
-    else if (event.kind === 'session_note') blocks.push({ kind: 'note', event })
+    if (event.kind === 'prompt' || event.kind === 'message') {
+      // 空白文本片段（无附图、未截断）不渲染气泡，也不要把连续工具调用拆散成多个独立节点。
+      if (
+        event.kind === 'message'
+        && event.text.trim() === ''
+        && !(event.attachments && event.attachments.length > 0)
+        && !event.truncated
+      ) {
+        continue
+      }
+      flush()
+      blocks.push({ kind: 'text', event })
+    } else if (event.kind === 'permission') {
+      flush()
+      blocks.push({ kind: 'permission', event })
+    } else if (event.kind === 'session_note') {
+      flush()
+      blocks.push({ kind: 'note', event })
+    }
+    // thought / plan / usage / stop / truncated 不在对话时间线渲染，不得打断连续工具调用分组。
   }
   flush()
   return blocks

@@ -3,6 +3,7 @@ import {
   acpEventEntries,
   conversationEntryKey,
   interactionEntries,
+  isToolCallRunning,
   isTurnUnsent,
   jobMessageEntries,
   turnUnsentEntry,
@@ -70,16 +71,22 @@ describe('acpEventEntries', () => {
     const entries = acpEventEntries([
       textEvent(0, 'prompt', '查一下仓库'),
       { seq: 1, kind: 'tool', tool_call_id: 't1', title: 'shell_exec', status: 'completed', raw_input: '{"command":"git status"}' } as ACPEvent,
-      { seq: 2, kind: 'permission', tool_call_id: 't1', title: 'shell_exec', auto: true, reason: 'off' } as ACPEvent,
-      { seq: 3, kind: 'tool', tool_call_id: 't2', title: 'shell_exec', status: 'completed', raw_input: '{"command":"git diff"}' } as ACPEvent,
-      { seq: 4, kind: 'permission', title: 'shell_exec', auto: true, reason: 'hook:ro' } as ACPEvent,
-      textEvent(5, 'message', '好了'),
+      { seq: 2, kind: 'thought', text: '思考一下' } as ACPEvent,
+      { seq: 3, kind: 'permission', tool_call_id: 't1', title: 'shell_exec', auto: true, reason: 'off' } as ACPEvent,
+      { seq: 4, kind: 'usage', total_tokens: 42 } as ACPEvent,
+      { seq: 5, kind: 'tool', tool_call_id: 't2', title: 'shell_exec', status: 'completed', raw_input: '{"command":"git diff"}' } as ACPEvent,
+      { seq: 6, kind: 'thought', text: '继续' } as ACPEvent,
+      { seq: 7, kind: 'permission', title: 'shell_exec', auto: true, reason: 'hook:ro' } as ACPEvent,
+      { seq: 8, kind: 'tool', tool_call_id: 't3', title: 'shell_exec', status: 'in_progress', raw_input: '{"command":"git log"}' } as ACPEvent,
+      textEvent(9, 'message', '好了'),
     ], labels)
     expect(entries.map((entry) => entry.kind)).toEqual(['user', 'tools', 'agent'])
     const tools = entries[1] as ConversationToolsEntry
-    expect(tools.calls).toHaveLength(2)
+    expect(tools.calls).toHaveLength(3)
     expect(tools.calls[0].permission).toEqual({ outcome: 'auto', reason: 'off' })
     expect(tools.calls[1].permission).toEqual({ outcome: 'auto', reason: 'hook:ro' })
+    expect(isToolCallRunning(tools.calls[0])).toBe(false)
+    expect(isToolCallRunning(tools.calls[2])).toBe(true)
   })
 
   it('keeps manual decisions and orphan auto permissions as standalone entries', () => {

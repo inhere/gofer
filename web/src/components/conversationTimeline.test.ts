@@ -52,23 +52,48 @@ describe('ConversationTimeline', () => {
     expect(html).toContain('已截断')
   })
 
-  it('folds the tool calls into one line and shows the failure count', async () => {
+  it('folds settled tool calls into one line and keeps running calls visible outside', async () => {
     const html = await render([
       {
         kind: 'tools',
         id: 'tools-1',
         calls: [
           { id: 't1', title: 'bash', summary: 'go test ./...', status: 'failed' },
-          { id: 't2', title: 'read', summary: 'a.go' },
+          { id: 't2', title: 'read', summary: 'a.go', status: 'completed' },
+          {
+            id: 't3',
+            title: 'shell_exec',
+            summary: 'git status',
+            status: 'in_progress',
+            permission: { outcome: 'auto', reason: 'off' },
+          },
         ],
         failed: 1,
       },
     ])
     expect(html).toContain('data-test="tools-toggle"')
-    expect(html).toContain('2 个工具调用')
+    expect(html).toContain('工具调用 · 2 次')
     expect(html).toContain('1 失败')
-    // 默认折叠：具体调用不出现在 DOM 里。
+    // 已完成的默认折叠：明细不出现在 DOM 里。
     expect(html).not.toContain('go test ./...')
+    expect(html).not.toContain('a.go')
+    // 正在执行的留在折叠节点外面实时展示。
+    expect(html).toContain('data-test="tools-running"')
+    expect(html).toContain('git status')
+    expect(html).toContain('免审批')
+
+    // 全是正在执行的调用时，不渲染空的「工具调用 · 0 次」按钮。
+    const onlyRunning = await render([
+      {
+        kind: 'tools',
+        id: 'tools-2',
+        calls: [{ id: 't4', title: 'shell_exec', summary: 'pwd', status: 'pending' }],
+        failed: 0,
+      },
+    ])
+    expect(onlyRunning).not.toContain('data-test="tools-toggle"')
+    expect(onlyRunning).toContain('data-test="tools-running"')
+    expect(onlyRunning).toContain('pwd')
   })
 
   it('embeds the interaction card and the decided permission line', async () => {

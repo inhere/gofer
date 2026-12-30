@@ -110,6 +110,28 @@ describe('acpEvents', () => {
     if (running.kind === 'tools') expect(running.running).toBe(1)
   })
 
+  it('keeps consecutive tool calls in one block across non-rendered thought/usage/plan events', () => {
+    const events: ACPEvent[] = [
+      { seq: 1, kind: 'prompt', text: 'inspect' },
+      { seq: 2, kind: 'tool', tool_call_id: 'a', title: 'shell_exec', status: 'completed' },
+      { seq: 3, kind: 'thought', text: 'next step' },
+      { seq: 4, kind: 'usage', total_tokens: 100 },
+      { seq: 5, kind: 'tool', tool_call_id: 'b', title: 'shell_exec', status: 'completed' },
+      { seq: 6, kind: 'plan', entries: [{ content: 'check' }] },
+      { seq: 7, kind: 'message', text: '   \n  ' },
+      { seq: 8, kind: 'tool', tool_call_id: 'c', title: 'shell_exec', status: 'in_progress' },
+      { seq: 9, kind: 'stop', stop_reason: 'end_turn' },
+    ]
+    const blocks = timelineBlocks(events)
+    expect(blocks.map((block) => block.kind)).toEqual(['text', 'tools'])
+    const tools = blocks[1]
+    expect(tools.kind).toBe('tools')
+    if (tools.kind === 'tools') {
+      expect(tools.events.map((tool) => tool.tool_call_id)).toEqual(['a', 'b', 'c'])
+      expect(tools.running).toBe(1)
+    }
+  })
+
   it('classifies permission decisions for the inline approval card', () => {
     expect(permissionOutcome({ seq: 1, kind: 'permission', outcome: 'selected' })).toBe('allowed')
     expect(permissionOutcome({ seq: 1, kind: 'permission', outcome: 'rejected' })).toBe('denied')

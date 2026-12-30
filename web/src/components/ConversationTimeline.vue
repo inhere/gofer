@@ -24,9 +24,11 @@ import type {
   ConversationEntry,
   ConversationInteractionEntry,
   ConversationMessageEntry,
+  ConversationToolCall,
+  ConversationToolsEntry,
   ConversationUnsentEntry,
 } from '../utils/conversationTimeline'
-import { conversationEntryKey } from '../utils/conversationTimeline'
+import { conversationEntryKey, isToolCallRunning } from '../utils/conversationTimeline'
 import { browserMessageFullscreen } from '../utils/messageFullscreen'
 
 const props = defineProps<{
@@ -88,6 +90,14 @@ function permissionTitle(outcome: 'allowed' | 'denied' | 'auto', reason?: string
   if (!reason) return base
   const label = permissionReasonText(reason)
   return label === reason ? `${base} · ${reason}` : `${base} · ${label} (${reason})`
+}
+
+function settledCalls(entry: ConversationToolsEntry): ConversationToolCall[] {
+  return entry.calls.filter((call) => !isToolCallRunning(call))
+}
+
+function runningCalls(entry: ConversationToolsEntry): ConversationToolCall[] {
+  return entry.calls.filter((call) => isToolCallRunning(call))
 }
 
 // 双击看全文（手机与窄屏里消息被气泡宽度裁着）：单击行为不变，双击打开全屏层。
@@ -159,9 +169,10 @@ function openFullscreen(entry: ConversationMessageEntry): void {
         <pre v-if="isOpen(entry.id)" class="injected-text mono">{{ entry.text }}</pre>
       </div>
 
-      <!-- 连续的工具调用：默认折成一行 -->
+      <!-- 连续的工具调用：已完成的默认折成「工具调用 · N 次」，正在执行的展示在外面 -->
       <div v-else-if="entry.kind === 'tools'" class="tools" :data-open="isOpen(entry.id)">
         <button
+          v-if="settledCalls(entry).length > 0"
           class="tools-sum"
           type="button"
           :aria-expanded="isOpen(entry.id)"
@@ -169,11 +180,29 @@ function openFullscreen(entry: ConversationMessageEntry): void {
           @click="toggleGroup(entry.id)"
         >
           <Icon class="caret" :icon="isOpen(entry.id) ? ChevronDown : ChevronRight" size="sm" />
-          <span>{{ t('conversation.tools', { n: entry.calls.length }) }}</span>
+          <span>{{ t('conversation.tools', { n: settledCalls(entry).length }) }}</span>
           <span v-if="entry.failed > 0" class="tools-fail">{{ t('conversation.toolsFail', { n: entry.failed }) }}</span>
         </button>
-        <div v-if="isOpen(entry.id)" class="tool-list">
-          <div v-for="call in entry.calls" :key="call.id" class="tool">
+        <div v-if="settledCalls(entry).length > 0 && isOpen(entry.id)" class="tool-list">
+          <div v-for="call in settledCalls(entry)" :key="call.id" class="tool">
+            <StatusGlyph :status="call.status" :size="12" />
+            <span class="tool-kind">{{ call.title }}</span>
+            <span class="tool-arg" :title="call.summary">{{ call.summary }}</span>
+            <span
+              v-if="call.permission"
+              class="tool-perm"
+              :class="`tool-perm--${call.permission.outcome}`"
+              :title="permissionTitle(call.permission.outcome, call.permission.reason)"
+              data-test="tool-inline-permission"
+            >
+              <StatusGlyph :family="call.permission.outcome === 'denied' ? 'fail' : 'done'" :size="11" />
+              <span>{{ t(`conversation.permission.${call.permission.outcome}`) }}</span>
+              <span v-if="call.permission.reason" class="tool-perm-reason">{{ permissionReasonText(call.permission.reason) }}</span>
+            </span>
+          </div>
+        </div>
+        <div v-if="runningCalls(entry).length > 0" class="tool-list tool-list--running" data-test="tools-running">
+          <div v-for="call in runningCalls(entry)" :key="call.id" class="tool">
             <StatusGlyph :status="call.status" :size="12" />
             <span class="tool-kind">{{ call.title }}</span>
             <span class="tool-arg" :title="call.summary">{{ call.summary }}</span>
@@ -416,6 +445,13 @@ function openFullscreen(entry: ConversationMessageEntry): void {
   border-radius: var(--r-ctl);
   background: var(--sunken);
   overflow: hidden;
+}
+.tool-list--running {
+  border-left: 3px solid var(--run);
+  background: var(--surface);
+}
+.tool-list--running:first-child {
+  margin-top: 0;
 }
 .tool {
   display: grid;
