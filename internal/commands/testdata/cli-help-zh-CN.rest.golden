@@ -1588,13 +1588,17 @@ tool delivery	flag server	server address (overrides config server.addr)
 tool delivery	flag token	bearer token override (prefer config/env: GOFER_SERVER_TOKEN)
 tool hook-test	desc	用样例输入跑一次决策 hook，并显示 gofer 会如何读取它的回答
 tool hook-test	help	The sample input is the JSON the hook receives on stdin (see the decision hook docs).
-It is read from --input, or from stdin when --input is not given. Nothing is submitted
-or delivered; the hook runs on this machine with this machine's config.
+It is read from --input, or from stdin when --input is not given. For --point
+job.interaction and --point session.permission a built-in sample is used when
+neither --input nor stdin is given. Nothing is submitted or delivered; the hook
+runs on this machine with this machine's config.
 
   gofer tool hook-test no-push --point job.submit --input sample-submit.json
+  gofer tool hook-test my-hook --point job.interaction --json
 tool hook-test	examples	
 tool hook-test	flag config	path to the gofer config file
-tool hook-test	flag input	file with the sample input (default: stdin)
+tool hook-test	flag input	file with the sample input (default: stdin, or a built-in sample for job.interaction / session.permission)
+tool hook-test	flag json	print the DecisionTrial as JSON
 tool hook-test	flag point	decision point (default: the hook's first point)
 tool proxy	desc	把某台 gofer server 的访客路由单目标反向代理出去，让访问不到该 server 的机器也能加入访客组
 tool proxy	help	只转发到一个 base URL，默认只放行 /g/ 之下的访客路由——`gofer guest join/send/wait/get/view/leave` 用的就是它们（HTTP、WebSocket 与长轮询）。其它路径一律 403；--all 解除这个限制。

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -80,6 +81,7 @@ var toolStatsBackfillOpts = struct {
 var toolHookTestOpts = struct {
 	point string
 	input string
+	json  bool
 }{}
 
 var toolCertOpts = struct {
@@ -151,14 +153,18 @@ func NewToolCmd() *gcli.Command {
 		Name: "hook-test",
 		Desc: cliText("cli.tool.hook-test.desc"),
 		Help: `The sample input is the JSON the hook receives on stdin (see the decision hook docs).
-It is read from --input, or from stdin when --input is not given. Nothing is submitted
-or delivered; the hook runs on this machine with this machine's config.
+It is read from --input, or from stdin when --input is not given. For --point
+job.interaction and --point session.permission a built-in sample is used when
+neither --input nor stdin is given. Nothing is submitted or delivered; the hook
+runs on this machine with this machine's config.
 
-  gofer tool hook-test no-push --point job.submit --input sample-submit.json`,
+  gofer tool hook-test no-push --point job.submit --input sample-submit.json
+  gofer tool hook-test my-hook --point job.interaction --json`,
 		Config: func(c *gcli.Command) {
 			bindConfigFlag(c)
 			c.StrOpt(&toolHookTestOpts.point, "point", "", "", "decision point (default: the hook's first point)")
-			c.StrOpt(&toolHookTestOpts.input, "input", "i", "", "file with the sample input (default: stdin)")
+			c.StrOpt(&toolHookTestOpts.input, "input", "i", "", "file with the sample input (default: stdin, or a built-in sample for job.interaction / session.permission)")
+			c.BoolOpt(&toolHookTestOpts.json, "json", "", false, "print the DecisionTrial as JSON")
 			c.AddArg("name", "decision hook name (server.decision_hooks[].name)", true)
 		},
 		Func: runToolHookTest,
@@ -645,22 +651,72 @@ func runToolHookTest(c *gcli.Command, _ []string) error {
 	if err != nil {
 		return toolFail("load config: %v", err)
 	}
+	point := strings.TrimSpace(toolHookTestOpts.point)
 	var input []byte
-	if p := strings.TrimSpace(toolHookTestOpts.input); p != "" {
+	switch p := strings.TrimSpace(toolHookTestOpts.input); {
+	case p != "":
 		input, err = os.ReadFile(p)
-	} else {
+	case hookTestSample(point) != "":
+		input = []byte(hookTestSample(point))
+	default:
 		input, err = io.ReadAll(io.LimitReader(os.Stdin, 4<<20))
 	}
 	if err != nil {
 		return toolFail("read input: %v", err)
 	}
-	tr, err := job.TryDecisionHook(cfg, c.Arg("name").String(), strings.TrimSpace(toolHookTestOpts.point), input)
+	tr, err := job.TryDecisionHook(cfg, c.Arg("name").String(), point, input)
 	if err != nil {
 		return toolFail("%v", err)
 	}
+	if toolHookTestOpts.json {
+		b, err := json.Marshal(tr)
+		if err != nil {
+			return toolFail("encode result: %v", err)
+		}
+		c.Printf("%s\n", b)
+	} else {
+		printHookTrial(c, tr)
+	}
+	if tr.Error != "" {
+		return toolFail("the hook run failed; gofer would %s", tr.Outcome)
+	}
+	return nil
+}
+
+// hookTestSample is the built-in sample stdin for the decision points whose input
+// can be tried without preparing a file (empty when the point has none).
+func hookTestSample(point string) string {
+	switch point {
+	case config.DecisionPointInteraction:
+		return `{"version":1,"point":"job.interaction","hook":"sample","mode":"enforce","project":"sample",
+  "job":{"id":"job-1","agent":"claude","runner":"local","tags":[]},
+  "interaction":{"id":"int-1","type":"question","prompt":"Proceed with the plan?","options":[
+    {"id":"yes","label":"Yes","value":"yes","kind":"allow_once"},
+    {"id":"always","label":"Always allow","value":"always","kind":"allow_always"},
+    {"id":"no","label":"No","value":"no","kind":"deny"}]}}`
+	case config.DecisionPointSessionPermission:
+		return `{"version":1,"point":"session.permission","hook":"sample","mode":"enforce","project":"sample",
+  "session":{"id":"sess-1","agent":"claude","cwd":"/workspace/project"},
+  "permission":{"kind":"permission","tool_name":"Bash","summary":"Bash ` + "`npm test`" + `","input":"npm test","suggestions":[
+    {"index":0,"label":"Always allow Bash(npm test)"}]}}`
+	}
+	return ""
+}
+
+// printHookTrial prints the human summary of a hook test run.
+func printHookTrial(c *gcli.Command, tr job.DecisionTrial) {
 	c.Printf("hook:     %s (%s)\n", tr.Hook, tr.Point)
+	if tr.Mode != "" {
+		c.Printf("mode:     %s\n", tr.Mode)
+	}
 	if tr.Decision != "" {
 		c.Printf("decision: %s\n", tr.Decision)
+	}
+	if tr.OptionID != "" {
+		c.Printf("option:   %s\n", tr.OptionID)
+	}
+	if tr.SuggestionIndex != nil {
+		c.Printf("suggestion_index: %d\n", *tr.SuggestionIndex)
 	}
 	if tr.Reason != "" {
 		c.Printf("reason:   %s\n", tr.Reason)
@@ -668,12 +724,11 @@ func runToolHookTest(c *gcli.Command, _ []string) error {
 	if len(tr.Patch) > 0 && string(tr.Patch) != "null" {
 		c.Printf("patch:    %s\n", tr.Patch)
 	}
+	if tr.WouldDecide != "" {
+		c.Printf("would_decide: %s\n", tr.WouldDecide)
+	}
 	if tr.Error != "" {
 		c.Printf("error:    %s\n", tr.Error)
 	}
 	c.Printf("outcome:  %s\n", tr.Outcome)
-	if tr.Error != "" {
-		return toolFail("the hook run failed; gofer would %s", tr.Outcome)
-	}
-	return nil
 }

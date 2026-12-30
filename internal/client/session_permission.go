@@ -26,6 +26,9 @@ type SessionPermission struct {
 	// Questions relays a Claude Code AskUserQuestion (gofer-02fu): the card is answered
 	// with "answers:<JSON>" instead of allow / deny.
 	Questions []SessionQuestion `json:"questions,omitempty"`
+	// DecideOnly asks the server to run session.permission decision hooks without
+	// opening a web card; the answer is ANSWERED, or ASK when no hook decided.
+	DecideOnly bool `json:"decide_only,omitempty"`
 }
 
 // SessionQuestion is one AskUserQuestion question, in Claude Code's own shape.

@@ -2879,6 +2879,9 @@ type AgentSession struct {
 	// WaitReason / WaitBudgetSec.
 	PermissionWaitReason    string `json:"permission_wait_reason,omitempty"`
 	PermissionWaitBudgetSec int    `json:"permission_wait_budget_sec,omitempty"`
+	// HasPermissionHooks reports that the project has enabled session.permission
+	// decision hooks: the hook sends decide_only when not waiting on the web.
+	HasPermissionHooks bool `json:"has_permission_hooks,omitempty"`
 	// StopJobWait is session.stop_job_wait (gofer-rhux, away|always|never): what the
 	// Stop hook should do about this session's WATCHED JOBS. Empty on a server that
 	// predates it — the hook then uses its own config setting, or the `away` default.

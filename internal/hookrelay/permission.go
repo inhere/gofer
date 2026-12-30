@@ -458,7 +458,8 @@ func (r *runner) permissionRequest() Result {
 	if reason == "" {
 		reason, budgetSec = a.WaitReason, a.WaitBudgetSec
 	}
-	if reason == "" {
+	decideOnly := reason == ""
+	if decideOnly && !a.HasPermissionHooks {
 		r.log("prompt %q reported; not waiting (person at the keyboard: relay=%s %s)", head(summary, 60), a.RelayMode, a.WaitReasonDetail)
 		return Result{}
 	}
@@ -472,10 +473,26 @@ func (r *runner) permissionRequest() Result {
 	fp := PermissionFingerprint(r.p.ToolName, r.p.ToolInput)
 	d, err := r.api.OpenSessionPermission(r.p.SessionID, client.SessionPermission{
 		ToolName: r.p.ToolName, Summary: summary, Input: detail, Suggestions: labels,
-		Fingerprint: fp, TimeoutSec: int64(wait / time.Second),
+		Fingerprint: fp, TimeoutSec: int64(wait / time.Second), DecideOnly: decideOnly,
 	})
 	if err != nil {
 		r.log("open permission failed: %v", err) // 409 = relay flipped off in between
+		return Result{}
+	}
+	switch strings.ToUpper(strings.TrimSpace(d.State)) {
+	case "ANSWERED":
+		dec, usable := decisionFromAnswer(r.lang(), d.Answer, sugs)
+		if !usable {
+			r.log("permission hook answer %q not usable, leaving it to the terminal", d.Answer)
+			return Result{}
+		}
+		r.log("permission answered by hook: %s", d.Answer)
+		return Result{Permission: &dec}
+	case "ASK":
+		return Result{}
+	case "OPEN":
+	default:
+		r.log("permission open answered with unexpected state %q, leaving it to the terminal", d.State)
 		return Result{}
 	}
 	marker := permissionMarker(r.opts.PermissionStateDir, r.p.SessionID, fp)

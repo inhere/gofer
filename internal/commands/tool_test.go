@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	"github.com/gookit/goutil/errorx"
 
 	"github.com/inhere/gofer/internal/client"
+	"github.com/inhere/gofer/internal/testutil/testcmd"
 )
 
 // tool_test.go exercises `gofer tool cp` / `tool xfer` against httptest stubs, so
@@ -575,3 +577,83 @@ func TestToolCpPrechecksBeforeUpload(t *testing.T) {
 		t.Errorf("multipart uploads = %d, want 0", got)
 	}
 }
+
+// TestToolHookTest drives `gofer tool hook-test` through the real CLI dispatch for
+// the D2/D3 points with the built-in samples.
+func TestToolHookTest(t *testing.T) {
+	bin := testcmd.Path(t)
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := fmt.Sprintf(`server:
+  decision_hooks:
+    - name: h-enforce
+      points: [job.interaction]
+      command: [%q, %q, %q]
+    - name: h-perm
+      points: [session.permission]
+      command: [%q, %q, %q]
+      allow_persistent: true
+    - name: h-shadow
+      points: [job.interaction]
+      command: [%q, %q, %q]
+      mode: shadow
+    - name: h-nopersist
+      points: [session.permission]
+      command: [%q, %q, %q]
+`, bin, "decide", `{"decision":"answer","option_id":"yes"}`,
+		bin, "decide", `{"decision":"allow","suggestion_index":0}`,
+		bin, "decide", `{"decision":"answer","option_id":"yes"}`,
+		bin, "decide", `{"decision":"allow","suggestion_index":0}`)
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (string, int) {
+		resetFlagGlobals()
+		var code int
+		out := captureOutput(t, func() {
+			code = NewApp("test").Run(append([]string{"tool", "hook-test", "-c", cfgPath}, args...))
+		})
+		return out, code
+	}
+
+	// Built-in session.permission sample, enforce, allow_persistent true.
+	out, code := run("h-perm", "--point", "session.permission")
+	if code != 0 {
+		t.Fatalf("hook-test session.permission exit=%d out=%s", code, out)
+	}
+	for _, want := range []string{"mode:     enforce", "decision: allow", "suggestion_index: 0", "outcome:  allow"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+
+	// allow_persistent false blocks suggestion_index and falls to on_error.
+	out, code = run("h-nopersist", "--point", "session.permission")
+	if code == 0 {
+		t.Fatalf("hook-test should fail when allow_persistent is false: %s", out)
+	}
+	for _, want := range []string{"allow_persistent is false", "outcome:  ask"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+
+	// Built-in job.interaction sample in shadow mode (--json raw DecisionTrial).
+	out, code = run("h-shadow", "--point", "job.interaction", "--json")
+	if code != 0 {
+		t.Fatalf("hook-test job.interaction shadow exit=%d out=%s", code, out)
+	}
+	var tr struct {
+		Hook        string `json:"hook"`
+		Point       string `json:"point"`
+		Mode        string `json:"mode"`
+		WouldDecide string `json:"would_decide"`
+		Outcome     string `json:"outcome"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &tr); err != nil {
+		t.Fatalf("hook-test --json output is not a DecisionTrial: %v\nout=%s", err, out)
+	}
+	if tr.Hook != "h-shadow" || tr.Point != "job.interaction" || tr.Mode != "shadow" || tr.WouldDecide != "answer" || tr.Outcome != "shadow" {
+		t.Errorf("unexpected trial: %+v", tr)
+	}
+}
+

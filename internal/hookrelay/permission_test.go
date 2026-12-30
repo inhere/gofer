@@ -2,6 +2,9 @@ package hookrelay
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -355,3 +358,168 @@ func TestReportPermissionAbortReleasesAndNamesTheDenial(t *testing.T) {
 		}
 	}
 }
+
+// permD3API is a real client against an httptest server, recording the permission
+// requests and counting long-polls so the decide_only paths can be pinned.
+type permD3API struct {
+	*client.Client
+	mu       sync.Mutex
+	opens    []client.SessionPermission
+	resolves int
+	waits    int
+	waitAns  string
+}
+
+func (a *permD3API) OpenSessionPermission(sid string, p client.SessionPermission) (client.Decision, error) {
+	a.mu.Lock()
+	a.opens = append(a.opens, p)
+	a.mu.Unlock()
+	return a.Client.OpenSessionPermission(sid, p)
+}
+
+func (a *permD3API) ResolveSessionPermission(sid, fp string) (int, error) {
+	a.mu.Lock()
+	a.resolves++
+	a.mu.Unlock()
+	return 0, nil
+}
+
+func (a *permD3API) WaitSessionTurn(sid, id string, waitSec int) (client.TurnStatus, error) {
+	a.mu.Lock()
+	a.waits++
+	ans := a.waitAns
+	a.mu.Unlock()
+	return client.TurnStatus{Outcome: "answered", Decision: client.Decision{Answer: ans}}, nil
+}
+
+func (a *permD3API) counts() (opens, resolves, waits int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.opens), a.resolves, a.waits
+}
+
+func newPermD3Server(t *testing.T, sess map[string]any, permReply map[string]any) *permD3API {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
+			_ = json.NewEncoder(w).Encode(sess)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/permissions"):
+			_, _ = io.Copy(io.Discard, r.Body)
+			_ = json.NewEncoder(w).Encode(permReply)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return &permD3API{Client: client.New(srv.URL, "tok")}
+}
+
+func TestPermissionHookDecideOnly(t *testing.T) {
+	t.Run("no hooks and no wait reason opens nothing", func(t *testing.T) {
+		api := newPermD3Server(t, map[string]any{"session_id": "s1", "agent": "claude", "relay_mode": "auto"}, nil)
+		var log strings.Builder
+		res, err := Run(api, permPayload(t, "ls"), tickingOpts(t, &log, time.Minute))
+		assert.NoErr(t, err)
+		assert.Nil(t, res.Permission)
+		opens, _, waits := api.counts()
+		assert.Eq(t, 0, opens)
+		assert.Eq(t, 0, waits)
+	})
+
+	cases := []struct {
+		name, answer, behavior, message string
+		updated                         int
+	}{
+		{"allow", "allow", "allow", "", 0},
+		{"deny with reason", "deny:blocked", "deny", "blocked", 0},
+		{"always suggestion 0", "always:0", "allow", "", 1},
+	}
+	for _, tc := range cases {
+		t.Run("decide_only answered "+tc.name, func(t *testing.T) {
+			api := newPermD3Server(t,
+				map[string]any{"session_id": "s1", "agent": "claude", "relay_mode": "auto", "has_permission_hooks": true},
+				map[string]any{"id": "d1", "state": "ANSWERED", "answer": tc.answer})
+			var log strings.Builder
+			p := permPayload(t, "npm test")
+			opts := tickingOpts(t, &log, time.Minute)
+			res, err := Run(api, p, opts)
+			assert.NoErr(t, err)
+			assert.NotNil(t, res.Permission)
+			assert.Eq(t, tc.behavior, res.Permission.Behavior)
+			if tc.message != "" {
+				assert.StrContains(t, res.Permission.Message, tc.message)
+			}
+			assert.Eq(t, tc.updated, len(res.Permission.UpdatedPermissions))
+			opens, _, waits := api.counts()
+			assert.Eq(t, 1, opens)
+			assert.True(t, api.opens[0].DecideOnly)
+			assert.Eq(t, 0, waits)
+			assert.False(t, PermissionPending(p, opts.PermissionStateDir))
+		})
+	}
+
+	t.Run("decide_only ask leaves the terminal dialog", func(t *testing.T) {
+		api := newPermD3Server(t,
+			map[string]any{"session_id": "s1", "agent": "claude", "relay_mode": "auto", "has_permission_hooks": true},
+			map[string]any{"state": "ASK"})
+		var log strings.Builder
+		p := permPayload(t, "ls")
+		opts := tickingOpts(t, &log, time.Minute)
+		res, err := Run(api, p, opts)
+		assert.NoErr(t, err)
+		assert.Nil(t, res.Permission)
+		opens, _, waits := api.counts()
+		assert.Eq(t, 1, opens)
+		assert.True(t, api.opens[0].DecideOnly)
+		assert.Eq(t, 0, waits)
+		assert.False(t, PermissionPending(p, opts.PermissionStateDir))
+	})
+
+	t.Run("relay mode answered skips polling", func(t *testing.T) {
+		api := newPermD3Server(t,
+			map[string]any{"session_id": "s1", "agent": "claude", "relay_mode": "on", "permission_wait_reason": "mode_on", "has_permission_hooks": true},
+			map[string]any{"id": "d1", "state": "ANSWERED", "answer": "allow"})
+		var log strings.Builder
+		res, err := Run(api, permPayload(t, "ls"), tickingOpts(t, &log, time.Minute))
+		assert.NoErr(t, err)
+		assert.NotNil(t, res.Permission)
+		opens, _, waits := api.counts()
+		assert.Eq(t, 1, opens)
+		assert.False(t, api.opens[0].DecideOnly)
+		assert.Eq(t, 0, waits)
+	})
+
+	t.Run("relay mode open long-polls", func(t *testing.T) {
+		api := newPermD3Server(t,
+			map[string]any{"session_id": "s1", "agent": "claude", "relay_mode": "on", "permission_wait_reason": "mode_on", "has_permission_hooks": true},
+			map[string]any{"id": "d1", "state": "OPEN"})
+		api.waitAns = "deny"
+		var log strings.Builder
+		res, err := Run(api, permPayload(t, "ls"), tickingOpts(t, &log, time.Minute))
+		assert.NoErr(t, err)
+		assert.NotNil(t, res.Permission)
+		assert.Eq(t, "deny", res.Permission.Behavior)
+		opens, _, waits := api.counts()
+		assert.Eq(t, 1, opens)
+		assert.False(t, api.opens[0].DecideOnly)
+		assert.True(t, waits > 0)
+	})
+}
+
+func TestPermissionHookAskUserQuestionIgnoresHasPermissionHooks(t *testing.T) {
+	f := newFake()
+	f.sessions["s1"] = client.AgentSession{SessionID: "s1", Agent: "claude", RelayMode: client.RelayModeAuto, HasPermissionHooks: true}
+	var log strings.Builder
+	p := payload(t, "claude", map[string]any{
+		"session_id": "s1", "hook_event_name": "PermissionRequest", "cwd": "/w",
+		"tool_name": AskUserQuestionTool, "tool_input": map[string]any{"questions": []any{map[string]any{"question": "Ship?"}}},
+	})
+	res, err := Run(f, p, tickingOpts(t, &log, time.Minute))
+	assert.NoErr(t, err)
+	assert.Nil(t, res.Permission)
+	assert.Eq(t, 0, len(permOpened[f]))
+	assert.Eq(t, 1, len(f.beats))
+}
+
