@@ -1109,7 +1109,7 @@ func (h *handler) askApprover(p acp.RequestPermissionParams, kind string) acp.Pe
 	// has its own bound (timeout_sec + on_timeout below), so pausing the turn clock
 	// cannot hang the session; both ends are recorded on the job timeline with the time
 	// used and left, so "why did this turn not time out" is answerable from `job show`.
-	resumeClock := h.pauseTurnClock("approval")
+	var resumeClock func(string)
 	out, err := h.approvals.RequestApproval(ctx, runner.ApprovalRequest{
 		Prompt:     prompt,
 		Options:    approvalRequestOptions(p.Options),
@@ -1121,6 +1121,7 @@ func (h *handler) askApprover(p acp.RequestPermissionParams, kind string) acp.Pe
 		// after the answer.
 		OnRaised: func(id string) {
 			interactionID = id
+			resumeClock = h.pauseTurnClock("approval")
 			h.writeStderr(compactLine("permission", func(e *ndjsonfilter.CompactEvent) {
 				e.Add("state", "requested").
 					Add("id", toolCallID(p.ToolCall)).
@@ -1139,7 +1140,9 @@ func (h *handler) askApprover(p acp.RequestPermissionParams, kind string) acp.Pe
 			})
 		},
 	})
-	resumeClock(interactionID)
+	if resumeClock != nil {
+		resumeClock(interactionID)
+	}
 	if err == nil {
 		if out.Answer == "" {
 			// Cancelled instead of answered (the job ended underneath us).
@@ -1159,10 +1162,10 @@ func (h *handler) askApprover(p acp.RequestPermissionParams, kind string) acp.Pe
 		if optionKind == acp.OptionAllowAlways && h.policy.AllowsAlways() {
 			h.rememberAllowAlways(kind)
 		}
-		h.recordPermission(p, kind, "selected", out.Answer, optionKind, false, out.By)
+		h.recordPermission(p, kind, "selected", out.Answer, optionKind, out.Auto, out.By)
 		if h.onJobEvent != nil {
 			h.onJobEvent(runner.EventPermissionAnswered, map[string]any{
-				"option_id": out.Answer, "kind": optionKind, "by": out.By, "auto": false,
+				"option_id": out.Answer, "kind": optionKind, "by": out.By, "auto": out.Auto,
 			})
 		}
 		return acp.PermissionSelected(out.Answer)

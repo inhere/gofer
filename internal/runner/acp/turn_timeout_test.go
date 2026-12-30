@@ -3,6 +3,8 @@ package acp
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -49,7 +51,10 @@ type waitingSink struct {
 	asked chan struct{}
 }
 
-func (s *waitingSink) RequestApproval(_ context.Context, _ runner.ApprovalRequest) (runner.ApprovalOutcome, error) {
+func (s *waitingSink) RequestApproval(_ context.Context, req runner.ApprovalRequest) (runner.ApprovalOutcome, error) {
+	if req.OnRaised != nil {
+		req.OnRaised("int-wait")
+	}
 	if s.asked != nil {
 		close(s.asked)
 	}
@@ -61,7 +66,10 @@ func (s *waitingSink) RequestApproval(_ context.Context, _ runner.ApprovalReques
 // and reports it, which is what the job's interaction surface does.
 type expiredSink struct{}
 
-func (expiredSink) RequestApproval(ctx context.Context, _ runner.ApprovalRequest) (runner.ApprovalOutcome, error) {
+func (expiredSink) RequestApproval(ctx context.Context, req runner.ApprovalRequest) (runner.ApprovalOutcome, error) {
+	if req.OnRaised != nil {
+		req.OnRaised("int-expire")
+	}
 	<-ctx.Done()
 	return runner.ApprovalOutcome{}, ctx.Err()
 }
@@ -175,5 +183,47 @@ func TestApprovalOwnTimeoutStillApplies(t *testing.T) {
 	}
 	if log.first(runner.EventTurnTimeoutPaused) == nil || log.first(runner.EventTurnTimeoutResumed) == nil {
 		t.Fatalf("the clock pause/resume around the approval wait was not recorded (events: %v)", log.types)
+	}
+}
+
+type autoHookSink struct{}
+
+func (autoHookSink) RequestApproval(_ context.Context, _ runner.ApprovalRequest) (runner.ApprovalOutcome, error) {
+	// Intentionally do NOT call req.OnRaised: a D2 hook answered synchronously.
+	return runner.ApprovalOutcome{Answer: acptest.AllowOnceOptionID, By: "hook:ro", Auto: true}, nil
+}
+
+// TestAskApproverAutoHookSkipsTurnClockAndRecordsAuto verifies that when a D2 hook
+// answers without calling OnRaised, no turn_timeout_paused/resumed event is emitted
+// and the answered event records auto=true.
+func TestAskApproverAutoHookSkipsTurnClockAndRecordsAuto(t *testing.T) {
+	log := &eventLog{}
+	resultDir := t.TempDir()
+	req := residentRequest(t,
+		acptest.Options{PermissionKind: acpproto.ToolKindEdit},
+		config.ApprovalConfig{Mode: config.ApprovalAsk, TimeoutSec: 30},
+		autoHookSink{}, 10, 1, log)
+	req.ACP.ResultDir = resultDir
+
+	res := (&Runner{}).Run(t.Context(), req)
+	if res.Err != nil || res.ExitCode != 0 {
+		t.Fatalf("run failed: exit=%d err=%v", res.ExitCode, res.Err)
+	}
+	if log.first(runner.EventTurnTimeoutPaused) != nil || log.first(runner.EventTurnTimeoutResumed) != nil {
+		t.Fatalf("unexpected turn clock pause/resume events for auto hook answer: %v", log.types)
+	}
+	if log.first(runner.EventPermissionRequested) != nil {
+		t.Fatalf("unexpected %s event for auto hook answer", runner.EventPermissionRequested)
+	}
+	ans := log.first(runner.EventPermissionAnswered)
+	if ans == nil || ans["auto"] != true || ans["by"] != "hook:ro" {
+		t.Fatalf("permission_answered = %+v, want auto=true by=hook:ro", ans)
+	}
+	b, err := os.ReadFile(filepath.Join(resultDir, "artifacts", ACPFileName))
+	if err != nil {
+		t.Fatalf("read acp.jsonl: %v", err)
+	}
+	if !strings.Contains(string(b), `"auto":true`) || !strings.Contains(string(b), `"reason":"hook:ro"`) {
+		t.Fatalf("acp.jsonl missing auto=true/reason=hook:ro:\n%s", b)
 	}
 }

@@ -77,9 +77,22 @@ func (s *Service) injectInteraction(jobID string, it Interaction) error {
 		entry.mu.Unlock()
 		return fmt.Errorf("%w: job %q (%s): cannot inject interaction", ErrJobTerminal, jobID, status)
 	}
-	// Idempotent: the peer may resend `open` for an interaction we already bridged.
-	if findInteraction(entry.interactions, it.ID) != nil {
+	// Idempotent: the peer may resend `open` for an interaction we already bridged
+	// or whose D2 hook is currently running.
+	if findInteraction(entry.interactions, it.ID) != nil || entry.inFlightHooks[it.ID] != nil {
 		entry.mu.Unlock()
+		return nil
+	}
+
+	snap := entry.result
+	if s.canDecideInteraction(snap, it) && s.bg.tryAdd() {
+		if entry.inFlightHooks == nil {
+			entry.inFlightHooks = make(map[string]chan struct{})
+		}
+		ready := make(chan struct{})
+		entry.inFlightHooks[it.ID] = ready
+		entry.mu.Unlock()
+		go s.runRemoteInteractionHook(entry, jobID, snap, it, ready)
 		return nil
 	}
 
@@ -90,9 +103,71 @@ func (s *Service) injectInteraction(jobID string, it Interaction) error {
 	entry.result.Status = StatusPendingInteraction
 	// AUTO-05: a job waiting on a (possibly far-away) human is not stalled.
 	s.pauseStall(entry)
-	snap := entry.result
+	snap = entry.result
 	entry.mu.Unlock()
 
+	s.persistPendingInjected(jobID, snap, it)
+	return nil
+}
+
+// runRemoteInteractionHook executes D2 decision hooks for a bridged interaction off
+// the wshub read loop. It always clears entry.inFlightHooks and closes ready so
+// WaitAnswer callers cannot hang on cancellation or panic.
+func (s *Service) runRemoteInteractionHook(entry *jobEntry, jobID string, snap JobResult, it Interaction, ready chan struct{}) {
+	defer s.bg.done()
+	hookCtx, hookCancel := s.entryHookContext(entry)
+	defer hookCancel()
+
+	var (
+		completed   bool
+		outcome     interactionHookOutcome
+		wrote       bool
+		pendingSnap JobResult
+		out         Interaction
+	)
+	defer func() {
+		entry.mu.Lock()
+		if completed && !IsTerminal(entry.result.Status) && findInteraction(entry.interactions, it.ID) == nil {
+			rec := &interactionRec{data: it, answered: make(chan struct{})}
+			if outcome.answered {
+				rec.data.Status = InteractionAnswered
+				rec.data.Answer = outcome.answer
+				rec.data.AnsweredBy = outcome.by
+				rec.data.AnsweredAt = s.nowFn().Unix()
+				close(rec.answered)
+			} else {
+				entry.result.Status = StatusPendingInteraction
+				s.pauseStall(entry)
+				pendingSnap = entry.result
+			}
+			entry.interactions = append(entry.interactions, rec)
+			out = rec.data
+			wrote = true
+		}
+		delete(entry.inFlightHooks, it.ID)
+		close(ready)
+		entry.mu.Unlock()
+
+		if len(outcome.records) > 0 {
+			s.recordDecisions(jobID, outcome.records)
+		}
+		if !wrote {
+			return
+		}
+		if outcome.answered {
+			if err := s.meta.UpsertInteraction(toInteractionRecord(out)); err != nil {
+				slog.Warn("upsert auto-answered remote interaction", "job_id", jobID, "interaction_id", out.ID, "err", err)
+			}
+			return
+		}
+		s.persistPendingInjected(jobID, pendingSnap, out)
+	}()
+
+	outcome = s.decideInteraction(hookCtx, snap, it)
+	completed = true
+}
+
+func (s *Service) persistPendingInjected(jobID string, snap JobResult, it Interaction) {
 	// Persist outside the lock, mirroring CreateInteraction: the job snapshot and
 	// the pending interaction row, both into the SQLite metadata store (best-effort，
 	// 失败记 warning，避免 DB 与内存态静默漂移)。
@@ -108,8 +183,6 @@ func (s *Service) injectInteraction(jobID string, it Interaction) error {
 	// (design 2026-11-03 事件). The id guard above already makes the IN-MEMORY bridge
 	// once-only; the DB check covers a serve that restarted and re-bridged the same id.
 	s.recordInteractionCreatedOnce(jobID, it)
-
-	return nil
 }
 
 // recordInteractionCreatedOnce records interaction.created unless the job's timeline

@@ -508,6 +508,10 @@ type jobEntry struct {
 	// job, in creation order. Guarded by mu (shared with result, so a status
 	// flip and an interaction edit never race). P9.
 	interactions []*interactionRec
+	// inFlightHooks tracks remote interactions whose D2 decision hook is still
+	// running; WaitAnswer waits on the channel before re-checking interactions.
+	// Guarded by mu.
+	inFlightHooks map[string]chan struct{}
 
 	// turnNeedsReply is the runner's verdict on the turn that just ended: its final message
 	// carried the needs-reply marker. awaitSessionInput records it on the job.awaiting_input

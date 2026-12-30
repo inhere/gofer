@@ -203,26 +203,59 @@ func (s *Service) CreateInteraction(jobID string, in InteractionInput) (Interact
 		entry.mu.Unlock()
 		return Interaction{}, fmt.Errorf("%w: job %q (%s): cannot create interaction", ErrJobTerminal, jobID, status)
 	}
-
-	rec := &interactionRec{
-		data: Interaction{
-			ID:         RandomSuffix(),
-			JobID:      jobID,
-			Type:       in.Type,
-			Prompt:     in.Prompt,
-			Options:    in.Options,
-			Status:     InteractionPending,
-			CreatedAt:  s.nowFn().Unix(),
-			ToolCall:   in.ToolCall,
-			PolicyHint: in.PolicyHint,
-			ExpiresAt:  in.ExpiresAt,
-
-			Multi:       in.Multi,
-			AllowOther:  in.AllowOther,
-			Recommended: in.Recommended,
-		},
-		answered: make(chan struct{}),
+	snap := entry.result
+	it := Interaction{
+		ID:          RandomSuffix(),
+		JobID:       jobID,
+		Type:        in.Type,
+		Prompt:      in.Prompt,
+		Options:     in.Options,
+		Status:      InteractionPending,
+		CreatedAt:   s.nowFn().Unix(),
+		ToolCall:    in.ToolCall,
+		PolicyHint:  in.PolicyHint,
+		ExpiresAt:   in.ExpiresAt,
+		Multi:       in.Multi,
+		AllowOther:  in.AllowOther,
+		Recommended: in.Recommended,
 	}
+
+	var outcome interactionHookOutcome
+	if s.canDecideInteraction(snap, it) {
+		entry.mu.Unlock()
+		hookCtx, hookCancel := s.entryHookContext(entry)
+		outcome = s.decideInteraction(hookCtx, snap, it)
+		hookCancel()
+		entry.mu.Lock()
+		if IsTerminal(entry.result.Status) {
+			status := entry.result.Status
+			entry.mu.Unlock()
+			return Interaction{}, fmt.Errorf("%w: job %q (%s): cannot create interaction", ErrJobTerminal, jobID, status)
+		}
+	}
+
+	if outcome.answered {
+		it.Status = InteractionAnswered
+		it.Answer = outcome.answer
+		it.AnsweredBy = outcome.by
+		it.AnsweredAt = s.nowFn().Unix()
+		ch := make(chan struct{})
+		close(ch)
+		rec := &interactionRec{data: it, answered: ch}
+		entry.interactions = append(entry.interactions, rec)
+		out := rec.data
+		entry.mu.Unlock()
+
+		if len(outcome.records) > 0 {
+			s.recordDecisions(jobID, outcome.records)
+		}
+		if err := s.meta.UpsertInteraction(toInteractionRecord(out)); err != nil {
+			slog.Warn("upsert auto-answered interaction", "job_id", jobID, "interaction_id", out.ID, "err", err)
+		}
+		return out, nil
+	}
+
+	rec := &interactionRec{data: it, answered: make(chan struct{})}
 	entry.interactions = append(entry.interactions, rec)
 	s.armInteractionExpiry(rec, jobID)
 	// A pending interaction blocks the agent; surface that in the job status so
@@ -232,10 +265,13 @@ func (s *Service) CreateInteraction(jobID string, in InteractionInput) (Interact
 	// AUTO-05: an agent waiting for a human is not stalled — suspend the silence clock
 	// before the waiter can be observed (same critical section as the status flip).
 	s.pauseStall(entry)
-	snap := entry.result
+	snap = entry.result
 	out := rec.data
 	entry.mu.Unlock()
 
+	if len(outcome.records) > 0 {
+		s.recordDecisions(jobID, outcome.records)
+	}
 	// Persist outside callers' view of the lock: the job snapshot and the pending
 	// interaction row, both into the SQLite metadata store (best-effort —
 	// 失败不阻断创建，但记 warning，避免 DB 与内存态静默漂移)。
@@ -682,8 +718,27 @@ func (s *Service) WaitAnswer(ctx context.Context, jobID, interactionID string) (
 	entry.mu.Lock()
 	rec := findInteraction(entry.interactions, interactionID)
 	if rec == nil {
+		ready := entry.inFlightHooks[interactionID]
+		if ready == nil {
+			entry.mu.Unlock()
+			return Interaction{}, fmt.Errorf("%w: %q for job %q", ErrUnknownInteraction, interactionID, jobID)
+		}
 		entry.mu.Unlock()
-		return Interaction{}, fmt.Errorf("%w: %q for job %q", ErrUnknownInteraction, interactionID, jobID)
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return Interaction{}, ctx.Err()
+		}
+		entry.mu.Lock()
+		rec = findInteraction(entry.interactions, interactionID)
+		if rec == nil {
+			term, status := IsTerminal(entry.result.Status), entry.result.Status
+			entry.mu.Unlock()
+			if term {
+				return Interaction{}, fmt.Errorf("%w: job %q (%s): interaction %q ended before answering", ErrJobTerminal, jobID, status, interactionID)
+			}
+			return Interaction{}, fmt.Errorf("%w: %q for job %q", ErrUnknownInteraction, interactionID, jobID)
+		}
 	}
 	ch := rec.answered
 	// Already resolved: return immediately without blocking.

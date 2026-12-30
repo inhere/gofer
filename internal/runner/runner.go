@@ -484,8 +484,10 @@ type ApprovalOutcome struct {
 	// answered — the caller decides what a cancellation means).
 	Answer string
 	// By is the interaction's answered_by attribution (human / agent:<id> /
-	// auto:<policy>); "" for an unattributed or cancelled answer.
+	// auto:<policy> / hook:<name>); "" for an unattributed or cancelled answer.
 	By string
+	// Auto is true when a decision hook answered without raising a human prompt.
+	Auto bool
 }
 
 // ApprovalSink raises an approval request on a job and blocks until it is answered or

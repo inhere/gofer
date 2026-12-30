@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"github.com/inhere/gofer/internal/runner"
 )
@@ -38,7 +39,8 @@ func (k approvalSink) RequestApproval(ctx context.Context, req runner.ApprovalRe
 	}
 	// The card exists now: tell the caller before we start waiting, so its
 	// "needs approval" event/notification goes out while the request is still open.
-	if req.OnRaised != nil {
+	// Skip when a D2 decision hook already answered it synchronously.
+	if it.Status == InteractionPending && req.OnRaised != nil {
 		req.OnRaised(it.ID)
 	}
 	ans, werr := k.s.WaitAnswer(ctx, k.jobID, it.ID)
@@ -55,7 +57,11 @@ func (k approvalSink) RequestApproval(ctx context.Context, req runner.ApprovalRe
 		// The interaction was cancelled underneath us (the job finished): no answer.
 		return runner.ApprovalOutcome{}, nil
 	}
-	return runner.ApprovalOutcome{Answer: ans.Answer, By: ans.AnsweredBy}, nil
+	return runner.ApprovalOutcome{
+		Answer: ans.Answer,
+		By:     ans.AnsweredBy,
+		Auto:   strings.HasPrefix(ans.AnsweredBy, answeredByHookPrefix),
+	}, nil
 }
 
 // approvalDeadline converts the request's timeout into an absolute unix-second
