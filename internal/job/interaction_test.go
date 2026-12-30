@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/gookit/goutil/x/assert"
+
+	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/testutil/wait"
 )
 
@@ -289,4 +293,148 @@ func TestGetPersistedInteractionsMissingIsEmpty(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("expected empty slice, got %d", len(got))
 	}
+}
+
+func TestAnswerInteractionIf(t *testing.T) {
+	t.Parallel()
+	t.Run("matching expect and human compat", func(t *testing.T) {
+		t.Parallel()
+		s := newTestService(t, t.TempDir())
+		jobID := submitRunning(t, s)
+
+		it, err := s.CreateInteraction(jobID, InteractionInput{Type: InteractionTypeConfirmation, Prompt: "proceed?"})
+		assert.NoErr(t, err)
+		fp := interactionCardFingerprint(it)
+
+		got, err := s.AnswerInteractionIf(jobID, it.ID, "yes", "alice", fp)
+		assert.NoErr(t, err)
+		assert.Eq(t, InteractionAnswered, got.Status)
+		assert.Eq(t, "yes", got.Answer)
+		assert.Eq(t, "alice", got.AnsweredBy)
+
+		// Empty expect (via AnswerInteractionByHuman) keeps legacy compatibility.
+		it2, err := s.CreateInteraction(jobID, InteractionInput{Type: InteractionTypeConfirmation, Prompt: "again?"})
+		assert.NoErr(t, err)
+		got2, err := s.AnswerInteractionByHuman(jobID, it2.ID, "no", "")
+		assert.NoErr(t, err)
+		assert.Eq(t, answeredByHuman, got2.AnsweredBy)
+		assert.Eq(t, "no", got2.Answer)
+	})
+
+	t.Run("stale after hook answer returns snapshot", func(t *testing.T) {
+		t.Parallel()
+		s := newTestService(t, t.TempDir())
+		jobID := submitRunning(t, s)
+
+		it, err := s.CreateInteraction(jobID, InteractionInput{Type: InteractionTypeConfirmation, Prompt: "allow?"})
+		assert.NoErr(t, err)
+		oldFP := interactionCardFingerprint(it)
+
+		_, err = s.AnswerInteractionIf(jobID, it.ID, "yes", "hook:auto-perm", oldFP)
+		assert.NoErr(t, err)
+
+		cur, err := s.AnswerInteractionIf(jobID, it.ID, "no", "human", oldFP)
+		assert.True(t, errors.Is(err, jobstore.ErrStaleCard))
+		assert.Eq(t, it.ID, cur.ID)
+		assert.Eq(t, InteractionAnswered, cur.Status)
+		assert.Eq(t, "hook:auto-perm", cur.AnsweredBy)
+	})
+
+	t.Run("concurrent callers allow exactly one", func(t *testing.T) {
+		t.Parallel()
+		s := newTestService(t, t.TempDir())
+		jobID := submitRunning(t, s)
+
+		it, err := s.CreateInteraction(jobID, InteractionInput{Type: InteractionTypeConfirmation, Prompt: "race?"})
+		assert.NoErr(t, err)
+		fp := interactionCardFingerprint(it)
+
+		start := make(chan struct{})
+		type res struct {
+			it  Interaction
+			err error
+		}
+		results := make([]res, 2)
+		var wg sync.WaitGroup
+		for i, by := range []string{"hook:fast", "human"} {
+			wg.Add(1)
+			go func(idx int, actor string) {
+				defer wg.Done()
+				<-start
+				got, e := s.AnswerInteractionIf(jobID, it.ID, "yes", actor, fp)
+				results[idx] = res{it: got, err: e}
+			}(i, by)
+		}
+		close(start)
+		wg.Wait()
+
+		okCount, staleCount := 0, 0
+		var winner string
+		for _, r := range results {
+			if r.err == nil {
+				okCount++
+				winner = r.it.AnsweredBy
+			} else if errors.Is(r.err, jobstore.ErrStaleCard) {
+				staleCount++
+				assert.Eq(t, InteractionAnswered, r.it.Status)
+				assert.NotEmpty(t, r.it.AnsweredBy)
+			} else {
+				t.Fatalf("unexpected error: %v", r.err)
+			}
+		}
+		assert.Eq(t, 1, okCount)
+		assert.Eq(t, 1, staleCount)
+		assert.NotEmpty(t, winner)
+	})
+
+	t.Run("terminal live entry checks fingerprint first", func(t *testing.T) {
+		t.Parallel()
+		s := newTestService(t, t.TempDir())
+		jobID := submitRunning(t, s)
+
+		it, err := s.CreateInteraction(jobID, InteractionInput{Type: InteractionTypeConfirmation, Prompt: "late?"})
+		assert.NoErr(t, err)
+		oldFP := interactionCardFingerprint(it)
+
+		entry := s.entry(jobID)
+		assert.NotNil(t, entry)
+		entry.mu.Lock()
+		origStatus := entry.result.Status
+		rec := findInteraction(entry.interactions, it.ID)
+		rec.data.Status = InteractionCancelled
+		rec.data.AnsweredBy = "hook:deny-rule"
+		entry.result.Status = StatusDone
+		entry.mu.Unlock()
+		defer func() {
+			entry.mu.Lock()
+			entry.result.Status = origStatus
+			entry.mu.Unlock()
+		}()
+
+		cur, err := s.AnswerInteractionIf(jobID, it.ID, "yes", "human", oldFP)
+		assert.True(t, errors.Is(err, jobstore.ErrStaleCard))
+		assert.Eq(t, InteractionCancelled, cur.Status)
+		assert.Eq(t, "hook:deny-rule", cur.AnsweredBy)
+
+		// Matching fingerprint reaches terminal check and returns ErrJobTerminal.
+		curFP := interactionCardFingerprint(cur)
+		_, err = s.AnswerInteractionIf(jobID, it.ID, "yes", "human", curFP)
+		assert.True(t, errors.Is(err, ErrJobTerminal))
+	})
+
+	t.Run("evicted job falls back to snapshot", func(t *testing.T) {
+		t.Parallel()
+		s := newTestService(t, t.TempDir())
+		oldFP := jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: InteractionPending, CreatedAt: 100})
+		assert.NoErr(t, s.meta.UpsertInteraction(jobstore.InteractionRecord{
+			ID: "ev-1", JobID: "job-evicted", Type: InteractionTypeConfirmation, Prompt: "ok?",
+			Status: InteractionAnswered, Answer: "yes", AnsweredBy: "hook:ev", CreatedAt: 100,
+		}))
+
+		cur, err := s.AnswerInteractionIf("job-evicted", "ev-1", "no", "human", oldFP)
+		assert.True(t, errors.Is(err, jobstore.ErrStaleCard))
+		assert.Eq(t, "ev-1", cur.ID)
+		assert.Eq(t, InteractionAnswered, cur.Status)
+		assert.Eq(t, "hook:ev", cur.AnsweredBy)
+	})
 }

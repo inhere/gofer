@@ -2,7 +2,9 @@ package sessionrelay
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -38,6 +40,10 @@ const (
 
 // AuditPermissionAnswered records who answered a permission prompt from the web.
 const AuditPermissionAnswered = "session.permission_answered"
+
+// AuditPermissionHookShadow records a shadow-mode permission hook evaluation
+// (no decision is applied and no card is answered).
+const AuditPermissionHookShadow = "session.permission_hook_shadow"
 
 // Permission answers stored on the decision (and accepted by AnswerPermission).
 const (
@@ -185,16 +191,37 @@ func clip(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// OpenPermission posts a permission prompt the hook will wait on. Like OpenTurn
-// the session must currently wait for the web (PermissionWaitReason) — else ErrRelayOff and
-// the hook leaves the prompt to the terminal. An older still-open prompt of the
-// session is released first (only one dialog is on screen at a time).
-func (s *Service) OpenPermission(sid string, in PermissionInput) (jobstore.PlanDecision, error) {
-	in.ToolName = clip(in.ToolName, 200)
-	in.Summary = clip(redactPermissionText(in.Summary), maxPermissionSummary)
-	if in.ToolName == "" {
-		return jobstore.PlanDecision{}, fmt.Errorf("%w: tool_name required", ErrInvalidInput)
+// PreparedPermission holds a server-sanitised permission prompt and the
+// validated session it belongs to, shared by OpenPermission,
+// RecordHookPermission, MarkPermissionWaiting and httpapi's D3 hook flow.
+type PreparedPermission struct {
+	Session  jobstore.AgentSession
+	Input    PermissionInput
+	Title    string
+	Question string
+	Detail   string
+}
+
+func trimToBytes(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= n {
+		return s
 	}
+	for n > 0 && n < len(s) && (s[n]&0xC0) == 0x80 {
+		n--
+	}
+	return strings.TrimSpace(s[:n])
+}
+
+// PreparePermission validates and sanitises a permission prompt server-side
+// (ToolName check, second-pass redaction, length caps, suggestion cap, and
+// session existence / not handed_off / not ended).
+func (s *Service) PreparePermission(sid string, in PermissionInput) (PreparedPermission, error) {
+	in.ToolName = clip(redactPermissionText(in.ToolName), 200)
+	if strings.TrimSpace(in.ToolName) == "" {
+		return PreparedPermission{}, fmt.Errorf("%w: tool_name required", ErrInvalidInput)
+	}
+	in.Summary = clip(redactPermissionText(in.Summary), maxPermissionSummary)
 	if in.Summary == "" {
 		in.Summary = in.ToolName
 	}
@@ -223,23 +250,20 @@ func (s *Service) OpenPermission(sid string, in PermissionInput) (jobstore.PlanD
 	}
 	a, ok, err := s.store.GetAgentSession(sid)
 	if err != nil {
-		return jobstore.PlanDecision{}, err
+		return PreparedPermission{}, err
 	}
 	if !ok {
-		return jobstore.PlanDecision{}, ErrUnknownSession
+		return PreparedPermission{}, ErrUnknownSession
 	}
 	if a.State == jobstore.SessionHandedOff {
-		return jobstore.PlanDecision{}, fmt.Errorf("%w: the session was taken over by job %s", ErrRelayOff, a.HandedOffJobID)
+		return PreparedPermission{}, fmt.Errorf("%w: the session was taken over by job %s", ErrRelayOff, a.HandedOffJobID)
 	}
-	if s.PermissionWaitReason(a) == "" {
-		return jobstore.PlanDecision{}, ErrRelayOff
-	}
-	if _, err := s.releasePermissions(sid, "", ReleaseBySuperseded); err != nil {
-		return jobstore.PlanDecision{}, err
+	if a.State == jobstore.SessionEnded {
+		return PreparedPermission{}, fmt.Errorf("%w: the session has ended", ErrRelayOff)
 	}
 	detail, err := json.Marshal(in.PermissionDetail)
 	if err != nil {
-		return jobstore.PlanDecision{}, err
+		return PreparedPermission{}, err
 	}
 	lang := s.lang(a.ProjectKey)
 	title, question := sessionLabel(a)+" · "+i18n.T(lang, "sessionrelay.decision.permission_title"),
@@ -248,19 +272,144 @@ func (s *Service) OpenPermission(sid string, in PermissionInput) (jobstore.PlanD
 		title, question = sessionLabel(a)+" · "+i18n.T(lang, "sessionrelay.decision.question_title"),
 			QuestionMessage(lang, in.Questions[0].Question)
 	}
+	return PreparedPermission{
+		Session:  a,
+		Input:    in,
+		Title:    title,
+		Question: question,
+		Detail:   string(detail),
+	}, nil
+}
+
+// RecordPermissionHookShadow appends a shadow-mode permission hook evaluation
+// audit entry. Write failures are logged with slog.Warn (GR109).
+func (s *Service) RecordPermissionHookShadow(sid string, detail map[string]any) {
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		slog.Warn("sessionrelay: marshal permission hook shadow audit", "session_id", sid, "err", err)
+		return
+	}
+	if _, err := s.store.AppendAuditEvent(AuditPermissionHookShadow, sid, "hook", string(raw)); err != nil {
+		slog.Warn("sessionrelay: append permission hook shadow audit", "session_id", sid, "err", err)
+	}
+}
+
+// RecordHookPermission atomically records a permission prompt already answered
+// by a D3 decision hook (state=ANSWERED, answered_by="hook:"+hookName), restores
+// the session from needs_attention back to running, and writes the answered
+// audit event without pushing any pending notification.
+func (s *Service) RecordHookPermission(sid string, prep PreparedPermission, answer, hookName string) (jobstore.PlanDecision, error) {
+	ansInput := strings.TrimSpace(answer)
+	if msg, ok := strings.CutPrefix(ansInput, permissionDenyPrefix); ok {
+		msg = trimToBytes(redactPermissionText(msg), maxPermissionDenyMessage)
+		if msg == "" {
+			ansInput = PermissionDeny
+		} else {
+			ansInput = permissionDenyPrefix + msg
+		}
+	}
+	parsed, err := ParsePermissionAnswer(ansInput, len(prep.Input.Suggestions))
+	if err != nil {
+		return jobstore.PlanDecision{}, err
+	}
+	stored := parsed.String()
+	detail := prep.Detail
+	if detail == "" {
+		b, err := json.Marshal(prep.Input.PermissionDetail)
+		if err != nil {
+			return jobstore.PlanDecision{}, err
+		}
+		detail = string(b)
+	}
+	by := "hook:" + strings.TrimSpace(hookName)
 	d := jobstore.PlanDecision{
-		Title:      title,
-		Question:   question,
-		TimeoutSec: in.TimeoutSec,
+		Title:      prep.Title,
+		Question:   prep.Question,
+		TimeoutSec: prep.Input.TimeoutSec,
 		SessionID:  sid,
 		Kind:       jobstore.DecisionKindPermission,
-		Detail:     string(detail),
+		Detail:     detail,
+		Answer:     stored,
+		AnsweredBy: by,
+	}
+	if err := s.store.InsertAnsweredDecision(&d); err != nil {
+		return jobstore.PlanDecision{}, err
+	}
+	if prep.Session.State == jobstore.SessionNeedsAttention {
+		if _, err := s.store.SetSessionState(sid, jobstore.SessionRunning); err != nil {
+			slog.Warn("sessionrelay: restore session state after hook permission", "session_id", sid, "err", err)
+		}
+	}
+	audit, err := json.Marshal(map[string]string{
+		"decision_id": d.ID, "tool_name": prep.Input.ToolName, "summary": prep.Input.Summary,
+		"answer": stored, "hook": strings.TrimSpace(hookName),
+	})
+	if err != nil {
+		slog.Warn("sessionrelay: marshal permission answered audit", "session_id", sid, "err", err)
+	} else if _, err := s.store.AppendAuditEvent(AuditPermissionAnswered, sid, by, string(audit)); err != nil {
+		slog.Warn("sessionrelay: append permission answered audit", "session_id", sid, "err", err)
+	}
+	return d, nil
+}
+
+// MarkPermissionWaiting marks the session needs_attention with the prepared
+// permission message (preserving Notification deduplication) without pushing an
+// outbound notification (used by decide_only=true fallback).
+func (s *Service) MarkPermissionWaiting(sid string, prep PreparedPermission) error {
+	_, ok, err := s.store.TouchAgentSession(sid, jobstore.SessionHeartbeat{
+		Event:       EventPermissionRequest,
+		State:       jobstore.SessionNeedsAttention,
+		LastMessage: prep.Question,
+	})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrUnknownSession
+	}
+	return nil
+}
+
+// OpenPermission posts a permission prompt the hook will wait on. Like OpenTurn
+// the session must currently wait for the web (PermissionWaitReason) — else ErrRelayOff and
+// the hook leaves the prompt to the terminal. An older still-open prompt of the
+// session is released first (only one dialog is on screen at a time).
+func (s *Service) OpenPermission(sid string, in PermissionInput) (jobstore.PlanDecision, error) {
+	prep, err := s.PreparePermission(sid, in)
+	if err != nil {
+		return jobstore.PlanDecision{}, err
+	}
+	if s.PermissionWaitReason(prep.Session) == "" {
+		return jobstore.PlanDecision{}, ErrRelayOff
+	}
+	if _, err := s.releasePermissions(sid, "", ReleaseBySuperseded); err != nil {
+		return jobstore.PlanDecision{}, err
+	}
+	d := jobstore.PlanDecision{
+		Title:      prep.Title,
+		Question:   prep.Question,
+		TimeoutSec: prep.Input.TimeoutSec,
+		SessionID:  sid,
+		Kind:       jobstore.DecisionKindPermission,
+		Detail:     prep.Detail,
 	}
 	if err := s.store.InsertDecision(&d); err != nil {
 		return jobstore.PlanDecision{}, err
 	}
-	if a.State != jobstore.SessionNeedsAttention {
-		_, _ = s.store.SetSessionState(sid, jobstore.SessionNeedsAttention)
+	prevState, prevMsg := prep.Session.State, prep.Session.LastMessage
+	a, _, err := s.store.TouchAgentSession(sid, jobstore.SessionHeartbeat{
+		Event:       EventPermissionRequest,
+		State:       jobstore.SessionNeedsAttention,
+		LastMessage: prep.Question,
+	})
+	if err != nil {
+		slog.Warn("sessionrelay: touch session on open permission", "session_id", sid, "err", err)
+	} else if s.notifier != nil && s.WaitReason(a) != "" && a.State == jobstore.SessionNeedsAttention {
+		fresh := prevState != jobstore.SessionNeedsAttention ||
+			(prep.Question != "" && prep.Question != prevMsg)
+		if fresh {
+			s.notifier.NotifySessionAttention(sid, a.ProjectKey, a.Title, prep.Question)
+		}
 	}
 	return d, nil
 }
@@ -311,20 +460,21 @@ func (s *Service) AnswerPermission(sid, id, answer, by string) (jobstore.PlanDec
 	return s.AnswerPermissionIf(sid, id, answer, by, "")
 }
 
-// AnswerPermissionIf is AnswerPermission with the card's fingerprint: a prompt whose row moved
-// on since the 「等我」 card was read (settled in the terminal, answered in another tab) is
-// refused with jobstore.ErrStaleCard and nothing is written. The condition is a pre-check; the
-// answer itself keeps the store's own state='OPEN' CAS.
+// AnswerPermissionIf is AnswerPermission with the card's fingerprint: a prompt
+// whose row moved on since the 「等我」 card was read (settled in the terminal,
+// answered by a hook or another tab) is refused with (snapshot,
+// jobstore.ErrStaleCard) and nothing is written. Ownership/kind are checked
+// before the fingerprint so foreign IDs never leak state.
 func (s *Service) AnswerPermissionIf(sid, id, answer, by, expect string) (jobstore.PlanDecision, error) {
 	d, ok, err := s.store.GetDecision(id)
 	if err != nil {
 		return jobstore.PlanDecision{}, err
 	}
-	if expect != "" && (!ok || jobstore.DecisionFingerprint(d) != expect) {
-		return jobstore.PlanDecision{}, jobstore.ErrStaleCard
-	}
 	if !ok || d.SessionID != sid || d.Kind != jobstore.DecisionKindPermission {
 		return jobstore.PlanDecision{}, ErrUnknownTurn
+	}
+	if expect != "" && jobstore.DecisionFingerprint(d) != expect {
+		return d, jobstore.ErrStaleCard
 	}
 	if d.State != jobstore.DecisionOpen {
 		return jobstore.PlanDecision{}, ErrNoOpenTurn
@@ -341,19 +491,29 @@ func (s *Service) AnswerPermissionIf(sid, id, answer, by, expect string) (jobsto
 	if err != nil {
 		return jobstore.PlanDecision{}, err
 	}
-	ok, err = s.store.AnswerDecision(id, stored, by)
+	ok, err = s.store.AnswerDecisionIf(id, stored, by, expect)
+	if errors.Is(err, jobstore.ErrStaleCard) {
+		cur, _, _ := s.store.GetDecision(id)
+		return cur, jobstore.ErrStaleCard
+	}
 	if err != nil {
 		return jobstore.PlanDecision{}, err
 	}
 	if !ok {
 		return jobstore.PlanDecision{}, ErrNoOpenTurn
 	}
-	audit, _ := json.Marshal(map[string]string{
+	audit, err := json.Marshal(map[string]string{
 		"decision_id": id, "tool_name": detail.ToolName, "summary": detail.Summary, "answer": stored,
 	})
-	_, _ = s.store.AppendAuditEvent(AuditPermissionAnswered, sid, by, string(audit))
+	if err != nil {
+		slog.Warn("sessionrelay: marshal permission answered audit", "session_id", sid, "err", err)
+	} else if _, err := s.store.AppendAuditEvent(AuditPermissionAnswered, sid, by, string(audit)); err != nil {
+		slog.Warn("sessionrelay: append permission answered audit", "session_id", sid, "err", err)
+	}
 	if a, ok, _ := s.store.GetAgentSession(sid); ok && a.State == jobstore.SessionNeedsAttention {
-		_, _ = s.store.SetSessionState(sid, jobstore.SessionRunning)
+		if _, err := s.store.SetSessionState(sid, jobstore.SessionRunning); err != nil {
+			slog.Warn("sessionrelay: restore session state after permission answer", "session_id", sid, "err", err)
+		}
 	}
 	d, _, err = s.store.GetDecision(id)
 	return d, err

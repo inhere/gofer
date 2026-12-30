@@ -565,7 +565,7 @@ func (s *Service) MarkInteractionNeedsHumanBy(jobID, interactionID, callerID str
 // decided upstream, so answered_by stays "". For an ATTRIBUTED answer (web / CLI / MCP)
 // use AnswerInteractionByHuman; for the L0 rule answerer use AnswerInteractionAuto.
 func (s *Service) AnswerInteraction(jobID, interactionID, answer string) (Interaction, error) {
-	return s.answerInteraction(jobID, interactionID, answer, "")
+	return s.AnswerInteractionIf(jobID, interactionID, answer, "", "")
 }
 
 // AnswerInteractionByHuman answers an interaction as a web/CLI human operator.
@@ -577,21 +577,21 @@ func (s *Service) AnswerInteractionByHuman(jobID, interactionID, answer, callerI
 	if by == "" {
 		by = answeredByHuman
 	}
-	return s.answerInteraction(jobID, interactionID, answer, by)
+	return s.AnswerInteractionIf(jobID, interactionID, answer, by, "")
 }
 
 // AnswerInteractionByPush answers through a one-time Web Push action token. Token
 // validation and option binding live in internal/notify/webpush; the authoritative
 // pending->answered transition and waiter wake-up remain owned here.
 func (s *Service) AnswerInteractionByPush(jobID, interactionID, answer string) (Interaction, error) {
-	return s.answerInteraction(jobID, interactionID, answer, answeredByPush)
+	return s.AnswerInteractionIf(jobID, interactionID, answer, answeredByPush, "")
 }
 
 // AnswerInteractionAuto answers an interaction as the L0 built-in rule answerer
 // (监督分层升级路由 P3.2). It is NEVER gated (the rule answerer has its own decide() gate)
 // and stamps answered_by=auto:<policy> (e.g. auto:choice). policy names the rule that fired.
 func (s *Service) AnswerInteractionAuto(jobID, interactionID, answer, policy string) (Interaction, error) {
-	return s.answerInteraction(jobID, interactionID, answer, answeredByAutoPrefix+policy)
+	return s.AnswerInteractionIf(jobID, interactionID, answer, answeredByAutoPrefix+policy, "")
 }
 
 // interactionSnapshot returns the current snapshot of one interaction (live or persisted),
@@ -618,17 +618,30 @@ func (s *Service) InteractionSnapshot(jobID, interactionID string) (Interaction,
 	return s.interactionSnapshot(jobID, interactionID)
 }
 
-// answerInteraction marks a pending interaction answered, records the answer + answered_by,
-// wakes any waiter, and — when no pending interactions remain — flips the job status back to
-// running (never overriding a terminal status). Errors if job/interaction unknown or the
-// interaction is not pending. answeredBy ("" = unattributed) is stamped onto the row.
-func (s *Service) answerInteraction(jobID, interactionID, answer, answeredBy string) (Interaction, error) {
+// AnswerInteractionIf marks a pending interaction answered only while its card
+// fingerprint matches expect ("" = no condition), returning (snapshot,
+// jobstore.ErrStaleCard) with zero side effects when stale. For live jobs the
+// fingerprint check runs under entry.mu BEFORE the terminal-job guard; for
+// evicted/non-live jobs it falls back to interactionSnapshot so stale cards
+// against finished jobs still return 409 stale_card.
+func (s *Service) AnswerInteractionIf(jobID, interactionID, answer, by, expect string) (Interaction, error) {
 	entry := s.entry(jobID)
 	if entry == nil {
+		if expect != "" {
+			if cur, ok := s.interactionSnapshot(jobID, interactionID); ok && interactionCardFingerprint(cur) != expect {
+				return cur, jobstore.ErrStaleCard
+			}
+		}
 		return Interaction{}, s.notLiveErr(jobID, "answer")
 	}
 
 	entry.mu.Lock()
+	rec := findInteraction(entry.interactions, interactionID)
+	if rec != nil && expect != "" && interactionCardFingerprint(rec.data) != expect {
+		cur := rec.data
+		entry.mu.Unlock()
+		return cur, jobstore.ErrStaleCard
+	}
 	// A terminal job has no live agent waiting on the answer; reject so the
 	// caller knows it has no effect.
 	if IsTerminal(entry.result.Status) {
@@ -637,7 +650,6 @@ func (s *Service) answerInteraction(jobID, interactionID, answer, answeredBy str
 		return Interaction{}, fmt.Errorf("%w: job %q (%s): cannot answer interaction", ErrJobTerminal, jobID, status)
 	}
 
-	rec := findInteraction(entry.interactions, interactionID)
 	if rec == nil {
 		entry.mu.Unlock()
 		return Interaction{}, fmt.Errorf("%w: %q for job %q", ErrUnknownInteraction, interactionID, jobID)
@@ -657,7 +669,7 @@ func (s *Service) answerInteraction(jobID, interactionID, answer, answeredBy str
 	rec.data.Status = InteractionAnswered
 	rec.data.Answer = answer
 	rec.data.AnsweredAt = s.nowFn().Unix()
-	rec.data.AnsweredBy = answeredBy
+	rec.data.AnsweredBy = by
 	out := rec.data
 
 	// Only return the job to running when no other interaction is still pending
@@ -817,6 +829,11 @@ func (s *Service) cancelInteraction(jobID, interactionID string) error {
 	})
 	close(rec.answered)
 	return nil
+}
+
+// interactionCardFingerprint computes the optimistic-lock fingerprint of an Interaction.
+func interactionCardFingerprint(it Interaction) string {
+	return jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: it.Status, CreatedAt: it.CreatedAt})
 }
 
 // findInteraction returns the rec with the given id, or nil. Caller holds mu.

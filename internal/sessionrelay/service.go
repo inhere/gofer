@@ -592,6 +592,9 @@ type HeartbeatInput struct {
 	// this session's watched jobs: the hook announces the park it is entering (its
 	// remaining --wait budget). nil = this beat says nothing about a park.
 	StopParkSec *int
+	// DeferPermissionAttentionFor lets PermissionRequest skip raising attention,
+	// writing LastMessage and notifying while permission hooks decide it.
+	DeferPermissionAttentionFor func(projectKey string) bool
 }
 
 // DefaultState maps a hook event to the session state it implies when the
@@ -707,6 +710,10 @@ func (s *Service) heartbeat(sid string, in HeartbeatInput) (jobstore.AgentSessio
 			if in.Event == EventNotification && prev.LastEvent == EventPermissionRequest &&
 				prev.State == jobstore.SessionNeedsAttention {
 				in.LastMessage = ""
+			}
+			if in.Event == EventPermissionRequest && in.DeferPermissionAttentionFor != nil &&
+				in.DeferPermissionAttentionFor(prev.ProjectKey) {
+				state, in.LastMessage = "", ""
 			}
 		}
 	}

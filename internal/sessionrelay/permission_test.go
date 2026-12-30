@@ -2,7 +2,10 @@ package sessionrelay
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
@@ -195,4 +198,298 @@ func TestPermissionRedactedServerSide(t *testing.T) {
 		assert.NotContains(t, stored, "abcdefgh")
 	}
 	assert.Eq(t, "fp-r", ParsePermissionDetail(d.Detail).Fingerprint)
+}
+
+func TestPermissionPrepareSanitisesAndRejectsStates(t *testing.T) {
+	s := newSvc(t)
+	_, err := s.Register(RegisterInput{SessionID: "sid-prep", Agent: "claude"})
+	assert.NoErr(t, err)
+
+	// Empty ToolName rejected.
+	_, err = s.PreparePermission("sid-prep", PermissionInput{PermissionDetail: PermissionDetail{ToolName: "   "}})
+	assert.True(t, errors.Is(err, ErrInvalidInput))
+
+	// Unknown session rejected.
+	_, err = s.PreparePermission("missing-sid", permInput("fp"))
+	assert.True(t, errors.Is(err, ErrUnknownSession))
+
+	// Second-pass redaction, truncation, and maxPermissionSuggestions=4 cap.
+	longInput := `{"command":"curl -u bob:hunter2 https://x ` + strings.Repeat("a", maxPermissionInput+100) + `"}`
+	prep, err := s.PreparePermission("sid-prep", PermissionInput{
+		PermissionDetail: PermissionDetail{
+			ToolName: "Bash " + strings.Repeat("t", 250),
+			Summary:  "Bash `mysql -uroot -pS3cret db` " + strings.Repeat("s", maxPermissionSummary+50),
+			Input:    longInput,
+			Suggestions: []PermissionSuggestion{
+				{Label: "s0 curl -u bob:hunter2"},
+				{Label: "s1 " + strings.Repeat("l", maxPermissionLabel+30)},
+				{Label: "s2"},
+				{Label: "s3"},
+				{Label: "s4-dropped"},
+			},
+			Fingerprint: "fp-prep",
+		},
+		TimeoutSec: 60,
+	})
+	assert.NoErr(t, err)
+	assert.True(t, len(prep.Input.ToolName) <= 200+len("…"))
+	assert.NotContains(t, prep.Input.Summary, "S3cret")
+	assert.NotContains(t, prep.Input.Input, "hunter2")
+	assert.Len(t, prep.Input.Suggestions, maxPermissionSuggestions)
+	assert.NotContains(t, prep.Input.Suggestions[0].Label, "hunter2")
+	assert.True(t, len(prep.Input.Suggestions[1].Label) <= maxPermissionLabel+len("…"))
+	assert.NotEmpty(t, prep.Question)
+	assert.NotEmpty(t, prep.Detail)
+
+	// Handed-off session rejected.
+	_, err = s.store.SetSessionHandedOff("sid-prep", "job-takeover")
+	assert.NoErr(t, err)
+	_, err = s.PreparePermission("sid-prep", permInput("fp"))
+	assert.True(t, errors.Is(err, ErrRelayOff))
+
+	// Ended session rejected.
+	_, err = s.Register(RegisterInput{SessionID: "sid-ended", Agent: "claude"})
+	assert.NoErr(t, err)
+	_, err = s.Heartbeat("sid-ended", HeartbeatInput{Event: EventSessionEnd})
+	assert.NoErr(t, err)
+	_, err = s.PreparePermission("sid-ended", permInput("fp"))
+	assert.True(t, errors.Is(err, ErrRelayOff))
+}
+
+func TestPermissionRecordHookAndShadow(t *testing.T) {
+	s := newSvc(t)
+	f := &fakeNotifier{}
+	s.SetNotifier(f)
+	_, err := s.Register(RegisterInput{SessionID: "sid-hook", Agent: "claude"})
+	assert.NoErr(t, err)
+	_, err = s.SetRelayMode("sid-hook", jobstore.RelayModeOn)
+	assert.NoErr(t, err)
+
+	// Shadow audit record writes without touching session or notifications.
+	s.RecordPermissionHookShadow("sid-hook", map[string]any{
+		"hook": "shadow-rule", "mode": "shadow", "would_decide": "allow", "tool_name": "Bash",
+	})
+	ev, ok, err := s.store.LatestAuditEvent(AuditPermissionHookShadow, "sid-hook")
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+	var shadowDetail map[string]any
+	assert.NoErr(t, json.Unmarshal([]byte(ev.Detail), &shadowDetail))
+	assert.Eq(t, "shadow-rule", shadowDetail["hook"])
+	assert.Eq(t, "allow", shadowDetail["would_decide"])
+
+	// Simulate session already in needs_attention before hook answers.
+	_, err = s.store.SetSessionState("sid-hook", jobstore.SessionNeedsAttention)
+	assert.NoErr(t, err)
+
+	prep, err := s.PreparePermission("sid-hook", permInput("fp-h"))
+	assert.NoErr(t, err)
+	d, err := s.RecordHookPermission("sid-hook", prep, "deny:curl -u bob:hunter2 blocked "+strings.Repeat("x", maxPermissionDenyMessage), "deny-rule")
+	assert.NoErr(t, err)
+	assert.NotEmpty(t, d.ID)
+	assert.Eq(t, jobstore.DecisionAnswered, d.State)
+	assert.Eq(t, "hook:deny-rule", d.AnsweredBy)
+	assert.True(t, d.AskedAt > 0 && d.AnsweredAt > 0)
+	assert.NotContains(t, d.Answer, "hunter2")
+	assert.True(t, len(strings.TrimPrefix(d.Answer, permissionDenyPrefix)) <= maxPermissionDenyMessage)
+
+	// Not in open permissions list.
+	open, err := s.store.ListOpenSessionPermissions("sid-hook", 10)
+	assert.NoErr(t, err)
+	assert.Len(t, open, 0)
+
+	// Session restored to running; zero outbound notifications.
+	a, _ := s.Session("sid-hook")
+	assert.Eq(t, jobstore.SessionRunning, a.State)
+	assert.Len(t, f.attention, 0)
+
+	// AuditPermissionAnswered written with hook actor.
+	ansEv, ok, err := s.store.LatestAuditEvent(AuditPermissionAnswered, "sid-hook")
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+	assert.Eq(t, "hook:deny-rule", ansEv.Actor)
+
+	// Non-attention state (idle) is not clobbered by RecordHookPermission.
+	_, err = s.store.SetSessionState("sid-hook", jobstore.SessionIdle)
+	assert.NoErr(t, err)
+	prep2, err := s.PreparePermission("sid-hook", permInput("fp-h2"))
+	assert.NoErr(t, err)
+	d2, err := s.RecordHookPermission("sid-hook", prep2, "always:0", "allow-rule")
+	assert.NoErr(t, err)
+	assert.Eq(t, "always:0", d2.Answer)
+	assert.Eq(t, "hook:allow-rule", d2.AnsweredBy)
+	a, _ = s.Session("sid-hook")
+	assert.Eq(t, jobstore.SessionIdle, a.State)
+}
+
+func TestPermissionMarkWaitingAndDeferHeartbeat(t *testing.T) {
+	s := newSvc(t)
+	f := &fakeNotifier{}
+	s.SetNotifier(f)
+	_, err := s.Register(RegisterInput{SessionID: "sid-def", Agent: "claude", ProjectKey: "demo"})
+	assert.NoErr(t, err)
+	_, err = s.SetRelayMode("sid-def", jobstore.RelayModeOn)
+	assert.NoErr(t, err)
+	_, err = s.Heartbeat("sid-def", HeartbeatInput{Event: EventUserPromptSubmit, LastMessage: "previous summary"})
+	assert.NoErr(t, err)
+
+	deferHook := func(proj string) bool { return proj == "demo" }
+
+	// Deferred PermissionRequest keeps state, keeps LastMessage, sends zero notification.
+	a, err := s.Heartbeat("sid-def", HeartbeatInput{
+		Event:                       EventPermissionRequest,
+		LastMessage:                 "需要授权：Bash `git status`",
+		DeferPermissionAttentionFor: deferHook,
+	})
+	assert.NoErr(t, err)
+	assert.Eq(t, jobstore.SessionRunning, a.State)
+	assert.Eq(t, "previous summary", a.LastMessage)
+	assert.Len(t, f.attention, 0)
+
+	// MarkPermissionWaiting writes precise message with zero notification and keeps Notification dedup.
+	prep, err := s.PreparePermission("sid-def", permInput("fp-w"))
+	assert.NoErr(t, err)
+	assert.NoErr(t, s.MarkPermissionWaiting("sid-def", prep))
+	a, _ = s.Session("sid-def")
+	assert.Eq(t, jobstore.SessionNeedsAttention, a.State)
+	assert.Eq(t, prep.Question, a.LastMessage)
+	assert.Len(t, f.attention, 0)
+	a, err = s.Heartbeat("sid-def", HeartbeatInput{Event: EventNotification, LastMessage: "Claude needs your permission"})
+	assert.NoErr(t, err)
+	assert.Eq(t, prep.Question, a.LastMessage)
+	assert.Len(t, f.attention, 0)
+
+	// Deferred PermissionRequest on an already-needs_attention session preserves message and stays silent.
+	a, err = s.Heartbeat("sid-def", HeartbeatInput{
+		Event:                       EventPermissionRequest,
+		LastMessage:                 "需要授权：Bash `rm -rf`",
+		DeferPermissionAttentionFor: deferHook,
+	})
+	assert.NoErr(t, err)
+	assert.Eq(t, prep.Question, a.LastMessage)
+	assert.Len(t, f.attention, 0)
+}
+
+func TestOpenPermissionNotifyAfterDeferNoDoubleNotify(t *testing.T) {
+	// With hook defer: Heartbeat silent, OpenPermission notifies once.
+	s := newSvc(t)
+	f := &fakeNotifier{}
+	s.SetNotifier(f)
+	_, err := s.Register(RegisterInput{SessionID: "sid-d1", Agent: "claude", ProjectKey: "demo"})
+	assert.NoErr(t, err)
+	_, err = s.SetRelayMode("sid-d1", jobstore.RelayModeOn)
+	assert.NoErr(t, err)
+
+	_, err = s.Heartbeat("sid-d1", HeartbeatInput{
+		Event:                       EventPermissionRequest,
+		LastMessage:                 "需要授权：Bash `rm -rf node_modules`",
+		DeferPermissionAttentionFor: func(proj string) bool { return proj == "demo" },
+	})
+	assert.NoErr(t, err)
+	assert.Len(t, f.attention, 0)
+
+	_, err = s.OpenPermission("sid-d1", permInput("fp-d1"))
+	assert.NoErr(t, err)
+	assert.Len(t, f.attention, 1)
+	assert.Eq(t, "sid-d1:需要授权：Bash `rm -rf node_modules`", f.attention[0])
+
+	// Without hook defer: Heartbeat notifies once, OpenPermission does NOT double-notify.
+	_, err = s.Register(RegisterInput{SessionID: "sid-d2", Agent: "claude", ProjectKey: "other"})
+	assert.NoErr(t, err)
+	_, err = s.SetRelayMode("sid-d2", jobstore.RelayModeOn)
+	assert.NoErr(t, err)
+
+	_, err = s.Heartbeat("sid-d2", HeartbeatInput{
+		Event:                       EventPermissionRequest,
+		LastMessage:                 "需要授权：Bash `rm -rf node_modules`",
+		DeferPermissionAttentionFor: func(proj string) bool { return proj == "demo" },
+	})
+	assert.NoErr(t, err)
+	assert.Len(t, f.attention, 2)
+
+	_, err = s.OpenPermission("sid-d2", permInput("fp-d2"))
+	assert.NoErr(t, err)
+	assert.Len(t, f.attention, 2)
+}
+
+func TestPermissionAnswerIfAtomicOrder(t *testing.T) {
+	s := newSvc(t)
+	_, err := s.Register(RegisterInput{SessionID: "sid-if", Agent: "claude"})
+	assert.NoErr(t, err)
+	_, err = s.SetRelayMode("sid-if", jobstore.RelayModeOn)
+	assert.NoErr(t, err)
+
+	d, err := s.OpenPermission("sid-if", permInput("fp-if"))
+	assert.NoErr(t, err)
+	oldFP := jobstore.DecisionFingerprint(d)
+
+	// Step 1: foreign session / wrong kind / missing ID return ErrUnknownTurn even with stale expect.
+	_, err = s.AnswerPermissionIf("other-sid", d.ID, "allow", "u1", "bad-fp")
+	assert.True(t, errors.Is(err, ErrUnknownTurn))
+	_, err = s.AnswerPermissionIf("sid-if", "missing-id", "allow", "u1", "bad-fp")
+	assert.True(t, errors.Is(err, ErrUnknownTurn))
+	_, err = s.SetRelayMode("sid-if", jobstore.RelayModeOn)
+	assert.NoErr(t, err)
+	turn, err := s.OpenTurn("sid-if", "not a permission", 60, false)
+	assert.NoErr(t, err)
+	_, err = s.AnswerPermissionIf("sid-if", turn.ID, "allow", "u1", "bad-fp")
+	assert.True(t, errors.Is(err, ErrUnknownTurn))
+
+	// Re-open permission because OpenTurn didn't close permission, or just open fresh.
+	d2, err := s.OpenPermission("sid-if", permInput("fp-if2"))
+	assert.NoErr(t, err)
+	oldFP = jobstore.DecisionFingerprint(d2)
+
+	// Step 2: hook already answered → stale expect returns (d, ErrStaleCard) with answered_by.
+	ok, err := s.store.AnswerDecisionIf(d2.ID, "allow", "hook:auto-perm", oldFP)
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+
+	cur, err := s.AnswerPermissionIf("sid-if", d2.ID, "deny", "u1", oldFP)
+	assert.True(t, errors.Is(err, jobstore.ErrStaleCard))
+	assert.Eq(t, d2.ID, cur.ID)
+	assert.Eq(t, jobstore.DecisionAnswered, cur.State)
+	assert.Eq(t, "hook:auto-perm", cur.AnsweredBy)
+
+	// Step 3: matching current fingerprint on non-OPEN returns ErrNoOpenTurn.
+	_, err = s.AnswerPermissionIf("sid-if", d2.ID, "deny", "u1", jobstore.DecisionFingerprint(cur))
+	assert.True(t, errors.Is(err, ErrNoOpenTurn))
+
+	// Step 4: concurrent answers with same expect → exactly one wins, loser gets (cur, ErrStaleCard).
+	d3, err := s.OpenPermission("sid-if", permInput("fp-if3"))
+	assert.NoErr(t, err)
+	fp3 := jobstore.DecisionFingerprint(d3)
+
+	start := make(chan struct{})
+	type res struct {
+		d   jobstore.PlanDecision
+		err error
+	}
+	results := make([]res, 2)
+	var wg sync.WaitGroup
+	for i, by := range []string{"hook:race", "u1"} {
+		wg.Add(1)
+		go func(idx int, actor string) {
+			defer wg.Done()
+			<-start
+			got, e := s.AnswerPermissionIf("sid-if", d3.ID, "allow", actor, fp3)
+			results[idx] = res{d: got, err: e}
+		}(i, by)
+	}
+	close(start)
+	wg.Wait()
+
+	okCount, staleCount := 0, 0
+	for _, r := range results {
+		if r.err == nil {
+			okCount++
+		} else if errors.Is(r.err, jobstore.ErrStaleCard) {
+			staleCount++
+			assert.Eq(t, jobstore.DecisionAnswered, r.d.State)
+			assert.NotEmpty(t, r.d.AnsweredBy)
+		} else {
+			t.Fatalf("unexpected error: %v", r.err)
+		}
+	}
+	assert.Eq(t, 1, okCount)
+	assert.Eq(t, 1, staleCount)
 }
