@@ -163,6 +163,17 @@ function openFullscreen(entry: ConversationMessageEntry): void {
             <StatusGlyph :status="call.status" :size="12" />
             <span class="tool-kind">{{ call.title }}</span>
             <span class="tool-arg" :title="call.summary">{{ call.summary }}</span>
+            <span
+              v-if="call.permission"
+              class="tool-perm"
+              :class="`tool-perm--${call.permission.outcome}`"
+              :title="call.permission.reason || t(`conversation.permission.${call.permission.outcome}`)"
+              data-test="tool-inline-permission"
+            >
+              <StatusGlyph :family="call.permission.outcome === 'denied' ? 'fail' : 'done'" :size="11" />
+              <span>{{ t(`conversation.permission.${call.permission.outcome}`) }}</span>
+              <span v-if="call.permission.reason" class="tool-perm-reason">{{ call.permission.reason }}</span>
+            </span>
           </div>
         </div>
       </div>
@@ -390,7 +401,7 @@ function openFullscreen(entry: ConversationMessageEntry): void {
 }
 .tool {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: var(--s2);
   align-items: center;
   padding: 5px var(--s2);
@@ -412,6 +423,25 @@ function openFullscreen(entry: ConversationMessageEntry): void {
   color: var(--ink-3);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
+}
+.tool-perm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--done);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.tool-perm--denied {
+  color: var(--fail);
+}
+.tool-perm-reason {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
 }
 .inline-approval {
   align-self: flex-start;

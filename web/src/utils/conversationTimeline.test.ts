@@ -65,6 +65,31 @@ describe('acpEventEntries', () => {
       { kind: 'permission', id: 'permission-0', outcome: 'denied', title: 'write a.go', reason: '不行' },
     ])
   })
+
+  it('attaches auto-allowed permissions inline onto their tool calls so consecutive tools stay folded together', () => {
+    const entries = acpEventEntries([
+      textEvent(0, 'prompt', '查一下仓库'),
+      { seq: 1, kind: 'tool', tool_call_id: 't1', title: 'shell_exec', status: 'completed', raw_input: '{"command":"git status"}' } as ACPEvent,
+      { seq: 2, kind: 'permission', tool_call_id: 't1', title: 'shell_exec', auto: true, reason: 'off' } as ACPEvent,
+      { seq: 3, kind: 'tool', tool_call_id: 't2', title: 'shell_exec', status: 'completed', raw_input: '{"command":"git diff"}' } as ACPEvent,
+      { seq: 4, kind: 'permission', title: 'shell_exec', auto: true, reason: 'hook:ro' } as ACPEvent,
+      textEvent(5, 'message', '好了'),
+    ], labels)
+    expect(entries.map((entry) => entry.kind)).toEqual(['user', 'tools', 'agent'])
+    const tools = entries[1] as ConversationToolsEntry
+    expect(tools.calls).toHaveLength(2)
+    expect(tools.calls[0].permission).toEqual({ outcome: 'auto', reason: 'off' })
+    expect(tools.calls[1].permission).toEqual({ outcome: 'auto', reason: 'hook:ro' })
+  })
+
+  it('keeps manual decisions and orphan auto permissions as standalone entries', () => {
+    const entries = acpEventEntries([
+      { seq: 1, kind: 'tool', tool_call_id: 't1', title: 'shell_exec', status: 'completed' } as ACPEvent,
+      { seq: 2, kind: 'permission', tool_call_id: 't1', title: 'shell_exec', auto: false, outcome: 'allow_once', reason: 'human' } as ACPEvent,
+      { seq: 3, kind: 'permission', tool_call_id: 't-missing', title: 'shell_exec', auto: true, reason: 'off' } as ACPEvent,
+    ], labels)
+    expect(entries.map((entry) => entry.kind)).toEqual(['tools', 'permission', 'permission'])
+  })
 })
 
 describe('jobMessageEntries', () => {

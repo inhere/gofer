@@ -128,5 +128,7 @@ describe('ConversationTimeline', () => {
     expect(source).toContain("@click=\"emit('resend', entry)\"")
     expect(source).toContain('<slot v-else name="custom" :entry="entry" />')
     expect(source).toContain('<slot name="extra" :entry="entry" />')
+    expect(source).toContain('data-test="tool-inline-permission"')
+    expect(source).toContain('call.permission.reason')
   })
 })

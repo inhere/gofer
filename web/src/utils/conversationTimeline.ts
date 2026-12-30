@@ -13,6 +13,7 @@ import {
   reduceACPEvents,
   timelineBlocks,
   type ACPEvent,
+  type ACPPermissionEvent,
   type ACPTextEvent,
   type ACPToolEvent,
 } from '../components/workbench/acpEvents'
@@ -38,11 +39,17 @@ export interface ConversationMessageEntry {
   omitted?: boolean
 }
 
+export interface ConversationToolPermission {
+  outcome: 'allowed' | 'denied' | 'auto'
+  reason?: string
+}
+
 export interface ConversationToolCall {
   id: string
   title: string
   summary?: string
   status?: string
+  permission?: ConversationToolPermission
 }
 
 export interface ConversationToolsEntry {
@@ -125,7 +132,7 @@ export interface ConversationLabels {
   agent: string
 }
 
-function toolCall(tool: ACPToolEvent): ConversationToolCall {
+function toolCall(tool: ACPToolEvent, perm?: ACPPermissionEvent): ConversationToolCall {
   const first = tool.locations?.[0]?.path
   const summary = first || (tool.raw_input ? tool.raw_input.slice(0, 80) : '')
   return {
@@ -133,20 +140,67 @@ function toolCall(tool: ACPToolEvent): ConversationToolCall {
     title: tool.title || tool.tool_kind || 'tool',
     summary,
     status: tool.status,
+    ...(perm ? { permission: { outcome: permissionOutcome(perm), reason: perm.reason } } : {}),
   }
+}
+
+// attachAutoPermissions 把可匹配到工具调用的「自动允许」权限事件挂到对应工具行尾部，
+// 避免每条工具后面都单独冒出一张「自动允许」大卡片，也让连续工具调用自然折叠成同一组。
+// 人工允许 / 拒绝与找不到对应工具调用的孤立权限记录仍保留独立卡片。
+function attachAutoPermissions(events: readonly ACPEvent[]): {
+  filtered: ACPEvent[]
+  byToolId: Map<string, ACPPermissionEvent>
+} {
+  const byToolId = new Map<string, ACPPermissionEvent>()
+  const toolIds = new Set<string>()
+  for (const event of events) {
+    if (event.kind === 'tool' && event.tool_call_id) {
+      toolIds.add(event.tool_call_id)
+    }
+  }
+  const filtered: ACPEvent[] = []
+  let lastTool: ACPToolEvent | null = null
+  for (const event of events) {
+    if (event.kind === 'tool') {
+      lastTool = event
+      filtered.push(event)
+      continue
+    }
+    if (event.kind === 'permission' && permissionOutcome(event) === 'auto') {
+      if (event.tool_call_id && toolIds.has(event.tool_call_id)) {
+        byToolId.set(event.tool_call_id, event)
+        continue
+      }
+      if (
+        !event.tool_call_id
+        && lastTool
+        && lastTool.tool_call_id
+        && !byToolId.has(lastTool.tool_call_id)
+        && (!event.title || event.title === lastTool.title || event.tool_kind === lastTool.tool_kind)
+      ) {
+        byToolId.set(lastTool.tool_call_id, event)
+        continue
+      }
+    }
+    lastTool = null
+    filtered.push(event)
+  }
+  return { filtered, byToolId }
 }
 
 // acpEventEntries：一条 ACP 结构化流 → 条目列表。
 //
-// 先 reduceACPEvents（工具调用的多次更新合并成一条，思考 / 截断相邻合并），再按
-// timelineBlocks 的次序出：用户消息、注入规则、agent 消息、工具调用组、权限决策。
+// 先 reduceACPEvents（工具调用的多次更新合并成一条，思考 / 截断相邻合并），再把可归属到
+// 工具调用的自动允许附着到对应工具行尾部，随后按 timelineBlocks 的次序出：用户消息、
+// 注入规则、agent 消息、工具调用组、权限决策。
 export function acpEventEntries(
   events: readonly ACPEvent[],
   labels: ConversationLabels,
   time?: (event: ACPTextEvent) => string,
 ): ConversationEntry[] {
   const entries: ConversationEntry[] = []
-  for (const block of timelineBlocks(reduceACPEvents(events))) {
+  const { filtered, byToolId } = attachAutoPermissions(reduceACPEvents(events))
+  for (const block of timelineBlocks(filtered)) {
     if (block.kind === 'text') {
       const speaker: ConversationSpeaker = block.event.kind === 'prompt' ? 'user' : 'agent'
       entries.push({
@@ -183,7 +237,7 @@ export function acpEventEntries(
       entries.push({
         kind: 'tools',
         id: `tools-${block.events[0].seq}`,
-        calls: block.events.map(toolCall),
+        calls: block.events.map((tool) => toolCall(tool, byToolId.get(tool.tool_call_id))),
         failed: block.failed,
       })
     }
