@@ -4,13 +4,14 @@
   "candidate_progression": "DOCUMENT_REVISION",
   "candidate": {
     "git_root": "<WP>/inhere-tools/gofer",
-    "commit": "fedcb41a1fc09c4fcdc98c8057555de17197d88c",
+    "commit": "ebc5cc87d25c10187fc53de75fcff197b1d56fcf",
     "subject_path": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
-    "document_revision": "0.1"
+    "document_revision": "0.2"
   },
   "author_id": "antigravity-coordinator",
   "required_rounds": [
-    1
+    1,
+    2
   ],
   "required_sections": [
     "修订记录",
@@ -701,19 +702,270 @@
         }
       ],
       "verdict": "BLOCKED"
+    },
+    {
+      "round": 2,
+      "candidate": {
+        "git_root": "<WP>/inhere-tools/gofer",
+        "commit": "ebc5cc87d25c10187fc53de75fcff197b1d56fcf",
+        "subject_path": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "document_revision": "0.2"
+      },
+      "axis": "Standards/Governance",
+      "reviewer_id": "standards-governance-reviewer",
+      "session_id": "89141334-41e7-4f60-a6f2-6b00830116d6",
+      "author_id": "antigravity-coordinator",
+      "coordinator_relationship": "INDEPENDENT",
+      "actual_read_scope": [
+        "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "internal/job/adopt.go",
+        "internal/job/interaction.go",
+        "internal/job/remote_interaction.go",
+        "internal/jobstore/interactions.go",
+        "web/src/api/client.ts"
+      ],
+      "scope_evidence": {
+        "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+        "source_report": "docs/review/decision-hooks-d2-d3/standards-review.md",
+        "source_report_commit_oid": "d5dfa39373be9f2404231564936a93a18c5e879f",
+        "source_report_blob_oid": "ed98275713dd4cbbf23e3fb34790593df9956304",
+        "direct_repo_paths": [
+          "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+          "internal/job/adopt.go",
+          "internal/job/interaction.go",
+          "internal/job/remote_interaction.go",
+          "internal/jobstore/interactions.go",
+          "web/src/api/client.ts"
+        ],
+        "expanded_repo_manifests": [],
+        "external_inputs": []
+      },
+      "sections": [
+        "修订记录",
+        "背景与目标",
+        "名词",
+        "范围与非目标",
+        "已确认事实与规范",
+        "总体方案",
+        "架构",
+        "关键流程",
+        "安全、数据、运维与回滚",
+        "决策",
+        "待确认事项",
+        "结论与人工计划 Gate"
+      ],
+      "dependency_edges": [
+        {
+          "from": "范围与非目标",
+          "to": "总体方案"
+        },
+        {
+          "from": "总体方案",
+          "to": "架构"
+        },
+        {
+          "from": "总体方案",
+          "to": "关键流程"
+        },
+        {
+          "from": "架构",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "关键流程",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "决策",
+          "to": "结论与人工计划 Gate"
+        }
+      ],
+      "global_invariants": [
+        "zero-db-schema-migration",
+        "no-job-sessionrelay-import-cycle",
+        "allow-persistent-guard-cannot-be-bypassed",
+        "shadow-mode-never-mutates-outcome",
+        "no-notification-spam-on-enforce-hit",
+        "atomic-stale-card-optimistic-lock"
+      ],
+      "findings": [
+        {
+          "finding_id": "STD-08",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:198-202; internal/job/remote_interaction.go:36-45; internal/job/adopt.go:439-448; internal/job/interaction.go:633-641",
+          "impact": "[BUG] 0.2 新增的远程异步 injectInteraction 登记 inFlightHooks 后立即返回，而调用方 remoteInteractionSink.Open/AdoptedJob.OnInteraction 紧随调用 WaitAnswer 命中 findInteraction==nil 直接返回 ErrUnknownInteraction 放弃监听，导致后续 hook 或人工应答永远无法回传 worker。",
+          "recommendation": "令 entry.inFlightHooks[it.ID] 保存 ready chan struct{}，后台 goroutine 在同一把 entry.mu.Lock() 内先写 interactionRec 或确认终态再 delete 并 close(ready)；WaitAnswer 在 findInteraction==nil 时检查 ready 通道并等待其关闭后再重查。",
+          "core_acceptance": "D2 统一接入本地与远程 worker 桥接，命中自动回传答案帧、未命中转人工后同样能正常回传。",
+          "necessary_causal_chain": [
+            "照 0.2 实施异步 injectInteraction 而不协调 WaitAnswer",
+            "调用方立刻调 WaitAnswer 命中 rec==nil 返回 ErrUnknownInteraction 并关闭回答通道",
+            "后续 hook 或人工应答永远丢失无法回传 worker，远程 worker D2 全部交互失效"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/job/interaction.go",
+            "internal/job/remote_interaction.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "STD-09",
+          "severity": "LOW",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:265; internal/jobstore/interactions.go:100,165",
+          "impact": "AnswerInteractionIf 驱逐回退引用了不存在的 s.meta.GetInteraction(interactionID) 签名。",
+          "recommendation": "改为复用既有 s.interactionSnapshot(jobID, interactionID)（经 ListInteractions(jobID)），或在 jobstore 明确新增复合主键查询方法并登记。"
+        }
+      ],
+      "verdict": "BLOCKED"
+    },
+    {
+      "round": 2,
+      "candidate": {
+        "git_root": "<WP>/inhere-tools/gofer",
+        "commit": "ebc5cc87d25c10187fc53de75fcff197b1d56fcf",
+        "subject_path": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "document_revision": "0.2"
+      },
+      "axis": "Spec/Executability",
+      "reviewer_id": "spec-executability-reviewer",
+      "session_id": "e01ee8b0-6c93-4aab-aeb1-7ce074d20651",
+      "author_id": "antigravity-coordinator",
+      "coordinator_relationship": "INDEPENDENT",
+      "actual_read_scope": [
+        "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "internal/httpapi/session_handler.go",
+        "internal/job/adopt.go",
+        "internal/job/interaction.go",
+        "internal/job/remote_interaction.go",
+        "internal/jobstore/interactions.go",
+        "internal/jobstore/sessions.go",
+        "internal/runner/peerhttp/runner.go",
+        "internal/sessionrelay/permission.go",
+        "internal/sessionrelay/service.go"
+      ],
+      "scope_evidence": {
+        "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+        "source_report": "docs/review/decision-hooks-d2-d3/spec-review.md",
+        "source_report_commit_oid": "d5dfa39373be9f2404231564936a93a18c5e879f",
+        "source_report_blob_oid": "1b1ff4caf17c51429d3349a717eb43aede02bbcb",
+        "direct_repo_paths": [
+          "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+          "internal/httpapi/session_handler.go",
+          "internal/job/adopt.go",
+          "internal/job/interaction.go",
+          "internal/job/remote_interaction.go",
+          "internal/jobstore/interactions.go",
+          "internal/jobstore/sessions.go",
+          "internal/runner/peerhttp/runner.go",
+          "internal/sessionrelay/permission.go",
+          "internal/sessionrelay/service.go"
+        ],
+        "expanded_repo_manifests": [],
+        "external_inputs": []
+      },
+      "sections": [
+        "修订记录",
+        "背景与目标",
+        "名词",
+        "范围与非目标",
+        "已确认事实与规范",
+        "总体方案",
+        "架构",
+        "关键流程",
+        "安全、数据、运维与回滚",
+        "决策",
+        "待确认事项",
+        "结论与人工计划 Gate"
+      ],
+      "dependency_edges": [
+        {
+          "from": "范围与非目标",
+          "to": "总体方案"
+        },
+        {
+          "from": "总体方案",
+          "to": "架构"
+        },
+        {
+          "from": "总体方案",
+          "to": "关键流程"
+        },
+        {
+          "from": "架构",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "关键流程",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "决策",
+          "to": "结论与人工计划 Gate"
+        }
+      ],
+      "global_invariants": [
+        "zero-db-schema-migration",
+        "no-job-sessionrelay-import-cycle",
+        "allow-persistent-guard-cannot-be-bypassed",
+        "shadow-mode-never-mutates-outcome",
+        "no-notification-spam-on-enforce-hit",
+        "atomic-stale-card-optimistic-lock"
+      ],
+      "findings": [
+        {
+          "finding_id": "SPEC-11",
+          "severity": "BLOCKER",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:188-194,251; internal/job/remote_interaction.go:37-47; internal/job/adopt.go:439-451; internal/job/interaction.go:669-673",
+          "impact": "[BUG] 0.2 远程异步 injectInteraction 未建立 WaitAnswer 等待句柄即返回，remoteInteractionSink.Open 与 AdoptedJob.OnInteraction 紧随调用 WaitAnswer 确定性报 ErrUnknownInteraction 并丢弃回传通道，导致远程应答 100% 丢失。",
+          "recommendation": "entry.inFlightHooks 存 map[string]chan struct{}，后台 goroutine 在同一把 entry.mu.Lock() 内先写 rec（或确认 job 终态）再 delete 并 close(ready)；WaitAnswer 在 rec==nil 时等待 ready/ctx.Done() 后重查 rec。",
+          "core_acceptance": "D2 远程 worker 路径在 enforce 命中与未命中转人工两种情况下均须正常将答案回传 worker。",
+          "necessary_causal_chain": [
+            "照 0.2 实施异步 injectInteraction 而不协调 WaitAnswer",
+            "injectInteraction 返回时 entry.interactions 尚无 rec，紧随调用的 WaitAnswer 报 ErrUnknownInteraction 并关闭通道",
+            "后续 hook 或人工应答永远不会回传 worker，D2 远程核心功能 100% 不可用"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/job/interaction.go",
+            "internal/job/remote_interaction.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "SPEC-12",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:222-230; internal/jobstore/sessions.go:854-857; internal/httpapi/session_handler.go:960-976; internal/sessionrelay/service.go:778-784",
+          "impact": "DeferPermissionAttention 未跳过写 LastMessage 且未明确 ProjectKey 预读方式；OpenPermission 补发 NotifySessionAttention 须防无 hook 场景双倍通知。",
+          "recommendation": "DeferPermissionAttention 同时跳过写入待授权 LastMessage；用 DeferPermissionAttentionFor 回调按 ProjectKey 判定；OpenPermission 补发通知复用 service.go:779-782 去重条件。"
+        },
+        {
+          "finding_id": "SPEC-13",
+          "severity": "LOW",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:186,235; internal/jobstore/interactions.go:166; internal/runner/acp/runner.go:1114-1143",
+          "impact": "jobstore 无 GetInteraction(interactionID)；acp/runner.go 的 pauseTurnClock 位于 RequestApproval 之前仍会发一对暂停/恢复事件。",
+          "recommendation": "驱逐回退改用 s.interactionSnapshot(jobID, interactionID)；将 pauseTurnClock 移入 OnRaised 回调并在仅暂停过时调用 resumeClock。"
+        }
+      ],
+      "verdict": "BLOCKED"
     }
   ],
   "open_core_blockers": [
-    "STD-01",
-    "STD-02",
-    "STD-03",
-    "STD-04",
-    "SPEC-01",
-    "SPEC-02",
-    "SPEC-03",
-    "SPEC-04",
-    "SPEC-05",
-    "SPEC-06"
+    "STD-08",
+    "SPEC-11"
   ],
   "status": "BLOCKED"
 }
