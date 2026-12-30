@@ -74,11 +74,17 @@ describe('ConversationTimeline', () => {
   it('embeds the interaction card and the decided permission line', async () => {
     const html = await render([
       { kind: 'permission', id: 'p1', outcome: 'denied', title: 'write a.go', reason: '不行' },
+      { kind: 'permission', id: 'p2', outcome: 'auto', title: 'shell_exec', reason: 'off' },
+      { kind: 'permission', id: 'p3', outcome: 'auto', title: 'read_file', reason: 'auto_allow_kind' },
       { kind: 'interaction', id: 'i1', interaction: pending },
     ])
     expect(html).toContain('data-test="inline-permission"')
     expect(html).toContain('已拒绝')
     expect(html).toContain('write a.go')
+    expect(html).toContain('不行')
+    expect(html).toContain('免审批')
+    expect(html).toContain('自动允许 · 免审批 (off)')
+    expect(html).toContain('类型白名单')
     expect(html).toContain('icard')
     expect(html).toContain('用哪个方案？')
     expect(html).toContain('方案 A')
@@ -129,6 +135,7 @@ describe('ConversationTimeline', () => {
     expect(source).toContain('<slot v-else name="custom" :entry="entry" />')
     expect(source).toContain('<slot name="extra" :entry="entry" />')
     expect(source).toContain('data-test="tool-inline-permission"')
-    expect(source).toContain('call.permission.reason')
+    expect(source).toContain('permissionReasonText(call.permission.reason)')
+    expect(source).toContain('permissionTitle(call.permission.outcome, call.permission.reason)')
   })
 })

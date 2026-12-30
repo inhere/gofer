@@ -12,7 +12,7 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { AttachmentRef } from '../api/types'
-import { t } from '../i18n'
+import { t, te } from '../i18n'
 import MarkdownBlock from './MarkdownBlock.vue'
 import AttachmentThumbs from './AttachmentThumbs.vue'
 import InteractionCard from './InteractionCard.vue'
@@ -74,6 +74,20 @@ function toggleText(id: string): void {
 
 function attachmentsOf(entry: ConversationMessageEntry): AttachmentRef[] {
   return entry.attachments ?? []
+}
+
+// 将后端自动放行的内部原因代码（off / auto_allow_kind 等）转为可读文案；自定义原因原样保留。
+function permissionReasonText(reason?: string): string {
+  if (!reason) return ''
+  const key = `conversation.permissionReason.${reason}`
+  return te(key) ? t(key) : reason
+}
+
+function permissionTitle(outcome: 'allowed' | 'denied' | 'auto', reason?: string): string {
+  const base = t(`conversation.permission.${outcome}`)
+  if (!reason) return base
+  const label = permissionReasonText(reason)
+  return label === reason ? `${base} · ${reason}` : `${base} · ${label} (${reason})`
 }
 
 // 双击看全文（手机与窄屏里消息被气泡宽度裁着）：单击行为不变，双击打开全屏层。
@@ -167,12 +181,12 @@ function openFullscreen(entry: ConversationMessageEntry): void {
               v-if="call.permission"
               class="tool-perm"
               :class="`tool-perm--${call.permission.outcome}`"
-              :title="call.permission.reason || t(`conversation.permission.${call.permission.outcome}`)"
+              :title="permissionTitle(call.permission.outcome, call.permission.reason)"
               data-test="tool-inline-permission"
             >
               <StatusGlyph :family="call.permission.outcome === 'denied' ? 'fail' : 'done'" :size="11" />
               <span>{{ t(`conversation.permission.${call.permission.outcome}`) }}</span>
-              <span v-if="call.permission.reason" class="tool-perm-reason">{{ call.permission.reason }}</span>
+              <span v-if="call.permission.reason" class="tool-perm-reason">{{ permissionReasonText(call.permission.reason) }}</span>
             </span>
           </div>
         </div>
@@ -185,7 +199,11 @@ function openFullscreen(entry: ConversationMessageEntry): void {
           <span>{{ t(`conversation.permission.${entry.outcome}`) }}</span>
           <span v-if="entry.title" class="ia-title">{{ entry.title }}</span>
         </div>
-        <div v-if="entry.reason" class="ia-reason">{{ entry.reason }}</div>
+        <div
+          v-if="entry.reason"
+          class="ia-reason"
+          :title="permissionTitle(entry.outcome, entry.reason)"
+        >{{ permissionReasonText(entry.reason) }}</div>
       </div>
 
       <!-- 交互卡（待作答 / 已作答）：作答由父组件处理 -->
