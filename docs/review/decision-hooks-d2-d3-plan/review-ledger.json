@@ -1,0 +1,572 @@
+{
+  "artifact_type": "review_ledger",
+  "schema_version": "2.2.0",
+  "candidate_progression": "DOCUMENT_REVISION",
+  "candidate": {
+    "git_root": "<WP>/inhere-tools/gofer",
+    "commit": "4bf8c09da7e48e7eccbef59d1db79fc4e22c1e7e",
+    "subject_path": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+    "document_revision": "0.1"
+  },
+  "author_id": "antigravity-coordinator",
+  "required_rounds": [
+    1
+  ],
+  "required_sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+  ],
+  "required_axes": [
+    "Standards/Governance",
+    "Spec/Executability"
+  ],
+  "dependency_edges": [
+    {
+      "from": "范围、排除项与授权",
+      "to": "Capability Discovery"
+    },
+    {
+      "from": "波次与依赖",
+      "to": "任务"
+    },
+    {
+      "from": "任务",
+      "to": "可追溯性"
+    },
+    {
+      "from": "前置检查与 fail-closed 条件",
+      "to": "人工 Gate"
+    },
+    {
+      "from": "任务",
+      "to": "完成 Gate 与剩余工作"
+    }
+  ],
+  "global_invariants": [
+    "zero-db-schema-migration",
+    "no-job-sessionrelay-import-cycle",
+    "allow-persistent-guard-cannot-be-bypassed",
+    "shadow-mode-never-mutates-outcome",
+    "no-notification-spam-on-enforce-hit",
+    "atomic-stale-card-optimistic-lock",
+    "plan-approval-gate-before-implementation"
+  ],
+  "receipts": [
+    {
+      "round": 1,
+      "candidate": {
+        "git_root": "<WP>/inhere-tools/gofer",
+        "commit": "4bf8c09da7e48e7eccbef59d1db79fc4e22c1e7e",
+        "subject_path": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+        "document_revision": "0.1"
+      },
+      "axis": "Standards/Governance",
+      "reviewer_id": "plan-standards-governance-reviewer",
+      "session_id": "5de023b8-f0c7-4064-b3ae-f4ab4cd8b758",
+      "author_id": "antigravity-coordinator",
+      "coordinator_relationship": "INDEPENDENT",
+      "actual_read_scope": [
+        "AGENTS.md",
+        "docs/capabilities.md",
+        "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+        "docs/review/decision-hooks-d2-d3/standards-review.md",
+        "go.mod",
+        "internal/client/client.go",
+        "internal/client/session_permission.go",
+        "internal/commands/cli_rest_i18n_test.go",
+        "internal/commands/flagreset_test.go",
+        "internal/commands/tool.go",
+        "internal/commands/tool_test.go",
+        "internal/config/decision_hooks.go",
+        "internal/config/exec_write.go",
+        "internal/hookrelay/permission.go",
+        "internal/httpapi/authz_routes.go",
+        "internal/httpapi/card_fingerprint_cards_test.go",
+        "internal/httpapi/config_exec_handler.go",
+        "internal/httpapi/config_handler.go",
+        "internal/httpapi/err_key_test.go",
+        "internal/httpapi/interaction_handler.go",
+        "internal/httpapi/respond.go",
+        "internal/httpapi/session_handler.go",
+        "internal/httpapi/session_permission_handler.go",
+        "internal/httpapi/stale_card.go",
+        "internal/i18n/coded_test.go",
+        "internal/i18n/i18n_test.go",
+        "internal/i18n/lang/en/err.ini",
+        "internal/i18n/lang/zh-CN/err.ini",
+        "internal/job/approval.go",
+        "internal/job/decision_hooks.go",
+        "internal/job/interaction.go",
+        "internal/job/remote_interaction.go",
+        "internal/job/service.go",
+        "internal/job/shutdown.go",
+        "internal/jobstore/decisions.go",
+        "internal/runner/acp/runner.go",
+        "internal/sessionrelay/permission.go",
+        "internal/sessionrelay/service.go",
+        "web/src/i18n/pages/errors.ts",
+        "web/src/store/today.ts",
+        "web/src/utils/eventMeta.ts",
+        "web/src/views/Inbox.vue"
+      ],
+      "scope_evidence": {
+        "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+        "source_report": "docs/review/decision-hooks-d2-d3-plan/standards-review.md",
+        "source_report_commit_oid": "81433dd263adef5d0bba99431a119bf8b773070e",
+        "source_report_blob_oid": "d051916518a8cfb4f90520e661645b7f924ff294",
+        "direct_repo_paths": [
+          "AGENTS.md",
+          "docs/capabilities.md",
+          "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+          "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+          "docs/review/decision-hooks-d2-d3/standards-review.md",
+          "go.mod",
+          "internal/client/client.go",
+          "internal/client/session_permission.go",
+          "internal/commands/cli_rest_i18n_test.go",
+          "internal/commands/flagreset_test.go",
+          "internal/commands/tool.go",
+          "internal/commands/tool_test.go",
+          "internal/config/decision_hooks.go",
+          "internal/config/exec_write.go",
+          "internal/hookrelay/permission.go",
+          "internal/httpapi/authz_routes.go",
+          "internal/httpapi/card_fingerprint_cards_test.go",
+          "internal/httpapi/config_exec_handler.go",
+          "internal/httpapi/config_handler.go",
+          "internal/httpapi/err_key_test.go",
+          "internal/httpapi/interaction_handler.go",
+          "internal/httpapi/respond.go",
+          "internal/httpapi/session_handler.go",
+          "internal/httpapi/session_permission_handler.go",
+          "internal/httpapi/stale_card.go",
+          "internal/i18n/coded_test.go",
+          "internal/i18n/i18n_test.go",
+          "internal/i18n/lang/en/err.ini",
+          "internal/i18n/lang/zh-CN/err.ini",
+          "internal/job/approval.go",
+          "internal/job/decision_hooks.go",
+          "internal/job/interaction.go",
+          "internal/job/remote_interaction.go",
+          "internal/job/service.go",
+          "internal/job/shutdown.go",
+          "internal/jobstore/decisions.go",
+          "internal/runner/acp/runner.go",
+          "internal/sessionrelay/permission.go",
+          "internal/sessionrelay/service.go",
+          "web/src/i18n/pages/errors.ts",
+          "web/src/store/today.ts",
+          "web/src/utils/eventMeta.ts",
+          "web/src/views/Inbox.vue"
+        ],
+        "expanded_repo_manifests": [],
+        "external_inputs": []
+      },
+      "sections": [
+        "修订记录",
+        "目标与完成定义",
+        "范围、排除项与授权",
+        "输入与批准证据",
+        "Capability Discovery",
+        "前置检查与 fail-closed 条件",
+        "波次与依赖",
+        "任务",
+        "回滚与恢复",
+        "人工 Gate",
+        "可追溯性",
+        "完成 Gate 与剩余工作"
+      ],
+      "dependency_edges": [
+        {
+          "from": "范围、排除项与授权",
+          "to": "Capability Discovery"
+        },
+        {
+          "from": "波次与依赖",
+          "to": "任务"
+        },
+        {
+          "from": "任务",
+          "to": "可追溯性"
+        },
+        {
+          "from": "前置检查与 fail-closed 条件",
+          "to": "人工 Gate"
+        },
+        {
+          "from": "任务",
+          "to": "完成 Gate 与剩余工作"
+        }
+      ],
+      "global_invariants": [
+        "zero-db-schema-migration",
+        "no-job-sessionrelay-import-cycle",
+        "allow-persistent-guard-cannot-be-bypassed",
+        "shadow-mode-never-mutates-outcome",
+        "no-notification-spam-on-enforce-hit",
+        "atomic-stale-card-optimistic-lock",
+        "plan-approval-gate-before-implementation"
+      ],
+      "findings": [
+        {
+          "finding_id": "PSTD-01",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md:36,80,137,158,193; GR104: acp/runner.go(1569L), sessionrelay/service.go(1621L), httpapi/session_handler.go(1585L), client/client.go(3604L)",
+          "impact": "遗漏 3 个既有 >1000 行文件的 SR1413 披露与薄改动上限，与 Fail-closed #3 及 idevstd lint --staged 0 error 门禁冲突。",
+          "recommendation": "同步披露全部 4 个既有超限文件的 SR1413 薄改动上限，门禁改为无新增 error，并监控 interaction.go ≤1000 行。"
+        },
+        {
+          "finding_id": "PSTD-02",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md:70,211-218; internal/httpapi/err_key_test.go:234; web/src/views/Inbox.vue:99",
+          "impact": "T08 漏列 en/err.ini、误列不存在的 web/src/i18n/pages/config.ts，且未覆盖 Inbox.vue 的 isStaleCard 分支。",
+          "recommendation": "修正为 zh-CN/err.ini、en/err.ini、errors.ts、settings.ts、shared.ts、today.ts 与 Inbox.vue，满足 TestWebErrorDictMatchesCatalog。"
+        },
+        {
+          "finding_id": "PSTD-03",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md:187,203-204; internal/commands/flagreset_test.go:191; internal/commands/cli_rest_i18n_test.go:36",
+          "impact": "TestFlagReset 与 TestCardFingerprint 过滤器名不匹配真实测试函数，且漏提 cli-help-zh-CN.rest.golden 同步。",
+          "recommendation": "改用 TestFlagGlobalsRegistryComplete|TestZhRestCliHelpIsUnchanged 与 ChecksTheCardFingerprint，并注明同步 golden 与遵守 G052。"
+        },
+        {
+          "finding_id": "PSTD-04",
+          "severity": "LOW",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md:71,103,222; go.mod; docs/capabilities.md:10",
+          "impact": "docs/capabilities.md 未发布节口径、T01 exec_write_test.go 新建标注与 Go 1.26+ 基线细微偏差。",
+          "recommendation": "明确 capabilities.md 仅登记未发布节不改版本号、标注新建测试文件并将环境基线改为 Go 1.26+。"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "round": 1,
+      "candidate": {
+        "git_root": "<WP>/inhere-tools/gofer",
+        "commit": "4bf8c09da7e48e7eccbef59d1db79fc4e22c1e7e",
+        "subject_path": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+        "document_revision": "0.1"
+      },
+      "axis": "Spec/Executability",
+      "reviewer_id": "plan-spec-executability-reviewer",
+      "session_id": "736e52c6-1b8b-4e42-a6bf-5db0d7b9ac3a",
+      "author_id": "antigravity-coordinator",
+      "coordinator_relationship": "INDEPENDENT",
+      "actual_read_scope": [
+        "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+        "internal/client/client.go",
+        "internal/client/session_permission.go",
+        "internal/commands/flagreset_test.go",
+        "internal/commands/tool.go",
+        "internal/config/decision_hooks.go",
+        "internal/config/exec_write.go",
+        "internal/config/field_placement_test.go",
+        "internal/hookrelay/permission.go",
+        "internal/httpapi/card_fingerprint_cards_test.go",
+        "internal/httpapi/config_handler.go",
+        "internal/httpapi/decision_handler.go",
+        "internal/httpapi/err_key_test.go",
+        "internal/httpapi/interaction_handler.go",
+        "internal/httpapi/respond.go",
+        "internal/httpapi/session_handler.go",
+        "internal/httpapi/session_permission_handler.go",
+        "internal/httpapi/stale_card.go",
+        "internal/i18n/lang/en/err.ini",
+        "internal/i18n/lang/en/hook.ini",
+        "internal/i18n/lang/zh-CN/err.ini",
+        "internal/i18n/lang/zh-CN/hook.ini",
+        "internal/job/approval.go",
+        "internal/job/decision_hooks.go",
+        "internal/job/interaction.go",
+        "internal/job/interaction_ext.go",
+        "internal/job/remote_interaction.go",
+        "internal/job/service.go",
+        "internal/job/shutdown.go",
+        "internal/jobstore/card_fingerprint.go",
+        "internal/jobstore/decision_permission.go",
+        "internal/jobstore/decisions.go",
+        "internal/runner/acp/runner.go",
+        "internal/runner/runner.go",
+        "internal/sessionrelay/permission.go",
+        "internal/sessionrelay/service.go",
+        "web/package.json",
+        "web/src/components/InteractionCard.vue",
+        "web/src/components/SessionPermissionPrompt.vue",
+        "web/src/i18n/i18n.test.ts",
+        "web/src/i18n/pages/errors.ts",
+        "web/src/store/today.ts",
+        "web/src/utils/eventMeta.ts",
+        "web/src/utils/sessionPermissionCard.ts",
+        "web/src/views/Config.vue"
+      ],
+      "scope_evidence": {
+        "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+        "source_report": "docs/review/decision-hooks-d2-d3-plan/spec-review.md",
+        "source_report_commit_oid": "81433dd263adef5d0bba99431a119bf8b773070e",
+        "source_report_blob_oid": "c27b77d64c2481e22e62b657b2fadc448ca38302",
+        "direct_repo_paths": [
+          "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+          "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+          "internal/client/client.go",
+          "internal/client/session_permission.go",
+          "internal/commands/flagreset_test.go",
+          "internal/commands/tool.go",
+          "internal/config/decision_hooks.go",
+          "internal/config/exec_write.go",
+          "internal/config/field_placement_test.go",
+          "internal/hookrelay/permission.go",
+          "internal/httpapi/card_fingerprint_cards_test.go",
+          "internal/httpapi/config_handler.go",
+          "internal/httpapi/decision_handler.go",
+          "internal/httpapi/err_key_test.go",
+          "internal/httpapi/interaction_handler.go",
+          "internal/httpapi/respond.go",
+          "internal/httpapi/session_handler.go",
+          "internal/httpapi/session_permission_handler.go",
+          "internal/httpapi/stale_card.go",
+          "internal/i18n/lang/en/err.ini",
+          "internal/i18n/lang/en/hook.ini",
+          "internal/i18n/lang/zh-CN/err.ini",
+          "internal/i18n/lang/zh-CN/hook.ini",
+          "internal/job/approval.go",
+          "internal/job/decision_hooks.go",
+          "internal/job/interaction.go",
+          "internal/job/interaction_ext.go",
+          "internal/job/remote_interaction.go",
+          "internal/job/service.go",
+          "internal/job/shutdown.go",
+          "internal/jobstore/card_fingerprint.go",
+          "internal/jobstore/decision_permission.go",
+          "internal/jobstore/decisions.go",
+          "internal/runner/acp/runner.go",
+          "internal/runner/runner.go",
+          "internal/sessionrelay/permission.go",
+          "internal/sessionrelay/service.go",
+          "web/package.json",
+          "web/src/components/InteractionCard.vue",
+          "web/src/components/SessionPermissionPrompt.vue",
+          "web/src/i18n/i18n.test.ts",
+          "web/src/i18n/pages/errors.ts",
+          "web/src/store/today.ts",
+          "web/src/utils/eventMeta.ts",
+          "web/src/utils/sessionPermissionCard.ts",
+          "web/src/views/Config.vue"
+        ],
+        "expanded_repo_manifests": [],
+        "external_inputs": []
+      },
+      "sections": [
+        "修订记录",
+        "目标与完成定义",
+        "范围、排除项与授权",
+        "输入与批准证据",
+        "Capability Discovery",
+        "前置检查与 fail-closed 条件",
+        "波次与依赖",
+        "任务",
+        "回滚与恢复",
+        "人工 Gate",
+        "可追溯性",
+        "完成 Gate 与剩余工作"
+      ],
+      "dependency_edges": [
+        {
+          "from": "范围、排除项与授权",
+          "to": "Capability Discovery"
+        },
+        {
+          "from": "波次与依赖",
+          "to": "任务"
+        },
+        {
+          "from": "任务",
+          "to": "可追溯性"
+        },
+        {
+          "from": "前置检查与 fail-closed 条件",
+          "to": "人工 Gate"
+        },
+        {
+          "from": "任务",
+          "to": "完成 Gate 与剩余工作"
+        }
+      ],
+      "global_invariants": [
+        "zero-db-schema-migration",
+        "no-job-sessionrelay-import-cycle",
+        "allow-persistent-guard-cannot-be-bypassed",
+        "shadow-mode-never-mutates-outcome",
+        "no-notification-spam-on-enforce-hit",
+        "atomic-stale-card-optimistic-lock",
+        "plan-approval-gate-before-implementation"
+      ],
+      "findings": [
+        {
+          "finding_id": "PSPEC-01",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T02/T05; internal/jobstore/decisions.go:180; internal/sessionrelay/permission.go:275-289",
+          "impact": "[BUG] InsertAnsweredDecision 值类型签名无法回写 ID/State/AskedAt/AnsweredAt，漏发 ChangeDecision 事件，且单测引用不存在的 ListOpenDecisions。",
+          "recommendation": "改为指针签名 InsertAnsweredDecision(d *PlanDecision) error（含自动生成 ID、回写字段与 defer s.emit(ChangeDecision)），单测改用 ListDecisions(DecisionOpen, \"\") / ListOpenSessionPermissions。",
+          "core_acceptance": "D3 命中 enforce 原子落库并在首包返回 state=\"ANSWERED\" 给 hookrelay 关闭终端弹窗。",
+          "necessary_causal_chain": [
+            "照 T02 实现值类型 InsertAnsweredDecision 且无 emit(ChangeDecision)",
+            "调用方返回 d 时 d.State 为空导致 toDecisionView 缺少 ANSWERED，且单测引用不存在方法无法编译",
+            "终端自动放行失效、T02/T05 核心验收失败"
+          ],
+          "minimal_owner": [
+            "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+            "internal/jobstore/decisions.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "interface"
+          ]
+        },
+        {
+          "finding_id": "PSPEC-02",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T05; internal/sessionrelay/permission.go:286-288; internal/sessionrelay/service.go:707,779-782",
+          "impact": "[BUG] 心跳跳过写 LastMessage 后，OpenPermission 仍仅调 SetSessionState 遗漏写回 LastEvent/LastMessage，且 MarkPermissionWaiting 写裸 prep.Summary 未走 PermissionMessage。",
+          "recommendation": "OpenPermission 与 MarkPermissionWaiting 均经 TouchAgentSession 写入 EventPermissionRequest、SessionNeedsAttention 与 PermissionMessage(lang, prep.Summary)/QuestionMessage，再由 OpenPermission 按去重条件触发通知。",
+          "core_acceptance": "D-03 未命中回退时准确展示待授权文案且保持 Notification(permission_prompt) 去重不二次推送。",
+          "necessary_causal_chain": [
+            "照 T05 心跳跳过写 LastMessage 而 OpenPermission 仅调 SetSessionState",
+            "回退 Web 卡后会话缺少待授权文案，数秒后 Claude Code Notification 无法命中 service.go:707 去重并触发二次通知",
+            "D-03 核心验收失败"
+          ],
+          "minimal_owner": [
+            "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+            "internal/sessionrelay/permission.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "PSPEC-03",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T05; internal/sessionrelay/permission.go:329-370",
+          "impact": "[BUG] AnswerPermissionIf 未明确调整 L334 空快照返回与 L340 d.State!=DecisionOpen 顺序，导致旧卡误报 ErrNoOpenTurn 或缺 answered_by。",
+          "recommendation": "明确顺序：先校验归属 -> 再校验 expect 并返回 (d, ErrStaleCard) -> 再判 DecisionOpen -> 调 store.AnswerDecisionIf，竞态 ErrStaleCard 时重读 GetDecision 返回最新快照。",
+          "core_acceptance": "D-06 旧权限卡被 hook 应答后带 expect 点击返回 409 stale_card 并附真实 fingerprint/status/answered_by。",
+          "necessary_causal_chain": [
+            "照 T05 未调整 L334/L340 判断顺序与返回值",
+            "hook 自动应答后用户点旧卡被 L340 拦为 ErrNoOpenTurn 或返回空快照缺少 answered_by",
+            "前端无法提示 hook 归因，D-06 核心用户可见验收失败"
+          ],
+          "minimal_owner": [
+            "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+            "internal/sessionrelay/permission.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "PSPEC-04",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T03; internal/job/decision_hooks.go:110,131,631",
+          "impact": "[BUG] runDecisionHook/decisionFailure/TryDecisionHook 未切至 EffectiveTimeoutFor/EffectiveOnErrorFor，D2/D3 省略 on_error 出错会错按 deny 裁决且 shadow 出错输出未明。",
+          "recommendation": "T03 明确上述三处切至按点方法，并要求 TryDecisionHook 在 shadow 模式下无论成功或出错均返回 Outcome=\"shadow\" 与 WouldDecide。",
+          "core_acceptance": "D-01/D-02 要求 D2/D3 省略 on_error 默认 ask、session.permission 上限 15s、shadow 出错不生效。",
+          "necessary_causal_chain": [
+            "照 T03 保留无参 EffectiveTimeout/EffectiveOnError 调用",
+            "D2/D3 省略 on_error 且脚本失败时 TryDecisionHook 与复用路径错判为 deny 而非 ask",
+            "直接违背核心配置语义与离线自测验收"
+          ],
+          "minimal_owner": [
+            "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md",
+            "internal/job/decision_hooks.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "PSPEC-05",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T08; internal/httpapi/err_key_test.go:234; web/src/i18n/i18n.test.ts",
+          "impact": "[BUG] T08 漏列 en/err.ini 且误写不存在的 web/src/i18n/pages/config.ts，直接挂断 TestWebErrorDictMatchesCatalog 与前端 i18n/noHardcodedCjk 守卫测试。",
+          "recommendation": "更正为 zh-CN/err.ini、en/err.ini、errors.ts、settings.ts、shared.ts、today.ts 与 Inbox.vue；保持 err.stale_card 原模板不变，在 today.ts 新增双语 key 消费 answered_by。",
+          "core_acceptance": "T08 全量 go test ./... 与 pnpm --dir web test 全绿且无硬编码中文。",
+          "necessary_causal_chain": [
+            "照 T08 仅改 zh-CN/err.ini 并按不存在的 config.ts 路径修改",
+            "TestWebErrorDictMatchesCatalog 与前端 i18n.test.ts/noHardcodedCjk.test.ts 必然失败",
+            "T08 全量验证 Gate 阻断"
+          ],
+          "minimal_owner": [
+            "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "interface"
+          ]
+        },
+        {
+          "finding_id": "PSPEC-06",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T06; internal/httpapi/session_permission_handler.go:62-97",
+          "impact": "permissionCallerIsOwner 现状只返 bool 拿不到 a.ProjectKey；热重载禁用 hook 时在途 decide_only:true 请求可能穿透 OpenPermission。",
+          "recommendation": "改 permissionCallerIsOwner 返回 (AgentSession, bool)；只要 DecideOnly || HasPermissionHooks 即进 PreparePermission，无 hook/未命中且 DecideOnly 统一 MarkPermissionWaiting 返回 ASK。"
+        },
+        {
+          "finding_id": "PSPEC-07",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T04; internal/job/interaction.go; internal/job/remote_interaction.go",
+          "impact": "锁外 decideInteraction 后未明示复核 IsTerminal、shadow/未命中分支须落盘 outcome.records 及懒初始化 inFlightHooks。",
+          "recommendation": "在 T04 动作 3/5 明确重加锁复核 IsTerminal、非空 outcome.records 一律 recordDecisions（命中同时 UpsertInteraction）并懒初始化 inFlightHooks。"
+        },
+        {
+          "finding_id": "PSPEC-08",
+          "severity": "LOW",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/plans/2026-12-30-decision-hooks-d2-d3-plan.md T01; internal/config/exec_write.go:134",
+          "impact": "exec_write_test.go 尚未创建且 SetExecValue 不自动调 Validate()；Wave 2 T04/T05 并行表述有小歧义。",
+          "recommendation": "标明新建 exec_write_test.go 并在 SetExecValue 后显式调 cfg.Validate()；明确 T05 sessionrelay 可与 T04 并行、interaction.go 串行收口。"
+        }
+      ],
+      "verdict": "BLOCKED"
+    }
+  ],
+  "open_core_blockers": [
+    "PSPEC-01",
+    "PSPEC-02",
+    "PSPEC-03",
+    "PSPEC-04",
+    "PSPEC-05"
+  ],
+  "status": "BLOCKED"
+}
