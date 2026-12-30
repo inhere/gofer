@@ -294,6 +294,7 @@ type sessionView struct {
 	// gate does not apply, since the dialog blocks the terminal anyway.
 	PermissionWaitReason    string `json:"permission_wait_reason,omitempty"`
 	PermissionWaitBudgetSec int    `json:"permission_wait_budget_sec,omitempty"`
+	HasPermissionHooks      bool   `json:"has_permission_hooks,omitempty"`
 	// StopJobWait is session.stop_job_wait (gofer-rhux, away|always|never): what this
 	// session's Stop hook should do about the session's WATCHED JOBS. The hook owns the
 	// decision (it holds the keyboard reading); the server states the operator's
@@ -420,6 +421,7 @@ func (s *Server) toSessionViewIn(lang i18n.Lang, a jobstore.AgentSession, seats 
 		}
 	}
 	topic, topicSource := sessionrelay.EffectiveTopic(a, s.projectRoots(a.ProjectKey))
+	hasPermHooks := s.jobs != nil && s.jobs.HasPermissionHooks(a.ProjectKey)
 	return sessionView{
 		ReleasedBy: releasedBy, ReleasedAt: releasedAt,
 		Topic: topic, Scope: a.Scope, TopicSource: topicSource, TopicAt: a.TopicAt,
@@ -429,7 +431,7 @@ func (s *Server) toSessionViewIn(lang i18n.Lang, a jobstore.AgentSession, seats 
 		InjectMode:       a.InjectMode,
 		WaitReasonDetail: detail, WaitBudgetSec: budget, SubagentCount: subagents, CallerID: a.CallerID,
 		RefusedCallerID: a.RefusedCallerID, RefusedAt: a.RefusedAt,
-		PermissionWaitReason: permReason, PermissionWaitBudgetSec: permBudget,
+		PermissionWaitReason: permReason, PermissionWaitBudgetSec: permBudget, HasPermissionHooks: hasPermHooks,
 		StopJobWait: s.relay.StopJobWait,
 		TurnNo:      a.TurnNo, LastMessage: a.LastMessage,
 		LastEvent: a.LastEvent, LastSeenAt: a.LastSeenAt, StartedAt: a.StartedAt, EndedAt: a.EndedAt,
@@ -980,6 +982,10 @@ func (s *Server) handleSessionHeartbeat(c *rux.Context) {
 	// session.heartbeat_slow: one WARN with the time of each part when the beat is slow.
 	timer := util.NewPhaseTimer()
 	defer timer.Report("session.heartbeat_slow", "event_type", body.Event)
+	var deferPerm func(string) bool
+	if s.jobs != nil {
+		deferPerm = s.jobs.HasPermissionHooks
+	}
 	a, err := s.relay.HeartbeatForOwner(c.Param("sid"), sessionrelay.HeartbeatInput{
 		Event: body.Event, State: body.State, LastMessage: body.LastMessage, Title: body.Title,
 		Injected: body.Injected, IdleSec: body.IdleSec, CallerID: callerFromCtx(c),
@@ -987,7 +993,7 @@ func (s *Server) handleSessionHeartbeat(c *rux.Context) {
 		PeerSocket:   body.PeerSocket,
 		ProgressText: body.ProgressText, ProgressAt: body.ProgressAt, ClearProgress: body.ClearProgress,
 		Cwd: body.Cwd, SubagentID: body.SubagentID, SubagentDelta: body.SubagentDelta,
-		UsageDelta: body.UsageDelta, StopParkSec: body.StopParkSec,
+		UsageDelta: body.UsageDelta, StopParkSec: body.StopParkSec, DeferPermissionAttentionFor: deferPerm,
 	})
 	timer.Mark("relay")
 	if err != nil {

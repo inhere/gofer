@@ -22,6 +22,17 @@ func (s *Server) writeStaleCard(c *rux.Context, what, fingerprint string) {
 	s.writeErrorKey(c, http.StatusConflict, what+" failed", "stale_card", "fingerprint", fingerprint)
 }
 
+// writeStaleCardDetail answers 409 stale_card with the row's current status and,
+// when non-empty, answered_by in errorBody.params so clients can show who settled
+// the card first (for example "hook:<name>").
+func (s *Server) writeStaleCardDetail(c *rux.Context, what, fingerprint, status, answeredBy string) {
+	args := []any{"fingerprint", fingerprint, "status", status}
+	if answeredBy != "" {
+		args = append(args, "answered_by", answeredBy)
+	}
+	s.writeErrorKey(c, http.StatusConflict, what+" failed", "stale_card", args...)
+}
+
 // staleOr writes the 409 stale_card when err is jobstore.ErrStaleCard and reports whether it
 // did, so a handler can keep its own error mapping for everything else.
 func (s *Server) staleOr(c *rux.Context, err error, what, fingerprint string) bool {

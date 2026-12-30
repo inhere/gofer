@@ -11,7 +11,7 @@ import (
 )
 
 // mustStale is the 409 stale_card every card action answers when the row moved on.
-func mustStale(t *testing.T, s *Server, token, method, path string, body map[string]any) {
+func mustStale(t *testing.T, s *Server, token, method, path string, body map[string]any) staleBody {
 	t.Helper()
 	resp := do(t, s, method, path, token, body)
 	if resp.StatusCode != http.StatusConflict {
@@ -24,6 +24,7 @@ func mustStale(t *testing.T, s *Server, token, method, path string, body map[str
 	if out.Code != "stale_card" {
 		t.Fatalf("code = %q, want stale_card", out.Code)
 	}
+	return out
 }
 
 // A held job's approval and rejection take the card's fingerprint: a card that was read before
@@ -213,6 +214,22 @@ func TestPermissionAnswerChecksTheCardFingerprint(t *testing.T) {
 	if code := statusOf(t, s, http.MethodPost, answer, testToken, map[string]any{"answer": "allow", "expect": fp}); code != http.StatusOK {
 		t.Fatalf("answer with the current fingerprint = %d", code)
 	}
+
+	// Once answered by a hook, a stale card reports status and answered_by in params.
+	d2 := &jobstore.PlanDecision{
+		Title: "perm", Question: "Bash", SessionID: "sid-fp",
+		Kind: jobstore.DecisionKindPermission, Detail: `{"tool_name":"Bash","summary":"Bash"}`,
+		Answer: "allow", AnsweredBy: "hook:auto-perm",
+	}
+	if err := s.jobs.Meta().InsertAnsweredDecision(d2); err != nil {
+		t.Fatal(err)
+	}
+	stale := mustStale(t, s, testToken, http.MethodPost, "/v1/sessions/sid-fp/permissions/"+d2.ID+"/answer",
+		map[string]any{"answer": "deny", "expect": "OPEN|0|0"})
+	if stale.Params["status"] != jobstore.DecisionAnswered || stale.Params["answered_by"] != "hook:auto-perm" ||
+		stale.Params["fingerprint"] != jobstore.DecisionFingerprint(*d2) {
+		t.Fatalf("permission stale params = %v", stale.Params)
+	}
 }
 
 // A relay card's 「已读」 takes the turns' fingerprint: a turn the card no longer stands for
@@ -324,7 +341,26 @@ func TestInteractionAnswerChecksTheCardFingerprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := "/v1/jobs/job-it/interactions/it-fp/answer"
-	mustStale(t, s, testToken, http.MethodPost, path, map[string]any{"answer": "yes", "expect": old})
+	got := mustStale(t, s, testToken, http.MethodPost, path, map[string]any{"answer": "yes", "expect": old})
+	curFP := jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: job.InteractionCancelled, CreatedAt: 10})
+	if got.Params["fingerprint"] != curFP || got.Params["status"] != job.InteractionCancelled {
+		t.Fatalf("interaction stale params = %v", got.Params)
+	}
+
+	// Answered by a hook: stale_card params carry status and answered_by.
+	if err := meta.UpsertInteraction(jobstore.InteractionRecord{
+		ID: "it-fp-hook", JobID: "job-it", Type: job.InteractionTypeConfirmation, Prompt: "ok?",
+		Status: job.InteractionAnswered, AnsweredBy: "hook:auto-ro", CreatedAt: 12,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	hookFP := jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: job.InteractionAnswered, CreatedAt: 12})
+	staleHook := mustStale(t, s, testToken, http.MethodPost, "/v1/jobs/job-it/interactions/it-fp-hook/answer",
+		map[string]any{"answer": "no", "expect": jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: job.InteractionPending, CreatedAt: 12})})
+	if staleHook.Params["fingerprint"] != hookFP || staleHook.Params["status"] != job.InteractionAnswered ||
+		staleHook.Params["answered_by"] != "hook:auto-ro" {
+		t.Fatalf("interaction hook stale params = %v", staleHook.Params)
+	}
 }
 
 // GuardPlanFingerprint and ErrStaleCard are the shared pieces the handlers rely on: an empty

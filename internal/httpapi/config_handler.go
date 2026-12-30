@@ -325,38 +325,6 @@ func buildEventHookViews(hooks []config.EventHookConfig) []eventHookView {
 	return out
 }
 
-type decisionHookView struct {
-	Name            string   `json:"name"`
-	Points          []string `json:"points"`
-	Command         []string `json:"command"`
-	Projects        []string `json:"projects"`
-	Dir             string   `json:"dir"`
-	EnvKeys         []string `json:"env_keys"`
-	TimeoutSec      int      `json:"timeout_sec"`
-	OnError         string   `json:"on_error"`
-	IncludeInternal bool     `json:"include_internal"`
-	Enabled         bool     `json:"enabled"`
-}
-
-func buildDecisionHookViews(hooks []config.DecisionHookConfig) []decisionHookView {
-	out := make([]decisionHookView, 0, len(hooks))
-	for _, h := range hooks {
-		out = append(out, decisionHookView{
-			Name:            h.Name,
-			Points:          nonNil(h.Points),
-			Command:         nonNil(h.Command),
-			Projects:        nonNil(h.Projects),
-			Dir:             h.Dir,
-			EnvKeys:         h.EnvKeys(),
-			TimeoutSec:      int(h.EffectiveTimeout() / time.Second),
-			OnError:         h.EffectiveOnError(),
-			IncludeInternal: h.IncludeInternal,
-			Enabled:         h.IsEnabled(),
-		})
-	}
-	return out
-}
-
 type storageConfigView struct {
 	DefaultExchangeSubdir   string        `json:"default_exchange_subdir"`
 	DefaultResultSubdir     string        `json:"default_result_subdir"`

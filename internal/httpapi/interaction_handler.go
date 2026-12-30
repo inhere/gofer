@@ -192,19 +192,15 @@ func (s *Server) handleAnswerInteraction(c *rux.Context) {
 		return
 	}
 	caller := callerFromCtx(c)
-	if req.Expect != "" {
-		cur, found := s.jobs.InteractionSnapshot(id, iid)
-		if !found {
-			writeError(c, http.StatusNotFound, "answer interaction failed", "unknown interaction")
-			return
-		}
-		if jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: cur.Status, CreatedAt: cur.CreatedAt}) != req.Expect {
-			s.writeStaleCard(c, "answer interaction", jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: cur.Status, CreatedAt: cur.CreatedAt}))
-			return
-		}
+	if caller == "" {
+		caller = "human"
 	}
-
-	it, err := s.jobs.AnswerInteractionByHuman(id, iid, req.Answer, caller)
+	it, err := s.jobs.AnswerInteractionIf(id, iid, req.Answer, caller, req.Expect)
+	if errors.Is(err, jobstore.ErrStaleCard) {
+		fp := jobstore.InteractionFingerprint(jobstore.InteractionRecord{Status: it.Status, CreatedAt: it.CreatedAt})
+		s.writeStaleCardDetail(c, "answer interaction", fp, it.Status, it.AnsweredBy)
+		return
+	}
 	if err != nil {
 		writeError(c, interactionStatus(err), "answer interaction failed", err.Error())
 		return

@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gookit/rux/v2"
 
 	"github.com/inhere/gofer/internal/authz"
+	"github.com/inhere/gofer/internal/job"
+	"github.com/inhere/gofer/internal/jobstore"
 	"github.com/inhere/gofer/internal/sessionrelay"
 )
 
@@ -27,6 +30,9 @@ type openPermissionReq struct {
 	TimeoutSec  int64                               `json:"timeout_sec,omitempty"`
 	// Questions turns the card into an AskUserQuestion relayed to the web (gofer-02fu).
 	Questions []sessionrelay.Question `json:"questions,omitempty"`
+	// DecideOnly runs server-side session.permission hooks without opening a web card;
+	// when no hook decides, the server returns {"state":"ASK"} so the terminal shows its dialog.
+	DecideOnly bool `json:"decide_only,omitempty"`
 }
 
 type resolvePermissionReq struct {
@@ -60,27 +66,32 @@ type answerPermissionReq struct {
 // exactly the kind of act an administrator already performs elsewhere (a takeover, a delete),
 // so the arm is kept here — for open and resolve too — and the difference is recorded (plan
 // T1.5c, design §5) instead of being narrowed away silently.
-func (s *Server) permissionCallerIsOwner(c *rux.Context, sid, action string) bool {
+func (s *Server) permissionCallerIsOwner(c *rux.Context, sid, action string) (jobstore.AgentSession, bool) {
 	if kind := callerKindFromCtx(c); kind != callerKindUser {
 		writeError(c, http.StatusForbidden, action+" not permitted for this caller",
 			"only a person answers a terminal session's permission prompts ("+kind+" credentials cannot)")
-		return false
+		return jobstore.AgentSession{}, false
 	}
 	a, err := s.relay.Session(sid)
 	if err != nil {
 		writeError(c, relayStatus(err), action+" failed", err.Error())
-		return false
+		return jobstore.AgentSession{}, false
 	}
 	if by := callerFromCtx(c); a.CallerID != "" && a.CallerID != by && !s.callerIsRootAdmin(c) {
 		writeError(c, http.StatusForbidden, action+" not permitted for this caller",
 			"the session belongs to caller "+a.CallerID)
-		return false
+		return jobstore.AgentSession{}, false
 	}
-	return true
+	return a, true
 }
 
 func (s *Server) handleOpenSessionPermission(c *rux.Context) {
-	if !s.relayReady(c) || !s.permissionCallerIsOwner(c, c.Param("sid"), "open permission") {
+	if !s.relayReady(c) {
+		return
+	}
+	sid := c.Param("sid")
+	a, ok := s.permissionCallerIsOwner(c, sid, "open permission")
+	if !ok {
 		return
 	}
 	var body openPermissionReq
@@ -88,13 +99,66 @@ func (s *Server) handleOpenSessionPermission(c *rux.Context) {
 		writeError(c, http.StatusBadRequest, "invalid request body", err.Error())
 		return
 	}
-	d, err := s.relay.OpenPermission(c.Param("sid"), sessionrelay.PermissionInput{
+	in := sessionrelay.PermissionInput{
 		PermissionDetail: sessionrelay.PermissionDetail{
 			ToolName: body.ToolName, Summary: body.Summary, Input: body.Input,
 			Suggestions: body.Suggestions, Fingerprint: body.Fingerprint, Questions: body.Questions,
 		},
 		TimeoutSec: body.TimeoutSec,
-	})
+	}
+	hasHooks := s.jobs != nil && s.jobs.HasPermissionHooks(a.ProjectKey)
+	if len(body.Questions) == 0 && (body.DecideOnly || hasHooks) {
+		prep, err := s.relay.PreparePermission(sid, in)
+		if err != nil {
+			writeError(c, relayStatus(err), "open permission failed", err.Error())
+			return
+		}
+		if hasHooks {
+			cwd := prep.Session.LastCwd
+			if cwd == "" {
+				cwd = prep.Session.Cwd
+			}
+			sugs := make([]job.SessionPermissionHookSuggestion, len(prep.Input.Suggestions))
+			for i, sg := range prep.Input.Suggestions {
+				sugs[i] = job.SessionPermissionHookSuggestion{Index: i, Label: sg.Label}
+			}
+			out := s.jobs.DecideSessionPermission(c.Req.Context(), job.SessionPermissionHookRequest{
+				ProjectKey:  prep.Session.ProjectKey,
+				SessionID:   sid,
+				Agent:       prep.Session.Agent,
+				Cwd:         cwd,
+				CallerID:    prep.Session.CallerID,
+				ToolName:    prep.Input.ToolName,
+				Summary:     prep.Input.Summary,
+				Input:       prep.Input.Input,
+				Suggestions: sugs,
+			})
+			for _, sr := range out.ShadowRecords {
+				s.relay.RecordPermissionHookShadow(sid, sr.Detail())
+			}
+			if out.Matched {
+				d, err := s.relay.RecordHookPermission(sid, prep, out.Answer, out.HookName)
+				if err != nil {
+					writeError(c, relayStatus(err), "open permission failed", err.Error())
+					return
+				}
+				c.JSON(http.StatusOK, toDecisionView(d))
+				return
+			}
+		}
+		if c.Req.Context().Err() != nil {
+			return
+		}
+		if body.DecideOnly {
+			if err := s.relay.MarkPermissionWaiting(sid, prep); err != nil {
+				writeError(c, relayStatus(err), "open permission failed", err.Error())
+				return
+			}
+			c.JSON(http.StatusOK, map[string]any{"state": "ASK"})
+			return
+		}
+	}
+	d, err := s.relay.OpenPermission(sid, in)
 	if err != nil {
 		writeError(c, relayStatus(err), "open permission failed", err.Error())
 		return
@@ -103,7 +167,10 @@ func (s *Server) handleOpenSessionPermission(c *rux.Context) {
 }
 
 func (s *Server) handleResolveSessionPermission(c *rux.Context) {
-	if !s.relayReady(c) || !s.permissionCallerIsOwner(c, c.Param("sid"), "resolve permission") {
+	if !s.relayReady(c) {
+		return
+	}
+	if _, ok := s.permissionCallerIsOwner(c, c.Param("sid"), "resolve permission"); !ok {
 		return
 	}
 	var body resolvePermissionReq
@@ -143,7 +210,9 @@ func (s *Server) handleAnswerSessionPermission(c *rux.Context) {
 	}
 	d, err := s.relay.AnswerPermissionIf(c.Param("sid"), c.Param("id"), body.Answer, decisionAnswerer(c), body.Expect)
 	if err != nil {
-		if s.staleOr(c, err, "answer permission", "") {
+		if errors.Is(err, jobstore.ErrStaleCard) {
+			fp := jobstore.DecisionFingerprint(d)
+			s.writeStaleCardDetail(c, "answer permission", fp, d.State, d.AnsweredBy)
 			return
 		}
 		writeError(c, relayStatus(err), "answer permission failed", err.Error())
