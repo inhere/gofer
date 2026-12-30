@@ -1,0 +1,719 @@
+{
+  "artifact_type": "review_ledger",
+  "schema_version": "2.2.0",
+  "candidate_progression": "DOCUMENT_REVISION",
+  "candidate": {
+    "git_root": "<WP>/inhere-tools/gofer",
+    "commit": "fedcb41a1fc09c4fcdc98c8057555de17197d88c",
+    "subject_path": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+    "document_revision": "0.1"
+  },
+  "author_id": "antigravity-coordinator",
+  "required_rounds": [
+    1
+  ],
+  "required_sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+  ],
+  "required_axes": [
+    "Standards/Governance",
+    "Spec/Executability"
+  ],
+  "dependency_edges": [
+    {
+      "from": "范围与非目标",
+      "to": "总体方案"
+    },
+    {
+      "from": "总体方案",
+      "to": "架构"
+    },
+    {
+      "from": "总体方案",
+      "to": "关键流程"
+    },
+    {
+      "from": "架构",
+      "to": "安全、数据、运维与回滚"
+    },
+    {
+      "from": "关键流程",
+      "to": "安全、数据、运维与回滚"
+    },
+    {
+      "from": "决策",
+      "to": "结论与人工计划 Gate"
+    }
+  ],
+  "global_invariants": [
+    "zero-db-schema-migration",
+    "no-job-sessionrelay-import-cycle",
+    "allow-persistent-guard-cannot-be-bypassed",
+    "shadow-mode-never-mutates-outcome",
+    "no-notification-spam-on-enforce-hit",
+    "atomic-stale-card-optimistic-lock"
+  ],
+  "receipts": [
+    {
+      "round": 1,
+      "candidate": {
+        "git_root": "<WP>/inhere-tools/gofer",
+        "commit": "fedcb41a1fc09c4fcdc98c8057555de17197d88c",
+        "subject_path": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "document_revision": "0.1"
+      },
+      "axis": "Standards/Governance",
+      "reviewer_id": "standards-governance-reviewer",
+      "session_id": "89141334-41e7-4f60-a6f2-6b00830116d6",
+      "author_id": "antigravity-coordinator",
+      "coordinator_relationship": "INDEPENDENT",
+      "actual_read_scope": [
+        "AGENTS.md",
+        "docs/design/2026-10-12-decision-hooks-design.md",
+        "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "internal/client/client.go",
+        "internal/client/session.go",
+        "internal/client/session_permission.go",
+        "internal/commands/flagreset_test.go",
+        "internal/commands/tool.go",
+        "internal/config/decision_hooks.go",
+        "internal/config/editable.go",
+        "internal/config/exec_write.go",
+        "internal/config/model.go",
+        "internal/hookrelay/permission.go",
+        "internal/httpapi/authz_routes.go",
+        "internal/httpapi/config_exec_handler.go",
+        "internal/httpapi/config_handler.go",
+        "internal/httpapi/decision_handler.go",
+        "internal/httpapi/interaction_handler.go",
+        "internal/httpapi/respond.go",
+        "internal/httpapi/session_handler.go",
+        "internal/httpapi/session_permission_handler.go",
+        "internal/httpapi/stale_card.go",
+        "internal/job/adopt.go",
+        "internal/job/approval.go",
+        "internal/job/decision_hooks.go",
+        "internal/job/interaction.go",
+        "internal/job/interaction_ext.go",
+        "internal/job/remote_interaction.go",
+        "internal/job/service.go",
+        "internal/jobstore/card_fingerprint.go",
+        "internal/jobstore/decisions.go",
+        "internal/runner/acp/runner.go",
+        "internal/sessionrelay/permission.go",
+        "internal/sessionrelay/service.go"
+      ],
+      "scope_evidence": {
+        "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+        "source_report": "docs/review/decision-hooks-d2-d3/standards-review.md",
+        "source_report_commit_oid": "4d752982702a8b61cbe428cf40461bb7a521fbb4",
+        "source_report_blob_oid": "21ed5942e12e455ded9dec1465508ad37a10a0f5",
+        "direct_repo_paths": [
+          "AGENTS.md",
+          "docs/design/2026-10-12-decision-hooks-design.md",
+          "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+          "internal/client/client.go",
+          "internal/client/session.go",
+          "internal/client/session_permission.go",
+          "internal/commands/flagreset_test.go",
+          "internal/commands/tool.go",
+          "internal/config/decision_hooks.go",
+          "internal/config/editable.go",
+          "internal/config/exec_write.go",
+          "internal/config/model.go",
+          "internal/hookrelay/permission.go",
+          "internal/httpapi/authz_routes.go",
+          "internal/httpapi/config_exec_handler.go",
+          "internal/httpapi/config_handler.go",
+          "internal/httpapi/decision_handler.go",
+          "internal/httpapi/interaction_handler.go",
+          "internal/httpapi/respond.go",
+          "internal/httpapi/session_handler.go",
+          "internal/httpapi/session_permission_handler.go",
+          "internal/httpapi/stale_card.go",
+          "internal/job/adopt.go",
+          "internal/job/approval.go",
+          "internal/job/decision_hooks.go",
+          "internal/job/interaction.go",
+          "internal/job/interaction_ext.go",
+          "internal/job/remote_interaction.go",
+          "internal/job/service.go",
+          "internal/jobstore/card_fingerprint.go",
+          "internal/jobstore/decisions.go",
+          "internal/runner/acp/runner.go",
+          "internal/sessionrelay/permission.go",
+          "internal/sessionrelay/service.go"
+        ],
+        "expanded_repo_manifests": [],
+        "external_inputs": []
+      },
+      "sections": [
+        "修订记录",
+        "背景与目标",
+        "名词",
+        "范围与非目标",
+        "已确认事实与规范",
+        "总体方案",
+        "架构",
+        "关键流程",
+        "安全、数据、运维与回滚",
+        "决策",
+        "待确认事项",
+        "结论与人工计划 Gate"
+      ],
+      "dependency_edges": [
+        {
+          "from": "范围与非目标",
+          "to": "总体方案"
+        },
+        {
+          "from": "总体方案",
+          "to": "架构"
+        },
+        {
+          "from": "总体方案",
+          "to": "关键流程"
+        },
+        {
+          "from": "架构",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "关键流程",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "决策",
+          "to": "结论与人工计划 Gate"
+        }
+      ],
+      "global_invariants": [
+        "zero-db-schema-migration",
+        "no-job-sessionrelay-import-cycle",
+        "allow-persistent-guard-cannot-be-bypassed",
+        "shadow-mode-never-mutates-outcome",
+        "no-notification-spam-on-enforce-hit",
+        "atomic-stale-card-optimistic-lock"
+      ],
+      "findings": [
+        {
+          "finding_id": "STD-01",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:111,155-161,199-201; internal/config/decision_hooks.go:142-146; internal/job/decision_hooks.go:132-140,331-355,470-486",
+          "impact": "[SECURITY] 混合 hook 写 on_error: ask 可击穿 job.submit/job.deliver 拦截，且 D2/D3 允许 on_error: allow 使 hook 故障或越界持久化放行反被自动放行。",
+          "recommendation": "任何含 job.submit/job.deliver 的 hook 禁止显式写 on_error: ask；任何含 job.interaction/session.permission 的 hook 禁止配置 on_error: allow；allow_persistent 越界永不转为自动放行。",
+          "core_acceptance": "D-02 与 SR1301 要求默认禁止自动持久化放行且故障/越界安全退回人工或拒绝。",
+          "necessary_causal_chain": [
+            "照设计 §1-§3 实施 on_error 校验与越界处理",
+            "混合挂载 [job.submit, job.interaction] 配 on_error: ask 在 submit 故障时静默放行，或 D3 配 on_error: allow 在故障/越权返回持久化选项时自动批准工具执行",
+            "安全越权放行，核心验收失败"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/config/decision_hooks.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "authority"
+          ]
+        },
+        {
+          "finding_id": "STD-02",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:40,102,110,160,201; internal/job/decision_hooks.go:316-360,443-490",
+          "impact": "[BUG] mode: shadow 允许配在任意 points 上，但未覆盖 D1 (job.submit/job.deliver)，导致 D1 试跑静默按 enforce 真实拒绝或改写任务。",
+          "recommendation": "在 decideSubmit/decideDeliver 同步支持 mode: shadow（或在配置校验中明确禁止 D1 使用 shadow），并确保 shadow 下出错不生效。",
+          "core_acceptance": "用户可见目标与名词表承诺 mode: shadow 只记录不改变实际执行结果。",
+          "necessary_causal_chain": [
+            "照文档实施，配置校验放行 D1 使用 mode: shadow 且未改 decideSubmit/decideDeliver",
+            "运维在 job.submit/job.deliver 或多点复用 hook 上开启 mode: shadow 试跑",
+            "运行时直接按 enforce 拦截或改写生产任务，用户可见结果错误"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/job/decision_hooks.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "STD-03",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:196,226,303; internal/sessionrelay/permission.go:192-235; internal/httpapi/session_permission_handler.go:88-107",
+          "impact": "[SECURITY] D3 入口直接信任客户端脱敏并在服务端清洗/会话状态校验前调用 DecideSessionPermission，直调 API 可把明文凭据注入 hook 或对已接管/已结束会话写权限记录。",
+          "recommendation": "在 sessionrelay 抽离公共服务端入参校验、二次脱敏（redactPermissionText+clip+maxSuggestions=4）与会话准入守卫，在 DecideSessionPermission 前强制执行。",
+          "core_acceptance": "SR1301（入参校验与秘密不进日志/输出）及设计 §安全凭据不外泄。",
+          "necessary_causal_chain": [
+            "照文档在 handleOpenSessionPermission 先调 DecideSessionPermission 而不做服务端二次脱敏和会话准入检查",
+            "直调 HTTP API 传入未脱敏凭据、超大 suggestions 或对 SessionHandedOff/SessionEnded 会话发请求",
+            "明文凭据进入 hook stdin/脚本日志或破坏会话状态不变量，违反 SR1301"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/sessionrelay/permission.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "authority"
+          ]
+        },
+        {
+          "finding_id": "STD-04",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:58,63,245,269-271,306,325; internal/jobstore/decisions.go:20-23,221-225; internal/job/approval.go:41-43; internal/sessionrelay/service.go:607,777-783",
+          "impact": "[BUG] D3 Decision.State 大小写与 InsertDecision 硬编码 NULL 冲突；D2 approvalSink 仍无条件触发 OnRaised 通知；D3 heartbeat 提前发 NotifySessionAttention 且未恢复 SessionRunning。",
+          "recommendation": "统一 D3 响应使用大写 ANSWERED/ASK 并增单语句已答写入；approvalSink 仅在 InteractionPending 时调 OnRaised；有 session.permission hook 时抑制 PermissionRequest 心跳提前发通知并由 RecordHookPermission 保持/恢复 SessionRunning。",
+          "core_acceptance": "D2/D3 命中 enforce 自动放行/拒绝时首包关闭弹窗且不发送待答通知。",
+          "necessary_causal_chain": [
+            "照文档实施小写 state/调 InsertDecision 且不改 approvalSink.OnRaised 与 PermissionRequest 心跳通知",
+            "D3 写库报错或首包已答识别失败，且 D2/D3 自动放行仍触发审批通知并让会话卡在 needs_attention",
+            "自动放行失效或持续制造通知风暴，核心验收失败"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/jobstore/decisions.go",
+            "internal/job/approval.go",
+            "internal/sessionrelay/service.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state",
+            "interface"
+          ]
+        },
+        {
+          "finding_id": "STD-05",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:216-231; internal/job/decision_hooks.go (637L), internal/job/interaction.go (800L), internal/httpapi/config_handler.go (935L), internal/httpapi/session_handler.go (1585L)",
+          "impact": "未按 GR104 规划拆分会导致 decision_hooks.go 超 1000 行阻断提交，且 handleOpenSessionPermission 有偏离 G021 入口薄风险。",
+          "recommendation": "在代码组织一节明确拆分 decision_hooks_interaction.go 与 decision_hooks_permission.go，控制既有大文件增量并将清洗/超时预算下沉到领域层。"
+        },
+        {
+          "finding_id": "STD-06",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:211-212,287; internal/httpapi/respond.go:16-25; internal/httpapi/stale_card.go:21-23; internal/sessionrelay/permission.go:318-346",
+          "impact": "409 stale_card 字段实际在 errorBody.params 而非顶层；sessionrelay.AnswerPermissionIf 当前实为锁外 GetDecision + AnswerDecision，仍存在 TOCTOU 窗口。",
+          "recommendation": "明确将 fingerprint/status/answered_by 写入 errorBody.params，并将 sessionrelay.AnswerPermissionIf 切换到 store.AnswerDecisionIf 闭合竞态。"
+        },
+        {
+          "finding_id": "STD-07",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": false,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md:60,70-71,111-113,182,226-228; internal/client/client.go:2848; internal/config/exec_write.go:128-160",
+          "impact": "符号名偏差、多点配置只读视图 on_error 展示不清、缺 D2 include_internal 与 config.exec.write 校验说明，漏记 G058/G053/GR109 及 G046 示例脱敏。",
+          "recommendation": "校准 client.AgentSession/client.SessionPermission 名称，补充多点视图口径、include_internal、config.exec.write 与 G058/G053/GR109/G046 要求。"
+        }
+      ],
+      "verdict": "BLOCKED"
+    },
+    {
+      "round": 1,
+      "candidate": {
+        "git_root": "<WP>/inhere-tools/gofer",
+        "commit": "fedcb41a1fc09c4fcdc98c8057555de17197d88c",
+        "subject_path": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "document_revision": "0.1"
+      },
+      "axis": "Spec/Executability",
+      "reviewer_id": "spec-executability-reviewer",
+      "session_id": "e01ee8b0-6c93-4aab-aeb1-7ce074d20651",
+      "author_id": "antigravity-coordinator",
+      "coordinator_relationship": "INDEPENDENT",
+      "actual_read_scope": [
+        "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+        "docs/reference/http-api.md",
+        "docs/runbook/decision-hooks.md",
+        "hooks/claude.settings.json",
+        "internal/client/client.go",
+        "internal/client/session_permission.go",
+        "internal/commands/hook.go",
+        "internal/commands/tool.go",
+        "internal/config/decision_hooks.go",
+        "internal/config/editable.go",
+        "internal/config/exec_write.go",
+        "internal/hookrelay/install.go",
+        "internal/hookrelay/permission.go",
+        "internal/hookrelay/question.go",
+        "internal/hookrelay/run.go",
+        "internal/httpapi/card_fingerprint_cards_test.go",
+        "internal/httpapi/card_fingerprint_test.go",
+        "internal/httpapi/config_exec_handler.go",
+        "internal/httpapi/config_handler.go",
+        "internal/httpapi/decision_handler.go",
+        "internal/httpapi/interaction_handler.go",
+        "internal/httpapi/respond.go",
+        "internal/httpapi/session_handler.go",
+        "internal/httpapi/session_permission_handler.go",
+        "internal/httpapi/session_permission_test.go",
+        "internal/httpapi/stale_card.go",
+        "internal/i18n/lang/zh-CN/err.ini",
+        "internal/job/adopt.go",
+        "internal/job/approval.go",
+        "internal/job/decision_hooks.go",
+        "internal/job/events.go",
+        "internal/job/execute.go",
+        "internal/job/interaction.go",
+        "internal/job/interaction_ext.go",
+        "internal/job/model.go",
+        "internal/job/remote_interaction.go",
+        "internal/job/service.go",
+        "internal/jobstore/card_fingerprint.go",
+        "internal/jobstore/decisions.go",
+        "internal/runner/acp/runner.go",
+        "internal/runner/peerhttp/runner.go",
+        "internal/runner/worker/runner.go",
+        "internal/sessionrelay/permission.go",
+        "internal/sessionrelay/service.go",
+        "internal/today/cards.go",
+        "internal/worker/client.go",
+        "internal/worker/dispatch.go",
+        "internal/wshub/hub.go",
+        "internal/wshub/sink.go",
+        "web/src/api/client.ts",
+        "web/src/api/errorText.ts",
+        "web/src/api/types.ts",
+        "web/src/components/InteractionCard.vue",
+        "web/src/components/SessionDrawer.vue",
+        "web/src/components/SessionPermissionPrompt.vue",
+        "web/src/store/today.ts",
+        "web/src/utils/eventMeta.ts",
+        "web/src/utils/sessionPermissionCard.ts",
+        "web/src/views/Config.vue"
+      ],
+      "scope_evidence": {
+        "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+        "source_report": "docs/review/decision-hooks-d2-d3/spec-review.md",
+        "source_report_commit_oid": "4d752982702a8b61cbe428cf40461bb7a521fbb4",
+        "source_report_blob_oid": "75a579bc50e53f6ab38aff3ebdbad2c3f7380117",
+        "direct_repo_paths": [
+          "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+          "docs/reference/http-api.md",
+          "docs/runbook/decision-hooks.md",
+          "hooks/claude.settings.json",
+          "internal/client/client.go",
+          "internal/client/session_permission.go",
+          "internal/commands/hook.go",
+          "internal/commands/tool.go",
+          "internal/config/decision_hooks.go",
+          "internal/config/editable.go",
+          "internal/config/exec_write.go",
+          "internal/hookrelay/install.go",
+          "internal/hookrelay/permission.go",
+          "internal/hookrelay/question.go",
+          "internal/hookrelay/run.go",
+          "internal/httpapi/card_fingerprint_cards_test.go",
+          "internal/httpapi/card_fingerprint_test.go",
+          "internal/httpapi/config_exec_handler.go",
+          "internal/httpapi/config_handler.go",
+          "internal/httpapi/decision_handler.go",
+          "internal/httpapi/interaction_handler.go",
+          "internal/httpapi/respond.go",
+          "internal/httpapi/session_handler.go",
+          "internal/httpapi/session_permission_handler.go",
+          "internal/httpapi/session_permission_test.go",
+          "internal/httpapi/stale_card.go",
+          "internal/i18n/lang/zh-CN/err.ini",
+          "internal/job/adopt.go",
+          "internal/job/approval.go",
+          "internal/job/decision_hooks.go",
+          "internal/job/events.go",
+          "internal/job/execute.go",
+          "internal/job/interaction.go",
+          "internal/job/interaction_ext.go",
+          "internal/job/model.go",
+          "internal/job/remote_interaction.go",
+          "internal/job/service.go",
+          "internal/jobstore/card_fingerprint.go",
+          "internal/jobstore/decisions.go",
+          "internal/runner/acp/runner.go",
+          "internal/runner/peerhttp/runner.go",
+          "internal/runner/worker/runner.go",
+          "internal/sessionrelay/permission.go",
+          "internal/sessionrelay/service.go",
+          "internal/today/cards.go",
+          "internal/worker/client.go",
+          "internal/worker/dispatch.go",
+          "internal/wshub/hub.go",
+          "internal/wshub/sink.go",
+          "web/src/api/client.ts",
+          "web/src/api/errorText.ts",
+          "web/src/api/types.ts",
+          "web/src/components/InteractionCard.vue",
+          "web/src/components/SessionDrawer.vue",
+          "web/src/components/SessionPermissionPrompt.vue",
+          "web/src/store/today.ts",
+          "web/src/utils/eventMeta.ts",
+          "web/src/utils/sessionPermissionCard.ts",
+          "web/src/views/Config.vue"
+        ],
+        "expanded_repo_manifests": [],
+        "external_inputs": []
+      },
+      "sections": [
+        "修订记录",
+        "背景与目标",
+        "名词",
+        "范围与非目标",
+        "已确认事实与规范",
+        "总体方案",
+        "架构",
+        "关键流程",
+        "安全、数据、运维与回滚",
+        "决策",
+        "待确认事项",
+        "结论与人工计划 Gate"
+      ],
+      "dependency_edges": [
+        {
+          "from": "范围与非目标",
+          "to": "总体方案"
+        },
+        {
+          "from": "总体方案",
+          "to": "架构"
+        },
+        {
+          "from": "总体方案",
+          "to": "关键流程"
+        },
+        {
+          "from": "架构",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "关键流程",
+          "to": "安全、数据、运维与回滚"
+        },
+        {
+          "from": "决策",
+          "to": "结论与人工计划 Gate"
+        }
+      ],
+      "global_invariants": [
+        "zero-db-schema-migration",
+        "no-job-sessionrelay-import-cycle",
+        "allow-persistent-guard-cannot-be-bypassed",
+        "shadow-mode-never-mutates-outcome",
+        "no-notification-spam-on-enforce-hit",
+        "atomic-stale-card-optimistic-lock"
+      ],
+      "findings": [
+        {
+          "finding_id": "SPEC-01",
+          "severity": "BLOCKER",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(2),§总体方案(2),§关键流程(1); internal/wshub/hub.go:844-854; internal/wshub/sink.go:18-35; internal/job/remote_interaction.go:24-47; internal/job/adopt.go:417-451; internal/runner/worker/runner.go:1295-1350",
+          "impact": "[BUG] 远程 worker 在 wshub 单连接读循环同步跑 hook 会冻结连接/触发 45s 断连；且 hub→worker 无 cancel 协议，reject 回退 cancelled 导致 worker 永久挂起或被 on_timeout: allow 反向放行。",
+          "recommendation": "将远程 injectInteraction 的 hook 裁决异步移出 wshub 读循环（带单飞去重与终态保护）；当 reject 无法映射到显式非持久化拒绝选项时在远程路径（或统一）退回 ask，绝不静默落 cancelled。",
+          "core_acceptance": "D2 统一接入本地与远程 worker 交互，reject 生效拒绝且不阻塞 worker 连接。",
+          "necessary_causal_chain": [
+            "照文档在 injectInteraction 同步运行最长 30s 的 hook，并对无显式拒绝项的 reject 落 cancelled",
+            "wshub 单连接读循环被阻塞导致并发作业卡顿/断连，且 worker 侧收不到取消帧在超时后按 on_timeout: allow 放行被拒工具",
+            "核心验收失败且造成策略绕过/worker 掉线"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/job/remote_interaction.go",
+            "internal/job/adopt.go",
+            "internal/runner/worker/runner.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "SPEC-02",
+          "severity": "BLOCKER",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(3),§关键流程(2); internal/hookrelay/permission.go:467-504; internal/sessionrelay/service.go:607-608,778-784; internal/sessionrelay/permission.go:262-264",
+          "impact": "[BUG] PermissionRequest 心跳在 hook 执行前即置 needs_attention 并推 NotifySessionAttention；命中后未恢复 SessionRunning；慢 hook 期间终端按 Esc 退出可能遗留孤儿 OPEN 卡。",
+          "recommendation": "有启用 session.permission hook 时抑制 PermissionRequest 心跳提前置态与通知，改由真正 OpenPermission/回退时触发；RecordHookPermission 维持/恢复 SessionRunning；透传并检查 c.Req.Context() 防止客户端断开后建孤儿卡。",
+          "core_acceptance": "D3 命中自动放行/拒绝不发通知且终端取消不留孤儿卡。",
+          "necessary_causal_chain": [
+            "照文档先发 PermissionRequest 心跳再调 permissions，且不处理心跳通知、状态恢复与请求取消检测",
+            "自动放行仍在心跳阶段推通知、自动拒绝让会话卡在 needs_attention、慢 hook 时按 Esc 泄漏孤儿 OPEN 卡",
+            "直接违背 D3 核心用户体验验收"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/sessionrelay/service.go",
+            "internal/sessionrelay/permission.go",
+            "internal/httpapi/session_permission_handler.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "SPEC-03",
+          "severity": "BLOCKER",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(3),§总体方案(3),§关键流程(2),§待确认事项; internal/jobstore/decisions.go:21-24,193-199,225-232; internal/httpapi/decision_handler.go:22-79",
+          "impact": "[DATA] jobstore.InsertDecision 硬编码 answer/answered_at/answered_by=NULL 且只接受大写状态；文档混写 state=\"answered\"/status=ask/{state:\"ask\"}；D3 shadow 审计事件未定义。",
+          "recommendation": "新增 jobstore.InsertAnsweredDecision 原子写入已答行；统一接口响应使用大写 state: ANSWERED/OPEN/ASK；定义独立审计事件 session.permission_hook_shadow。",
+          "core_acceptance": "D3 命中 enforce 零 schema 变更持久化已答记录并在首包返回给 hookrelay 输出 PermissionJSON。",
+          "necessary_causal_chain": [
+            "照文档调现有 InsertDecision 且未统一 state 大小写与响应结构",
+            "写库报错或写入 answer/answered_by=NULL 损坏行，hookrelay 无法解析响应",
+            "终端授权自动应答彻底失效，核心数据与协议验收失败"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/jobstore/decisions.go",
+            "internal/sessionrelay/permission.go",
+            "internal/httpapi/session_permission_handler.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "interface"
+          ]
+        },
+        {
+          "finding_id": "SPEC-04",
+          "severity": "BLOCKER",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §名词,§总体方案(1)-(3),§关键流程(1); internal/config/decision_hooks.go:24-27,145-149; internal/job/decision_hooks.go:130-138,370-417,523-563",
+          "impact": "[SECURITY] D2/D3 放行 on_error: allow 导致故障或越权 allow_persistent 反被放行；混合点写 on_error: ask 绕过 D1；D1 缺 mode: shadow；流程(1) 把 shadow 放在输出校验之前且未保证出错不生效。",
+          "recommendation": "禁止含 D2/D3 配 on_error: allow、含 D1 显式配 on_error: ask；全点统一支持 mode: shadow；先完成输出与护栏校验再分支 shadow，保证 shadow 下结果或错误永不生效。",
+          "core_acceptance": "allow_persistent 不可被错误路径绕过，shadow 校验输出但不改变执行结果。",
+          "necessary_causal_chain": [
+            "照文档实现配置校验与流程图",
+            "on_error: allow 将脚本崩溃或越权持久化放行转为自动允许，D1 shadow 静默按 enforce 拦截，shadow 出错按 on_error: deny 误拒绝",
+            "直接违反安全边界与 shadow 核心承诺"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/config/decision_hooks.go",
+            "internal/job/decision_hooks.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "authority"
+          ]
+        },
+        {
+          "finding_id": "SPEC-05",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §总体方案(4),§关键流程(3); internal/httpapi/card_fingerprint_cards_test.go:308-329; internal/httpapi/stale_card.go:19-33; internal/httpapi/respond.go:15-26; web/src/store/today.ts:241-246",
+          "impact": "[BUG] AnswerInteractionIf 遗漏已驱逐/终态作业的 expect 校验将破坏既有回归测试；409 stale_card 字段应在 errorBody.params 而非顶层，且前端 today.ts 当前丢弃 errParams。",
+          "recommendation": "AnswerInteractionIf 在 entry==nil&&expect!=\"\" 时回退查 DB 交互指纹，锁内先比指纹再判 IsTerminal；writeStaleCard 将 status/answered_by 写入 params；前端 today.ts 消费 errParams 提示处理者。",
+          "core_acceptance": "旧卡片误点原子返回 409 stale_card 并提示处理者，且既有回归测试全绿。",
+          "necessary_causal_chain": [
+            "照文档仅在 entry.mu 锁内校验 expect 且把新字段放顶层 JSON",
+            "既有单测 TestInteractionAnswerChecksTheCardFingerprint 失败、终态旧卡误报 404/terminal，前端 ApiError.errParams 读不到 answered_by",
+            "核心防过期锁验收与回归测试失败"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/job/interaction.go",
+            "internal/httpapi/stale_card.go",
+            "web/src/store/today.ts"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "interface",
+            "state"
+          ]
+        },
+        {
+          "finding_id": "SPEC-06",
+          "severity": "HIGH",
+          "disposition": "CORE_BLOCKING",
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(2),§关键流程(1),§决策 D-05; internal/job/approval.go:25-58; internal/runner/acp/runner.go:1118-1166",
+          "impact": "[BUG] approvalSink.RequestApproval 无条件调用 req.OnRaised 仍发送 job.permission_requested 通知；acp/runner.go 硬编码 auto: false 将 hook 放行错记为人工审批。",
+          "recommendation": "approvalSink 仅在 it.Status == InteractionPending 时调用 req.OnRaised，并透传 Auto 标志（或识别 hook: 前缀）让 askApprover 准确记录 auto: true。",
+          "core_acceptance": "D2 enforce 自动放行时不推审批通知并准确归因为 hook 自动应答。",
+          "necessary_causal_chain": [
+            "照文档只改 CreateInteraction 不改 approvalSink 与 askApprover",
+            "本地 ACP 每次被 hook 自动放行仍发出 job.permission_requested 通知且 acp.jsonl 标为 auto: false 人工审批",
+            "核心防通知噪声与审计归因验收失败"
+          ],
+          "minimal_owner": [
+            "docs/design/2026-12-30-decision-hooks-d2-d3-design.md",
+            "internal/job/approval.go",
+            "internal/runner/acp/runner.go"
+          ],
+          "deletion_alternative": "FAIL",
+          "scope_effect": [
+            "state"
+          ]
+        },
+        {
+          "finding_id": "SPEC-07",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §总体方案(2); internal/job/service.go:449-560; internal/job/model.go:775; internal/job/interaction.go:180-182; internal/job/interaction_ext.go:88-107",
+          "impact": "jobEntry 无 ctx、JobResult 无 Kind、multi: true 与空 options 的 confirmation 边界未定义。",
+          "recommendation": "明确基于 entry.done 派生 hook ctx、校准 job 快照字段与 include_internal、跳过 multi: true、对空 options confirmation 补 yes/no 或跳过并统一以 Value/ID 落库。"
+        },
+        {
+          "finding_id": "SPEC-08",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(3),§总体方案(3),§架构,§待确认事项; internal/httpapi/session_handler.go:254,349,960; internal/client/session_permission.go:18; internal/client/client.go:142",
+          "impact": "协议类型名与源码不符、has_permission_hooks 未按 ProjectKey 过滤、D3 多 hook 总预算 20s 未设为硬上限（易撞 30s client 超时）。",
+          "recommendation": "校准类型名与 session.cwd/suggestions.index，按 ProjectKey 过滤 has_permission_hooks，将 20s 硬总预算写入规范并逐 hook 递减传递。"
+        },
+        {
+          "finding_id": "SPEC-09",
+          "severity": "MEDIUM",
+          "disposition": "CORE_CORRECTIVE",
+          "user_visible_effect": true,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(4)(5),§架构; web/src/views/Config.vue:1986; web/src/utils/eventMeta.ts:260-265; internal/job/decision_hooks.go:595-645; docs/runbook/decision-hooks.md",
+          "impact": "Config.vue 将 on_error: ask 错显为拒绝，eventMeta.ts 将 reject/ask/shadow 错显为放行，TryDecisionHook 无法离线校验 option_id/allow_persistent，漏列主手册 decision-hooks.md。",
+          "recommendation": "明确改造 Config.vue、eventMeta.ts、TryDecisionHook 输入解析与 DecisionTrial，并补列 docs/runbook/decision-hooks.md 与统一 config.exec.write 描述。"
+        },
+        {
+          "finding_id": "SPEC-10",
+          "severity": "LOW",
+          "disposition": "DEFERRED_ENHANCEMENT",
+          "user_visible_effect": true,
+          "evidence": "docs/design/2026-12-30-decision-hooks-d2-d3-design.md §范围(3),§安全/数据; internal/httpapi/session_handler.go:730-750; web/src/components/SessionDrawer.vue:1360-1390",
+          "impact": "高频自动放行写入 plan_decisions 可能挤占会话抽屉默认 limit=10 历史记录。",
+          "recommendation": "记为后续增强（抽屉侧折叠或分流自动放行记录），不阻塞本设计落地。"
+        }
+      ],
+      "verdict": "BLOCKED"
+    }
+  ],
+  "open_core_blockers": [
+    "STD-01",
+    "STD-02",
+    "STD-03",
+    "STD-04",
+    "SPEC-01",
+    "SPEC-02",
+    "SPEC-03",
+    "SPEC-04",
+    "SPEC-05",
+    "SPEC-06"
+  ],
+  "status": "BLOCKED"
+}
