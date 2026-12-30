@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/inhere/gofer/internal/util"
@@ -231,6 +232,93 @@ func (s *Store) InsertDecision(d *PlanDecision) error {
 		d.AskKey, d.AskScope, d.RepeatCount); err != nil {
 		return fmt.Errorf("jobstore: insert decision %q: %w", d.ID, err)
 	}
+	return nil
+}
+
+// InsertAnsweredDecision persists a decision that is already answered (a hook
+// auto-answer or an allow_permission record), in ONE parameterised INSERT: it
+// writes answer, state='ANSWERED', answered_at and answered_by together with
+// every other column, so no transient OPEN row ever exists (zero schema change).
+// It mirrors InsertDecision for ID generation, timeout clamp, empty OptionsJSON
+// normalisation, NULL-able columns and repeated-ask bookkeeping.
+func (s *Store) InsertAnsweredDecision(d *PlanDecision) error {
+	inserted := false
+	defer func() { // after the unlock below
+		if inserted {
+			s.emit(Change{Kind: ChangeDecision})
+		}
+	}()
+	if d == nil {
+		return errors.New("jobstore: InsertAnsweredDecision: nil decision")
+	}
+	if strings.TrimSpace(d.Title) == "" {
+		return errors.New("jobstore: InsertAnsweredDecision: empty title")
+	}
+	if strings.TrimSpace(d.Question) == "" {
+		return errors.New("jobstore: InsertAnsweredDecision: empty question")
+	}
+	if strings.TrimSpace(d.Answer) == "" {
+		return errors.New("jobstore: InsertAnsweredDecision: empty answer")
+	}
+	if strings.TrimSpace(d.AnsweredBy) == "" {
+		return errors.New("jobstore: InsertAnsweredDecision: empty answered_by")
+	}
+	if strings.TrimSpace(d.ID) == "" {
+		d.ID = util.ShortID("dec-", time.Now())
+	}
+	switch {
+	case d.TimeoutSec <= 0:
+		d.TimeoutSec = DefaultDecisionTimeoutSec
+	case d.TimeoutSec < MinDecisionTimeoutSec:
+		d.TimeoutSec = MinDecisionTimeoutSec
+	case d.TimeoutSec > MaxDecisionTimeoutSec:
+		d.TimeoutSec = MaxDecisionTimeoutSec
+	}
+	if d.OptionsJSON == "[]" {
+		d.OptionsJSON = ""
+	}
+	d.State = DecisionAnswered
+	if d.AskedAt == 0 {
+		d.AskedAt = s.unixNow()
+	}
+	if d.AnsweredAt == 0 {
+		d.AnsweredAt = s.unixNow()
+	}
+	var planID, options, sessionID, kind, detail any
+	if d.PlanID != "" {
+		planID = d.PlanID
+	}
+	if d.OptionsJSON != "" {
+		options = d.OptionsJSON
+	}
+	if d.SessionID != "" {
+		sessionID = d.SessionID
+	}
+	if d.Kind != "" {
+		kind = d.Kind
+	}
+	if d.Detail != "" {
+		detail = d.Detail
+	}
+	needsReply := 0
+	if d.NeedsReply {
+		needsReply = 1
+	}
+	d.AskKey = NormalizeAskKey(d.AskKey)
+	if d.AskKey != "" && d.RepeatCount < 1 {
+		d.RepeatCount = 1
+	}
+	const q = `INSERT INTO plan_decisions
+  (id, plan_id, title, question, options_json, answer, state, timeout_sec, asked_at, answered_at, answered_by, session_id, kind, detail, needs_reply, ask_key, ask_scope, repeat_count)
+  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if _, err := s.db.Exec(q, d.ID, planID, d.Title, d.Question, options,
+		d.Answer, d.State, d.TimeoutSec, d.AskedAt, d.AnsweredAt, d.AnsweredBy,
+		sessionID, kind, detail, needsReply, d.AskKey, d.AskScope, d.RepeatCount); err != nil {
+		return fmt.Errorf("jobstore: insert answered decision %q: %w", d.ID, err)
+	}
+	inserted = true
 	return nil
 }
 

@@ -201,3 +201,91 @@ func TestDecisionAnswerExpireRace(t *testing.T) {
 		assert.Eq(t, "", got.Answer)
 	}
 }
+
+func TestInsertAnsweredDecision(t *testing.T) {
+	s := openTest(t)
+	var changes []Change
+	s.SetChangeHook(func(c Change) { changes = append(changes, c) })
+
+	// nil pointer rejected.
+	assert.Err(t, s.InsertAnsweredDecision(nil))
+
+	// Empty title / question / answer / answered_by rejected (whitespace only too).
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Question: "q", Answer: "a", AnsweredBy: "hook:auto-perm"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "t", Answer: "a", AnsweredBy: "hook:auto-perm"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "t", Question: "q", AnsweredBy: "hook:auto-perm"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "t", Question: "q", Answer: "a"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "  ", Question: "q", Answer: "a", AnsweredBy: "hook:auto-perm"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "t", Question: " ", Answer: "a", AnsweredBy: "hook:auto-perm"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "t", Question: "q", Answer: " ", AnsweredBy: "hook:auto-perm"}))
+	assert.Err(t, s.InsertAnsweredDecision(&PlanDecision{Title: "t", Question: "q", Answer: "a", AnsweredBy: "  "}))
+	assert.Len(t, changes, 0)
+
+	// Auto ID + AskedAt/AnsweredAt stamped, State forced to ANSWERED; one INSERT.
+	d := PlanDecision{
+		Title: "Allow Bash?", Question: "run ls?", Answer: "allow", AnsweredBy: "hook:auto-perm",
+		SessionID: "sid-1", Kind: DecisionKindPermission, TimeoutSec: 60,
+		OptionsJSON: "[]", NeedsReply: true, AskKey: "k1",
+	}
+	assert.NoErr(t, s.InsertAnsweredDecision(&d))
+	assert.True(t, strings.HasPrefix(d.ID, "dec-"))
+	if !regexp.MustCompile(`^dec-[0-9]{10}-[0-9a-f]{6}$`).MatchString(d.ID) {
+		t.Fatalf("generated decision id = %q, want dec-<10 digits>-<6 hex> (short ids)", d.ID)
+	}
+	assert.Eq(t, DecisionAnswered, d.State)
+	assert.True(t, d.AskedAt > 0)
+	assert.True(t, d.AnsweredAt > 0)
+	assert.Eq(t, "", d.OptionsJSON)
+
+	// ChangeDecision broadcast fired once for the successful insert.
+	assert.Len(t, changes, 1)
+	assert.Eq(t, ChangeDecision, changes[0].Kind)
+
+	// Read back the full row.
+	got, ok, err := s.GetDecision(d.ID)
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+	assert.Eq(t, d.ID, got.ID)
+	assert.Eq(t, "Allow Bash?", got.Title)
+	assert.Eq(t, "run ls?", got.Question)
+	assert.Eq(t, "allow", got.Answer)
+	assert.Eq(t, "hook:auto-perm", got.AnsweredBy)
+	assert.True(t, got.AnsweredAt > 0)
+	assert.Eq(t, DecisionAnswered, got.State)
+	assert.Eq(t, "sid-1", got.SessionID)
+	assert.Eq(t, DecisionKindPermission, got.Kind)
+	assert.Eq(t, "", got.OptionsJSON)
+	assert.True(t, got.NeedsReply)
+	assert.Eq(t, d.AskedAt, got.AskedAt)
+	assert.Eq(t, d.AnsweredAt, got.AnsweredAt)
+
+	// Never visible as an OPEN card or OPEN session permission.
+	open, err := s.ListDecisions(DecisionOpen, "")
+	assert.NoErr(t, err)
+	assert.Len(t, open, 0)
+	perms, err := s.ListOpenSessionPermissions("sid-1", 20)
+	assert.NoErr(t, err)
+	assert.Len(t, perms, 0)
+	answered, err := s.ListDecisions(DecisionAnswered, "")
+	assert.NoErr(t, err)
+	assert.Len(t, answered, 1)
+	assert.Eq(t, d.ID, answered[0].ID)
+
+	// Explicit timestamps and ID are kept; State is still forced to ANSWERED.
+	fixed := PlanDecision{
+		ID: "dec-fixed", Title: "t", Question: "q", Answer: "allow", AnsweredBy: "hook:auto-perm",
+		State: DecisionOpen, AskedAt: 100, AnsweredAt: 200, TimeoutSec: 1,
+	}
+	assert.NoErr(t, s.InsertAnsweredDecision(&fixed))
+	assert.Eq(t, "dec-fixed", fixed.ID)
+	assert.Eq(t, DecisionAnswered, fixed.State)
+	assert.Eq(t, int64(100), fixed.AskedAt)
+	assert.Eq(t, int64(200), fixed.AnsweredAt)
+	assert.Eq(t, int64(MinDecisionTimeoutSec), fixed.TimeoutSec)
+	got, ok, err = s.GetDecision("dec-fixed")
+	assert.NoErr(t, err)
+	assert.True(t, ok)
+	assert.Eq(t, DecisionAnswered, got.State)
+	assert.Eq(t, int64(100), got.AskedAt)
+	assert.Eq(t, int64(200), got.AnsweredAt)
+}
