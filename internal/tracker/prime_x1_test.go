@@ -6,9 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/goccy/go-yaml"
 )
+
+func recentMemoryAt(daysAgo int) string {
+	return time.Now().UTC().AddDate(0, 0, -daysAgo).Format(time.RFC3339)
+}
 
 func primeTestStore(t *testing.T) *Store {
 	t.Helper()
@@ -53,8 +58,8 @@ func TestPrimeMemorySummaryVsFullByTag(t *testing.T) {
 	s := primeTestStore(t)
 	long := strings.Repeat("a", 100) + "\nsecret second line"
 	items := []Memory{
-		{Key: "full", Content: "full first\nfull second", Tags: []string{"prime"}, UpdatedAt: "2026-09-30T00:00:00Z"},
-		{Key: "summary", Content: long, UpdatedAt: "2026-09-29T00:00:00Z"},
+		{Key: "full", Content: "full first\nfull second", Tags: []string{"prime"}, UpdatedAt: recentMemoryAt(1)},
+		{Key: "summary", Content: long, UpdatedAt: recentMemoryAt(2)},
 	}
 	if err := s.UpdateMemories(func([]Memory) ([]Memory, error) { return items, nil }); err != nil {
 		t.Fatal(err)
@@ -87,7 +92,7 @@ func TestPrimeConfigToggles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.UpdateMemories(func([]Memory) ([]Memory, error) {
-		return []Memory{{Key: "one", Content: "One", UpdatedAt: "2026-09-30"}, {Key: "two", Content: "Two", UpdatedAt: "2026-09-29"}}, nil
+		return []Memory{{Key: "one", Content: "One", UpdatedAt: recentMemoryAt(1)}, {Key: "two", Content: "Two", UpdatedAt: recentMemoryAt(2)}}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +118,9 @@ func TestPrimeKeepsIssueSectionsWhenMemoriesAreMany(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := make([]Memory, 60)
+	recent := recentMemoryAt(1)
 	for i := range mem {
-		mem[i] = Memory{Key: fmt.Sprintf("key-%02d", i), Content: strings.Repeat("长", 300), UpdatedAt: "2026-09-30T00:00:00Z"}
+		mem[i] = Memory{Key: fmt.Sprintf("key-%02d", i), Content: strings.Repeat("长", 300), UpdatedAt: recent}
 	}
 	if err := s.UpdateMemories(func([]Memory) ([]Memory, error) { return mem, nil }); err != nil {
 		t.Fatal(err)
@@ -141,8 +147,9 @@ func TestPrimeBudgetReservesIssueRowsBeforeMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := make([]Memory, 80)
+	recent := recentMemoryAt(1)
 	for i := range mem {
-		mem[i] = Memory{Key: fmt.Sprintf("key-%02d", i), Content: strings.Repeat("长", 300), UpdatedAt: "2026-09-30T00:00:00Z"}
+		mem[i] = Memory{Key: fmt.Sprintf("key-%02d", i), Content: strings.Repeat("长", 300), UpdatedAt: recent}
 	}
 	if err := s.UpdateMemories(func([]Memory) ([]Memory, error) { return mem, nil }); err != nil {
 		t.Fatal(err)

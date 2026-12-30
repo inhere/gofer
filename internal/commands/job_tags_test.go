@@ -50,8 +50,9 @@ func TestJobRunNoTagsOmitsField(t *testing.T) {
 // and maps into job.ListOpts.Session (P3). It runs the real gcli arg pipeline so the
 // flag binding is exercised, with a capturing Func that never hits the network.
 func TestJobListSessionMapping(t *testing.T) {
-	// Reset shared flag state so the test does not leak / inherit.
+	// Reset shared flag state before and after so the test does not leak / inherit.
 	jobListOpts.session = ""
+	t.Cleanup(func() { jobListOpts.session = "" })
 
 	app := NewApp("test")
 	var gotOpts job.ListOpts
@@ -75,8 +76,9 @@ func TestJobListSessionMapping(t *testing.T) {
 }
 
 func TestJobListSourceJobMapping(t *testing.T) {
-	// Reset shared flag state so the test does not leak / inherit.
+	// Reset shared flag state before and after so the test does not leak / inherit.
 	jobListOpts.sourceJob = ""
+	t.Cleanup(func() { jobListOpts.sourceJob = "" })
 
 	app := NewApp("test")
 	var gotOpts job.ListOpts

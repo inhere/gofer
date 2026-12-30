@@ -30,12 +30,12 @@ func holdListStub(t *testing.T, queries *[]string) *httptest.Server {
 	}))
 }
 
-// resetJobListHold clears the shared --hold flag value before and after a test, so a
-// previous run's value does not leak in (the flag struct is package-global).
+// resetJobListHold clears shared flag state before and after a test, so a
+// previous run's value (such as --session or --hold) does not leak in.
 func resetJobListHold(t *testing.T) {
 	t.Helper()
-	jobListOpts.hold = ""
-	t.Cleanup(func() { jobListOpts.hold = "" })
+	resetFlagGlobals()
+	t.Cleanup(resetFlagGlobals)
 }
 
 // TestJobListHoldFlagReachesServer runs `job ls --hold decided` through the real
